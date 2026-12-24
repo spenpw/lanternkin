@@ -31,3 +31,6 @@ Next up is at the top.
     - Something only that village has: a minigame, a workshop, a market whose stock changes, a kin contest, fishing.
     - More houses to go into, and people whose lines and favours change as the story moves on.
     - Visible change once a village's beacon is lit: new stalls, new faces, a festival.
+11. **More varied music.** Keep the current tunes and their feel; the player likes them. Give places that share a tune today
+    their own, such as forest, snow, orchard, storm plains, volcano, foundry, night garden and starfall, and let villages differ
+    from one another. Later, themes for the gang, the rival, legendary kin and the final four.
