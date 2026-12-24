@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: cargo test --locked --lib --test playthrough
+      - run: cargo test --locked --lib --test playthrough --test puzzles
 
   build:
     runs-on: ubuntu-24.04

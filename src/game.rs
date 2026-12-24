@@ -8,6 +8,8 @@ use crate::gfx::*;
 use crate::kin_art;
 use crate::isles::local_sky;
 use crate::maps::*;
+use crate::puzzle::{self, Live};
+use crate::puzzle_art;
 use crate::tiles::{self, Props, P};
 use std::collections::VecDeque;
 use std::rc::Rc;
@@ -54,12 +56,13 @@ pub enum Ev {
     Accept(usize),
     Reward(usize),
     Charm(u8),
+    Puzzle(puzzle::Act),
     Ending,
 }
 
 struct Dialog { pages: Vec<Vec<String>>, page: usize, typed: usize, yes: Option<Vec<Ev>>, cur: usize }
 
-enum Go { Warp(usize, i32, i32, u8), Fight(Foe, Vec<Kin>), EndFight, Ending, Title }
+pub(crate) enum Go { Warp(usize, i32, i32, u8), Fight(Foe, Vec<Kin>), EndFight, Ending, Title }
 
 enum Menu {
     Main(usize),
@@ -109,9 +112,10 @@ pub struct Game {
     pub friend: Vec<bool>,
     pub rng: Rng,
     pub ticks: u64,
+    pub puzzle: Live,
     home: (usize, i32, i32),
     from: (i32, i32),
-    prog: i32,
+    pub(crate) prog: i32,
     step: i32,
     turn_wait: i32,
     tail: (i32, i32, u8),
@@ -121,11 +125,11 @@ pub struct Game {
     pad: Pad,
     mode: Mode,
     menu: Vec<Menu>,
-    ev: VecDeque<Ev>,
+    pub(crate) ev: VecDeque<Ev>,
     dlg: Option<Dialog>,
     fade: Option<(i32, Option<Go>)>,
     banner: i32,
-    toast: (i32, String),
+    pub(crate) toast: (i32, String),
     saved: Option<String>,
     ground: [Sprite; 2],
     ground_map: usize,
@@ -185,7 +189,7 @@ impl Game {
         let mut g = Game {
             cv: Canvas::new(), synth: Synth::new(), save_out: None, quit: false, drawing: true, flags: [false; N_FLAGS], map: WICK, x: 6, y: 9, dir: DOWN,
             party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()],
-            rng: Rng(seed | 1), ticks: 0, home: (LODGE, 7, 7), from: (6, 9), prog: 0, step: 0, turn_wait: 0, tail: (6, 9, DOWN), tail_from: (6, 9), grace: 6,
+            rng: Rng(seed | 1), ticks: 0, puzzle: Live::default(), home: (LODGE, 7, 7), from: (6, 9), prog: 0, step: 0, turn_wait: 0, tail: (6, 9, DOWN), tail_from: (6, 9), grace: 6,
             fast_text: false, pad: Pad::default(), mode: Mode::Title(0), menu: vec![], ev: VecDeque::new(), dlg: None, fade: None, banner: 0,
             toast: (0, String::new()), saved: save.map(|s| s.to_string()),
             ground: [Sprite { w: 0, h: 0, px: vec![] }, Sprite { w: 0, h: 0, px: vec![] }], ground_map: 999, props: Props::new(), people: vec![],
@@ -275,8 +279,10 @@ impl Game {
             _ => false,
         }
     }
-    fn autosave(&mut self) { self.save_out = Some(self.to_save()); }
+    pub(crate) fn autosave(&mut self) { self.save_out = Some(self.to_save()); }
     fn settle_pos(&mut self) {
+        self.puzzle = Live::new(self.map, &self.flags);
+        if let Some(p) = self.puzzle.safe(self.x, self.y) { (self.x, self.y) = p; }
         self.from = (self.x, self.y);
         self.tail = (self.x, self.y, self.dir);
         self.tail_from = (self.x, self.y);
@@ -305,12 +311,12 @@ impl Game {
             Ent::Trial => self.flags[F_END],
             Ent::Starter(_) => !self.flags[F_START],
             Ent::Boss => !self.flags[F_END],
-            Ent::Warp(..) => false,
+            Ent::Warp(..) | Ent::Piece(_) => false,
             _ => true,
         }
     }
     pub fn blocked(&self, m: usize, x: i32, y: i32) -> bool {
-        solid(MAPS[m].tile(x, y)) || MAPS[m].ent(x, y).is_some_and(|e| self.present(e))
+        solid(MAPS[m].tile(x, y)) || MAPS[m].ent(x, y).is_some_and(|e| self.present(e)) || (m == self.puzzle.map && self.puzzle.solid(x, y))
     }
 
     // ------------------------------------------------------------ main loop
@@ -345,7 +351,7 @@ impl Game {
         }
         self.draw();
     }
-    fn fade_to(&mut self, g: Go) { if self.fade.is_none() { self.fade = Some((0, Some(g))); } }
+    pub(crate) fn fade_to(&mut self, g: Go) { if self.fade.is_none() { self.fade = Some((0, Some(g))); } }
 
     fn title(&mut self, p: &Pad) {
         let Mode::Title(cur) = &mut self.mode else { return };
@@ -557,6 +563,7 @@ impl Game {
     fn world(&mut self, p: &Pad) {
         self.banner = (self.banner - 1).max(0);
         self.toast.0 = (self.toast.0 - 1).max(0);
+        self.puzzle_frame();
         if let Some(d) = &mut self.dlg {
             let total: usize = d.pages[d.page].iter().map(|l| l.len()).sum();
             let last = d.page + 1 == d.pages.len();
@@ -597,8 +604,8 @@ impl Game {
         if self.turn_wait > 0 { return; }
         let (dx, dy) = delta(d);
         let (nx, ny) = (self.x + dx, self.y + dy);
-        if self.blocked(self.map, nx, ny) {
-            if p.hit(Pad::UP | Pad::DOWN | Pad::LEFT | Pad::RIGHT) {
+        if self.blocked(self.map, nx, ny) && !self.lean(nx, ny, d) {
+            if p.hit(Pad::UP | Pad::DOWN | Pad::LEFT | Pad::RIGHT) && !self.puzzle.can_push(nx, ny, d) {
                 self.synth.sfx(Sfx::Bump);
                 if let Some(Ent::Fog(_)) = self.m().ent(nx, ny) { self.interact(); }
             }
@@ -617,7 +624,7 @@ impl Game {
     }
 
     fn walk(&mut self, p: &Pad) {
-        self.prog += if p.held(Pad::B) { 7 } else { 4 };
+        self.prog += if self.puzzle.rolling() { 3 } else if p.held(Pad::B) { 7 } else { 4 };
         if self.prog < 48 { return; }
         self.prog = 0;
         self.from = (self.x, self.y);
@@ -673,6 +680,7 @@ impl Game {
     fn interact(&mut self) {
         let (dx, dy) = delta(self.dir);
         let (x, y) = (self.x + dx, self.y + dy);
+        if self.puzzle.solid(x, y) { return self.poke(x, y); }
         let m = self.m();
         let tile = m.tile(x, y);
         let ent = m.ent(x, y).filter(|e| self.present(e));
@@ -702,7 +710,7 @@ impl Game {
             } }),
             Ent::Item(i, it, n) => { self.ev.push_back(Ev::Flag(item_flag(i))); self.ev.push_back(Ev::Give(it, n)); }
             Ent::Keeper(k, _) => if self.flags[k] { self.say(&format!("{}: {}", KEEPERS[k].name, KEEPERS[k].after)) } else if self.party.iter().any(|k| k.alive()) { self.challenge(k) },
-            Ent::Beacon(n) => self.say(if self.flags[F_BEACON + n] { "The beacon burns steadily. Moths and small kin circle the glow." } else { "The great brazier is cold and wet with fog." }),
+            Ent::Beacon(n) => { self.say(if self.flags[F_BEACON + n] { "The beacon burns steadily. Moths and small kin circle the glow." } else { "The great brazier is cold and wet with fog." }); self.say(puzzle::BEACON_STONES[n]) }
             Ent::Host(_) => {
                 self.say("Welcome to the hearth! Come in, sit down, get warm.");
                 self.ev.push_back(Ev::Heal);
@@ -742,7 +750,7 @@ impl Game {
                 self.say(&format!("I walk these stairs so you don't have to. Care for the Endless Trial? One round after another, as long as your light lasts.{}", if self.trial > 0 { format!("\nYour best is {} rounds.", self.trial) } else { String::new() }));
                 self.ev.push_back(Ev::Ask("Your kin are rested and ready. Begin the trial?".into(), vec![Ev::Fight(Foe::Trial(1), team)]));
             }
-            Ent::Warp(..) => {}
+            Ent::Warp(..) | Ent::Piece(_) => {}
         }
     }
 
@@ -828,6 +836,7 @@ impl Game {
                 if t > 200 && (p.hit(Pad::A) || t > 420) { self.autosave(); return; }
                 self.ev.push_front(Ev::Evolve(i, t + 1, to, stone));
             }
+            Ev::Puzzle(a) => self.puzzle_act(a),
             Ev::Ending => self.fade_to(Go::Ending),
         }
     }
@@ -1027,8 +1036,9 @@ impl Game {
         self.cv.clear(if matches!(m.biome, Biome::Indoor | Biome::Tower | Biome::Cave) { 0x1a1430 } else { 0x3f7a55 });
         self.cv.org = (-cx, -cy);
         self.cv.blit(&self.ground[(t / 32 % 2) as usize], 0, 0, false);
+        self.puzzle.draw_floor(&mut self.cv);
 
-        enum D { Tree(usize), Lamp, Sign, Item, Beacon(bool), Crystal, Person(Look, u8, i32, bool), Kin(u8, u8, i32, bool), Fog, Boss, Great(u8), Mark(bool) }
+        enum D { Tree(usize), Lamp, Sign, Item, Beacon(bool), Crystal, Person(Look, u8, i32, bool), Kin(u8, u8, i32, bool), Fog, Boss, Great(u8), Mark(bool), Puzzle(puzzle_art::Thing) }
         let mut list: Vec<(i32, i32, i32, D)> = vec![]; // depth, x, y in real pixels
         for ty in (cy / P - 2)..=(cy + PH) / P + 2 {
             for tx in (cx / P - 2)..=(cx + PW) / P + 2 {
@@ -1068,6 +1078,7 @@ impl Game {
                 list.push((y, x, y, d));
             }
         }
+        list.extend(self.puzzle.standing(k).into_iter().map(|(depth, x, y, a)| (depth, x, y, D::Puzzle(a))));
         let stride = if self.prog > 0 && self.prog < 34 { 1 + self.step % 2 } else { 0 };
         if let Some(l) = self.party.first() {
             if (self.tail.0, self.tail.1) != (self.x, self.y) || self.prog > 0 {
@@ -1116,6 +1127,7 @@ impl Game {
                         }
                     }
                 }
+                D::Puzzle(a) => self.puzzle.draw(&mut self.cv, a, k, t),
                 D::Great(sp) => {
                     let bob = (t / 28) % 2;
                     self.cv.ellipse(x + 8, y + 13, 26, 9, 0xffe9a0, 0.16 + 0.05 * (t as f32 * 0.06).sin());
@@ -1151,6 +1163,7 @@ impl Game {
         // Unlit regions stay cold and muted; a freshly lit beacon washes them with colour.
         let wash = match self.ev.front() { Some(Ev::Light(_, tt)) => Some(*tt), _ => None };
         if !lit { self.cv.fade(0x5a6490, if m.biome == Biome::Marsh || m.biome == Biome::Tower { 0.42 } else { 0.30 }); }
+        self.puzzle.draw_light(&mut self.cv, (cx, cy), t);
         if m.dark { self.lamplight(px - cx + 16, py - cy + 12, if self.flags[F_END] && m.biome == Biome::Tower { 400.0 } else { 74.0 }); }
         let sky = if m.biome == Biome::Marsh && lit { Weather::Clear } else { local_sky(self.map) };
         weather(&mut self.cv, sky, m.biome == Biome::Snow, t, PH);
