@@ -163,7 +163,8 @@ pub struct Battle {
     pub steps: Vec<Step>,
     pub over: Option<Outcome>,
     pub need_swap: bool,
-    pub fought: Vec<bool>,
+    /// For each foe, which of my kin have faced it. They earn full glow when it is beaten.
+    pub fought: Vec<Vec<bool>>,
     flee_tries: u32,
     pub sky: Weather,
     sky_left: i32,
@@ -188,8 +189,8 @@ impl Battle {
         let at = mine.iter().position(|k| k.alive()).expect("battle needs a healthy kin");
         let s = Side { focus: 2, ..Default::default() };
         let mut b = Battle {
-            foe, theirs, side: [Side { at, ..s }, s], steps: vec![], over: None, need_swap: false,
-            fought: vec![false; mine.len()], grew: vec![false; mine.len()], edge: 0, mine, flee_tries: 0, sky, sky_left: 0, home_sky: sky, foe_swaps: 0, foe_heals: 0, phase: 0, downed: vec![],
+            foe, side: [Side { at, ..s }, s], steps: vec![], over: None, need_swap: false,
+            fought: vec![vec![false; mine.len()]; theirs.len()], grew: vec![false; mine.len()], edge: 0, mine, flee_tries: 0, sky, sky_left: 0, home_sky: sky, foe_swaps: 0, foe_heals: 0, phase: 0, downed: vec![], theirs,
         };
         let n = b.kin(1).name();
         if b.kin(1).gild { b.say("Something glitters..."); }
@@ -221,8 +222,8 @@ impl Battle {
         let (t, charm) = (k.talent(), k.charm);
         let focus = 2 + if t == Trait::Hoarder { 2 } else { 0 } + if charm == FOCUS_KNOT { 1 } else { 0 };
         self.side[s] = Side { at, focus, fresh: true, ribbon: charm == RIBBON, ..Default::default() };
+        if self.kin(0).alive() { self.fought[self.side[1].at][self.side[0].at] = true; }
         if s == 0 {
-            self.fought[at] = true;
             let n = self.kin(0).name();
             self.say(format!("Shine, {n}!"));
         }
@@ -650,13 +651,26 @@ impl Battle {
         let mult = if self.foe.wild() { 10 } else { 15 };
         let l = self.theirs[self.side[1].at].lvl as i32;
         let full = (10 + 6 * l) * mult / 10;
-        for i in 0..self.mine.len() {
-            if !self.mine[i].alive() || self.mine[i].lvl >= MAX_LVL { continue; }
-            let gain = if self.fought[i] { full } else { full / 2 };
-            let gain = if self.mine[i].charm == LOCKET { gain * 3 / 2 } else { gain };
-            let active = i == self.side[0].at;
+        let (foe, out) = (self.side[1].at, self.side[0].at);
+        let mut gains: Vec<(usize, i32)> = (0..self.mine.len()).filter(|&i| self.mine[i].alive() && self.mine[i].lvl < MAX_LVL).map(|i| {
+            let gain = if self.fought[foe][i] { full } else { full / 2 };
+            (i, if self.mine[i].charm == LOCKET { gain * 3 / 2 } else { gain })
+        }).collect();
+        // The kin on the field goes first, then everyone else, with equal shares told together.
+        gains.sort_by_key(|g| (g.0 != out, -g.1));
+        let mut told = None;
+        for &(i, gain) in &gains {
+            let active = i == out;
             let n = self.mine[i].name();
             if active { self.say(format!("{n} gained {gain} glow.")); }
+            else if told != Some(gain) {
+                told = Some(gain);
+                let names: Vec<&str> = gains.iter().filter(|g| g.0 != out && g.1 == gain).map(|g| self.mine[g.0].name()).collect();
+                self.say(match names.split_last() {
+                    Some((last, rest)) if !rest.is_empty() => format!("{} and {last} gained {gain} glow each.", rest.join(", ")),
+                    _ => format!("{n} gained {gain} glow."),
+                });
+            }
             self.mine[i].xp += gain;
             while self.mine[i].lvl < MAX_LVL && self.mine[i].xp >= self.mine[i].xp_need() {
                 self.grew[i] = true;
@@ -688,9 +702,6 @@ impl Battle {
                 self.steps.push(Step::Xp(f));
             }
         }
-        for f in self.fought.iter_mut() { *f = false; }
-        let at = self.side[0].at;
-        self.fought[at] = true;
     }
 
     pub fn bond_chance(&self, item: usize) -> u32 {
@@ -720,5 +731,73 @@ impl Battle {
             self.say(["Not even a glance.", "It leaned in, then shied away.", "So close! It almost stayed."][flickers as usize]);
         }
         ok
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Levels high enough that nobody grows, so xp is exactly what was earned.
+    fn trio() -> Battle { Battle::new(Foe::Keeper(8), vec![Kin::new(0, 40), Kin::new(2, 40), Kin::new(4, 40)], vec![Kin::new(6, 5), Kin::new(8, 5)]) }
+    fn beat(b: &mut Battle) -> Vec<i32> {
+        let old: Vec<i32> = b.mine.iter().map(|k| k.xp).collect();
+        b.steps.clear();
+        b.kin_mut(1).hp = 0;
+        b.settle();
+        b.mine.iter().zip(old).map(|(k, x)| k.xp - x).collect()
+    }
+    fn said(b: &Battle) -> Vec<String> { b.steps.iter().filter_map(|s| if let Step::Say(t) = s { t.contains("glow").then(|| t.clone()) } else { None }).collect() }
+
+    #[test]
+    fn glow_goes_to_those_who_faced_each_foe() {
+        // Alone: full for the one out, half for reserves, and everyone is told.
+        let mut b = trio();
+        assert_eq!(beat(&mut b), [60, 30, 30]);
+        assert_eq!(said(&b), ["Cobbin gained 60 glow.", "Crickle and Tuffet gained 30 glow each."]);
+        // The one still out faces the next foe too; a switch adds the newcomer.
+        b.enter(0, 1);
+        assert_eq!(beat(&mut b), [60, 60, 30]);
+
+        // The keeper swaps before and after my switch, so each foe was faced by different kin.
+        let mut b = trio();
+        b.enter(1, 1); // Cobbin has faced both
+        b.enter(0, 1); // Crickle only the second
+        b.enter(0, 2); // Tuffet only the second
+        b.mine[2].hp = 0;
+        b.enter(0, 1);
+        assert_eq!(beat(&mut b), [60, 60, 0]); // Tuffet guttered out; the first foe returns to face Crickle
+        assert_eq!(b.side[1].at, 0);
+        assert_eq!(beat(&mut b), [60, 60, 0]);
+
+        // Someone who only faced the foe that is still standing gets a reserve's share for the other.
+        let mut b = trio();
+        b.enter(0, 1);
+        b.enter(1, 1);
+        b.enter(0, 2);
+        assert_eq!(beat(&mut b), [30, 60, 60]);
+        assert_eq!(beat(&mut b), [60, 60, 60]);
+    }
+
+    #[test]
+    fn glow_respects_lockets_the_level_cap_and_fallen_kin() {
+        let mut b = trio();
+        b.mine[1].charm = LOCKET;
+        b.mine[2].lvl = MAX_LVL;
+        assert_eq!(beat(&mut b), [60, 45, 0]);
+        assert_eq!(said(&b), ["Cobbin gained 60 glow.", "Crickle gained 45 glow."]);
+        // Both fall at once: no glow for the fallen, and it hasn't faced whoever comes next.
+        let mut b = trio();
+        b.mine[0].hp = 0;
+        assert_eq!(beat(&mut b), [0, 30, 30]);
+        assert!(b.need_swap && !b.fought[1][0]);
+    }
+
+    /// The message box shows three lines.
+    #[test]
+    fn a_full_party_of_long_names_fits_the_message_box() {
+        let widest = (0..SPECIES.len()).max_by_key(|&i| crate::gfx::text_w(SPECIES[i].name)).unwrap() as u8;
+        let mut b = Battle::new(Foe::Trial(9), vec![Kin::new(widest, 49); 6], vec![Kin::new(6, 50)]);
+        beat(&mut b);
+        for t in said(&b) { assert!(crate::gfx::wrap(&t, 296).len() <= 3, "{t}"); }
     }
 }
