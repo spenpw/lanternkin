@@ -5,6 +5,11 @@
 fn main() {}
 
 #[cfg(not(target_arch = "wasm32"))]
+mod bindings;
+#[cfg(not(target_arch = "wasm32"))]
+mod savefile;
+
+#[cfg(not(target_arch = "wasm32"))]
 fn main() {
     if let Err(e) = native::run() {
         eprintln!("lanternkin: {e}");
@@ -14,7 +19,8 @@ fn main() {
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
-    use lanternkin::{audio::RATE, game::{Game, Pad}, gfx::{H, PH, PW, W}};
+    use crate::{bindings::{find, rows, Pads, FULLSCREEN, JOY, KEYS, PAD, QUIT}, savefile::SaveFile};
+    use lanternkin::{audio::RATE, game::Pad, gfx::{H, PH, PW, W}};
     use libloading::Library;
     use std::ffi::{c_char, c_int, c_void, CStr, CString};
     use std::path::PathBuf;
@@ -85,30 +91,6 @@ mod native {
         });
         dir.unwrap_or_else(|| PathBuf::from(".")).join("lanternkin.sav")
     }
-    /// Write then rename, so losing power mid-save cannot destroy the old file.
-    fn write_save(p: &PathBuf, s: &str) -> std::io::Result<()> {
-        use std::io::Write;
-        if let Some(d) = p.parent() { std::fs::create_dir_all(d)?; }
-        let tmp = p.with_extension("tmp");
-        let mut f = std::fs::File::create(&tmp)?;
-        f.write_all(s.as_bytes())?;
-        f.sync_all()?;
-        std::fs::rename(&tmp, p)
-    }
-
-    fn key(scan: i32) -> u16 {
-        match scan {
-            82 | 26 => Pad::UP, 81 | 22 => Pad::DOWN, 80 | 4 => Pad::LEFT, 79 | 7 => Pad::RIGHT,
-            29 | 44 | 13 => Pad::A, 27 | 14 | 225 | 42 => Pad::B, 40 | 41 => Pad::START, _ => 0,
-        }
-    }
-    fn pad_button(b: u8) -> u16 {
-        match b { 0 => Pad::A, 1 => Pad::B, 4 => Pad::SELECT, 6 => Pad::START, 11 => Pad::UP, 12 => Pad::DOWN, 13 => Pad::LEFT, 14 => Pad::RIGHT, _ => 0 }
-    }
-    /// Raw layout of the built-in pad on RK3326 handhelds (R36S and friends), used only without an SDL mapping.
-    fn joy_button(b: u8) -> u16 {
-        match b { 1 => Pad::A, 0 => Pad::B, 8 => Pad::UP, 9 => Pad::DOWN, 10 => Pad::LEFT, 11 => Pad::RIGHT, 12 => Pad::SELECT, 13 => Pad::START, _ => 0 }
-    }
 
     pub fn run() -> Result<(), String> {
         let s = load()?;
@@ -148,10 +130,13 @@ mod native {
             } else { 0 };
             if dev != 0 { (s.pause)(dev, 0); }
 
-            let path = save_path();
-            let save = std::fs::read_to_string(&path).ok();
             let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
-            let mut g = Game::new(seed, save.as_deref());
+            let (mut file, mut g) = SaveFile::start(save_path(), seed);
+            // A full-screen start on a small screen is a handheld: no keyboard, and the pad is built in.
+            let handheld = full && ow <= 1024 && oh <= 768;
+            let mut pads = Pads::None;
+            g.host.controls = rows(handheld, pads);
+            g.host.open = !g.has_save() && g.host.notice.is_empty();
             let (mut keys, mut btn, mut axis, mut hat) = (0u16, 0u16, 0u16, 0u16);
             let mut mapped = false;
             let mut ev = Event([0; 128]);
@@ -159,6 +144,7 @@ mod native {
             let step = Duration::from_nanos(16_666_667);
             let (mut last, mut acc, mut frames) = (Instant::now(), Duration::ZERO, 0u64);
             'main: loop {
+                let had = pads;
                 while (s.poll)(&mut ev) != 0 {
                     let e = &ev.0;
                     let i32_at = |i: usize| i32::from_ne_bytes([e[i], e[i + 1], e[i + 2], e[i + 3]]);
@@ -167,14 +153,14 @@ mod native {
                         0x100 => break 'main,
                         t @ (0x300 | 0x301) => {
                             let scan = i32_at(16);
-                            if t == 0x300 && scan == 68 && e[13] == 0 { full = !full; (s.fullscreen)(win, if full { 0x1001 } else { 0 }); (s.cursor)(!full as c_int); }
-                            put(&mut keys, key(scan), t == 0x300);
+                            if t == 0x300 && scan == FULLSCREEN.0 && e[13] == 0 { full = !full; (s.fullscreen)(win, if full { 0x1001 } else { 0 }); (s.cursor)(!full as c_int); }
+                            put(&mut keys, find(KEYS, scan), t == 0x300);
                         }
                         // Focus lost: drop held keys so nobody walks into the sea.
                         0x200 if e[12] == 13 => { keys = 0; btn = 0; axis = 0; hat = 0; }
-                        0x605 => { let i = i32_at(8); if (s.is_pad)(i) != 0 { (s.open_pad)(i); mapped = true; } else { (s.open_joy)(i); } }
-                        t @ (0x651 | 0x652) => put(&mut btn, pad_button(e[12]), t == 0x651),
-                        t @ (0x603 | 0x604) if !mapped => put(&mut btn, joy_button(e[12]), t == 0x603),
+                        0x605 => { let i = i32_at(8); if (s.is_pad)(i) != 0 { (s.open_pad)(i); mapped = true; pads = Pads::Mapped; } else { (s.open_joy)(i); } }
+                        t @ (0x651 | 0x652) => put(&mut btn, find(PAD, e[12] as i32), t == 0x651),
+                        t @ (0x603 | 0x604) if !mapped => { pads = Pads::Raw; put(&mut btn, find(JOY, e[12] as i32), t == 0x603); }
                         0x602 if !mapped => { let v = e[13]; hat = 0; for (m, b) in [(1, Pad::UP), (2, Pad::RIGHT), (4, Pad::DOWN), (8, Pad::LEFT)] { if v & m != 0 { hat |= b; } } }
                         t @ (0x650 | 0x600) if (t == 0x650) == mapped && e[12] < 2 => {
                             let v = i16::from_ne_bytes([e[16], e[17]]);
@@ -185,8 +171,8 @@ mod native {
                         _ => {}
                     }
                 }
-                // Select + Start is the usual quit chord on handhelds.
-                if btn & Pad::SELECT != 0 && btn & Pad::START != 0 { break; }
+                if btn & QUIT == QUIT { break; }
+                if pads != had { g.host.controls = rows(handheld, pads); }
                 let now = Instant::now();
                 acc += (now - last).min(Duration::from_millis(100));
                 last = now;
@@ -197,7 +183,7 @@ mod native {
                     frames += 1;
                     ran = true;
                 }
-                if let Some(t) = g.save_out.take() { if let Err(e) = write_save(&path, &t) { eprintln!("could not save to {}: {e}", path.display()); } }
+                if let Some(t) = g.save_out.take() { let r = file.write(&t); g.save_done(r); }
                 if dev != 0 {
                     while (s.queued)(dev) < RATE / 1000 * 2 * 70 {
                         g.synth.fill(&mut pcm);
