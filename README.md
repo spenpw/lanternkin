@@ -25,4 +25,4 @@ Tests: `.tools/ptest.sh` runs everything side by side, including bots that play 
 App icons: `python3 packaging/icons.py` redraws them from the game's art. Planned features are in `BACKLOG.md`.
 
 Website: `python3 site/build.py` (after the web and release builds) writes `dist/web/about`.
-`./publish-pages.sh` then puts `dist/web` on GitHub Pages, through the `gh-pages` branch. `.tools/webcheck.sh` checks the browser version first.
+GitHub publishes `main` to GitHub Pages through the `gh-pages` branch, and builds a release for each version tag: see `CONTRIBUTING.md`. `.tools/webcheck.sh` checks the browser version first.
