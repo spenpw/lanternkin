@@ -5,6 +5,7 @@ pub mod roster;
 pub mod data;
 pub mod battle;
 pub mod audio;
+mod score;
 pub mod maps;
 pub mod isles;
 pub mod tiles;
