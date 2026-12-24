@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Lanternkin
+GenericName=Creature-befriending RPG
+Comment=Befriend the kin and relight the island of Tarnholm
+Exec=lanternkin
+TryExec=lanternkin
+Icon=lanternkin
+Terminal=false
+Categories=Game;RolePlaying;
+Keywords=rpg;creatures;adventure;pixel;retro;
+StartupNotify=false
+StartupWMClass=lanternkin
+Actions=fullscreen;
+
+[Desktop Action fullscreen]
+Name=Play Fullscreen
+Exec=lanternkin --fullscreen

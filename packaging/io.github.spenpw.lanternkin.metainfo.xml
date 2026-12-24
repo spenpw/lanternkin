@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.spenpw.lanternkin</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <name>Lanternkin</name>
+  <summary>Befriend the kin and relight the island of Tarnholm</summary>
+  <developer id="io.github.spenpw"><name>spenpw</name></developer>
+  <description>
+    <p>The island has gone dark. Befriend the creatures who carry its light, and bring the colour back.</p>
+    <p>Lanternkin is an original pixel-art RPG with 256 kin to meet, turn-based battles where weather matters, crafting, favours for townsfolk, and outer isles to explore once the beacons are lit.</p>
+  </description>
+  <launchable type="desktop-id">lanternkin.desktop</launchable>
+  <url type="homepage">https://github.com/spenpw/lanternkin</url>
+  <provides><binary>lanternkin</binary></provides>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-fantasy">mild</content_attribute>
+  </content_rating>
+</component>

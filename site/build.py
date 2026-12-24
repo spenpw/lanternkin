@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds the website into dist/web/about. Run build-web.sh and build-release.sh first."""
-import pathlib, struct, subprocess, zipfile, zlib
+import pathlib, shutil, struct, subprocess, zipfile, zlib
 R = pathlib.Path(__file__).resolve().parent.parent
 O = R / "dist/web/about"; (O / "get").mkdir(parents=True, exist_ok=True); (R / "shots").mkdir(exist_ok=True)
 def png(path, w, h, raw, ch):
@@ -20,6 +20,7 @@ def pack(name, files):
         for src, dst in files: z.write(R / "dist" / src, dst)
 pack("linux", [("linux/lanternkin", "lanternkin")]); pack("windows", [("windows/lanternkin.exe", "lanternkin.exe")])
 for a in ("arm", "intel"): pack(f"macos-{a}", [(f"macos-{a}/lanternkin", "lanternkin")])
+shutil.copy(R / "dist/linux/lanternkin.deb", O / "get/lanternkin.deb")
 pack("r36s", [("r36s/Lanternkin.sh", "Lanternkin.sh"), ("r36s/lanternkin/lanternkin", "lanternkin/lanternkin")])
 # Count non-blank lines; the page's own markup is left out of the game's numbers.
 G = {"Rust": ["src/*.rs", "tests/*.rs", "examples/*.rs"], "JavaScript": ["web/*.js"], "HTML and CSS": ["web/*.html"], "Shell and Python": ["*.sh", "ports/*.sh", "web/*.py"]}

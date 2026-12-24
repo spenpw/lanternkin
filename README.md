@@ -6,6 +6,7 @@ An original creature-befriending RPG in Rust. No engine, no asset files: art, fo
 |---|---|---|
 | Phone / browser | `./build-web.sh` | `python3 web/serve.py dist/web HOST PORT` |
 | Desktop | `cargo run --release` | needs SDL2 installed (`SDL2.dll` beside the exe on Windows) |
+| Debian / Ubuntu | `cargo deb` (once: `cargo install cargo-deb`) | `sudo apt install ./target/debian/lanternkin_*.deb`, then open it from the app menu |
 | R36S | `./build-release.sh` (from Linux) | copy the contents of `dist/r36s/` into the card's `ports` folder |
 
 Keys: arrows/WASD move, Z or Space = A, X or Shift = B (hold to run), Enter = menu, F11 = fullscreen.
@@ -18,5 +19,7 @@ The browser version's **Save file** button exports the save as a text file and i
 `data.rs` moves/keepers/items/favours, `roster.rs` kin 51 to 256, `kin_art.rs` + `kin_kit.rs` creature art, `houses.rs` buildings and trees, `audio.rs` music, `main.rs` SDL shell, `web.rs` + `web/` browser shell.
 Tests: `.tools/ptest.sh` runs everything side by side, including bots that play the whole story with each starter and visit every isle.
 `.tools/savefile.py` checks save export and import in Firefox.
+
+App icons: `python3 packaging/icons.py` redraws them from the game's art. Planned features are in `BACKLOG.md`.
 
 Website: `python3 site/build.py` (after the web and release builds) writes `dist/web/about`.
