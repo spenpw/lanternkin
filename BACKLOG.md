@@ -2,7 +2,6 @@
 
 Next up is at the top.
 
-1. **Map.** See where you are on Tarnholm and the outer isles, and how places connect.
 2. **Show the controls, per platform.** Each platform's shell owns its list; the shared game code holds no key names.
    - Desktop: the window has no other interface, so `main.rs` passes its list in for the game to draw, on first launch and
      under Options. Show gamepad buttons when a gamepad is in use.
