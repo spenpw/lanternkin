@@ -2,6 +2,8 @@
 
 An original creature-befriending RPG in Rust. No engine, no asset files: art, font and music are all code.
 
+**Play it: https://spenpw.github.io/lanternkin/** ([about and downloads](https://spenpw.github.io/lanternkin/about/))
+
 | Target | Build | Run |
 |---|---|---|
 | Phone / browser | `./build-web.sh` | `python3 web/serve.py dist/web HOST PORT` |
@@ -23,3 +25,4 @@ Tests: `.tools/ptest.sh` runs everything side by side, including bots that play 
 App icons: `python3 packaging/icons.py` redraws them from the game's art. Planned features are in `BACKLOG.md`.
 
 Website: `python3 site/build.py` (after the web and release builds) writes `dist/web/about`.
+`./publish-pages.sh` then puts `dist/web` on GitHub Pages, through the `gh-pages` branch. `.tools/webcheck.sh` checks the browser version first.

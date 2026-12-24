@@ -30,7 +30,7 @@ def run(touch):
             rq("POST",S+f"/element/{e}/value",{"text":p}); js("document.querySelector('#pick').hidden=true"); time.sleep(.4)
         sv=lambda: js("return localStorage.getItem('lanternkin.save')")
         note=lambda: js("return document.querySelector('#note').textContent")
-        op="#opts .files" if touch else "#corner"
+        op="#opts .settings" if touch else "#corner"
         rq("POST",S+"/url",{"url":sys.argv[1]}); time.sleep(1.2); shot(0)
         tap(op); ok("opens",js("return dlg.open")); ok("export off with no save",js("return document.querySelector('#export').disabled"))
         tap("#close"); ok("closes",not js("return dlg.open"))
@@ -51,8 +51,8 @@ def run(touch):
         time.sleep(1.5); shot(4); ok("game took the imported save","coins 777" in sv() and sv()!=b)
         ok("no error",js("return document.querySelector('#msg').textContent")=="")
         if touch:
-            tap("#mode"); ok("joystick switch still works",js("return document.querySelector(\"#l\").classList.contains(\"joy\")")); tap("#mode")
-            rq("POST",S+"/window/rect",{"width":700,"height":420}); time.sleep(.5); shot(5); ok("landscape controls apart",js("const b=q=>document.querySelector(q).getBoundingClientRect(),p=b('#pad'),l=b('#l');return p.left>=l.left&&p.right<=l.right&&p.top>=0&&['#mode','#opts .files'].every(q=>b(q).top>=p.bottom)")); tap(op); shot(6); ok("panel fits landscape",js("const r=dlg.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight"))
+            tap(op); tap("#mode"); ok("joystick switch still works",js("return document.querySelector(\"#l\").classList.contains(\"joy\")")); tap("#mode"); tap("#close")
+            rq("POST",S+"/window/rect",{"width":700,"height":420}); time.sleep(.5); shot(5); ok("landscape controls apart",js("const b=q=>document.querySelector(q).getBoundingClientRect(),p=b('#pad'),l=b('#l');return p.left>=l.left&&p.right<=l.right&&p.top>=0&&['#opts .settings'].every(q=>b(q).top>=p.bottom)")); tap(op); shot(6); ok("panel fits landscape",js("const r=dlg.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight"))
     finally: rq("DELETE",S)
 try:
     for _ in range(40):

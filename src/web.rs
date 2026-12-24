@@ -39,6 +39,9 @@ pub extern "C" fn frame() -> *const u8 {
 pub extern "C" fn audio(n: usize) -> *const i16 {
     with(|h| { h.pcm.resize(n, 0); if let Some(g) = &mut h.game { g.synth.fill(&mut h.pcm); } h.pcm.as_ptr() })
 }
+/// Ask for a save before a reload; 0 means something would be lost.
+#[no_mangle]
+pub extern "C" fn save_now() -> u32 { with(|h| h.game.as_mut().is_none_or(|g| g.save_now()) as u32) }
 /// Length of a pending save (0 if none); the text is then at `save_ptr`.
 #[no_mangle]
 pub extern "C" fn save_len() -> usize {

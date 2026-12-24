@@ -1,6 +1,8 @@
 'use strict';
 const KEY = 'lanternkin.save';
+const BUILD = '@BUILD@'; // filled in by build-web.sh
 const $ = s => document.querySelector(s);
+document.documentElement.dataset.build = BUILD;
 const BTN = { u: 1, d: 2, l: 4, r: 8, A: 16, B: 32, S: 64 };
 const RATE = 32000;
 const dlg = $('#dlg');
@@ -18,7 +20,7 @@ let joy = false, stick = null;
 function setMode(on, save) {
   joy = on; stick = null; touch = 0;
   $('#l').classList.toggle('joy', on);
-  $('#mode').textContent = on ? 'Use D-pad' : 'Use joystick';
+  $('#mode').textContent = on ? 'Switch to D-pad' : 'Switch to joystick';
   drawStick(0, 0);
   if (save) try { localStorage.setItem(MODE, on ? 'joystick' : 'dpad'); } catch {}
 }
@@ -56,15 +58,14 @@ function readStick(touches) {
 
 // --- touch: every active finger is re-evaluated, so thumbs can slide between directions
 function readTouches(e) {
-  if (dlg.open || e.target.closest('.files')) return; // ordinary buttons: let the browser click them
+  if (dlg.open || e.target.closest('.settings')) return; // ordinary buttons: let the browser click them
   e.preventDefault();
   wake();
-  if (e.type === 'touchstart' && e.target.closest('#mode')) return setMode(!joy, true);
-  let m = joy ? readStick([...e.touches].filter(t => t.target.closest('#l') && !t.target.closest('#mode'))) : 0;
+  let m = joy ? readStick([...e.touches].filter(t => t.target.closest('#l') && !t.target.closest('.settings'))) : 0;
   const pad = $('#pad').getBoundingClientRect();
   for (const t of e.touches) {
     const x = t.clientX, y = t.clientY;
-    if (t.target.closest('#mode')) continue;
+    if (t.target.closest('.settings')) continue;
     if (t.target.closest('#l')) {
       if (joy) continue;
       const dx = x - (pad.left + pad.width / 2), dy = y - (pad.top + pad.height / 2);
@@ -89,10 +90,10 @@ const MAP = { ArrowUp: 1, KeyW: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 4, KeyA: 4,
 addEventListener('keydown', e => { if (!dlg.open && MAP[e.code]) { keys |= MAP[e.code]; wake(); e.preventDefault(); } });
 addEventListener('keyup', e => { if (MAP[e.code]) keys &= ~MAP[e.code]; });
 addEventListener('blur', () => { keys = touch = 0; stick = null; drawStick(0, 0); });
-$('#mode').addEventListener('click', () => setMode(!joy, true)); // mouse or keyboard; touch is handled above
+$('#mode').addEventListener('click', () => setMode(!joy, true));
 { let m = ''; try { m = localStorage.getItem(MODE); } catch {} setMode(m === 'joystick', false); }
 
-// --- save files: the game pauses while this panel is open
+// --- settings and save files: the game pauses while this panel is open
 let incoming = '';
 function sum(s) {
   const row = k => (s.match(new RegExp('^' + k + ' (.*)$', 'm')) || [])[1] || '';
@@ -100,14 +101,14 @@ function sum(s) {
 }
 function panel(note) {
   const s = store.get();
-  $('#main').hidden = false; $('#ask').hidden = true;
+  $('#main').hidden = false; $('#ask').hidden = $('#risk').hidden = true;
   $('#have').textContent = s ? `Last saved: ${sum(s)}. To save where you are right now, use Save in the game menu first.` : 'Nothing is saved on this device yet.';
   $('#export').disabled = !s;
   $('#import').disabled = !wasm;
   $('#note').textContent = note || '';
   if (!dlg.open) { keys = touch = 0; stick = null; drawStick(0, 0); dlg.showModal(); }
 }
-for (const b of document.querySelectorAll('.files')) b.addEventListener('click', () => panel());
+for (const b of document.querySelectorAll('.settings')) b.addEventListener('click', () => panel());
 dlg.addEventListener('close', () => { keys = touch = 0; incoming = ''; if (document.activeElement) document.activeElement.blur(); });
 $('#close').addEventListener('click', () => dlg.close());
 $('#no').addEventListener('click', () => panel('Nothing was changed.'));
@@ -139,6 +140,49 @@ $('#yes').addEventListener('click', () => {
   if (incoming && store.set(incoming)) location.reload();
   else panel('This browser would not store the save. Nothing was changed.');
 });
+
+// --- updates: compare this build with the one on the server
+let ready = false, busy = false;
+function label() {
+  for (const b of document.querySelectorAll('.settings')) { b.textContent = ready ? 'Update ready' : 'Settings'; b.classList.toggle('ready', ready); }
+  $('#update').textContent = busy ? 'Checking...' : ready ? 'Update now' : 'Check for updates';
+  $('#update').classList.toggle('go', ready);
+  $('#close').classList.toggle('go', !ready);
+}
+async function check() {
+  const r = await fetch('version.txt', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error('no version');
+  ready = (await r.text()).trim() !== BUILD;
+}
+function keepSave() {
+  const n = wasm.save_len();
+  return !n || store.set(new TextDecoder().decode(view(Uint8Array, wasm.save_ptr(), n)));
+}
+$('#update').addEventListener('click', async () => {
+  if (busy) return;
+  busy = true;
+  $('#note').textContent = '';
+  label();
+  let say = 'You have the newest version.';
+  try { await check(); } catch { say = "Can't reach the server to check. Try again when you're connected."; ready = false; }
+  busy = false;
+  label();
+  if (!dlg.open) return; // closed while checking: don't interrupt the game
+  if (!ready) { $('#note').textContent = say; return; }
+  if (!wasm || (wasm.save_now() && keepSave())) return refresh();
+  $('#main').hidden = $('#ask').hidden = true; $('#risk').hidden = false;
+});
+$('#wait').addEventListener('click', () => dlg.close());
+$('#force').addEventListener('click', refresh);
+// Hosts such as GitHub Pages let browsers reuse files for a while, so fetch fresh copies before reloading.
+async function refresh() {
+  await Promise.allSettled(['./', 'shell.js', 'lanternkin.wasm'].map(f => fetch(f, { cache: 'reload' }).then(r => r.arrayBuffer())));
+  location.reload();
+}
+const peek = () => { if (!document.hidden && !busy) check().then(label, () => {}); };
+document.addEventListener('visibilitychange', peek);
+setInterval(peek, 5 * 60000);
+peek();
 
 function pads() {
   let m = 0;
@@ -216,8 +260,7 @@ document.addEventListener('visibilitychange', () => { if (actx) document.hidden 
       rawCtx.putImageData(new ImageData(view(Uint8ClampedArray, wasm.frame(), PW * PH * 4), PW, PH), 0, 0);
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(raw, 0, 0, canvas.width, canvas.height);
-      const n = wasm.save_len();
-      if (n) store.set(new TextDecoder().decode(view(Uint8Array, wasm.save_ptr(), n)));
+      keepSave();
     }
     pump();
   };

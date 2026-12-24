@@ -266,6 +266,15 @@ impl Game {
         self.settle_pos();
         true
     }
+    /// Saves before the page reloads. Returns false when saving now would lose or overwrite something:
+    /// mid-battle, mid-conversation, or in a new game that has not earned its first save.
+    pub fn save_now(&mut self) -> bool {
+        match self.mode {
+            Mode::Title(_) => true,
+            Mode::World if self.flags[F_START] && self.ev.is_empty() && self.dlg.is_none() && self.fade.is_none() => { self.autosave(); true }
+            _ => false,
+        }
+    }
     fn autosave(&mut self) { self.save_out = Some(self.to_save()); }
     fn settle_pos(&mut self) {
         self.from = (self.x, self.y);
