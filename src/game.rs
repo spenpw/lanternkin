@@ -333,6 +333,7 @@ impl Game {
         if let Some((t, go)) = self.fade.take() {
             if t == 16 { if let Some(g) = go { self.go(g); } self.fade = Some((17, None)); }
             else if t < 32 { self.fade = Some((t + 1, go)); }
+            self.veil();
             self.draw();
             return;
         }
@@ -356,8 +357,11 @@ impl Game {
             }
             _ => self.world(&p),
         }
+        self.veil();
         self.draw();
     }
+    /// The music is held back until this place's light is back.
+    fn veil(&mut self) { let on = !self.flags[self.m().lit_by]; self.synth.veil(on); }
     fn fade_to(&mut self, g: Go) { if self.fade.is_none() { self.fade = Some((0, Some(g))); } }
 
     fn title(&mut self, p: &Pad) {

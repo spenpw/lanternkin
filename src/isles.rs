@@ -31,7 +31,7 @@ pub const DOWN_MAP: Map = Map { name: "Buttercup Down", biome: Biome::Meadow, tu
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     ], ents: &[('1', ':', Warp(WICK, '8', RIGHT)), ('A', '.', Keeper(16, UP)), ('B', '.', Item(14, DEW, 2)), ('C', '.', Item(15, LANTERN, 3)), ('E', '.', Item(16, HONEY, 1)), ('F', '.', Npc(look::ELDER, DOWN, &[(F_ALWAYS, "Every kin has a temper. Eager ones are quick, Sturdy ones are tough. Look at their details page."), (F_BEACON, "Points! Each level earns a kin one training point. Spend them from the Kin menu, and change your mind any time.")]))] };
 #[rustfmt::skip]
-pub const WHISPER_MAP: Map = Map { name: "Whisperwood", biome: Biome::Forest, tune: Tune::Marsh, roof: 0, lit_by: F_BEACON, dark: false, wild: &[(26, 14), (107, 13), (28, 12), (30, 11), (71, 10), (122, 9), (129, 8), (186, 7), (44, 6), (36, 5), (133, 4), (188, 3), (119, 3), (128, 3)], lvls: (10, 13), rows: &[
+pub const WHISPER_MAP: Map = Map { name: "Whisperwood", biome: Biome::Forest, tune: Tune::Whisper, roof: 0, lit_by: F_BEACON, dark: false, wild: &[(26, 14), (107, 13), (28, 12), (30, 11), (71, 10), (122, 9), (129, 8), (186, 7), (44, 6), (36, 5), (133, 4), (188, 3), (119, 3), (128, 3)], lvls: (10, 13), rows: &[
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
@@ -62,7 +62,7 @@ pub const WHISPER_MAP: Map = Map { name: "Whisperwood", biome: Biome::Forest, tu
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     ], ents: &[('1', ':', Warp(FERN, '8', RIGHT)), ('A', '.', Keeper(10, DOWN)), ('B', '.', Keeper(11, DOWN)), ('C', '.', Item(17, HONEY, 2)), ('E', '.', Item(18, FERNHEART, 1)), ('F', '.', Item(19, BRIGHT, 2)), ('G', '.', Asker(7, look::MOSS, DOWN))] };
 #[rustfmt::skip]
-pub const GROTTO_MAP: Map = Map { name: "Glimmer Grotto", biome: Biome::Cave, tune: Tune::Cave, roof: 0, lit_by: F_ALWAYS, dark: true, wild: &[(45, 14), (16, 13), (167, 12), (95, 11), (176, 10), (172, 9), (174, 8), (197, 7), (142, 6), (92, 5), (86, 4), (140, 3), (199, 3), (0, 3)], lvls: (9, 13), rows: &[
+pub const GROTTO_MAP: Map = Map { name: "Glimmer Grotto", biome: Biome::Cave, tune: Tune::Grotto, roof: 0, lit_by: F_ALWAYS, dark: true, wild: &[(45, 14), (16, 13), (167, 12), (95, 11), (176, 10), (172, 9), (174, 8), (197, 7), (142, 6), (92, 5), (86, 4), (140, 3), (199, 3), (0, 3)], lvls: (9, 13), rows: &[
     "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%",
     "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%",
     "%%%%%%%%oGoooo%%%%%%%%%%%%%%%%%%",
@@ -89,7 +89,7 @@ pub const GROTTO_MAP: Map = Map { name: "Glimmer Grotto", biome: Biome::Cave, tu
     "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%",
     ], ents: &[('1', 'o', Warp(CAVE, '8', RIGHT)), ('A', 'o', Keeper(17, RIGHT)), ('B', 'o', Keeper(18, DOWN)), ('C', 'o', Item(20, COALHEART, 1)), ('E', 'o', Item(21, EMBERSEED, 1)), ('F', 'o', Item(22, HONEY, 2)), ('G', 'o', Npc(look::MINER, DOWN, &[(F_ALWAYS, "See that glow in the rock? Heartstones. Hold one near the right kin and it turns into something you never expected.")]))] };
 #[rustfmt::skip]
-pub const FELL_MAP: Map = Map { name: "Skyreach Fell", biome: Biome::Fell, tune: Tune::Road, roof: 0, lit_by: F_BEACON + 1, dark: false, wild: &[(47, 14), (38, 13), (56, 12), (160, 11), (114, 10), (118, 9), (98, 8), (83, 7), (68, 6), (164, 5), (169, 4), (178, 3), (46, 3), (43, 3), (2, 3)], lvls: (15, 19), rows: &[
+pub const FELL_MAP: Map = Map { name: "Skyreach Fell", biome: Biome::Fell, tune: Tune::Fell, roof: 0, lit_by: F_BEACON + 1, dark: false, wild: &[(47, 14), (38, 13), (56, 12), (160, 11), (114, 10), (118, 9), (98, 8), (83, 7), (68, 6), (164, 5), (169, 4), (178, 3), (46, 3), (43, 3), (2, 3)], lvls: (15, 19), rows: &[
     "####################################",
     "####################################",
     "####################################",
@@ -120,7 +120,7 @@ pub const FELL_MAP: Map = Map { name: "Skyreach Fell", biome: Biome::Fell, tune:
     "####################################",
     ], ents: &[('1', ':', Warp(KILN, '9', LEFT)), ('A', '.', Keeper(12, UP)), ('B', '.', Keeper(13, UP)), ('C', '.', Item(23, GALEHEART, 1)), ('E', '.', Item(24, HONEY, 3)), ('F', '.', Item(25, CRAGHEART, 1)), ('G', '.', Guardian(48, 24, 92))] };
 #[rustfmt::skip]
-pub const VAULT_MAP: Map = Map { name: "Sunken Vault", biome: Biome::Cave, tune: Tune::Cave, roof: 0, lit_by: F_ALWAYS, dark: true, wild: &[(152, 14), (202, 13), (203, 12), (93, 11), (37, 10), (180, 9), (42, 8), (45, 7), (183, 6), (170, 5), (145, 4), (17, 3)], lvls: (21, 25), rows: &[
+pub const VAULT_MAP: Map = Map { name: "Sunken Vault", biome: Biome::Cave, tune: Tune::Vault, roof: 0, lit_by: F_ALWAYS, dark: true, wild: &[(152, 14), (202, 13), (203, 12), (93, 11), (37, 10), (180, 9), (42, 8), (45, 7), (183, 6), (170, 5), (145, 4), (17, 3)], lvls: (21, 25), rows: &[
     "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%",
     "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%",
     "%%%%%%%%%%%%%%%%%%%%%%oooGo%%%%%",
@@ -151,7 +151,7 @@ pub const VAULT_MAP: Map = Map { name: "Sunken Vault", biome: Biome::Cave, tune:
     "%%%%%%%%%%%%%%%%%11%%%%%%%%%%%%%",
     ], ents: &[('1', 'o', Warp(SHORE, '8', DOWN)), ('A', 'o', Keeper(14, LEFT)), ('B', 'o', Keeper(15, RIGHT)), ('C', 'o', Item(26, RILLHEART, 1)), ('E', 'o', Item(27, EMBERSEED, 2)), ('F', 'o', Item(28, NIGHTHEART, 1)), ('G', 'o', Guardian(49, 27, 93)), ('H', 'o', Asker(8, look::ELDER, DOWN))] };
 #[rustfmt::skip]
-pub const RIME_MAP: Map = Map { name: "Rimeholm", biome: Biome::Snow, tune: Tune::Shore, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[(208, 14), (210, 13), (213, 12), (214, 11), (151, 10), (81, 9), (155, 8), (206, 7), (205, 6), (80, 5)], lvls: (24, 27), rows: &[
+pub const RIME_MAP: Map = Map { name: "Rimeholm", biome: Biome::Snow, tune: Tune::Rime, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[(208, 14), (210, 13), (213, 12), (214, 11), (151, 10), (81, 9), (155, 8), (206, 7), (205, 6), (80, 5)], lvls: (24, 27), rows: &[
     "TTTTTTTTTTTTTTTTTTTT22TTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTT::TTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTT.::.TTTTTTTTTTTTT",
@@ -182,7 +182,7 @@ pub const RIME_MAP: Map = Map { name: "Rimeholm", biome: Biome::Snow, tune: Tune
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     ], ents: &[('1', ':', Warp(LOW, '2', RIGHT)), ('2', ':', Warp(ASH, '1', UP)), ('A', '.', Keeper(19, DOWN)), ('B', '.', Keeper(20, LEFT)), ('C', '.', Item(29, HONEY, 3)), ('E', '.', Item(30, RILLHEART, 1)), ('F', '.', Item(31, EMBERSEED, 2)), ('G', '.', Guardian(250, 32, 94)), ('H', '.', Npc(look::SAILOR, DOWN, &[(F_ALWAYS, "In fog, aim for something big. In rain, bring Tide or Spark. In wind, hold on to your hat.")]))] };
 #[rustfmt::skip]
-pub const CIDER_MAP: Map = Map { name: "Cider Isle", biome: Biome::Orchard, tune: Tune::Town, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[(220, 14), (222, 13), (223, 12), (124, 11), (125, 10), (127, 9), (128, 8), (131, 7), (207, 6), (136, 5), (137, 4), (135, 3)], lvls: (26, 29), rows: &[
+pub const CIDER_MAP: Map = Map { name: "Cider Isle", biome: Biome::Orchard, tune: Tune::Cider, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[(220, 14), (222, 13), (223, 12), (124, 11), (125, 10), (127, 9), (128, 8), (131, 7), (207, 6), (136, 5), (137, 4), (135, 3)], lvls: (26, 29), rows: &[
     "TTTTTTTTTTTTTTTTTTTTTT22TTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTTTT::TTTTTTTTTT",
     "TTTTTT........E.TTTTT.::.TTTTTTTTT",
@@ -213,7 +213,7 @@ pub const CIDER_MAP: Map = Map { name: "Cider Isle", biome: Biome::Orchard, tune
     "TTTTTTTTTTTTTTT11TTTTTTTTTTTTTTTTT",
     ], ents: &[('1', ':', Warp(LOW, '3', DOWN)), ('2', ':', Warp(NIGHT, '1', UP)), ('A', '.', Keeper(21, LEFT)), ('B', '.', Keeper(22, DOWN)), ('C', '.', Item(32, HONEY, 4)), ('E', '.', Item(33, FERNHEART, 1)), ('F', '.', Item(34, BRIGHT, 4)), ('G', '.', Guardian(253, 34, 95)), ('H', '.', Npc(look::ROSE, DOWN, &[(F_ALWAYS, "Gilded kin are one in two hundred. I saw one once and dropped my whole basket.")]))] };
 #[rustfmt::skip]
-pub const FLATS_MAP: Map = Map { name: "Thunder Flats", biome: Biome::Flats, tune: Tune::Road, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[(225, 14), (228, 13), (230, 12), (181, 11), (182, 10), (185, 9), (63, 8), (69, 7), (164, 6), (46, 5)], lvls: (28, 31), rows: &[
+pub const FLATS_MAP: Map = Map { name: "Thunder Flats", biome: Biome::Flats, tune: Tune::Flats, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[(225, 14), (228, 13), (230, 12), (181, 11), (182, 10), (185, 9), (63, 8), (69, 7), (164, 6), (46, 5)], lvls: (28, 31), rows: &[
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTT.....TTTTTTT.....TTTTTTTTTTTTTT",
@@ -242,7 +242,7 @@ pub const FLATS_MAP: Map = Map { name: "Thunder Flats", biome: Biome::Flats, tun
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     ], ents: &[('1', ':', Warp(LOW, '4', LEFT)), ('2', ':', Warp(FOUNDRY, '1', RIGHT)), ('A', '.', Keeper(23, DOWN)), ('B', '.', Keeper(24, UP)), ('C', '.', Item(35, BOLTHEART, 1)), ('E', '.', Item(36, HONEY, 4)), ('F', '.', Item(37, EMBERSEED, 2)), ('G', '.', Guardian(252, 35, 96))] };
 #[rustfmt::skip]
-pub const ASH_MAP: Map = Map { name: "Ashfall Crater", biome: Biome::Ash, tune: Tune::Cave, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[(215, 14), (217, 13), (219, 12), (57, 11), (102, 10), (132, 9), (134, 8), (139, 7), (140, 6), (21, 5)], lvls: (30, 33), rows: &[
+pub const ASH_MAP: Map = Map { name: "Ashfall Crater", biome: Biome::Ash, tune: Tune::Ash, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[(215, 14), (217, 13), (219, 12), (57, 11), (102, 10), (132, 9), (134, 8), (139, 7), (140, 6), (21, 5)], lvls: (30, 33), rows: &[
     "##################################",
     "##################################",
     "###########......,################",
@@ -273,7 +273,7 @@ pub const ASH_MAP: Map = Map { name: "Ashfall Crater", biome: Biome::Ash, tune: 
     "########################11########",
     ], ents: &[('1', ':', Warp(RIME, '2', DOWN)), ('A', '.', Keeper(25, LEFT)), ('B', '.', Keeper(26, UP)), ('C', '.', Item(38, COALHEART, 1)), ('E', '.', Item(39, HONEY, 5)), ('F', '.', Item(40, BRIGHT, 5)), ('G', '.', Guardian(251, 37, 97))] };
 #[rustfmt::skip]
-pub const FOUNDRY_MAP: Map = Map { name: "The Old Foundry", biome: Biome::Foundry, tune: Tune::Cave, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[(237, 14), (239, 13), (241, 12), (87, 11), (172, 10), (179, 9), (177, 8), (171, 7), (86, 6)], lvls: (32, 35), rows: &[
+pub const FOUNDRY_MAP: Map = Map { name: "The Old Foundry", biome: Biome::Foundry, tune: Tune::Foundry, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[(237, 14), (239, 13), (241, 12), (87, 11), (172, 10), (179, 9), (177, 8), (171, 7), (86, 6)], lvls: (32, 35), rows: &[
     "##################################",
     "##################################",
     "######################...\"\"#######",
@@ -302,7 +302,7 @@ pub const FOUNDRY_MAP: Map = Map { name: "The Old Foundry", biome: Biome::Foundr
     "##################################",
     ], ents: &[('1', ':', Warp(FLATS, '2', LEFT)), ('A', '.', Keeper(27, UP)), ('B', '.', Keeper(28, DOWN)), ('C', '.', Item(41, CRAGHEART, 1)), ('E', '.', Item(42, BOLTHEART, 1)), ('F', '.', Item(43, EMBERSEED, 3)), ('G', '.', Guardian(254, 38, 98))] };
 #[rustfmt::skip]
-pub const NIGHT_MAP: Map = Map { name: "The Nightgarden", biome: Biome::Night, tune: Tune::Marsh, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[(231, 14), (232, 13), (235, 12), (72, 11), (206, 10), (108, 9), (84, 8), (187, 7), (183, 6), (23, 5)], lvls: (33, 36), rows: &[
+pub const NIGHT_MAP: Map = Map { name: "The Nightgarden", biome: Biome::Night, tune: Tune::Night, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[(231, 14), (232, 13), (235, 12), (72, 11), (206, 10), (108, 9), (84, 8), (187, 7), (183, 6), (23, 5)], lvls: (33, 36), rows: &[
     "TTTTTTTT22TTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTTT$$TTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTTT@@TTTTTTTTTTTTTTTTTTTTTTTTTT",
@@ -333,7 +333,7 @@ pub const NIGHT_MAP: Map = Map { name: "The Nightgarden", biome: Biome::Night, t
     "TTTTTTTTTT11TTTTTTTTTTTTTTTTTTTTTTTT",
     ], ents: &[('1', ':', Warp(CIDER, '2', DOWN)), ('2', ':', Warp(STAR, '1', UP)), ('$', ':', Fog(20)), ('@', ':', Fog(24)), ('!', ':', Fog(26)), ('A', '.', Keeper(29, DOWN)), ('B', '.', Keeper(30, UP)), ('C', '.', Item(44, NIGHTHEART, 1)), ('E', '.', Item(45, DAYHEART, 1)), ('F', '.', Item(46, HONEY, 5)), ('G', '.', Npc(look::INDIGO, DOWN, &[(F_ALWAYS, "Three banks of fog lie on the last road. One for each isle warden: Rimeholm, Thunder Flats and Ashfall Crater. Best them and it will let you by.")]))] };
 #[rustfmt::skip]
-pub const STAR_MAP: Map = Map { name: "Starfall", biome: Biome::Star, tune: Tune::Hush, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[(243, 14), (245, 13), (247, 12), (248, 11), (99, 10), (162, 9), (200, 8), (204, 7), (192, 6)], lvls: (37, 41), rows: &[
+pub const STAR_MAP: Map = Map { name: "Starfall", biome: Biome::Star, tune: Tune::Star, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[(243, 14), (245, 13), (247, 12), (248, 11), (99, 10), (162, 9), (200, 8), (204, 7), (192, 6)], lvls: (37, 41), rows: &[
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTT..TTTTTT",
