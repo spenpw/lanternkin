@@ -10,5 +10,6 @@ pub mod isles;
 pub mod tiles;
 pub mod houses;
 pub mod arena;
+pub mod worldmap;
 pub mod game;
 pub mod web;
