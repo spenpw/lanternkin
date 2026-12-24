@@ -755,6 +755,7 @@ impl Painter {
                     // Bounds of the centre line, and the widest radius, for each run of five links.
                     let runs: Vec<[f32; 5]> = (0..(j.len() - 1).div_ceil(5)).map(|r| j[r * 5..=(r * 5 + 5).min(j.len() - 1)].iter().fold([999f32, 999., -999., -999., 0.], |b, q| [b[0].min(q.0), b[1].min(q.1), b[2].max(q.0), b[3].max(q.1), b[4].max(q.2)])).collect();
                     let far = self.reach();
+                    self.rim = j.iter().any(|q| q.2 > 1.2);
                     self.shape(c, b, big, false, |x, y| {
                         let mut best = (far, 0.0, 0.0);
                         for (r, b) in runs.iter().enumerate() {

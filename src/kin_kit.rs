@@ -22,9 +22,22 @@ const FACE: u8 = 10;
 const EYES: u8 = 11;
 const FRONT: u8 = 12;
 
+/// Profile with one eye, a three-quarter turn, or square on.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum View { Side, Turned, Front }
+
 struct Kit { plan: String, v: Vec<(u8, Stuff, S)>, body: Stuff, now: Stuff }
 impl Kit {
     fn has(&self, n: &str) -> bool { self.plan.split(' ').any(|f| f == n) }
+    /// Which way the face looks. Everything on the head is placed to suit.
+    fn view(&self) -> View {
+        let plan = self.plan.split(' ').next().unwrap_or("");
+        if matches!(plan, "drake" | "serp" | "fish" | "gemfish" | "whale") || ["snoot", "beak", "hook", "bill", "long", "spear"].iter().any(|f| self.has(f)) { View::Side }
+        else if matches!(plan, "moth" | "owl" | "golem" | "jelly" | "crab" | "bulb" | "menhir" | "kite" | "fog" | "octo") { View::Front }
+        else { View::Turned }
+    }
+    /// Centre line of the face, in head radii from the middle of the skull.
+    fn axis(&self) -> f32 { if self.view() == View::Turned { 0.22 } else { 0.0 } }
     fn p(&mut self, z: u8, s: S) { self.v.push((z, self.now, s)); }
     fn poly(&mut self, z: u8, c: u8, pts: &[(f32, f32)]) {
         let mut a = [(0.0, 0.0); 6];
@@ -93,7 +106,6 @@ impl Kit {
         // Long flight feathers, a middle row, then a scalloped sleeve in the body colour.
         for (r, d) in [(20., -44.), (26., -26.), (31., -8.), (34., 11.), (35., 29.), (33., 46.), (28., 62.)] { self.blade(z, 1, at(8., d * 0.8 + lift), at(r, d + lift), 4.3 * size); }
         self.curve(z, 1, &[root, at(12., 88. + lift), at(21., 68. + lift), at(18.5, 53. + lift), at(22., 40. + lift), at(18., 28. + lift), at(21., 15. + lift), at(17., 3. + lift), at(19., -11. + lift), at(14.5, -22. + lift), at(14., -40. + lift), at(5., -50. + lift)]);
-        for (r, d) in [(12.5, 52.), (12.5, 27.), (11.5, 2.)] { let (p, q) = (at(r, d + 9. + lift), at(r, d - 9. + lift)); let m = at(r + 2.2, d + lift); self.limb(z, 4, &[(p.0, p.1, 0.35), (m.0, m.1, 0.45), (q.0, q.1, 0.35)]); }
         self.now = old;
     }
     /// A leathery wing: membrane stretched between long fingers.
@@ -131,8 +143,11 @@ pub fn body_stuff(r: &Row) -> Stuff {
     }
 }
 
+/// Blush: the body colour warmed towards rose, whatever it started as.
+pub fn rosy(c: Rgb) -> Rgb { mix(c, 0xf2607a, 0.55) }
+
 pub fn palette(c: [Rgb; 3]) -> Vec<Rgb> {
-    vec![c[0], c[1], mix(c[0], 0xfff4e0, 0.68), c[2], mix(c[0], 0x2f2258, 0.42), 0xf6efe0]
+    vec![c[0], c[1], mix(c[0], 0xfff4e0, 0.68), c[2], mix(c[0], 0x2f2258, 0.42), 0xf6efe0, 0xf6efe0, rosy(c[0])]
 }
 
 /// Lays out one body plan. Returns None for an unknown name.
@@ -232,7 +247,7 @@ fn plan(k: &mut Kit, name: &str, size: f32) -> Option<At> {
             }
             k.limb(TORSO, 0, &[(42., 44., 8.5), (42., 55., 7.), (42., 68., 3.6)]); for y in [55f32, 60., 65.] { k.p(MARK, M(42., y, 8., 0.8, 0., 4)); }
             for i in 0..7 { let d = i as f32 * 3.4 - 10.; k.blade(ON, 2, (43., 40.), (43. + d, 51. - d.abs() * 0.25), 2.4); }
-            at([43., 31., 11.5], [40., 44., 5.], [42., 68.], [42., 54., 7.5, 14.]) }
+            at([42., 31., 11.5], [40., 44., 5.], [42., 68.], [42., 54., 7.5, 14.]) }
         "blob" => {
             skull = false;
             for (x, z) in [(29f32, FAR), (52., NEAR)] { k.p(z, E(x, 71.5, 7.5, 4., 0., if z == FAR { 4 } else { 0 })); for d in [0f32, 3.] { k.p(z, M(x + d, 72.5, 0.45, 2., 0., 4)); } }
@@ -247,12 +262,12 @@ fn plan(k: &mut Kit, name: &str, size: f32) -> Option<At> {
             k.limb(NEAR, 0, &[(56., 42., 5.4), (66., 47., 4.), (71., 41., 2.6)]);
             at([43., 33., 16.], [36., 18., 11.], [24., 58.], [41., 48., 11., 8.]) }
         "shell" => {
-            k.limb(FAR, 0, &[(17., 60., 6.), (12., 67., 5.)]); k.paw(FAR, 0, 12., 71., 5.4, true);
-            k.limb(FAR, 0, &[(48., 60., 6.), (52., 67., 4.6)]); k.paw(FAR, 0, 54., 71., 5.2, true);
-            k.limb(TORSO, 0, &[(12., 61., 6.), (32., 62., 9.), (50., 58., 8.), (56., 52., 7.)]);
-            k.p(ON, E(31., 60., 25.5, 6., -2., 2)); k.limb(ON, 1, &[(17., 49., 9.), (30., 43., 15.), (44., 49., 9.5)]);
+            k.limb(FAR, 0, &[(27., 60., 5.), (30., 68., 4.2)]); k.paw(FAR, 0, 31.5, 71.6, 4.6, true);
+            k.limb(FAR, 0, &[(50., 59., 5.), (56., 67., 4.2)]); k.paw(FAR, 0, 58., 71.2, 4.6, true);
+            k.limb(TORSO, 0, &[(5., 64., 1.4), (12., 61., 4.4), (32., 60., 6.4), (50., 57., 7.6), (56., 51., 7.)]);
+            k.limb(TORSO, 0, &[(16., 60., 6.), (13., 68., 4.8)]); k.paw(TORSO, 0, 14.5, 71.8, 5.4, true); k.limb(TORSO, 0, &[(42., 60., 6.), (43., 68., 4.8)]); k.paw(TORSO, 0, 45., 71.8, 5.4, true);
+            k.p(ON, E(31., 58.5, 25., 4.6, -2., 2)); k.limb(ON, 1, &[(17., 49., 9.), (30., 43., 15.), (44., 49., 9.5)]);
             for (x, y, w) in [(30., 38., 6.5), (18., 48., 5.), (30., 50., 5.4), (43., 48., 5.2)] { let c = [(x - w, y), (x - w * 0.5, y - w * 0.85), (x + w * 0.5, y - w * 0.85), (x + w, y), (x + w * 0.5, y + w * 0.8), (x - w * 0.5, y + w * 0.8)]; k.poly(ON, 1, &c); }
-            k.limb(NEAR, 0, &[(25., 64., 6.4), (22., 69., 5.4)]); k.paw(NEAR, 0, 23., 72., 6., true);
             at([61., 45., 11.5], [30., 28., 14.], [9., 60.], [31., 46., 21., 14.]) }
         "crab" => {
             skull = false;
@@ -264,14 +279,14 @@ fn plan(k: &mut Kit, name: &str, size: f32) -> Option<At> {
             }
             k.limb(TORSO, 0, &[(28., 53., 11.), (41., 51., 14.), (54., 53., 11.)]);
             for x in [22f32, 41., 60.] { k.poly(RIDGE, 1, &[(x - 3.5, 46.), (x, 36. + (x - 41.).abs() * 0.3), (x + 3.5, 46.)]); }
-            at([43., 48., 14.5], [40., 38., 13.], [20., 58.], [41., 58., 17., 7.]) }
+            at([41., 48., 14.5], [40., 38., 13.], [20., 58.], [41., 58., 17., 7.]) }
         "bulb" => {
             skull = false;
             for (a, b) in [((28., 62.), (5., 55.)), ((28., 64.), (9., 70.)), ((53., 62.), (76., 55.)), ((53., 64.), (72., 71.))] { k.blade(FAR, 1, a, b, 5.6); }
             for x in [32f32, 48.] { k.limb(FAR, 0, &[(x, 66., 4.), (x + (x - 40.) * 0.3, 71., 3.)]); k.paw(FAR, 0, x + (x - 40.) * 0.3 + 1., 72.5, 4.4, false); }
             k.limb(TORSO, 0, &[(40., 58., 16.), (40., 48., 15.), (40., 36., 7.), (41., 27., 2.)]);
             for x in [30f32, 50.] { k.p(MARK, L(40., 28., 0.4, x, 46., 0.4, 4)); }
-            at([42., 50., 14.5], [40., 30., 6.], [22., 64.], [42., 60., 13., 9.]) }
+            at([40., 50., 14.5], [40., 30., 6.], [22., 64.], [42., 60., 13., 9.]) }
         "golem" => {
             skull = false;
             // Stooped guardian: broad yoke, narrow waist, heavy forearms held clear of the legs.
@@ -286,7 +301,7 @@ fn plan(k: &mut Kit, name: &str, size: f32) -> Option<At> {
             for d in [0f32, 5.] { k.p(NEAR, L(65.5 + d, 55., 0.4, 66. + d, 63., 0.4, 4)); k.p(NEAR, L(7.5 + d, 55., 0.4, 8. + d, 62., 0.4, 4)); }
             k.slab(NEAR, 1, 2.2, &[(2., 35.), (6., 22.), (20., 20.), (26., 31.), (19., 40.), (5., 41.)]); k.slab(NEAR, 1, 2.2, &[(55., 31.), (61., 19.), (75., 21.), (79.5, 34.), (75., 41.), (61., 40.)]);
             k.slab(CROWN, 1, 2.2, &[(29., 27.), (27., 14.), (34., 5.), (50., 5.), (56., 14.), (54., 28.)]); k.slab(CROWN, 4, 1.4, &[(31., 16.5), (54., 15.5), (53., 27.), (33., 28.)]);
-            at([41., 21.5, 11.5], [40., 6., 12.], [18., 60.], [41., 42., 15., 10.]) }
+            at([42.5, 21.5, 11.5], [40., 6., 12.], [18., 60.], [41., 42., 15., 10.]) }
         "hog" => {
             k.limb(FAR, 0, &[(26., 64., 4.), (25., 71., 3.4)]); k.paw(FAR, 0, 26.5, 72.3, 4., false); k.limb(FAR, 0, &[(49., 64., 4.), (51., 71., 3.4)]); k.paw(FAR, 0, 52.5, 72.3, 4., false);
             k.limb(TORSO, 0, &[(18., 61., 9.), (34., 60., 12.), (50., 60., 9.)]);
@@ -345,7 +360,7 @@ fn plan(k: &mut Kit, name: &str, size: f32) -> Option<At> {
             k.now = Stuff::Smooth;
             k.curve(HEAD, 5, &[(31., 27.), (35., 18.), (45., 15.), (55., 18.), (59., 28.), (54., 38.), (44., 42.), (34., 37.)]);
             for (x, y, d) in [(8f32, 23f32, -1f32), (78., 26., 1.)] { for t in [-3f32, 1., 5.] { k.blade(BEHIND, 3, (x - d * 2., y), (x + d * 3. + t * d * 0.3, y + 6. + t), 1.4); } }
-            at([44., 28., 14.], [40., 10., 8.], [20., 60.], [44., 40., 10., 8.]) }
+            at([45., 28., 14.], [40., 10., 8.], [20., 60.], [44., 40., 10., 8.]) }
         "hermit" => {
             skull = false;
             for (x, u, v) in [(38f32, 24f32, 72f32), (46., 36., 74.)] { k.limb(FAR, 0, &[(x, 62., 3.4), (x - 7., 63., 2.8), (u, v, 1.3)]); }
@@ -378,7 +393,7 @@ fn plan(k: &mut Kit, name: &str, size: f32) -> Option<At> {
             for (x, y, u, v) in [(27f32, 28f32, 19f32, 11f32), (54., 27., 61., 9.)] { k.limb(TORSO, 0, &[(x, y, 7.), ((x + u) / 2., (y + v) / 2., 5.6), (u, v, 2.6)]); }
             k.limb(MARK, 2, &[(20., 62., 1.), (28., 65., 1.6), (35., 61., 1.2), (32., 57., 0.7)]); k.limb(MARK, 2, &[(48., 65., 0.8), (55., 66., 1.4), (59., 61., 1.)]);
             k.mark(FACE, 4, &[(30., 40.), (38., 32.), (52., 32.), (60., 41.), (58., 53.), (46., 59.), (33., 53.)]);
-            at([43., 44., 14.5], [40., 22., 12.], [16., 62.], [42., 60., 14., 8.]) }
+            at([45., 45., 14.5], [40., 22., 12.], [16., 62.], [42., 60., 14., 8.]) }
         "octo" => {
             skull = false;
             for (j, z) in [([(28., 48., 5.), (16., 54., 4.4), (7., 66., 3.4), (3., 60., 1.6)], FAR), ([(54., 48., 5.), (66., 54., 4.4), (73., 65., 3.4), (77., 58., 1.6)], FAR), ([(36., 52., 5.), (33., 63., 4.), (38., 72., 2.8), (44., 71., 1.4)], FAR),
@@ -386,7 +401,7 @@ fn plan(k: &mut Kit, name: &str, size: f32) -> Option<At> {
             for (x, y) in [(24f32, 61f32), (22.5, 66.), (55., 62.), (59., 67.)] { k.p(NEAR, M(x, y, 1.4, 1.1, 0., 2)); }
             k.curve(TORSO, 0, &[(38., 5.), (54., 9.), (63., 23.), (61., 38.), (56., 50.), (42., 56.), (28., 51.), (21., 39.), (18., 23.), (25., 9.)]);
             k.mark(MARK, 2, &[(24., 18.), (28., 11.), (35., 9.), (31., 14.), (27., 21.)]);
-            at([42., 38., 15.5], [40., 14., 12.], [20., 60.], [42., 48., 12., 6.]) }
+            at([41., 38., 15.5], [40., 14., 12.], [20., 60.], [42., 48., 12., 6.]) }
         "heron" => {
             k.limb(FAR, 3, &[(34., 54., 2.4), (32., 63., 1.5), (35., 73., 1.4)]); k.limb(FAR, 3, &[(31., 74., 0.9), (35., 73., 1.3), (41., 74., 0.9)]);
             for (u, v) in [(2f32, 50f32), (3., 58.), (8., 65.)] { k.blade(TAIL, 1, (26., 50.), (u, v), 4.); }
@@ -415,7 +430,7 @@ fn plan(k: &mut Kit, name: &str, size: f32) -> Option<At> {
             k.now = Stuff::Smooth;
             k.curve(FACE, 2, &[(41., 17.), (49., 12.), (59., 17.), (59., 29.), (50., 37.), (42., 39.), (33., 37.), (23., 30.), (22., 17.), (33., 12.)]);
             k.curve(FACE, 3, &[(38.5, 27.), (45., 27.), (44., 33.), (41.6, 38.), (39.4, 33.)]);
-            at([38., 24., 17.], [40., 40., 12.], [30., 66.], [40., 56., 12., 10.]) }
+            at([41., 23., 18.], [40., 40., 12.], [30., 66.], [40., 56., 12., 10.]) }
         "gemfish" => {
             skull = false; k.now = Stuff::Metal;
             for (u, v) in [(3f32, 22f32), (9., 36.), (9., 50.), (3., 64.)] { k.poly(TAIL, 1, &[(26., 40.), ((u + 26.) / 2. - 2., (v + 40.) / 2. - 4.), (u, v), ((u + 26.) / 2. + 2., (v + 42.) / 2. + 4.), (26., 45.)]); }
@@ -446,7 +461,7 @@ fn plan(k: &mut Kit, name: &str, size: f32) -> Option<At> {
             k.limb(MARK, 1, &[(50., 8., 0.5), (47., 15., 0.5), (52., 20., 0.4)]); k.limb(MARK, 1, &[(18., 56., 0.5), (25., 60., 0.5), (24., 68., 0.4)]);
             k.limb(NEAR, 1, &[(60., 42., 5.4), (70., 48., 5.6)]); k.pebble(NEAR, 1, 72., 57., 7., 7.6);
             k.now = Stuff::Leaf; k.curve(ON, 6, &[(17., 34.), (20., 13.), (41., 1.), (52., 6.), (46., 9.), (41., 7.), (37., 14.), (32., 12.), (28., 21.), (24., 20.)]); k.curve(ON, 6, &[(58., 57.), (65., 50.), (65., 70.), (54., 72.), (57., 66.)]); k.now = k.body;
-            at([39., 32., 14.], [40., 6., 12.], [18., 60.], [40., 53., 12., 11.]) }
+            at([42., 32., 14.], [40., 6., 12.], [18., 60.], [40., 53., 12., 11.]) }
         "whale" => {
             skull = false;
             for (u, v) in [(0f32, 20f32), (2., 34.), (4., 56.), (0., 66.)] { k.blade(TAIL, 1, (18., 44.), (u, v), 5.); }
@@ -473,7 +488,7 @@ fn plan(k: &mut Kit, name: &str, size: f32) -> Option<At> {
             for (i, x) in [22f32, 30., 38., 46., 54., 60.].into_iter().enumerate() { let s = if i % 2 == 0 { 1. } else { -1. }; let z = if i % 2 == 0 { BEHIND } else { FAR }; k.limb(z, if i % 2 == 0 { 4 } else { 1 }, &[(x, 42., 3.4), (x - 4. * s, 52., 3.), (x + 2. * s, 61., 2.3), (x - 3. * s, 70. - (i % 3) as f32 * 3., 1.)]); }
             k.limb(TORSO, 0, &[(28., 36., 11.), (40., 29., 16.), (53., 36., 11.)]); k.p(TORSO, E(40.5, 40., 24., 7., 0., 0));
             for i in 0..6 { let x = 21. + i as f32 * 7.8; k.p(ON, E(x, 45., 4.4, 3.6, 0., 1)); }
-            at([42., 32., 15.5], [40., 14., 11.], [24., 52.], [40., 38., 18., 7.]) }
+            at([40.5, 32., 15.5], [40., 14., 11.], [24., 52.], [40., 38., 18., 7.]) }
         "frog" => {
             k.limb(FAR, 0, &[(20., 58., 7.), (10., 65., 5.), (18., 71., 3.)]); k.paw(FAR, 0, 14., 72.5, 7., false);
             k.limb(TORSO, 0, &[(24., 60., 10.), (36., 55., 13.5), (46., 48., 13.)]);
@@ -513,9 +528,9 @@ fn head(k: &mut Kit, a: &At, plan: &str) {
     }
     let c: &[(f32, f32)] =
         if has("snoot") { &[(-0.96, 0.0), (-0.66, -0.7), (0.0, -0.96), (0.55, -0.8), (0.82, -0.36), (1.12, -0.06), (1.5, 0.06), (1.62, 0.3), (1.36, 0.56), (0.8, 0.72), (0.1, 0.86), (-0.55, 0.78), (-0.92, 0.45)] }
-        else if has("cat") { &[(-1.0, 0.1), (-0.76, -0.6), (-0.1, -0.9), (0.6, -0.8), (0.96, -0.28), (1.06, 0.2), (0.92, 0.58), (0.45, 0.82), (-0.25, 0.8), (-0.72, 0.76), (-1.24, 0.78), (-1.06, 0.45)] }
+        else if has("cat") { &[(-1.0, 0.08), (-0.78, -0.6), (-0.1, -0.9), (0.62, -0.78), (0.98, -0.22), (1.04, 0.24), (0.98, 0.56), (0.68, 0.76), (0.24, 0.86), (-0.3, 0.84), (-0.76, 0.7), (-1.1, 0.62), (-1.06, 0.4)] }
         else if has("beak") || has("hook") || has("bill") { &[(-0.92, 0.1), (-0.72, -0.62), (-0.1, -0.96), (0.52, -0.82), (0.9, -0.28), (0.92, 0.3), (0.6, 0.76), (-0.05, 0.9), (-0.66, 0.68)] }
-        else if has("muz") || has("mouse") || has("bear") { &[(-1.02, 0.12), (-0.8, -0.6), (-0.15, -0.96), (0.58, -0.82), (0.94, -0.28), (1.1, 0.18), (1.0, 0.56), (0.55, 0.82), (-0.1, 0.88), (-0.76, 0.68)] }
+        else if has("muz") || has("mouse") || has("bear") { &[(-1.0, 0.12), (-0.8, -0.58), (-0.12, -0.95), (0.6, -0.8), (0.96, -0.22), (1.0, 0.28), (0.74, 0.68), (0.24, 0.86), (-0.32, 0.84), (-0.8, 0.62)] }
         else { &[(-0.98, 0.06), (-0.78, -0.64), (-0.1, -0.98), (0.6, -0.84), (0.98, -0.22), (1.02, 0.3), (0.72, 0.72), (0.05, 0.88), (-0.66, 0.7)] };
     let c = h(c);
     k.curve(HEAD, 0, &c);
@@ -528,24 +543,39 @@ fn feature(k: &mut Kit, a: &At, name: &str) -> bool {
     let h = |dx: f32, dy: f32| (x + dx * r, y + dy * r); // relative to the head
     let (bx, by, bw) = (a.bx, a.by, a.bw);
     let (tx, ty) = (a.tx, a.ty);
-    let hs = |s: f32, p: &[(f32, f32)]| p.iter().map(|d| h(d.0 * s * if s > 0. { 0.9 } else { 1. }, d.1)).collect::<Vec<_>>(); // mirrored pair on the head
+    let view = k.view();
+    let ax = k.axis();
+    // One of a pair on the head: mirrored when we see the face, both swept back in profile (s = 1 is the far one).
+    let pr = |s: f32, dx: f32, dy: f32| match view {
+        View::Side => h(if s > 0. { 0.38 } else { 0.08 } - dx * 0.72, dy),
+        View::Turned => h(s * dx * if s > 0. { 0.9 } else { 1. }, dy),
+        View::Front => h(s * dx, dy),
+    };
+    // Horns and antlers splay apart even in profile, so the pair stays readable.
+    let hn = |s: f32, dx: f32, dy: f32| if view == View::Side { h(if s > 0. { 0.34 + dx * 0.5 } else { 0.02 - dx * 0.85 }, dy) } else { pr(s, dx, dy) };
+    let hs = |s: f32, p: &[(f32, f32)]| p.iter().map(|d| pr(s, d.0, d.1)).collect::<Vec<_>>();
     let hc = |p: &[(f32, f32)]| p.iter().map(|d| h(d.0, d.1)).collect::<Vec<_>>();
     let body = k.plan.split(' ').next().unwrap_or("").to_string();
     let (cx, cy, rx, ry) = (a.cx, a.cy, a.rx, a.ry);
+    // On these the face is on the body itself, so emblems keep clear of it.
+    let faced = matches!(k.plan.split(' ').next(), Some("blob" | "bulb" | "crab" | "jelly" | "octo" | "wisp"));
+    // Drawn over a raised leg where the body is that small.
+    let (en, em) = if faced || k.plan.starts_with("imp") { (FACE, FACE) } else { (ON, MARK) };
+    let (ex, ey) = if faced { (x + k.axis() * r, y + r * 0.95) } else if k.plan.starts_with("imp") { (cx + 1., cy - 6.) } else { (cx, cy) };
     match name {
         // ---- ears and horns
-        "cat" => for s in [-1f32, 1.] { k.curve(CROWN, 0, &hs(s, &[(1.0, -0.15), (1.08, -0.95), (1.0, -1.72), (0.5, -1.28), (0.05, -0.75)])); k.mark(CROWN, 1, &hs(s, &[(0.86, -0.4), (0.92, -0.95), (0.9, -1.42), (0.56, -1.1), (0.34, -0.7)])); },
-        "bear" => for s in [-1f32, 1.] { let q = h(s * 0.72, -0.78); k.p(CROWN, E(q.0, q.1, r * 0.34, r * 0.34, 0., 0)); k.p(CROWN, M(q.0, q.1, r * 0.18, r * 0.18, 0., 1)); },
-        "mouse" => for s in [-1f32, 1.] { let q = h(s * 0.82, -0.85); k.p(CROWN, E(q.0, q.1, r * 0.55, r * 0.6, 0., 0)); k.p(CROWN, M(q.0, q.1, r * 0.34, r * 0.4, 0., 1)); },
-        "hare" => for s in [-1f32, 1.] { k.curve(CROWN, 0, &hs(s, &[(0.02, -0.75), (0.06, -1.5), (0.4, -2.3), (0.75, -2.55), (0.95, -2.1), (0.86, -1.4), (0.62, -0.65)])); k.mark(CROWN, 1, &hs(s, &[(0.24, -0.95), (0.3, -1.5), (0.55, -2.1), (0.74, -2.2), (0.76, -1.6), (0.52, -0.9)])); },
-        "flop" => for s in [-1f32, 1.] { k.curve(if s < 0. { FACE } else { CROWN }, 1, &hs(s, &[(0.42, -0.86), (0.95, -0.82), (1.32, -0.2), (1.34, 0.5), (1.1, 0.82), (0.86, 0.4), (0.78, -0.2)])); },
-        "tuft" => for s in [-1f32, 1.] { for (d, t) in [(1.35f32, -1.2f32), (1.0, -1.55), (0.62, -1.3)] { let b = h(s * d, t); k.blade(CROWN, 1, h(s * 0.6, -0.5), b, r * 0.2); } },
+        "cat" => for s in [1f32, -1.] { k.curve(CROWN, 0, &hs(s, &[(1.0, -0.15), (1.08, -0.95), (1.0, -1.72), (0.5, -1.28), (0.05, -0.75)])); k.mark(CROWN, 1, &hs(s, &[(0.86, -0.4), (0.92, -0.95), (0.9, -1.42), (0.56, -1.1), (0.34, -0.7)])); },
+        "bear" => for s in [1f32, -1.] { let q = pr(s, 0.72, -0.78); k.p(CROWN, E(q.0, q.1, r * 0.34, r * 0.34, 0., 0)); k.p(CROWN, M(q.0, q.1, r * 0.18, r * 0.18, 0., 1)); },
+        "mouse" => for s in [1f32, -1.] { let q = pr(s, 0.82, -0.85); k.p(CROWN, E(q.0, q.1, r * 0.55, r * 0.6, 0., 0)); k.p(CROWN, M(q.0, q.1, r * 0.34, r * 0.4, 0., if k.has("thistle") { 2 } else { 1 })); },
+        "hare" => for s in [1f32, -1.] { k.curve(CROWN, 0, &hs(s, &[(0.02, -0.75), (0.06, -1.5), (0.4, -2.3), (0.75, -2.55), (0.95, -2.1), (0.86, -1.4), (0.62, -0.65)])); k.mark(CROWN, 1, &hs(s, &[(0.24, -0.95), (0.3, -1.5), (0.55, -2.1), (0.74, -2.2), (0.76, -1.6), (0.52, -0.9)])); },
+        "flop" => for s in [1f32, -1.] { k.curve(if s < 0. { FACE } else { CROWN }, 1, &hs(s, &[(0.42, -0.86), (0.95, -0.82), (1.32, -0.2), (1.34, 0.5), (1.1, 0.82), (0.86, 0.4), (0.78, -0.2)])); },
+        "tuft" => for s in [1f32, -1.] { for (d, t) in [(1.35f32, -1.2f32), (1.0, -1.55), (0.62, -1.3)] { let b = pr(s, d, t); k.blade(CROWN, 1, pr(s, 0.6, -0.5), b, r * 0.2); } },
         "horn" => { k.curve(FRONT, 3, &hc(&[(0.02, -0.72), (0.2, -1.3), (0.62, -2.05), (0.6, -1.3), (0.5, -0.7)])); for t in [-1.0f32, -1.32] { let (p, q) = (h(0.12 - (t + 1.) * 0.3, t), h(0.52, t - 0.1)); k.p(FRONT, L(p.0, p.1, 0.35, q.0, q.1, 0.35, 4)); } }
-        "nub" => for s in [-1f32, 1.] { k.curve(CROWN, 5, &hs(s, &[(0.66, -0.55), (0.72, -1.0), (0.62, -1.4), (0.32, -1.05), (0.2, -0.75)])); },
-        "bull" => for s in [-1f32, 1.] { let j = |a: f32, b: f32, w: f32| { let q = h(s * a, b); (q.0, q.1, r * w) }; k.limb(CROWN, 5, &[j(0.6, -0.5, 0.25), j(1.1, -0.68, 0.22), j(1.48, -1.02, 0.16), j(1.5, -1.62, 0.04)]); },
-        "ram" => for s in [-1f32, 1.] { let o = h(s * 0.98, -0.12); let j: Vec<_> = (0..8).map(|i| { let t = i as f32 / 7.; let an = (-100. - t * 430. ).to_radians(); let d = r * (0.62 - 0.5 * t); (o.0 - s * an.cos() * d, o.1 + an.sin() * d, r * (0.27 - 0.17 * t)) }).collect(); k.limb(if s < 0. { FACE } else { CROWN }, 5, &j); },
-        "antler" => for s in [-1f32, 1.] {
-            let j = |a: f32, b: f32, w: f32| { let q = h(s * a, b); (q.0, q.1, r * w) };
+        "nub" => for s in [1f32, -1.] { let c = [(0.66f32, -0.55f32), (0.72, -1.0), (0.62, -1.4), (0.32, -1.05), (0.2, -0.75)].map(|(a, b)| hn(s, a, b)); k.curve(CROWN, 5, &c); },
+        "bull" => for s in [1f32, -1.] { let j = |a: f32, b: f32, w: f32| { let q = hn(s, a, b); (q.0, q.1, r * w) }; k.limb(CROWN, 5, &[j(0.6, -0.5, 0.25), j(1.1, -0.68, 0.22), j(1.48, -1.02, 0.16), j(1.5, -1.62, 0.04)]); },
+        "ram" => for s in [1f32, -1.] { if view == View::Side && s > 0. { continue; } let o = pr(s, 0.98, -0.12); let j: Vec<_> = (0..8).map(|i| { let t = i as f32 / 7.; let an = (-100. - t * 430. ).to_radians(); let d = r * (0.62 - 0.5 * t); (o.0 - if view == View::Side { -1. } else { s } * an.cos() * d, o.1 + an.sin() * d, r * (0.27 - 0.17 * t)) }).collect(); k.limb(if s < 0. { FACE } else { CROWN }, 5, &j); },
+        "antler" => for s in [1f32, -1.] {
+            let j = |a: f32, b: f32, w: f32| { let q = hn(s, a, b); (q.0, q.1, r * w) };
             k.limb(CROWN, 1, &[j(0.35, -0.7, 0.17), j(0.75, -1.25, 0.14), j(0.85, -1.75, 0.12), j(0.6, -2.1, 0.05)]);
             k.limb(CROWN, 1, &[j(0.75, -1.25, 0.12), j(1.25, -1.35, 0.1), j(1.5, -1.75, 0.04)]);
             k.limb(CROWN, 1, &[j(0.85, -1.7, 0.1), j(1.2, -1.95, 0.08), j(1.25, -2.2, 0.04)]); k.limb(CROWN, 1, &[j(0.62, -1.1, 0.1), j(0.35, -1.45, 0.04)]);
@@ -571,29 +601,50 @@ fn feature(k: &mut Kit, a: &At, name: &str) -> bool {
         "wick" => { let (p, q) = (h(0.0, -0.8), h(0.0, -1.1)); k.p(CROWN, L(p.0, p.1, 1.2, q.0, q.1, 1.2, 4)); k.p(FRONT, F(q.0, q.1 + 1., r * 1.05, 3)); }
         "blaze" => for (dx, s) in [(-0.5f32, 1.05f32), (0.05, 1.4), (0.55, 0.95)] { let q = h(dx, -0.62); k.p(CROWN, F(q.0, q.1, r * s, 3)); },
         "lure" => { let (p, q, w) = (h(-0.1, -0.85), h(0.35, -1.7), h(1.0, -1.5)); k.p(CROWN, L(p.0, p.1, 1.3, q.0, q.1, 1.1, 4)); k.p(CROWN, L(q.0, q.1, 1.1, w.0, w.1, 1., 4)); k.p(FRONT, E(w.0, w.1 + 1.5, r * 0.28, r * 0.28, 0., 3)); }
-        "halo" => { let y = if k.has("cat") || k.has("hare") { -1.95 } else { -1.5 }; for (z, f) in [(BEHIND, -1f32), (FRONT, 1.)] { let j: Vec<_> = (0..7).map(|i| { let an = i as f32 * 0.5236; let q = h(0.05 - an.cos() * 0.86, y + f * an.sin() * 0.24); (q.0, q.1, 1.25) }).collect(); k.limb(z, 3, &j); } }
+        "halo" => { let y = if k.has("cat") || k.has("hare") { -1.95 } else if k.has("bear") { -1.72 } else { -1.5 }; for (z, f) in [(BEHIND, -1f32), (FRONT, 1.)] { let j: Vec<_> = (0..7).map(|i| { let an = i as f32 * 0.5236; let q = h(0.05 - an.cos() * 0.86, y + f * an.sin() * 0.24); (q.0, q.1, 1.25) }).collect(); k.limb(z, 3, &j); } }
         "spark" => k.poly(CROWN, 3, &[h(-0.25, -0.7), h(-0.55, -1.45), h(-0.1, -1.35), h(-0.2, -2.1), h(0.5, -1.2), h(0.25, -0.7)]),
         "leafy" => { k.now = Stuff::Leaf; for (dx, dy) in [(-1.6f32, -0.45f32), (-1.25, -1.15), (-0.6, -1.65), (0.2, -1.8), (0.95, -1.4)] { k.blade(CROWN, if dx.abs() > 1. { 4 } else { 1 }, h(dx * 0.35, -0.45 + dy * 0.12), h(dx, dy), r * 0.3); } }
         "gillf" => for s in [-1f32, 1.] { for d in [-0.55f32, -0.1, 0.35] { let (p, q) = (h(s * 0.8, d * 0.6), h(s * 1.55, d - 0.25)); k.p(CROWN, L(p.0, p.1, r * 0.13, q.0, q.1, r * 0.1, 1)); } },
-        "gem" => { let q = h(0.2, -0.5); k.p(FACE, E(q.0, q.1, r * 0.19, r * 0.22, 0., 3)); }
+        "gem" => { let q = if view == View::Side { h(0.5, -0.62) } else { h(ax, -0.68) }; k.p(FACE, E(q.0, q.1, r * 0.17, r * 0.2, 0., 3)); }
         // ---- faces
-        "muz" => { k.mark(FACE, 2, &hc(&[(0.02, 0.5), (0.2, 0.14), (0.6, 0.04), (1.04, 0.1), (1.14, 0.4), (0.9, 0.72), (0.45, 0.88)])); let q = h(0.68, 0.17); k.curve(FACE, 4, &hc(&[(0.5, 0.1), (0.68, 0.04), (0.86, 0.1), (0.78, 0.24), (0.68, 0.31), (0.57, 0.24)])); let w = h(0.68, 0.42); k.p(EYES, L(q.0, q.1 + r * 0.1, 0.32, w.0, w.1, 0.32, 4)); if !k.has("grin") { let (p, q) = (h(0.5, 0.4), h(0.84, 0.39)); k.p(EYES, U(p.0, p.1, r * 0.18)); k.p(EYES, U(q.0, q.1, r * 0.14)); } }
-        "snoot" => { k.mark(FACE, 2, &hc(&[(0.3, 0.5), (0.8, 0.3), (1.3, 0.24), (1.7, 0.3), (1.4, 0.62), (0.8, 0.8), (0.2, 0.95)])); k.curve(FACE, 4, &hc(&[(1.36, 0.0), (1.56, -0.06), (1.72, 0.06), (1.64, 0.24), (1.46, 0.2)])); let j = |a: f32, b: f32| { let q = h(a, b); (q.0, q.1, 0.36) }; k.limb(EYES, 4, &[j(1.55, 0.26), j(1.42, 0.42), j(1.1, 0.48), j(0.86, 0.4)]); }
-        "pig" => { k.curve(FACE, 2, &hc(&[(0.3, 0.32), (0.42, 0.06), (0.86, 0.0), (1.22, 0.1), (1.3, 0.38), (1.12, 0.66), (0.7, 0.72), (0.38, 0.6)])); for d in [0.72f32, 1.02] { let q = h(d, 0.33); k.p(FACE, M(q.0, q.1, r * 0.07, r * 0.12, 0., 4)); } let q = h(0.55, 0.68); k.p(EYES, U(q.0, q.1, r * 0.2)); }
+        "muz" => {
+            // Two soft pads either side of the centre line, a nose above them, a mouth between.
+            let f = |a: f32, b: f32| h(ax * 1.1 + a, b);
+            if view == View::Side { return true; }
+            k.mark(FACE, 2, &[f(-0.44, 0.42), f(-0.28, 0.17), f(0., 0.07), f(0.28, 0.17), f(0.42, 0.42), f(0.24, 0.72), f(-0.24, 0.72)]);
+            k.curve(FACE, 4, &[f(-0.16, 0.13), f(0., 0.09), f(0.16, 0.13), f(0.09, 0.25), f(0., 0.31), f(-0.09, 0.25)]);
+            let (n, m) = (f(0., 0.26), f(0., 0.4)); k.p(EYES, L(n.0, n.1, 0.32, m.0, m.1, 0.32, 4));
+            if !k.has("grin") && !k.has("fang") { for d in [-0.15f32, 0.15] { let q = f(d, 0.38); k.p(EYES, U(q.0, q.1, r * 0.155)); } }
+        }
+        "snoot" => { k.mark(FACE, 2, &hc(&[(0.3, 0.5), (0.8, 0.34), (1.3, 0.28), (1.7, 0.3), (1.4, 0.62), (0.8, 0.8), (0.2, 0.95)])); k.curve(FACE, 4, &hc(&[(1.36, 0.0), (1.56, -0.06), (1.72, 0.06), (1.64, 0.24), (1.46, 0.2)])); let j = |a: f32, b: f32| { let q = h(a, b); (q.0, q.1, 0.36) }; k.limb(EYES, 4, &[j(1.55, 0.26), j(1.4, 0.42), j(1.05, 0.46), j(0.8, 0.34)]); }
+        "pig" => if view == View::Side { let q = h(1.12, 0.2); k.p(FACE, E(q.0, q.1, r * 0.22, r * 0.26, 0., 2)); k.p(FACE, M(q.0 + r * 0.07, q.1, r * 0.05, r * 0.09, 0., 4)); } else {
+            k.p(FACE, E(x + ax * r, y + 0.36 * r, r * 0.44, r * 0.31, 0., 2)); for d in [-0.15f32, 0.15] { let q = h(ax + d, 0.35); k.p(FACE, M(q.0, q.1, r * 0.065, r * 0.11, 0., 4)); }
+            let q = h(ax, 0.68); if !k.has("tusk") { k.p(EYES, U(q.0, q.1, r * 0.16)); } }
         "beak" => { k.curve(FACE, 3, &hc(&[(0.68, 0.2), (1.2, 0.26), (1.08, 0.46), (0.72, 0.5)])); k.curve(FACE, 3, &hc(&[(0.66, -0.06), (0.98, -0.12), (1.38, 0.04), (1.74, 0.34), (1.2, 0.28), (0.7, 0.28)])); let q = h(1.0, 0.03); k.p(FACE, M(q.0, q.1, r * 0.07, r * 0.045, 0., 4)); }
         "hook" => { k.curve(FACE, 3, &hc(&[(0.66, 0.22), (1.15, 0.28), (1.02, 0.5), (0.68, 0.54)])); k.curve(FACE, 3, &hc(&[(0.62, -0.16), (1.05, -0.2), (1.46, 0.06), (1.52, 0.66), (1.22, 0.32), (0.66, 0.32)])); let q = h(0.98, 0.0); k.p(FACE, M(q.0, q.1, r * 0.08, r * 0.05, 0., 4)); }
         "bill" => { k.curve(FACE, 3, &hc(&[(0.6, 0.02), (1.05, 0.08), (1.6, 0.16), (1.72, 0.36), (1.3, 0.46), (0.62, 0.48)])); let (p, q) = (h(0.75, 0.32), h(1.6, 0.32)); k.p(FACE, L(p.0, p.1, 0.3, q.0, q.1, 0.3, 4)); }
         "long" => { let j = |a: f32, b: f32, w: f32| { let q = h(a, b); (q.0, q.1, r * w) }; k.limb(FACE, 0, &[j(0.5, 0.25, 0.46), j(1.1, 0.42, 0.3), j(1.7, 0.85, 0.15)]); let q = h(1.74, 0.86); k.p(FACE, E(q.0, q.1, r * 0.14, r * 0.12, 0., 4)); }
-        "trunk" => { let j = |a: f32, b: f32, w: f32| { let q = h(a, b); (q.0, q.1, r * w) }; k.limb(FACE, 0, &[j(0.65, 0.2, 0.34), j(1.02, 0.75, 0.25), j(1.12, 1.3, 0.2), j(1.5, 1.5, 0.17), j(1.8, 1.2, 0.15)]); }
-        "tusk" => for d in [0.25f32, 1.0] { k.curve(FACE, 5, &hc(&[(d - 0.08, 0.6), (d + 0.02, 0.3), (d + 0.24, -0.02), (d + 0.24, 0.35), (d + 0.14, 0.62)])); },
-        "ivory" => for d in [0.22f32, 0.72] { k.poly(FACE, 5, &[h(d - 0.13, 0.42), h(d - 0.08, 1.0), h(d + 0.02, 1.45), h(d + 0.1, 0.95), h(d + 0.13, 0.42)]); },
-        "fang" => for d in [0.15f32, 0.62] { k.poly(FACE, 5, &[h(d - 0.1, 0.4), h(d, 0.78), h(d + 0.12, 0.4)]); },
-        "whisk" => for d in [0.2f32, 0.42] { let (p, q) = (h(0.7, d), h(1.45, d * 1.6 - 0.2)); k.p(FACE, L(p.0, p.1, 0.45, q.0, q.1, 0.35, 5)); let (p, q) = (h(-0.35, d), h(-1.05, d * 1.6 - 0.2)); k.p(FACE, L(p.0, p.1, 0.45, q.0, q.1, 0.35, 5)); },
-        "maw" => { k.curve(FACE, 4, &hc(&[(-0.45, 0.14), (0.3, 0.32), (1.05, 0.08), (0.95, 0.6), (0.4, 0.86), (-0.2, 0.66)])); for d in [-0.16f32, 0.14, 0.46, 0.76] { let t = 0.2 + 0.1 * (1. - ((d - 0.3) * 1.8).abs()); k.poly(FACE, 5, &[h(d - 0.13, t), h(d + 0.01, t + 0.27), h(d + 0.14, t)]); } for d in [0.12f32, 0.5] { k.poly(FACE, 5, &[h(d - 0.1, 0.8), h(d, 0.58), h(d + 0.12, 0.8)]); } }
-        "mask" => k.mark(FACE, 4, &hc(&[(-0.75, 0.2), (-0.6, -0.3), (-0.1, -0.42), (0.25, -0.16), (0.6, -0.42), (1.02, -0.26), (0.95, 0.12), (0.55, 0.26), (0.25, 0.06), (-0.2, 0.32)])),
-        "pale" => k.mark(FACE, 2, &hc(&[(0.2, -0.3), (0.6, -0.62), (1.2, -0.3), (1.2, 0.5), (0.5, 1.0), (-0.4, 0.8), (-0.62, 0.2), (-0.3, -0.45)])),
-        "blush" => for d in [-0.5f32, 0.92] { let q = h(d, 0.32); k.p(FACE, M(q.0, q.1, r * 0.15, r * 0.09, 0., 1)); },
-        "grin" => { let q = if k.has("muz") { h(0.66, 0.44) } else { h(0.28, 0.34) }; k.p(EYES, G(q.0, q.1, r * 0.2)); }
+        "trunk" => { let j = |a: f32, b: f32, w: f32| { let q = h(a, b); (q.0, q.1, r * w) }; k.limb(FACE, 0, &[j(ax, 0.16, 0.32), j(ax + 0.04, 0.7, 0.26), j(ax + 0.16, 1.25, 0.21), j(ax + 0.52, 1.48, 0.18), j(ax + 0.82, 1.2, 0.15)]); for t in [0.55f32, 0.8, 1.05] { let q = h(ax + 0.04 + (t - 0.55) * 0.12, t); k.p(FACE, M(q.0, q.1, r * 0.17, 0.35, 0., 4)); } }
+        "tusk" => for s in [-1f32, 1.] { if view == View::Side { if s < 0. { k.curve(FACE, 5, &hc(&[(0.82, 0.62), (0.92, 0.36), (1.18, -0.02), (1.14, 0.38), (1.04, 0.64)])); } } else { let o = if k.has("pig") { (0.16, 0.14) } else { (0., 0.) }; let c = [(0.32f32, 0.62f32), (0.34, 0.38), (0.54, 0.06), (0.56, 0.38), (0.48, 0.64)].map(|(a, b)| h(ax + s * (a + o.0), b + o.1)); k.curve(FACE, 5, &c); } },
+        "ivory" => for s in [-1f32, 1.] { let d = ax + s * 0.2; k.poly(FACE, 5, &[h(d - 0.12, 0.42), h(d - 0.08, 1.0), h(d + s * 0.05, 1.4), h(d + 0.09, 0.95), h(d + 0.12, 0.42)]); },
+        "fang" => { let at: &[(f32, f32)] = match (view, body.as_str()) { (View::Side, "drake" | "serp") => &[(1.16, 0.38), (1.48, 0.3)], (View::Side, "fish") => &[(0.72, 0.56), (0.92, 0.5)], (View::Side, _) => &[(1.1, 0.45), (1.36, 0.42)], _ => &[(-0.17, 0.4), (0.17, 0.4)] };
+            if view != View::Side { let (p, q) = (h(ax - 0.34, 0.4), h(ax + 0.34, 0.4)); k.p(FACE, L(p.0, p.1, 0.4, q.0, q.1, 0.4, 4)); }
+            for (d, t) in at { k.poly(FACE, 5, &[h(ax + d - 0.09, *t), h(ax + d, t + 0.3), h(ax + d + 0.09, *t)]); } }
+        "whisk" => for s in [-1f32, 1.] { for d in [0.24f32, 0.42] { let (p, q) = (h(ax + s * 0.5, d), h(ax + s * 1.12, d * 1.5 - 0.16)); k.p(FACE, L(p.0, p.1, 0.4, q.0, q.1, 0.3, 5)); } },
+        "maw" => if view == View::Side {
+            // Teeth along the jaw line, corner lifted into a grin.
+            let line = |x: f32| if x < 1. { 0.42 - (1. - x) * 0.25 } else { 0.42 - (x - 1.) * 0.27 };
+            k.curve(FACE, 4, &hc(&[(0.45, 0.2), (1.0, 0.3), (1.76, 0.1), (1.7, 0.36), (1.0, 0.62), (0.6, 0.5)]));
+            for i in 0..5 { let x = 0.72 + i as f32 * 0.24; let y = line(x) - 0.12; k.poly(FACE, 5, &[h(x - 0.11, y), h(x + 0.01, y + 0.24), h(x + 0.12, y - 0.02)]); }
+        } else {
+            let f = |a: f32, b: f32| h(ax + a, b);
+            k.curve(FACE, 4, &[f(-0.7, 0.12), f(0., 0.32), f(0.7, 0.12), f(0.56, 0.56), f(0., 0.84), f(-0.56, 0.56)]);
+            for d in [-0.45f32, -0.15, 0.15, 0.45] { let t = 0.3 - d.abs() * 0.2; k.poly(FACE, 5, &[f(d - 0.13, t), f(d, t + 0.25), f(d + 0.13, t)]); } for d in [-0.17f32, 0.17] { k.poly(FACE, 5, &[f(d - 0.1, 0.78), f(d, 0.57), f(d + 0.1, 0.78)]); }
+        }
+        "mask" => if view == View::Side { k.mark(FACE, 4, &hc(&[(-0.7, -0.2), (-0.2, -0.45), (0.3, -0.5), (0.72, -0.2), (0.7, 0.12), (0.3, 0.16), (-0.2, 0.02)])) } else { let f = |a: f32, b: f32| h(ax + a, b); k.mark(FACE, 4, &[f(-0.95, 0.12), f(-0.78, -0.3), f(-0.36, -0.42), f(0., -0.2), f(0.36, -0.42), f(0.72, -0.3), f(0.8, 0.1), f(0.44, 0.3), f(0., 0.06), f(-0.46, 0.32)]) }
+        "pale" => if view == View::Side { k.mark(HEAD, 2, &hc(&[(0.1, -0.3), (0.55, -0.55), (1.2, -0.4), (1.3, 0.6), (0.4, 1.0), (-0.3, 0.8), (-0.2, 0.2)])) } else { let f = |a: f32, b: f32| h(ax + a, b); k.mark(HEAD, 2, &[f(0., -0.3), f(0.4, -0.52), f(0.76, -0.2), f(0.7, 0.5), f(0., 0.95), f(-0.76, 0.55), f(-0.82, -0.1), f(-0.42, -0.52)]) }
+        "blush" => { let at: &[(f32, f32)] = match (view, body.as_str()) { (View::Side, "drake" | "serp") => &[(0.3, 0.22)], (View::Side, _) => &[(0.16, 0.34)], (View::Turned, _) => &[(-0.52, 0.36), (0.86, 0.34)], _ => &[(-0.72, 0.34), (0.72, 0.34)] }; for (d, t) in at { let q = h(*d, *t); k.p(FACE, M(q.0, q.1, r * 0.15, r * 0.09, 0., 7)); } }
+        "grin" => if view != View::Side { let q = h(ax * if k.has("muz") { 1.1 } else { 1. }, if k.has("muz") { 0.42 } else { 0.32 }); k.p(EYES, G(q.0, q.1, r * 0.19)); }
         // ---- tails
         "thin" => k.limb(TAIL, 0, &[(tx + 5., ty, 2.8), (tx - 4., ty - 2., 2.4), (tx - 8., ty - 10., 2.1), (tx - 4., ty - 18., 1.9), (tx - 7., ty - 23., 1.1)]),
         "bush" => { k.now = Stuff::Fur; k.limb(TAIL, 0, &[(tx + 5., ty, 3.), (tx - 2., ty - 3., 5.4), (tx - 6., ty - 11., 7.4), (tx - 6., ty - 19., 6.), (tx - 2., ty - 27., 1.4)]); k.p(TAIL, M(tx - 4., ty - 24., 9., 6.5, -10., 2)); }
@@ -624,9 +675,9 @@ fn feature(k: &mut Kit, a: &At, name: &str) -> bool {
         "cog" => { for i in 0..8 { let an = i as f32 * 0.785; k.p(RIDGE, L(bx, by - 2., 3., bx + an.cos() * 13., by - 2. + an.sin() * 13., 2.4, 1)); } k.p(RIDGE, E(bx, by - 2., 10., 10., 0., 1)); k.p(RIDGE, E(bx, by - 2., 3.6, 3.6, 0., 3)); }
         "reed" => for (dx, t) in [(-0.8f32, 15f32), (0.0, 21.), (0.7, 14.)] { let q = bx + dx * bw; let c = if k.has("chick") || k.has("heron") { 1 } else { 1 }; k.now = Stuff::Leaf; k.blade(RIDGE, c, (q + 2., by + 6.), (q - 7. + dx * 5., by - t * 0.8), 2.4); k.now = Stuff::Smooth; k.limb(RIDGE, 4, &[(q, by + 5., 1.), (q + dx * 5., by - t, 0.8)]); k.p(RIDGE, E(q + dx * 5., by - t, 2.4, 5., dx * 14., 3)); },
         "lamp" => { k.p(RIDGE, L(bx, by + 5., 1.7, bx, by - 9., 1.5, 4)); k.p(RIDGE, E(bx, by - 15., 7., 7.5, 0., 3)); k.p(RIDGE, E(bx, by - 22.5, 4., 2., 0., 4)); k.p(RIDGE, E(bx, by - 8., 4.4, 2., 0., 4)); }
-        "coal" => for (dx, w) in [(-0.6f32, 4.4f32), (0.1, 5.4), (0.7, 3.8)] { k.p(ON, M(bx + dx * bw, by + 5., w, w * 0.7, 0., 4)); k.p(ON, M(bx + dx * bw, by + 5., w * 0.6, w * 0.42, 0., 3)); },
+        "coal" => { let (gx, gy, gw) = if body == "imp" { (cx + 1., cy - 7., 6.) } else { (bx, by + 5., bw) }; for (dx, w) in [(-0.6f32, 4.4f32), (0.1, 5.4), (0.7, 3.8)] { k.p(if body == "imp" { FACE } else { ON }, M(gx + dx * gw, gy, w, w * 0.7, 0., 4)); k.p(if body == "imp" { FACE } else { ON }, M(gx + dx * gw, gy, w * 0.6, w * 0.42, 0., 3)); } }
         "fire" => for (dx, t) in [(-0.8f32, 14f32), (-0.1, 20.), (0.6, 14.)] { k.p(RIDGE, F(bx + dx * bw, by + 6., t, 3)); },
-        "house" => { k.poly(ON, 5, &[(bx - 9., by + 4.), (bx - 9., by - 8.), (bx + 9., by - 8.), (bx + 9., by + 4.)]); k.poly(ON, 1, &[(bx - 13., by - 7.), (bx, by - 20.), (bx + 13., by - 7.)]); k.p(ON, E(bx, by - 2., 3.4, 3.6, 0., 3)); }
+        "house" => { let by = if body == "crab" { by - 9. } else { by }; { k.poly(ON, 5, &[(bx - 9., by + 4.), (bx - 9., by - 8.), (bx + 9., by - 8.), (bx + 9., by + 4.)]); k.poly(ON, 1, &[(bx - 13., by - 7.), (bx, by - 20.), (bx + 13., by - 7.)]); k.p(ON, E(bx, by - 2., 3.4, 3.6, 0., 3)); } }
         "book" => { k.poly(ON, 1, &[(bx - 12., by + 2.), (bx - 10., by - 5.), (bx + 11., by - 5.), (bx + 9., by + 2.)]); k.poly(ON, 5, &[(bx - 9., by - 6.), (bx - 8., by - 10.), (bx + 10., by - 10.), (bx + 9., by - 6.)]); k.poly(ON, 3, &[(bx - 10., by - 11.), (bx - 8., by - 16.), (bx + 8., by - 16.), (bx + 7., by - 11.)]); }
         // ---- markings
         "belly" => { let c: &[(f32, f32)] = match body.as_str() {
@@ -642,18 +693,18 @@ fn feature(k: &mut Kit, a: &At, name: &str) -> bool {
         };
         if c.is_empty() { k.p(MARK, M(cx + rx * 0.12, cy + ry * 0.42, rx * 0.78, ry * 0.66, 0., 2)) } else { k.mark(MARK, 2, c) }
         if body == "drake" { for (y, a, b) in [(36f32, 47., 57.), (42., 45., 56.), (48., 42., 55.), (54., 40., 53.)] { k.p(MARK, M((a + b) / 2. - 1., y, (b - a) / 2. - 1.5, 0.45, 6., 4)); } } }
-        "stripe" => { for (d, l) in [(-0.8f32, 0.8f32), (-0.42, 1.05), (-0.04, 0.95), (0.34, 0.8)] { let (x, y) = (cx + d * rx, cy - ry * 1.25); let l = ry * l * 1.3; k.mark(MARK, 1, &[(x - 1., y), (x + 2.6, y), (x + 2.2, y + l * 0.5), (x - 1.2, y + l), (x - 0.4, y + l * 0.5)]); }
-            for (d, t) in [(-0.35f32, 0.42f32), (0.1, 0.5), (0.5, 0.4)] { k.mark(FACE, 1, &hc(&[(d - 0.08, -1.05), (d + 0.1, -1.05), (d + 0.03, -1.0 + t)])); } }
+        "stripe" => { if !faced { for (d, l) in [(-0.8f32, 0.8f32), (-0.42, 1.05), (-0.04, 0.95), (0.34, 0.8)] { let (x, y) = (cx + d * rx, cy - ry * 1.25); let l = ry * l * 1.3; k.mark(MARK, 1, &[(x - 1., y), (x + 2.6, y), (x + 2.2, y + l * 0.5), (x - 1.2, y + l), (x - 0.4, y + l * 0.5)]); } }
+            for (d, t) in [(ax - 0.36, 0.36f32), (ax, 0.46), (ax + 0.34, 0.34)] { k.mark(FACE, 1, &hc(&[(d - 0.08, -1.05), (d + 0.1, -1.05), (d + 0.03, -1.0 + t)])); } }
         "band" => k.mark(MARK, 1, &[(cx - rx * 0.2, cy - ry * 1.4), (cx + rx * 0.2, cy - ry * 1.4), (cx + rx * 0.3, cy), (cx + rx * 0.16, cy + ry * 1.4), (cx - rx * 0.24, cy + ry * 1.4), (cx - rx * 0.1, cy)]),
         "spot" => for (dx, dy, w) in [(-0.55f32, -0.35f32, 0.15f32), (-0.1, -0.6, 0.11), (0.28, -0.3, 0.14), (-0.25, 0.1, 0.1)] { k.p(MARK, M(cx + dx * rx, cy + dy * ry, rx * w, rx * w * 0.85, 0., 1)); },
-        "glow" => for (dx, dy, w) in [(-0.55f32, -0.1f32, 0.1f32), (-0.15, -0.35, 0.12), (0.25, -0.05, 0.1), (-0.3, 0.4, 0.08)] { k.p(MARK, M(cx + dx * rx, cy + dy * ry, rx * w, rx * w, 0., 3)); },
-        "rune" => { k.p(MARK, M(cx - rx * 0.15, cy, ry * 0.5, ry * 0.5, 0., 3)); k.p(MARK, M(cx - rx * 0.15, cy, ry * 0.36, ry * 0.36, 0., 0)); k.p(MARK, M(cx - rx * 0.15, cy, ry * 0.16, ry * 0.16, 0., 3)); }
+        "glow" => if faced { for (d, t, w) in [(-0.86f32, -0.22f32, 0.1f32), (-0.6, -0.62, 0.13), (0.62, -0.66, 0.11), (0.88, -0.26, 0.09)] { let q = h(d, t); k.p(MARK, M(q.0, q.1, r * w, r * w, 0., 3)); } } else { for (dx, dy, w) in [(-0.55f32, -0.1f32, 0.1f32), (-0.15, -0.35, 0.12), (0.25, -0.05, 0.1), (-0.3, 0.4, 0.08)] { k.p(MARK, M(cx + dx * rx, cy + dy * ry, rx * w, rx * w, 0., 3)); } }
+        "rune" => { k.p(em, M(ex - if faced { 0. } else { rx * 0.15 }, ey, ry * 0.5, ry * 0.5, 0., 3)); k.p(em, M(ex - if faced { 0. } else { rx * 0.15 }, ey, ry * 0.36, ry * 0.36, 0., 0)); k.p(em, M(ex - if faced { 0. } else { rx * 0.15 }, ey, ry * 0.16, ry * 0.16, 0., 3)); }
         "patch" => { k.p(MARK, M(cx - rx * 0.4, cy - ry * 0.3, rx * 0.38, ry * 0.5, -20., 1)); let q = h(-0.55, -0.4); k.p(FACE, M(q.0, q.1, r * 0.5, r * 0.5, 0., 1)); }
-        "star" => { k.poly(ON, 3, &[(cx - 5., cy - 1.), (cx, cy - 7.), (cx + 5., cy - 1.), (cx, cy + 6.)]); }
-        "core" => { k.p(ON, E(cx, cy, 5.6, 5.6, 0., 4)); k.p(ON, E(cx, cy, 3.6, 3.6, 0., 3)); }
+        "star" => { k.poly(en, 3, &[(ex - 5., ey - 1.), (ex, ey - 7.), (ex + 5., ey - 1.), (ex, ey + 6.)]); }
+        "core" => { k.p(en, E(ex, ey, 5.6, 5.6, 0., 4)); k.p(en, E(ex, ey, 3.6, 3.6, 0., 3)); }
         "dip" => k.p(MARK, M(cx, cy + ry * 1.05, rx * 1.2, ry * 0.6, 0., 1)),
         // ---- worn or drifting
-        "collar" => { let q = h(-0.35, 1.0); k.p(FRONT, E(q.0, q.1, r * 0.25, r * 0.25, 0., 3)); }
+        "collar" => { let q = if view == View::Front { h(0., 1.05) } else { h(0.05, 1.02) }; k.p(FRONT, E(q.0, q.1, r * 0.24, r * 0.24, 0., 3)); }
         "scarf" => { let j = |a: f32, b: f32, w: f32| { let q = h(a, b); (q.0, q.1, r * w) }; k.limb(FRONT, 1, &[j(-0.72, 0.9, 0.16), j(-1.2, 1.35, 0.2), j(-1.75, 1.3, 0.22)]); k.limb(FRONT, 1, &[j(-0.78, 0.66, 0.2), j(-0.1, 1.02, 0.25), j(0.66, 0.8, 0.2)]); }
         "cloak" => { k.now = Stuff::Smooth; k.curve(RIDGE, 1, &[(cx + rx * 0.5, cy - ry * 1.3), (cx - rx * 0.6, cy - ry * 1.2), (cx - rx * 1.5, cy - ry * 0.1), (cx - rx * 2.2, cy + ry * 1.2), (cx - rx * 1.5, cy + ry * 0.95), (cx - rx * 1.1, cy + ry * 1.5), (cx - rx * 0.6, cy + ry * 1.05), (cx, cy + ry * 1.4), (cx + rx * 0.5, cy + ry)]); }
         "mote" => for (dx, dy) in [(12., 14.), (70., 14.), (8., 44.), (74., 58.)] { k.p(BEHIND, E(dx, dy, 2., 2., 0., 3)); },
@@ -668,7 +719,7 @@ fn feature(k: &mut Kit, a: &At, name: &str) -> bool {
         "bobble" => { let q = h(-0.05, -1.12); k.p(FRONT, E(q.0, q.1, r * 0.32, r * 0.32, 0., 3)); }
         "pom" => { k.now = Stuff::Wool; for (dx, dy, w) in [(-0.62f32, -0.98f32, 0.3f32), (-0.2, -1.2, 0.36)] { let q = h(dx, dy); k.p(CROWN, E(q.0, q.1, r * w, r * w, 0., 6)); } let q = h(0.2, -1.15); k.p(CROWN, E(q.0, q.1, r * 0.3, r * 0.3, 0., 3)); }
         "thistle" => { for i in 0..9 { let t = i as f32 / 4. - 1.; k.blade(CROWN, 6, h(-0.05 + t * 0.2, -0.95), h(-0.05 + t * 0.85, -2.0 + t.abs() * 0.42 + (i % 2) as f32 * 0.16), r * 0.15); } k.now = Stuff::Leaf; k.curve(FRONT, 1, &hc(&[(-0.62, -0.95), (-0.42, -1.3), (-0.05, -1.36), (0.34, -1.3), (0.54, -0.95), (0.2, -0.7), (-0.3, -0.7)])); for t in [-0.3f32, 0., 0.28] { let (p, q) = (h(t - 0.04, -1.2), h(t * 0.7 - 0.04, -0.85)); k.p(FRONT, L(p.0, p.1, 0.35, q.0, q.1, 0.35, 4)); } }
-        "badger" => { for (c, d) in [(5, [(-0.7f32, 0.9f32), (-0.4, -0.2), (-0.1, -0.98), (0.4, -0.95), (0.9, -0.3), (1.6, 0.05), (1.5, 0.6), (0.4, 0.95)]), (4, [(-0.5, 0.45), (-0.62, -0.3), (-0.35, -0.95), (0.0, -0.86), (0.12, -0.3), (0.42, 0.1), (0.1, 0.32), (-0.2, 0.6)]), (4, [(0.5, -0.84), (0.72, -0.74), (1.0, -0.3), (1.2, 0.0), (0.92, 0.04), (0.72, -0.1), (0.6, -0.3), (0.5, -0.6)])] { k.mark(HEAD, c, &hc(&d)); } }
+        "badger" => { k.mark(HEAD, 5, &hc(&[(-0.75, 0.9), (-0.55, 0.0), (-0.2, -0.98), (0.4, -0.95), (0.9, -0.3), (1.65, 0.05), (1.5, 0.6), (0.4, 0.95)])); k.mark(HEAD, 4, &hc(&[(1.25, 0.12), (0.8, -0.26), (0.36, -0.56), (-0.2, -0.72), (-0.5, -0.4), (-0.3, 0.0), (0.2, 0.12), (0.7, 0.14)])); }
         "bramble" => { k.now = Stuff::Leaf; for (dx, dy, w) in [(-1.25f32, 12f32, 9f32), (-0.9, 3., 9.), (0.55, 1., 8.5), (-0.2, -2., 10.)] { let (x, y) = (bx + dx * bw, by + dy); for i in 0..7 { let an = (-200. + i as f32 * 38.).to_radians(); k.blade(ON, 1, (x, y), (x + an.cos() * w * 1.15, y + an.sin() * w), w * 0.42); } k.p(ON, E(x, y + 1., w * 0.75, w * 0.62, 0., 1)); } for (dx, dy, c) in [(-1.15f32, 9f32, 6), (-0.7, -2., 6), (-0.2, 1., 3), (0.15, -6., 6), (0.7, 0., 6), (-0.55, 6., 3)] { let (x, y) = (bx + dx * bw, by + dy); for (a, b) in [(-1.3f32, 0f32), (1.2, 0.3), (0., -1.4), (0., 1.2)] { k.p(ON, E(x + a, y + b, 1.6, 1.6, 0., c)); } } }
         "planter" => { k.now = Stuff::Leaf; for i in 0..9 { let d = i as f32 / 4. - 1.; k.blade(ON, 6, (bx + d * bw * 0.7, by + 3.), (bx + d * bw * 1.2, by + 6. - (1. - d * d) * 13. + (i % 2) as f32 * 4.), 4.); } k.p(ON, E(bx, by + 1., bw * 0.85, 5., 0., 6)); k.limb(RIDGE, 6, &[(bx, by, 1.4), (bx + 1., by - 12., 1.2), (bx - 1., by - 18., 1.1)]); k.blade(RIDGE, 6, (bx + 1., by - 11.), (bx + 11., by - 17.), 2.6); k.p(ON, E(bx - 1.5, by - 22., 5., 5.4, 0., 3)); }
         "tree" => { k.limb(RIDGE, 4, &[(bx, by + 6., 5.), (bx + 1., by - 6., 3.4), (bx - 1., by - 14., 3.)]); k.now = Stuff::Leaf; for (dx, dy, w) in [(-14f32, -8f32, 10f32), (14., -8., 10.), (0., -16., 13.), (-7., -4., 9.), (7., -4., 9.)] { k.p(ON, E(bx + dx, by + dy, w, w * 0.78, 0., 6)); for i in 0..6 { let an = (-190. + i as f32 * 40.).to_radians(); k.blade(ON, 6, (bx + dx + an.cos() * w * 0.4, by + dy + an.sin() * w * 0.3), (bx + dx + an.cos() * w * 1.14, by + dy + an.sin() * w * 0.94), w * 0.36); } } for (dx, dy) in [(-15f32, -6f32), (-4., -18.), (10., -14.), (17., -5.), (1., -5.)] { k.p(ON, E(bx + dx, by + dy, 2.8, 2.9, 0., 3)); } }
@@ -679,10 +730,10 @@ fn feature(k: &mut Kit, a: &At, name: &str) -> bool {
         "plumes" => for (s, a, b) in [(-0.35f32, -1.15f32, -1.75f32), (0.4, 1.2, -1.75)] { k.now = Stuff::Feather; let (p, q) = (h(s, -0.7), h(a, b)); for t in [0.3f32, 0.5, 0.7, 0.88] { let m = (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t); let d = if a < 0. { -1. } else { 1. }; k.blade(CROWN, 2, m, (m.0 + d * r * 0.42, m.1 + r * 0.1), r * 0.09); k.blade(CROWN, 2, m, (m.0 - d * r * 0.05, m.1 - r * 0.42), r * 0.09); } k.limb(CROWN, 2, &[(p.0, p.1, 1.2), (q.0, q.1, 0.8)]); },
         "chandle" => for (x, y) in [(18.5f32, 71.5f32), (34., 65.5), (50.5, 68.5)] { k.p(NEAR, E(x, y, 2.8, 1.6, 0., 5)); k.p(NEAR, F(x, y, 12., 3)); },
         "throat" => { k.curve(NEAR, 3, &[(36., 48.), (50., 45.), (64., 47.), (69., 56.), (62., 66.), (48., 68.), (37., 60.)]); for d in [0f32, 5.] { k.limb(NEAR, 4, &[(42., 58. + d, 0.35), (53., 61. + d, 0.35), (64., 56. + d, 0.35)]); } }
-        "lamptler" | "flametler" => for s in [-1f32, 1.] {
-            let j = |a: f32, b: f32, w: f32| { let q = h(s * a, b); (q.0, q.1, r * w) };
+        "lamptler" | "flametler" => for s in [1f32, -1.] {
+            let j = |a: f32, b: f32, w: f32| { let q = hn(s, a, b); (q.0, q.1, r * w) };
             k.limb(CROWN, 6, &[j(0.3, -0.65, 0.2), j(0.75, -1.2, 0.17), j(0.7, -1.7, 0.13), j(0.4, -1.95, 0.07)]); k.limb(CROWN, 6, &[j(0.74, -1.15, 0.15), j(1.35, -1.25, 0.12), j(1.6, -1.6, 0.07)]);
-            for (a, b) in [(0.38f32, -2.0f32), (1.62, -1.65)] { let q = h(s * a, b); if name == "lamptler" { k.p(CROWN, E(q.0, q.1 + r * 0.1, r * 0.26, r * 0.31, 0., 3)); k.p(CROWN, E(q.0, q.1 - r * 0.2, r * 0.14, r * 0.08, 0., 4)); } else { k.p(FRONT, F(q.0, q.1 + r * 0.12, r * 1.0, 3)); } }
+            for (a, b) in [(0.38f32, -2.0f32), (1.62, -1.65)] { let q = hn(s, a, b); if name == "lamptler" { k.p(CROWN, E(q.0, q.1 + r * 0.1, r * 0.26, r * 0.31, 0., 3)); k.p(CROWN, E(q.0, q.1 - r * 0.2, r * 0.14, r * 0.08, 0., 4)); } else { k.p(FRONT, F(q.0, q.1 + r * 0.12, r * 1.0, 3)); } }
         },
         "mist" => { k.now = Stuff::Wool; for (x, y, w, z) in [(6f32, 71f32, 6f32, BEHIND), (32., 70., 8., BEHIND), (62., 70., 7., BEHIND), (13., 74., 6.4, FRONT), (24., 75., 4.6, FRONT), (43., 75., 5., FRONT), (54., 74., 6.4, FRONT), (66., 75., 4.4, FRONT)] { k.p(z, E(x, y, w, w * 0.6, 0., 1)); } k.limb(BEHIND, 1, &[(66., 71., 3.), (74., 69., 2.), (76., 64., 1.2), (72., 62., 0.7)]); }
         "pigtail" => k.limb(TAIL, 0, &[(tx + 5., ty, 2.2), (tx - 3., ty - 2., 1.9), (tx - 5., ty - 8., 1.7), (tx - 1., ty - 9., 1.5), (tx - 3., ty - 4., 1.4), (tx - 9., ty - 7., 0.9)]),
@@ -704,7 +755,7 @@ fn feature(k: &mut Kit, a: &At, name: &str) -> bool {
         "teapot" => { k.limb(FRONT, 6, &[(57., 52., 2.), (49., 49., 1.7), (48., 58., 1.7), (57., 63., 2.)]); k.limb(FRONT, 6, &[(70., 60., 3.6), (76., 56., 2.4), (78., 47., 1.7)]); k.curve(FRONT, 6, &[(56., 47.), (68., 46.), (75., 54.), (73., 63.), (66., 68.), (57., 67.), (51., 60.), (51., 52.)]); k.curve(FRONT, 5, &[(54., 47.5), (62., 43.), (70., 47.), (62., 50.)]); k.p(FRONT, E(62., 42., 2., 2., 0., 3)); k.mark(FRONT, 5, &[(52., 57.), (62., 55.), (74., 56.), (74., 58.5), (62., 57.5), (52., 59.5)]); k.limb(FRONT, 0, &[(47., 50., 4.), (53., 57., 3.6), (56., 60., 3.4)]); k.p(FRONT, F(63., 76., 9., 3)); }
         "dust" => { k.now = Stuff::Wool; for (x, y, w) in [(16f32, 66f32, 7f32), (27., 71., 7.), (60., 69., 6.5), (46., 72.5, 6.)] { k.p(NEAR, E(x, y, w, w * 0.7, 0., 1)); } k.p(TAIL, E(14., 55., 7., 7., 0., 5)); }
         "patches" => { k.mark(ON, 1, &[(42., 48.), (54., 45.), (58., 56.), (46., 61.)]); k.mark(ON, 6, &[(26., 46.), (36., 44.), (35., 54.), (25., 55.)]); k.mark(FACE, 6, &hc(&[(-0.9, -0.5), (-0.2, -1.0), (-0.1, -0.4), (-0.7, -0.05)])); for (x, y, u, v) in [(43f32, 47f32, 41f32, 50f32), (47., 45.5, 48., 49.), (52., 44.5, 53., 48.), (55., 48., 58., 48.), (56., 52., 59., 53.), (52., 57., 54., 60.), (47., 59., 48., 62.), (25., 48., 28., 48.), (29., 44., 30., 47.), (34., 43., 34., 46.), (34., 50., 37., 50.), (30., 53., 30., 57.)] { k.p(ON, L(x, y, 0.4, u, v, 0.4, 5)); } }
-        "lyre" => for s in [-1f32, 1.] { let j = |a: f32, b: f32, w: f32| { let q = h(s * a, b); (q.0, q.1, r * w) }; k.limb(CROWN, 3, &[j(0.3, -0.65, 0.2), j(0.72, -1.2, 0.18), j(0.62, -1.85, 0.14), j(0.95, -2.5, 0.05)]); for t in [-1.0f32, -1.25, -1.5] { let (p, q) = (h(s * 0.5, t), h(s * 0.86, t - 0.04)); k.p(CROWN, L(p.0, p.1, 0.35, q.0, q.1, 0.35, 4)); } },
+        "lyre" => for s in [1f32, -1.] { let j = |a: f32, b: f32, w: f32| { let q = hn(s, a, b); (q.0, q.1, r * w) }; k.limb(CROWN, 3, &[j(0.3, -0.65, 0.2), j(0.72, -1.2, 0.18), j(0.62, -1.85, 0.14), j(0.95, -2.5, 0.05)]); for t in [-1.0f32, -1.25, -1.5] { let (p, q) = (hn(s, 0.5, t), hn(s, 0.86, t - 0.04)); k.p(CROWN, L(p.0, p.1, 0.35, q.0, q.1, 0.35, 4)); } },
         "aurora" => { k.now = Stuff::Smooth; k.curve(BEHIND, 1, &[(62., 14.), (46., 4.), (30., 10.), (16., 3.), (2., 12.), (8., 20.), (18., 16.), (32., 24.), (46., 18.), (58., 24.)]); k.curve(BEHIND, 6, &[(60., 20.), (46., 16.), (32., 22.), (18., 15.), (6., 24.), (14., 30.), (24., 26.), (38., 32.), (52., 26.)]); k.limb(BEHIND, 5, &[(56., 16., 0.6), (44., 9., 0.8), (30., 15., 0.8), (16., 8., 0.6)]); }
         "pelt" => { k.mark(MARK, 1, &[(12., 36.), (30., 33.), (46., 32.), (54., 24.), (52., 34.), (40., 41.), (24., 41.), (12., 44.)]); k.mark(MARK, 6, &[(16., 43.), (30., 42.), (42., 41.), (36., 46.), (24., 47.)]); }
         "angler" => { k.limb(FRONT, 4, &[(50., 24., 1.8), (54., 10., 1.5), (64., 4., 1.3), (72., 9., 1.2)]); k.p(FRONT, E(73., 15., 6., 6.4, 0., 3)); k.p(FRONT, M(71., 13., 1.8, 1.6, 0., 5)); k.p(FRONT, E(73., 9., 2.6, 1.4, 0., 4)); }
@@ -729,9 +780,20 @@ pub fn build(recipe: &str, size: f32, body: Stuff) -> Option<Vec<S>> {
     let has = |n: &str| recipe.split(' ').any(|f| f == n);
     let (x, y, r) = (a.hx, a.hy, a.hr);
     let golem = recipe.starts_with("golem") || recipe.starts_with("menhir") || recipe.starts_with("fog");
-    if has("sleepy") { for d in [-0.2, 0.6] { k.p(EYES, U(x + d * r, y - 0.05 * r, r * 0.22)); } }
-    else if has("ember") || golem { for (d, t) in [(-0.2, 16.), (0.6, -12.)] { k.p(EYES, M(x + d * r, y - 0.06 * r, r * 0.3, r * 0.24, t, 4)); k.p(EYES, D(x + d * r, y - 0.06 * r, r * 0.21, r * 0.14, 3, 4)); } }
-    else if has("one") { k.p(EYES, E(x + r * 0.2, y - r * 0.05, r * 0.46, r * 0.46, 0., 5)); k.p(EYES, I(x + r * 0.22, y - r * 0.05, r * 0.32)); }
+    let (view, ax) = (k.view(), k.axis());
+    // Where the eyes sit: one in profile, a near and a narrower far one when turned, a matched pair square on.
+    let eyes: Vec<(f32, f32, f32)> = match (view, recipe.split(' ').next().unwrap_or("")) {
+        (View::Side, "drake" | "serp") => vec![(0.44, -0.26, 1.)],
+        (View::Side, "whale") => vec![(0.2, -0.1, 1.1)],
+        (View::Side, "fish" | "gemfish") => vec![(0.42, -0.1, 1.1)],
+        (View::Side, _) if has("snoot") || has("long") => vec![(0.36, -0.22, 1.)],
+        (View::Side, _) => vec![(0.26, -0.16, 1.12)],
+        (View::Turned, _) => vec![(ax - 0.45, -0.04, 1.), (ax + 0.41, -0.05, 0.84)],
+        _ => vec![(-0.42, -0.04, 0.96), (0.42, -0.04, 0.96)],
+    };
+    if has("sleepy") { for (d, t, k2) in &eyes { k.p(EYES, U(x + d * r, y + t * r, r * 0.22 * k2)); } }
+    else if has("ember") || golem { for (i, (d, t, _)) in eyes.iter().enumerate() { let tilt = if i == 0 { 16. } else { -16. }; k.p(EYES, M(x + d * r, y + t * r, r * 0.3, r * 0.24, tilt, 4)); k.p(EYES, D(x + d * r, y + t * r, r * 0.21, r * 0.14, 3, 4)); } }
+    else if has("one") { k.p(EYES, E(x + ax * r, y - r * 0.05, r * 0.46, r * 0.46, 0., 5)); k.p(EYES, I(x + (ax + 0.02) * r, y - r * 0.05, r * 0.32)); }
     else if recipe.starts_with("frog") {
         for (x, w) in [(39., 0.31), (56., 0.28)] { k.p(EYES, J(x, 28.5, r * w, if has("stern") { (47. - x) * 0.09 } else { 0. }, if has("stern") { 0.3 } else { 0.08 })); }
         k.p(EYES, U(50., 41., 9.)); k.p(FACE, M(50., 47., 13., 6.5, 0., 2)); for x in [49., 53.] { k.p(EYES, M(x, 36.5, 0.8, 0.6, 0., 4)); }
@@ -740,10 +802,17 @@ pub fn build(recipe: &str, size: f32, body: Stuff) -> Option<Vec<S>> {
         // Infants stare; the grown have a level, narrower look.
         let (mut slant, mut shut) = if has("stern") { (1.0, 0.30) } else if has("fang") || has("tusk") || has("hook") || has("maw") { (0.7, 0.16) } else { (0.0, 0.0) };
         let (w, t) = if size < 0.8 { (0.255, 0.385) } else if size < 0.9 { (0.24, 0.335) } else { slant = f32::max(slant, 0.2); shut = f32::max(shut, 0.14); (0.24, 0.30) };
-        let (dx, dy) = if recipe.starts_with("drake") || recipe.starts_with("serp") { (0.12, -0.16) } else if has("snoot") { (0.06, -0.14) } else if has("beak") || has("hook") || has("bill") { (-0.02, -0.06) } else { (0., 0.) };
-        k.p(EYES, Y(x + (dx - 0.2) * r, y + (dy - 0.02) * r, r * w, r * t, slant, shut));
-        k.p(EYES, Y(x + (dx * 0.7 + 0.58) * r, y + (dy - 0.05) * r, r * w * 0.74, r * t * 0.94, -slant, shut));
-        let _ = 0;
+        for (i, (d, dy, k2)) in eyes.iter().enumerate() { k.p(EYES, Y(x + d * r, y + dy * r, r * w * k2, r * t * if *k2 < 1. { 0.97 } else { *k2 }, if i == 0 { slant } else { -slant }, shut)); }
+    }
+    // Nobody goes without a mouth, unless it is a spirit or a stone.
+    let quiet = has("ember") || golem || has("one") || ["muz", "snoot", "pig", "beak", "hook", "bill", "long", "spear", "trunk", "grin", "fang", "ivory", "maw"].iter().any(|f| has(f));
+    match recipe.split(' ').next().unwrap_or("") {
+        "drake" | "serp" | "frog" | "owl" | "whale" => {}
+        "fish" | "gemfish" if !has("pig") => { k.p(EYES, U(x + 0.78 * r, y + 0.36 * r, r * 0.17)); }
+        _ if !quiet && has("mouse") => { k.p(EYES, M(x + ax * r, y + 0.2 * r, r * 0.12, r * 0.08, 0., 4)); for d in [-0.12f32, 0.12] { k.p(EYES, U(x + (ax + d) * r, y + 0.34 * r, r * 0.13)); } }
+        _ if has("stalk") && !has("grin") => k.p(EYES, U(x + ax * r, y + 0.12 * r, r * 0.26)),
+        _ if !quiet && !has("stalk") => k.p(EYES, U(x + ax * r, y + if has("tusk") { 0.5 } else { 0.36 } * r, r * 0.17)),
+        _ => {}
     }
     k.v.sort_by_key(|s| s.0);
     let (px, py) = (|v: f32| 40. + (v - 40.) * size, |v: f32| 75. + (v - 75.) * size);

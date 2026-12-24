@@ -1,7 +1,7 @@
 //! Paints and caches every kin. The first fifty carry palettes chosen slot by slot; the rest come from the roster.
 //! House rule: each kin carries a small light somewhere on its body.
 use crate::gfx::{mix, Painter, Rgb, Sprite, Stuff, RES, S};
-use crate::{kin_kit::{body_stuff, build, palette}, roster::ROSTER};
+use crate::{kin_kit::{body_stuff, build, palette, rosy}, roster::ROSTER};
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 /// Palette (main, second, pale, light, dark, cream, extra), size, kit recipe.
@@ -122,7 +122,7 @@ fn stuff(sp: usize) -> Stuff {
 
 fn paint(sp: usize, size: i32, gilded: bool) -> Sprite {
     let (pal, shapes): (Vec<Rgb>, Vec<S>) = if sp < ART.len() {
-        (ART[sp].0.to_vec(), build(ART[sp].2, ART[sp].1, stuff(sp)).unwrap_or_default())
+        (ART[sp].0.iter().copied().chain([rosy(ART[sp].0[0])]).collect(), build(ART[sp].2, ART[sp].1, stuff(sp)).unwrap_or_default())
     } else {
         let r = &ROSTER[sp - ART.len()];
         (palette(r.pal), build(r.art, r.size, body_stuff(r)).unwrap_or_default())
