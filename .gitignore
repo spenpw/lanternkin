@@ -1,0 +1,9 @@
+/target
+/dist
+/shots
+/.tools/zig
+/.tools/bin
+/.tools/.crates*
+__pycache__/
+*.sav
+*.o

@@ -1,0 +1,22 @@
+[package]
+name = "lanternkin"
+version = "0.1.0"
+edition = "2021"
+description = "An original creature-befriending RPG for desktop and handhelds"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+libloading = "0.8"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+[profile.dev]
+opt-level = 2
+
+# Tests simulate hours of play; optimise them but keep overflow and debug checks.
+[profile.test]
+opt-level = 2
+overflow-checks = true
+debug-assertions = true

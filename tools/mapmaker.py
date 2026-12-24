@@ -1,0 +1,192 @@
+"""Grows the wild areas and the outer isles, writing src/isles.rs. Run: python3 -I tools/mapmaker.py
+Each layout is retried until every keeper, treasure and exit can be reached on foot."""
+import random, re, math, os
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+rd = lambda p: open(os.path.join(ROOT, p)).read()
+NAMES = re.findall(r'^    s\("([^"]+)"', rd('src/data.rs'), re.M) + re.findall(r'^    r\("([^"]+)"', rd('src/roster.rs'), re.M)
+ID = {n: i for i, n in enumerate(NAMES)}
+assert len(NAMES) == 256
+U, D, L, R = 'UP', 'DOWN', 'LEFT', 'RIGHT'
+DV = {U: (0, -1), D: (0, 1), L: (-1, 0), R: (1, 0)}
+
+def grow(seed, w, h, exits, cave, wall, ponds, keepers, items, extras):
+    """exits: list of (side, marker, fogs). Returns rows and {char: (under, facing)} or None."""
+    rnd = random.Random(seed)
+    fill, floor, road, tall = wall, ('o' if cave else '.'), ('o' if cave else ':'), ('u' if cave else '"')
+    g = [[fill] * w for _ in range(h)]
+    inside = lambda x, y, m=1: m <= x < w - m and m <= y < h - m
+    def disc(cx, cy, rx, ry, c, only=None, wob=0.0):
+        for y in range(h):
+            for x in range(w):
+                d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + rnd.uniform(-wob, wob)
+                if d <= 1 and inside(x, y, 2) and (only is None or g[y][x] in only): g[y][x] = c
+    ends = []
+    for side, mk, fogs in exits:
+        t = rnd.randint(8, (w if side in (U, D) else h) - 9)
+        ends.append({U: (t, 1), D: (t, h - 2), L: (1, t), R: (w - 2, t)}[side])
+    rooms = [(rnd.randint(6, w - 7), rnd.randint(5, h - 6)) for _ in range(5 + w * h // 260)]
+    for i, (x, y) in enumerate(rooms):
+        disc(x, y, rnd.uniform(4, 6.5), rnd.uniform(3, 4.8), floor, None, 0.12)
+        px, py = rooms[i - 1] if i else rooms[-1]
+        while (px, py) != (x, y):
+            if px != x and (py == y or rnd.random() < 0.5): px += (x > px) - (x < px)
+            else: py += (y > py) - (y < py)
+            for dx in range(3):
+                for dy in range(2):
+                    if inside(px + dx - 1, py + dy, 2): g[py + dy][px + dx - 1] = floor
+    # The road: from the first exit through the middle to each of the others.
+    mid = min(rooms, key=lambda q: abs(q[0] - w // 2) + abs(q[1] - h // 2))
+    def pave(x, y):
+        for dx in range(2):
+            for dy in range(2):
+                if inside(x + dx, y + dy, 1): g[y + dy][x + dx] = road
+        if cave: return
+        for dx in range(-1, 3):
+            for dy in range(-1, 3):
+                if inside(x + dx, y + dy, 2) and g[y + dy][x + dx] == fill: g[y + dy][x + dx] = floor
+    for (side, mk, fogs), (ex, ey) in zip(exits, ends):
+        x, y = ex, ey
+        steps = 4
+        vx, vy = DV[side]
+        for _ in range(steps): pave(x, y); x -= vx; y -= vy
+        turn = rnd.randint(2, 5)
+        while (x, y) != mid:
+            if side in (U, D): go_x = y == mid[1] or (abs(y - ey) >= turn + 3 and x != mid[0])
+            else: go_x = x != mid[0] and (abs(x - ex) < turn + 3 or y == mid[1])
+            if go_x and x != mid[0]: x += (mid[0] > x) - (mid[0] < x)
+            elif y != mid[1]: y += (mid[1] > y) - (mid[1] < y)
+            else: x += (mid[0] > x) - (mid[0] < x)
+            pave(x, y)
+    for i, (x, y) in enumerate(rooms):
+        if i % 3 != 2: disc(x + rnd.randint(-2, 2), y + rnd.randint(-1, 1), rnd.uniform(2.8, 4.6), rnd.uniform(1.9, 3.1), tall, floor if not cave else 'o', 0.1)
+        elif ponds: disc(x, y, rnd.uniform(2, 3.4), rnd.uniform(1.6, 2.4), '~', floor)
+    for y in range(h):
+        for x in range(w):
+            if g[y][x] == floor and not cave and rnd.random() < 0.05: g[y][x] = ','
+            if cave and g[y][x] == 'o' and rnd.random() < 0.025 and sum(g[y + b][x + a] in '%#' for a, b in DV.values()) == 1: g[y][x] = '^'
+    ents = {}
+    for (side, mk, fogs), (ex, ey) in zip(exits, ends):
+        vx, vy = DV[side]
+        for k in range(2):
+            x, y = (ex + k, ey) if side in (U, D) else (ex, ey + k)
+            g[y + vy][x + vx] = mk
+            for j, f in enumerate(fogs): g[y - vy * j][x - vx * j] = f
+            # Nothing may slip past the mouth of a fogged exit.
+        for j in range(len(fogs)):
+            for k in (-1, 2):
+                x, y = (ex + k, ey - vy * j) if side in (U, D) else (ex - vx * j, ey + k)
+                g[y][x] = fill
+    open_ = lambda x, y: g[y][x] in '.,:"ou'
+    start = {U: (ends[0][0], ends[0][1] + 1), D: (ends[0][0], ends[0][1] - 1), L: (ends[0][0] + 1, ends[0][1]), R: (ends[0][0] - 1, ends[0][1])}[exits[0][0]]
+    def reach(block=()):
+        seen, q = {start: 0}, [start]
+        for p in q:
+            for a, b in DV.values():
+                n = (p[0] + a, p[1] + b)
+                if n not in seen and 0 <= n[0] < w and 0 <= n[1] < h and (open_(*n) or g[n[1]][n[0]] in fogset) and n not in block: seen[n] = seen[p] + 1; q.append(n)
+        return seen
+    fogset = {f for e in exits for f in e[2]}
+    dist = reach()
+    placed = []
+    lawn = [p for p in dist if g[p[1]][p[0]] in ('.,' if not cave else 'o')]
+    # Treetops reach two tiles up, so nothing important may stand just behind one.
+    def clear(p): return cave or wall != 'T' or all(g[min(h - 1, p[1] + b)][p[0] + a] != 'T' for a in (-1, 0, 1) for b in (1, 2, 3))
+    lawn = [p for p in lawn if clear(p)]
+    def free(p, r=3): return all(abs(p[0] - q[0]) + abs(p[1] - q[1]) > r for q in placed + ends)
+    for mk in keepers:
+        spots = []
+        for p in lawn:
+            if not free(p, 6): continue
+            for d, (a, b) in DV.items():
+                n = (p[0] + a, p[1] + b)
+                if n in dist and g[n[1]][n[0]] == (road if not cave else 'o') and sum((p[0] + i, p[1] + j) in dist for i, j in DV.values()) == 3: spots.append((p, d))
+        if not spots: return None
+        p, d = rnd.choice(spots); placed.append(p); ents[mk] = (p, d)
+    far = sorted(lawn, key=lambda p: -dist[p])
+    for i, mk in enumerate(extras + items):
+        near_road = i >= len(extras)
+        pool = [p for p in far if free(p, 4) and sum((p[0] + a, p[1] + b) in dist for a, b in DV.values()) >= (3 if mk in extras else 1)]
+        if not pool: return None
+        p = pool[0] if mk in extras[:1] else rnd.choice(pool[:max(1, len(pool) // 2)]); placed.append(p); ents[mk] = (p, D)
+    under = {}
+    for mk, (p, d) in ents.items(): under[mk] = (floor, d); g[p[1]][p[0]] = mk
+    dist = reach({p for p, _ in ents.values()})
+    ok = all(any((p[0] + a, p[1] + b) in dist for a, b in DV.values()) for p, _ in ents.values())
+    ok = ok and all(any((x + a, y + b) in dist for a, b in DV.values()) for y in range(h) for x in range(w) if g[y][x] in [e[1] for e in exits])
+    grass = sum(r.count(tall) for r in g)
+    if not ok or grass < w * h * 0.07: return None
+    return [''.join(r) for r in g], under
+
+look = lambda s: 'look::' + s
+def npc(l, *t): return ('N', l, t)
+A = []
+def area(const, name, biome, tune, size, lit, lv, wild, exits, keepers, items, extra, sky='Clear', cave=False, wall='T', ponds=True, dark=False):
+    A.append(dict(const=const, name=name, biome=biome, tune=tune, size=size, lit=lit, lv=lv, wild=wild, exits=exits, keepers=keepers, items=items, extra=extra, sky=sky, cave=cave, wall=wall, ponds=ponds, dark=dark))
+
+# exits: (side, marker, [fog flag expressions], destination, marker there)
+area('DOWN_', 'Buttercup Down', 'Meadow', 'Road', (30, 24), 'F_START', (2, 6), 'Fernfawn Hopscotch Quackling Nubbear Pebblet Wispwing Puddlet Leafleck Glowgrub Dandelark Burrlet Tickadee',
+     [(R, '1', [], 'WICK', '8')], [16], [('DEW', 2), ('LANTERN', 3), ('HONEY', 1)],
+     [npc('ELDER', ('F_ALWAYS', 'Every kin has a temper. Eager ones are quick, Sturdy ones are tough. Look at their details page.'), ('F_BEACON', "Points! Each level earns a kin one training point. Spend them from the Kin menu, and change your mind any time."))])
+area('WHISPER', 'Whisperwood', 'Forest', 'Marsh', (34, 28), 'F_BEACON', (10, 13), 'Truffin Sporelet Drizzlamb Matchit Duskitten Twigling Vinecoil Gloomlet Cawlico Blotlet Sootle Bookwyrm Tanglemop Honeysuckler',
+     [(R, '1', [], 'FERN', '8')], [10, 11], [('HONEY', 2), ('FERNHEART', 1), ('BRIGHT', 2)], [('Q', 7, 'MOSS')], sky='Fog')
+area('GROTTO', 'Glimmer Grotto', 'Cave', 'Cave', (32, 24), 'F_ALWAYS', (9, 13), 'Geminnow Glimble Claypot Fumelet Buzzbulb Geodillo Fossilet Beamling Driplet Eelet Coglet Salamantle Sconcelet Cobbin',
+     [(R, '1', [], 'CAVE', '8')], [17, 18], [('COALHEART', 1), ('EMBERSEED', 1), ('HONEY', 2)], [npc('MINER', ('F_ALWAYS', 'See that glow in the rock? Heartstones. Hold one near the right kin and it turns into something you never expected.'))], cave=True, wall='%', dark=True)
+area('FELL', 'Skyreach Fell', 'Fell', 'Road', (36, 28), 'F_BEACON + 1', (15, 19), 'Menhirk Wickub Singelet Weathercock Snuffleup Woolwick Dawnkit Wyrmlet Fizzkit Pinwheelk Marbleo Tramster Thrumbee Dustbun Crickle',
+     [(L, '1', [], 'KILN', '9')], [12, 13], [('GALEHEART', 1), ('HONEY', 3), ('CRAGHEART', 1)], [('G', 'Auroryx', 24, 92)], sky='Gale', wall='#')
+area('VAULT', 'Sunken Vault', 'Cave', 'Cave', (32, 28), 'F_ALWAYS', (21, 25), 'Narwink Starfishio Firefry Brinecoil Quillpus Joltoise Steepotter Geminnow Sparkoil Windshell Kelpendant Lumedusa',
+     [(D, '1', [], 'SHORE', '8')], [14, 15], [('RILLHEART', 1), ('EMBERSEED', 2), ('NIGHTHEART', 1)], [('G', 'Fathomaw', 27, 93), ('Q', 8, 'ELDER')], cave=True, wall='%', dark=True)
+area('RIME', 'Rimeholm', 'Snow', 'Shore', (36, 28), 'F_ALWAYS', (24, 27), 'Flurrybunt Tuskadee Frostoat Icebloom Icicool Floeling Zephyrabbit Moonmoth Haloon Slushlet',
+     [(R, '1', [], 'LOW', '2'), (U, '2', [], 'ASH', '1')], [19, 20], [('HONEY', 3), ('RILLHEART', 1), ('EMBERSEED', 2)], [('G', 'Borealisk', 32, 94), npc('SAILOR', ('F_ALWAYS', 'In fog, aim for something big. In rain, bring Tide or Spark. In wind, hold on to your hat.'))])
+area('CIDER', 'Cider Isle', 'Orchard', 'Town', (34, 28), 'F_ALWAYS', (26, 29), 'Applejack Bumblebarrow Cidermander Clovermew Grinnygourd Conewarden Honeysuckler Kettlekin Prayerie Roostoker Tinderfly Cayenne',
+     [(D, '1', [], 'LOW', '3'), (U, '2', [], 'NIGHT', '1')], [21, 22], [('HONEY', 4), ('FERNHEART', 1), ('BRIGHT', 4)], [('G', 'Eldergrove', 34, 95), npc('ROSE', ('F_ALWAYS', 'Gilded kin are one in two hundred. I saw one once and dropped my whole basket.'))], sky='Sun')
+area('FLATS', 'Thunder Flats', 'Flats', 'Road', (38, 26), 'F_ALWAYS', (28, 31), 'Thunderhen Ohmadillo Teslamb Staticow Telegrackle Hiccrab Gustrel Ampferret Pinwheelk Thrumbee',
+     [(L, '1', [], 'LOW', '4'), (R, '2', [], 'FOUNDRY', '1')], [23, 24], [('BOLTHEART', 1), ('HONEY', 4), ('EMBERSEED', 2)], [('G', 'Thundraught', 35, 96)], sky='Rain')
+area('ASH', 'Ashfall Crater', 'Ash', 'Cave', (34, 28), 'F_ALWAYS', (30, 33), 'Cinderling Lavalamb Pumicelot Smoulderake Basaltoad Samovarg Hobgrate Smeltmole Salamantle Waxipede',
+     [(D, '1', [], 'RIME', '2')], [25, 26], [('COALHEART', 1), ('HONEY', 5), ('BRIGHT', 5)], [('G', 'Calderon', 37, 97)], sky='Sun', wall='#', ponds=False)
+area('FOUNDRY', 'The Old Foundry', 'Foundry', 'Cave', (34, 26), 'F_ALWAYS', (32, 35), 'Rivetail Ironclam Brasspire Gearwright Geodillo Locomole Filamander Tankasaurus Coglet',
+     [(L, '1', [], 'FLATS', '2')], [27, 28], [('CRAGHEART', 1), ('BOLTHEART', 1), ('EMBERSEED', 3)], [('G', 'Chronocog', 38, 98)], wall='#', ponds=False)
+area('NIGHT', 'The Nightgarden', 'Night', 'Marsh', (36, 28), 'F_ALWAYS', (33, 36), 'Nightjarra Bellarose Velvole Shadowlynx Moonmoth Morelurk Duskdrake Mopewell Sparkoil Hushling',
+     [(D, '1', [], 'CIDER', '2'), (U, '2', ['20', '24', '26'], 'STAR', '1')], [29, 30], [('NIGHTHEART', 1), ('DAYHEART', 1), ('HONEY', 5)], [npc('INDIGO', ('F_ALWAYS', 'Three banks of fog lie on the last road. One for each isle warden: Rimeholm, Thunder Flats and Ashfall Crater. Best them and it will let you by.'))], sky='Fog')
+area('STAR', 'Starfall', 'Star', 'Hush', (36, 28), 'F_ALWAYS', (37, 41), 'Cometkin Astrolabbit Orrery Voidle Sunvixen Vesperoar Candelabruin Lanternfin Crowdial',
+     [(D, '1', [], 'NIGHT', '2')], [31, 32, 33], [('DAYHEART', 1), ('GALEHEART', 1), ('EMBERSEED', 5)], [('G', 'Starwarden', 45, 99)], ponds=True)
+
+out = ['//! Wild areas and outer isles. Generated by tools/mapmaker.py: edit the notes there, not here.', 'use crate::audio::Tune;', 'use crate::data::*;', 'use crate::maps::{Biome, Ent::*, Map, *};', '']
+item_no = 14
+skies = []
+for a in A:
+    w, h = a['size']
+    kms = [chr(ord('a') + 0) for _ in ()]  # markers come from capital letters unused by terrain
+    marks = iter('ABCEFGHIJKMN')
+    km = [next(marks) for _ in a['keepers']]; im = [next(marks) for _ in a['items']]; xm = [next(marks) for _ in a['extra']]
+    ex = []
+    fogs = iter('$@!')
+    fogmap = {}
+    for side, mk, fl, to, tm in a['exits']:
+        f = [next(fogs) for _ in fl]; fogmap.update(zip(f, fl)); ex.append((side, mk, f))
+    # The first extra (a guardian or a guide) takes the farthest spot.
+    for seed in range(4000):
+        got = grow(hash(a['const'] == '') * 0 + sum(map(ord, a['const'])) * 1000 + seed, w, h, ex, a['cave'], a['wall'], a['ponds'], km, im, xm)
+        if got: break
+    else: raise SystemExit('no layout for ' + a['name'])
+    rows, under = got
+    e = []
+    ground = 'o' if a['cave'] else ':'
+    for side, mk, fl, to, tm in a['exits']: e.append(f"('{mk}', '{ground}', Warp({to}, '{tm}', {side}))")
+    for f, fl in fogmap.items(): e.append(f"('{f}', '{ground}', Fog({fl}))")
+    fl0 = 'o' if a['cave'] else '.'
+    for m, k in zip(km, a['keepers']): e.append(f"('{m}', '{fl0}', Keeper({k}, {under[m][1]}))")
+    for m, (it, n) in zip(im, a['items']): e.append(f"('{m}', '{fl0}', Item({item_no}, {it}, {n}))"); item_no += 1
+    for m, x in zip(xm, a['extra']):
+        if x[0] == 'N': e.append(f"('{m}', '{fl0}', Npc(look::{x[1]}, DOWN, &[" + ', '.join('(%s, "%s")' % (f, t) for f, t in x[2]) + "]))")
+        elif x[0] == 'G': e.append(f"('{m}', '{fl0}', Guardian({ID[x[1]]}, {x[2]}, {x[3]}))")
+        else: e.append(f"('{m}', '{fl0}', Asker({x[1]}, look::{x[2]}, DOWN))")
+    names = a['wild'].split()
+    wild = ', '.join(f'({ID[n]}, {max(3, 14 - i)})' for i, n in enumerate(names))
+    out.append('#[rustfmt::skip]')
+    out.append(f"pub const {a['const'].strip('_')}_MAP: Map = Map {{ name: \"{a['name']}\", biome: Biome::{a['biome']}, tune: Tune::{a['tune']}, roof: 0, lit_by: {a['lit']}, dark: {str(a['dark']).lower()}, wild: &[{wild}], lvls: {a['lv']}, rows: &[")
+    out += ['    "' + r.replace('"', '\\"') + '",' for r in rows]
+    out.append('    ], ents: &[' + ', '.join(e) + '] };')
+    if a['sky'] != 'Clear': skies.append((a['const'].strip('_'), a['sky']))
+    print(a['name'], 'seed', seed); print('\n'.join(rows))
+out.append('/// Weather that hangs over a place.\npub fn local_sky(map: usize) -> Weather {\n    match map { MARSH | ' + ' | '.join(c for c, s in skies if s == 'Fog') + ' => Weather::Fog, ' + ', '.join(' | '.join(c for c, q in skies if q == s) + f' => Weather::{s}' for s in ('Gale', 'Sun', 'Rain')) + ', _ => Weather::Clear }\n}')
+open(os.path.join(ROOT, 'src/isles.rs'), 'w').write('\n'.join(out) + '\n')

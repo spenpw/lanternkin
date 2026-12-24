@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lanternkin: a small light goes a long way</title>
+<meta name="description" content="A creature-befriending adventure for your phone, computer and handheld. The whole game is under a megabyte.">
+<link rel="icon" href="../icon-192.png">
+<style>
+:root{--ink:#1a1430;--navy:#2a2350;--line:#5a4d92;--cream:#fdf3d8;--dim:#c3b9d8;--amber:#ffc14d}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;background:var(--ink)}
+body{margin:0;color:var(--cream);font:17px/1.6 ui-rounded,"Nunito","Segoe UI",system-ui,sans-serif;background:var(--ink)}
+img,.px{image-rendering:pixelated}
+img{height:auto}
+a{color:var(--amber)}
+.wrap{max-width:1040px;margin:auto;padding:0 20px}
+section{padding:72px 0}
+h1,h2,h3,p{margin:0}
+h2{font-size:30px;margin-bottom:14px;color:var(--cream);line-height:1.25}
+h3{font-size:18px;color:var(--amber)}
+.g{display:inline-block;margin-right:.32em;white-space:nowrap}
+.g svg{height:1.15em;width:auto;vertical-align:-.28em;fill:currentColor;overflow:visible}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.lead{max-width:60ch;color:var(--dim)}
+.btn{display:inline-block;padding:14px 24px;border-radius:10px;background:var(--amber);color:var(--ink);font-weight:800;text-decoration:none;box-shadow:0 4px 0 #b9793f}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #b9793f}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #7fe3ff;outline-offset:3px}
+
+.hero{padding:0;background:linear-gradient(#1a1440,#4b2c55 55%,#c26a58 100%)}
+.hero img{display:block;width:100%;max-width:960px;margin:auto}
+.hero .say{background:var(--ink);padding:30px 0 60px}
+.hero .row{display:flex;flex-wrap:wrap;gap:20px 40px;align-items:center;justify-content:space-between}
+.hero p{font-size:20px;max-width:34ch}
+
+.cmp{position:relative;margin-top:28px;border:3px solid #b9793f;border-radius:12px;overflow:hidden;aspect-ratio:4/3;max-width:800px;touch-action:pan-y}
+.cmp img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cmp .lit{clip-path:inset(0 0 0 var(--x,50%))}
+.cmp i{position:absolute;top:0;bottom:0;left:var(--x,50%);width:4px;margin-left:-2px;background:var(--amber);pointer-events:none}
+.cmp i:after{content:"";position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px;border-radius:50%;background:radial-gradient(#fff8d8,#ffc14d 60%,#b9793f)}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.cmp input:focus-visible~i{outline:3px solid #7fe3ff}
+
+.kin{background:#352c63}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;margin-top:26px}
+.shelf button{appearance:none;border:0;border-radius:12px;background:#2a2350;padding:4px;aspect-ratio:1;cursor:pointer}
+.shelf button[aria-pressed=true]{background:#fdf3d8}
+.shelf span{display:block;width:100%;height:100%;background:url(kin.png) 0 0/800% 600%}
+.card{display:grid;grid-template-columns:180px 1fr;gap:22px;align-items:center;margin-top:26px;background:var(--ink);border-radius:14px;padding:18px;min-height:216px}
+.card .pic{width:160px;height:160px;background:url(kin.png) 0 0/800% 600%}
+.card b{display:block;font-size:24px}.card em{font-style:normal;font-weight:800}
+
+.play{display:grid;grid-template-columns:1fr 1fr;gap:34px}
+.play figure{margin:0}.play img{width:100%;display:block;border-radius:10px}
+.play figcaption{padding-top:12px;color:var(--dim)}
+
+.facts{background:#fbe3b0;color:#3a2440}
+.facts h2{color:#3a2440}.facts .lead{color:#5d4258}
+dl{margin:28px 0 0;border-top:2px solid #3a2440}
+dl>div{display:grid;grid-template-columns:minmax(120px,210px) 1fr;gap:6px 24px;padding:14px 0;border-bottom:1px solid #c79f78}
+dt{font-weight:800}dd{margin:0}
+.bar{display:flex;height:26px;border-radius:6px;overflow:hidden;margin:10px 0 6px;background:#3a2440;gap:2px}
+.bar s{display:block;min-width:5px;height:100%;text-decoration:none}
+.key{font-size:15px}.key b{white-space:nowrap}.key u{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px}
+
+.get{background:#f0a878;color:#3a2440}.get h2{color:#3a2440}
+.get .btn{background:#3a2440;color:#fdf3d8;box-shadow:0 4px 0 #8a4a4a}
+table{width:100%;border-collapse:collapse;margin-top:30px}
+td{padding:12px 12px 12px 0;border-top:1px solid #b87350;vertical-align:top}
+td:first-child{font-weight:800;white-space:nowrap}
+.get a:not(.btn){color:#3a2440;font-weight:800}
+footer{padding:30px 0 50px;color:var(--dim);font-size:15px}
+@media(min-width:961px){.hero img{-webkit-mask-image:linear-gradient(90deg,#0000,#000 14%,#000 86%,#0000);mask-image:linear-gradient(90deg,#0000,#000 14%,#000 86%,#0000)}}
+@media(max-width:640px){section{padding:54px 0}h2{font-size:25px}.play{grid-template-columns:1fr}.card{grid-template-columns:1fr;justify-items:start}dl>div{grid-template-columns:1fr}.hero p{font-size:18px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <h1 class="sr">Lanternkin</h1>
+  <img src="title.png" width="640" height="480" alt="Lanternkin title screen: a lighthouse sweeps its beam over dusk hills while three small creatures wait below.">
+  <div class="say"><div class="wrap row">
+    <p>The island has gone dark. Befriend the creatures who carry its light, and bring the colour back.</p>
+    <a class="btn" href="../">Play in your browser</a>
+  </div></div>
+</header>
+<main>
+<section><div class="wrap">
+  <h2 data-px>Light a beacon, wake a town</h2>
+  <p class="lead">A lonely fog called the Hush has put out Tarnholm's three beacons, and everything around them has faded. Win over each beacon's Warden and the flame comes back, along with the colour. Drag the lantern to see Mossmere before and after.</p>
+  <div class="cmp"><img src="dark.png" alt="Mossmere under the Hush, grey and muted."><img class="lit" src="lit.png" alt="Mossmere with its beacon burning, in full colour."><input type="range" min="0" max="100" value="50" aria-label="Compare Mossmere before and after its beacon is lit"><i></i></div>
+</div></section>
+
+<section class="kin"><div class="wrap">
+  <h2 data-px>Meet the kin</h2>
+  <p class="lead">There are @KIN@. Some blaze up into bigger forms as they grow, some only change near the right heartstone, and a few exist only once. Here are 48. Tap one to read its journal page.</p>
+  <div class="card" aria-live="polite"><div class="pic px"></div><div><b></b><em></em><p></p></div></div>
+  <div class="shelf"></div>
+</div></section>
+
+<section><div class="wrap">
+  <h2 data-px>Think before you flare</h2>
+  <div class="play" style="margin-top:24px">
+    <figure><img src="battle.png" width="640" height="480" alt="A battle in a volcanic crater under bright sun: Leviathread, a sea serpent, faces Calderon, a burning bull."><figcaption>Moves spend Focus, which builds every turn. Strike now, or brace, halve the next hit and save up for something bigger.</figcaption></figure>
+    <figure><img src="cave.png" width="640" height="480" alt="Exploring a dark cave by lantern light, beside an underground pool."><figcaption>Explore towns, tall grass, a coast and a cave where you see only as far as your lantern reaches. Your lead kin walks behind you.</figcaption></figure>
+    <figure><img src="storm.png" width="640" height="480" alt="Clockolossus, a clockwork giant, battles the storm bird Thundraught in the rain."><figcaption>Weather changes what works. So do inborn traits, double types and reactions: chill a rival, then strike it with Stone, and the ice shatters.</figcaption></figure>
+    <figure><img src="isle.png" width="640" height="480" alt="The snowy isle of Rimeholm, with frosted pines and a frozen path."><figcaption>Past the last beacon a ferry sails to snowfields, orchards, a storm plain, a volcano and stranger places. Each great isle has a guardian waiting.</figcaption></figure>
+  </div>
+  <div style="margin-top:44px"><h3>Raise them your way</h3><p class="lead">Spend training points as they level, and take them back whenever you like. Craft charms for them to hold from what bested kin leave behind. Help townsfolk with @QUESTS@ favours, pick one of three difficulty levels, and when the story is over, see how many rounds of the Endless Trial your light can last.</p></div>
+</div></section>
+
+<section class="facts"><div class="wrap">
+  <h2 data-px>Smaller than one photo</h2>
+  <p class="lead">There are no image or sound files in the game. Every creature, tile, letter and tune is drawn or played by its code.</p>
+  <dl>
+    <div><dt>Download size</dt><dd>@WEB@ KB for the whole browser game. Desktop and handheld versions are each under 1.3 MB.</dd></div>
+    <div><dt>Picture</dt><dd>640 by 480 pixel art, an exact match for the R36S screen and crisp on phones and computers.</dd></div>
+    <div><dt>Time to finish</dt><dd>Roughly 2 hours for the story, and several more for the outer isles, the favours and a full journal. That's an estimate: test bots that never stop running or read a word take 20 to 35 minutes for the story alone.</dd></div>
+    <div><dt>What's inside</dt><dd>@KIN@ kin, @MOVES@ moves, 9 types, @KEEPERS@ rival trainers, @MAPS@ maps, @QUESTS@ favours and 11 original tunes.</dd></div>
+    <div><dt>Code</dt><dd>About @TOTAL@ lines, tests and tools included.
+      <div class="bar" role="img" aria-label="@BARLABEL@">@BAR@</div><p class="key">@KEY@</p></dd></div>
+    <div><dt>Built with</dt><dd>Rust from scratch, with no game engine. The browser version is the same Rust compiled to WebAssembly.</dd></div>
+    <div><dt>Saving</dt><dd>Automatic, and kept on your own device. No account needed. The browser version can export your save to a file and import it again on another device.</dd></div>
+  </dl>
+</div></section>
+
+<section class="get"><div class="wrap">
+  <h2 data-px>Bring your lantern</h2>
+  <p style="max-width:56ch;margin-bottom:22px">The quickest way in is the browser. On a phone, add it to your home screen to play fullscreen with a D-pad or a joystick.</p>
+  <a class="btn" href="../">Play in your browser</a>
+  <table>
+    <tr><td>Linux</td><td><a href="get/lanternkin-linux.zip">Download</a>. Needs SDL2, which most desktops already have.</td></tr>
+    <tr><td>Windows</td><td><a href="get/lanternkin-windows.zip">Early build</a>. Put SDL2.dll in the same folder.</td></tr>
+    <tr><td>macOS</td><td>Early builds for <a href="get/lanternkin-macos-arm.zip">Apple silicon</a> and <a href="get/lanternkin-macos-intel.zip">Intel</a>. Needs SDL2 installed.</td></tr>
+    <tr><td>R36S</td><td><a href="get/lanternkin-r36s.zip">Early build</a>. Runs at the screen's native 640 by 480. Unzip into the ports folder on your SD card.</td></tr>
+  </table>
+  <p style="margin-top:14px">Early builds haven't been tried on real hardware yet.</p>
+</div></section>
+</main>
+<footer><div class="wrap">Lanternkin is an original game. Screenshots and creatures on this page come straight from it.</div></footer>
+<script src="data.js"></script>
+<script>
+// Headings are drawn with the game's own bitmap font; the real text stays for screen readers.
+for (const h of document.querySelectorAll('[data-px]')) {
+  const text = h.textContent;
+  h.innerHTML = '<span class="sr"></span><span aria-hidden="true"></span>';
+  h.firstChild.textContent = text;
+  for (const word of text.split(' ')) {
+    let x = 0, d = '';
+    for (const ch of word) {
+      const [top, rows] = FONT[ch].split(' '), r = rows.split('/');
+      r.forEach((row, y) => [...row].forEach((c, i) => { if (c === '#') d += `M${x + i} ${+top + y}h1v1h-1z`; }));
+      x += r[0].length + 1;
+    }
+    h.lastChild.insertAdjacentHTML('beforeend', `<span class="g"><svg viewBox="0 0 ${x - 1} 10" shape-rendering="crispEdges"><path d="${d}"/></svg></span>`);
+  }
+}
+const cmp = document.querySelector('.cmp'), range = cmp.querySelector('input');
+range.addEventListener('input', () => cmp.style.setProperty('--x', range.value + '%'));
+const shelf = document.querySelector('.shelf'), card = document.querySelector('.card');
+const at = i => `${i % 8 * 100 / 7}% ${Math.floor(i / 8) * 20}%`;
+function show(i) {
+  const [n, t, c, note] = KIN[i];
+  card.querySelector('.pic').style.backgroundPosition = at(i);
+  card.querySelector('b').textContent = n;
+  card.querySelector('em').textContent = t; card.querySelector('em').style.color = c;
+  card.querySelector('p').textContent = note;
+  [...shelf.children].forEach((b, j) => b.setAttribute('aria-pressed', j === i));
+}
+KIN.forEach((k, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.setAttribute('aria-label', k[0]);
+  b.innerHTML = '<span class="px"></span>'; b.firstChild.style.backgroundPosition = at(i);
+  b.onclick = () => show(i); shelf.append(b);
+});
+show(1);
+</script>
+</body>
+</html>
