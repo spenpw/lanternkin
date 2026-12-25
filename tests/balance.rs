@@ -46,7 +46,7 @@ fn play(foe: Foe, sky: Weather, theirs: &[(u16, u8)], teams: &[Vec<(u16, u8)>], 
             let me = b.kin(0);
             if me.hp * 3 < me.max_hp() && heals > 0 {
                 heals -= 1;
-                let i = b.side[0].at;
+                let i = b.sides[0].at;
                 b.turn(Action::Item(heal, i), r);
                 continue;
             }

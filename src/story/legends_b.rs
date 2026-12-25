@@ -622,7 +622,7 @@ const GUST: i32 = 3;
 
 /// These four meet a whole party alone, and are as strong as that takes: steps of attack and guard, from the start.
 fn great(b: &mut Battle, [attack, guard]: [i32; 2]) {
-    b.side[1].stage = [attack, guard, 0];
+    b.sides[1].stage = [attack, guard, 0];
 }
 
 /// One turn in, and one turn out with all it has.
@@ -642,7 +642,7 @@ fn gather(b: &mut Battle, _: Action, _: &mut Rng) -> bool {
         b.steps.push(Step::Aura(1, 0xa8ffff));
         b.say("Thundraught breathes in. Every cloud on the Flats leans closer.");
     } else {
-        b.side[1].stage[0] += GUST;
+        b.sides[1].stage[0] += GUST;
         b.say("Thundraught breathes out!");
     }
     true
@@ -653,7 +653,7 @@ fn exhale(b: &mut Battle, _: &mut Rng) {
         b.notes[SPENT] = 0;
         return;
     }
-    b.side[1].stage[0] -= GUST;
+    b.sides[1].stage[0] -= GUST;
     if matches!(b.acts[0], Some(Action::Brace)) && b.kin(0).alive() && b.kin(1).alive() {
         b.notes[SPENT] = 1;
         b.say(
@@ -703,7 +703,7 @@ fn simmer(b: &mut Battle, _: &mut Rng) {
         h if h < CROSS => 0,
         _ => 2,
     };
-    b.side[1].stage[0] += push - b.notes[PUSH];
+    b.sides[1].stage[0] += push - b.notes[PUSH];
     b.notes[PUSH] = push;
 }
 
@@ -2748,9 +2748,9 @@ mod tests {
     }
 
     fn using(b: &mut Battle, m: u8) -> Action {
-        let k = b.side[0].at;
+        let k = b.sides[0].at;
         b.mine[k].moves[0] = m;
-        b.side[0].focus = 6;
+        b.sides[0].focus = 6;
         Action::Move(0)
     }
 
@@ -2759,14 +2759,14 @@ mod tests {
         let took = |brace: bool| {
             let (mut b, mut r) = bout(THUNDRAUGHT, &[1, 3], 40);
             b.theirs[0].moves = vec![0];
-            let usual = b.side[1].stage[0];
+            let usual = b.sides[1].stage[0];
             b.turn(Action::Brace, &mut r);
             assert_eq!(b.took[0], 0, "it only breathes in");
             let calm = b.bond_chance(BRIGHT);
             let a = if brace { Action::Brace } else { using(&mut b, 2) };
             b.turn(a, &mut r);
             assert!(b.took[0] > 0);
-            assert_eq!((b.side[1].stage[0], b.bond_chance(BRIGHT) > calm), (usual, brace));
+            assert_eq!((b.sides[1].stage[0], b.bond_chance(BRIGHT) > calm), (usual, brace));
             let hit = b.took[0];
             b.turn(Action::Brace, &mut r);
             assert_eq!(b.bond_chance(BRIGHT), calm);
@@ -2779,11 +2779,11 @@ mod tests {
     fn calderon_minds_what_a_move_costs() {
         let (mut b, mut r) = bout(CALDERON, &[1, 3], 40);
         b.theirs[0].moves = vec![2];
-        let (warm, usual) = (b.bond_chance(BRIGHT), b.side[1].stage[0]);
+        let (warm, usual) = (b.bond_chance(BRIGHT), b.sides[1].stage[0]);
         let a = using(&mut b, 0);
         b.turn(a, &mut r);
         b.theirs[0].heal_full();
-        assert!(b.notes[HEAT] == 2 && b.side[1].stage[0] == usual - 1 && b.bond_chance(BRIGHT) > warm);
+        assert!(b.notes[HEAT] == 2 && b.sides[1].stage[0] == usual - 1 && b.bond_chance(BRIGHT) > warm);
         for n in 0..2 {
             b.theirs[0].heal_full();
             let a = using(&mut b, 25);
@@ -2825,7 +2825,7 @@ mod tests {
         let mut next = 1;
         for n in 0..12 {
             b.theirs[0].heal_full();
-            b.side[0].focus = 6;
+            b.sides[0].focus = 6;
             assert!((0..4).all(|i| b.affordable(0, i) == (n == 0 || i as i32 != b.notes[DARK])) || n == 0);
             b.turn(if n == 0 { Action::Brace } else { Action::Move(0) }, &mut r);
             b.theirs[0].heal_full();

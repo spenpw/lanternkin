@@ -40,7 +40,7 @@ impl Game {
             Go::Fight(foe, theirs) => self.start_fight(foe, theirs),
             Go::EndFight => {
                 if let Mode::Battle(arena) = std::mem::replace(&mut self.mode, Mode::World) {
-                    self.end_fight(arena.b);
+                    self.end_fight(arena.battle);
                 }
             }
             Go::Play(pastime) => {

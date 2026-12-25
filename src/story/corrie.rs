@@ -14,6 +14,7 @@ use crate::flags::{
     farwick::LIT as FARWICK_LIT,
     watch::WON as WATCH_WON,
 };
+
 use crate::game::{Event, Game};
 use crate::kin;
 use crate::world::maps::*;
@@ -968,7 +969,7 @@ mod tests {
     }
 
     fn foes(g: &Game) -> Vec<(u16, u8)> {
-        g.arena().unwrap().b.theirs.iter().map(|k| (k.kind, k.level)).collect()
+        g.arena().unwrap().battle.theirs.iter().map(|k| (k.kind, k.level)).collect()
     }
 
     const DONE: &[usize] = &[2, 5, 8, 20, 24, 26, 81, 82, 83, 84, 190, 191, 192, 193, 194, 226, 227, 228];
@@ -1086,7 +1087,7 @@ mod tests {
                 meet(&mut g, at);
                 assert!(read(&mut g, true));
                 assert_eq!(foes(&g), team(bout, first), "bout {bout}");
-                assert!(g.arena().unwrap().b.mine.iter().all(|k| k.hp == k.max_hp()), "tea comes first");
+                assert!(g.arena().unwrap().battle.mine.iter().all(|k| k.hp == k.max_hp()), "tea comes first");
                 g.finish(Outcome::Lost);
                 assert!(!read(&mut g, true) && g.map == map && g.coins == 1000 && !g.flags[bout]);
                 meet(&mut g, at);

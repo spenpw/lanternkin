@@ -308,8 +308,8 @@ mod tests {
         (g.x, g.y) = (3, 6);
         walk(&mut g, Pad::LEFT);
         assert!(read(&mut g), "now they do");
-        assert_eq!(g.arena().unwrap().b.foe, Foe::Keeper(GUARD));
-        assert_eq!(g.arena().unwrap().b.sky, Weather::Rain, "the weather of the place");
+        assert_eq!(g.arena().unwrap().battle.foe, Foe::Keeper(GUARD));
+        assert_eq!(g.arena().unwrap().battle.sky, Weather::Rain, "the weather of the place");
         g.finish(Outcome::Won);
         // The win and the coins are in the save before a word has been read, and only once.
         let s = g.save_out.clone().unwrap();
@@ -333,7 +333,7 @@ mod tests {
         g.difficulty = 1;
         walk(&mut g, Pad::RIGHT);
         assert!(read(&mut g));
-        let b = &g.arena().unwrap().b;
+        let b = &g.arena().unwrap().battle;
         assert_eq!(
             (b.sky, b.theirs[0].kind, b.theirs[0].level),
             (Weather::Gale, 3, 28),
@@ -499,7 +499,7 @@ mod tests {
             }
         };
         ready(&mut a, &mut tap);
-        let before = a.b.ration;
+        let before = a.battle.ration;
         // Bag, Emberseed, the second kin.
         let mut c = crate::engine::gfx::Canvas::new();
         for _ in 0..2 {
@@ -521,13 +521,13 @@ mod tests {
                     tap(&mut a, Pad::B);
                 }
             }
-            if a.b.over.is_some() {
+            if a.battle.over.is_some() {
                 break;
             }
             ready(&mut a, &mut tap);
-            a.b.mine[1].hp = 0;
+            a.battle.mine[1].hp = 0;
         }
-        assert_eq!((before, a.b.ration), (Some(1), Some(0)));
+        assert_eq!((before, a.battle.ration), (Some(1), Some(0)));
         assert_eq!(bag.iter().sum::<i32>(), 3 * N_ITEMS as i32 - 1);
     }
 

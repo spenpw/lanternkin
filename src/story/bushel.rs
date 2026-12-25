@@ -27,6 +27,7 @@ use crate::flags::{
     farwick::{self, DOOR_OPEN as LAST_DOOR, LIT as FARWICK_LIT},
     nooks::bushel as nooks,
 };
+
 use crate::game::{Event, Game, Pad};
 use crate::world::maps::*;
 use crate::world::tiles::{self, P};
@@ -2187,7 +2188,7 @@ mod tests {
         let mut met = vec![];
         for _ in 0..20_000 {
             if g.in_battle() {
-                let f = g.arena().unwrap().b.foe;
+                let f = g.arena().unwrap().battle.foe;
                 if f != Foe::Wild {
                     met.push(f);
                 }

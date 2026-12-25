@@ -674,14 +674,14 @@ fn lessons_help_but_do_not_win_by_themselves() {
                 let me = b.kin(0);
                 if me.hp * 3 < me.max_hp() && heals > 0 {
                     heals -= 1;
-                    let i = b.side[0].at;
+                    let i = b.sides[0].at;
                     b.turn(Action::Item(HONEY, i), &mut r);
                     continue;
                 }
                 let rouse = (0..me.moves.len()).find(|&i| {
                     bold && b.affordable(0, i)
                         && MOVES[me.moves[i] as usize].effect == Effect::Raise(0, 2)
-                        && b.side[0].stage[0] < 2
+                        && b.sides[0].stage[0] < 2
                         && me.hp * 3 > me.max_hp() * 2
                 });
                 if let Some(i) = rouse {

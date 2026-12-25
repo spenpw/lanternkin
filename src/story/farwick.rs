@@ -24,6 +24,7 @@ use crate::flags::{
     nooks::farwick as nooks,
     watch::WON as WATCH_WON,
 };
+
 use crate::game::{Event, Game};
 use crate::world::maps::*;
 use crate::world::tiles::{hash, P};
@@ -1857,7 +1858,7 @@ mod tests {
         let mut met = vec![];
         for _ in 0..30_000 {
             if g.in_battle() {
-                met.push(g.arena().unwrap().b.foe);
+                met.push(g.arena().unwrap().battle.foe);
                 g.finish(Outcome::Won);
             }
             if g.idle() {
@@ -2143,14 +2144,15 @@ mod tests {
         face(&mut g, mark(GRANARY, 'A'));
         press(&mut g, Pad::A);
         until_battle(&mut g);
-        assert_eq!(g.arena().unwrap().b.foe, Foe::Keeper(ADA));
+        assert_eq!(g.arena().unwrap().battle.foe, Foe::Keeper(ADA));
         g.party.clear();
         g.finish(Outcome::Won);
         let mut h = resume(&g.to_save(), 9, 40);
         assert!(h.flags[ADA] && !h.flags[LIT] && h.coins == g.coins + 4000);
         until_battle(&mut g);
         assert!(
-            g.arena().unwrap().b.foe == Foe::Rare(LIT) && g.arena().unwrap().b.mine.iter().all(|k| k.hp == k.max_hp())
+            g.arena().unwrap().battle.foe == Foe::Rare(LIT)
+                && g.arena().unwrap().battle.mine.iter().all(|k| k.hp == k.max_hp())
         );
         // Someone who stopped there asks Ada, and it goes on. Stepping back or losing costs nothing.
         for o in [Outcome::Fled, Outcome::Lost] {
@@ -2400,7 +2402,7 @@ mod tests {
         let fight = sit(44, 4, |b, _| hit(b));
         let honey = sit(44, 2, |b, _| {
             if b.kin(0).hp * 2 < b.kin(0).max_hp() {
-                Action::Item(HONEY, b.side[0].at)
+                Action::Item(HONEY, b.sides[0].at)
             } else {
                 Action::Brace
             }

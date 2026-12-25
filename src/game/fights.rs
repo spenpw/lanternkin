@@ -142,7 +142,7 @@ impl Game {
                 if let Foe::Rare(flag) = foe {
                     self.flags[flag] = true;
                 }
-                self.befriend(battle.theirs[battle.side[1].at].clone());
+                self.befriend(battle.theirs[battle.sides[1].at].clone());
             }
             (Some(Outcome::Lost), foe) => self.lost(foe),
             (Some(Outcome::Won), Foe::Wild) => self.coins += 4 + battle.theirs[0].level as i32 * 2,

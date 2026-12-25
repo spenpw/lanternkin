@@ -34,9 +34,11 @@ fn fight(a: &lanternkin::battle::arena::Arena, lanterns: i32) -> u16 {
             Pad::LEFT
         }
     };
-    let k = a.b.kin(0);
-    let befriend =
-        a.b.foe == Foe::Wild && lanterns > 0 && a.b.mine.len() < 4 && a.b.kin(1).hp * 2 <= a.b.kin(1).max_hp();
+    let k = a.battle.kin(0);
+    let befriend = a.battle.foe == Foe::Wild
+        && lanterns > 0
+        && a.battle.mine.len() < 4
+        && a.battle.kin(1).hp * 2 <= a.battle.kin(1).max_hp();
     match a.screen() {
         (0, _) => Pad::A,
         (1, c) => steer(c, if befriend { 2 } else { 0 }, 3),
@@ -49,12 +51,12 @@ fn fight(a: &lanternkin::battle::arena::Arena, lanterns: i32) -> u16 {
         }
         (2, c) => {
             let best = (0..k.moves.len())
-                .filter(|&i| a.b.affordable(0, i))
-                .max_by_key(|&i| (a.b.estimate(0, &MOVES[k.moves[i] as usize]) * 10.0) as i32);
+                .filter(|&i| a.battle.affordable(0, i))
+                .max_by_key(|&i| (a.battle.estimate(0, &MOVES[k.moves[i] as usize]) * 10.0) as i32);
             steer(c, best.unwrap(), 2)
         }
         (3, c) => {
-            if a.b.mine[c].alive() {
+            if a.battle.mine[c].alive() {
                 Pad::A
             } else {
                 Pad::DOWN

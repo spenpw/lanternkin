@@ -15,10 +15,10 @@ struct Shown {
     goal: f32,
     focus: i32,
     mood: Status,
-    vis: bool,
+    visible: bool,
     level: u8,
     xp: f32,
-    spr: Rc<Sprite>,
+    sprite: Rc<Sprite>,
     flash: i32,
     aura: (i32, u32),
     lunge: i32,
@@ -29,7 +29,7 @@ struct Shown {
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Ui {
     Play,
-    Cmd,
+    Command,
     Fight,
     Bag,
     Swap(bool),
@@ -37,17 +37,17 @@ enum Ui {
 }
 
 pub struct Arena {
-    pub b: Battle,
+    pub battle: Battle,
     ui: Ui,
-    cur: usize,
+    cursor: usize,
     last_cmd: usize,
     last_move: usize,
     steps: std::collections::VecDeque<Step>,
-    msg: Vec<String>,
+    message: Vec<String>,
     typed: usize,
     wait: i32,
-    sh: [Shown; 2],
-    bg: Vec<u32>,
+    shown: [Shown; 2],
+    backdrop: Vec<u32>,
     strike: (i32, usize, Ty),
     lamp: Option<(i32, u32, bool)>,
     pub done: bool,
@@ -265,15 +265,15 @@ impl Arena {
         let show = |b: &Battle, s: usize| {
             let k = b.kin(s);
             Shown {
-                at: b.side[s].at,
+                at: b.sides[s].at,
                 hp: k.hp as f32,
                 goal: k.hp as f32,
                 focus: 2,
                 mood: k.status,
-                vis: false,
+                visible: false,
                 level: k.level,
                 xp: k.xp as f32 / k.xp_need() as f32,
-                spr: kin::art::finish(k.kind as usize, SIZE[s], k.gild),
+                sprite: kin::art::finish(k.kind as usize, SIZE[s], k.gild),
                 flash: 0,
                 aura: (0, 0),
                 lunge: 0,
@@ -283,17 +283,17 @@ impl Arena {
         };
         let sh = [show(&b, 0), show(&b, 1)];
         Arena {
-            b,
+            battle: b,
             ui: Ui::Play,
-            cur: 0,
+            cursor: 0,
             last_cmd: 0,
             last_move: 0,
             steps,
-            msg: vec![],
+            message: vec![],
             typed: 0,
             wait: 0,
-            sh,
-            bg: backdrop(biome),
+            shown: sh,
+            backdrop: backdrop(biome),
             strike: (0, 0, Ty::Plain),
             lamp: None,
             done: false,
@@ -304,77 +304,78 @@ impl Arena {
     }
 
     fn kin(&self, s: usize) -> &Kin {
-        let i = self.sh[s].at;
+        let i = self.shown[s].at;
         if s == 0 {
-            &self.b.mine[i]
+            &self.battle.mine[i]
         } else {
-            &self.b.theirs[i]
+            &self.battle.theirs[i]
         }
     }
 
     fn next_step(&mut self, a: &mut Synth) {
         let Some(st) = self.steps.pop_front() else {
-            if self.b.over.is_some() {
+            if self.battle.over.is_some() {
                 self.done = true;
-            } else if self.b.need_swap {
+            } else if self.battle.need_swap {
                 self.ui = Ui::Swap(true);
-                self.cur = 0;
+                self.cursor = 0;
             } else {
-                self.ui = Ui::Cmd;
-                self.cur = self.last_cmd;
+                self.ui = Ui::Command;
+                self.cursor = self.last_cmd;
             }
             return;
         };
         let q = if self.fast { 2 } else { 1 };
         match st {
             Step::Say(s) => {
-                self.msg = wrap(&s, 296);
+                self.message = wrap(&s, 296);
                 self.typed = 0;
                 self.wait = 9999;
             }
             Step::Strike(s, ty) => {
-                self.sh[s].lunge = 14;
+                self.shown[s].lunge = 14;
                 self.strike = (20, 1 - s, ty);
                 self.wait = 16 / q;
             }
             Step::Aura(s, c) => {
-                self.sh[s].aura = (24, c);
+                self.shown[s].aura = (24, c);
                 a.sfx(Sfx::Flicker);
                 self.wait = 20 / q;
             }
             Step::Hp(s, hp) => {
-                let d = self.sh[s].goal - hp as f32;
+                let d = self.shown[s].goal - hp as f32;
                 if d > 0.0 {
-                    self.sh[s].flash = 18;
+                    self.shown[s].flash = 18;
                     a.sfx(if d > self.kin(s).max_hp() as f32 * 0.35 { Sfx::Strong } else { Sfx::Hit });
                 } else if d < 0.0 {
                     a.sfx(Sfx::Heal);
                 }
-                self.sh[s].goal = hp as f32;
+                self.shown[s].goal = hp as f32;
                 self.wait = if d == 0.0 { 1 } else { 32 / q };
             }
             Step::Focus(s, f) => {
-                self.sh[s].focus = f;
+                self.shown[s].focus = f;
                 self.wait = 1;
             }
             Step::Mood(s, m) => {
-                self.sh[s].mood = m;
+                self.shown[s].mood = m;
                 self.wait = 6;
             }
             Step::Faint(s) => {
-                self.sh[s].sink = 1;
+                self.shown[s].sink = 1;
                 a.sfx(Sfx::Faint);
                 self.wait = 34;
             }
             Step::Enter(s, at) => {
-                self.sh[s].at = at;
+                self.shown[s].at = at;
                 let (hp, st, level, xp, kind, gild) = {
                     let k = self.kin(s);
                     (k.hp as f32, k.status, k.level, k.xp as f32 / k.xp_need() as f32, k.kind, k.gild)
                 };
-                let o = &mut self.sh[s];
-                (o.hp, o.goal, o.mood, o.level, o.xp, o.vis, o.sink, o.enter) = (hp, hp, st, level, xp, true, 0, 20);
-                o.spr = kin::art::finish(kind as usize, SIZE[s], gild);
+                let o = &mut self.shown[s];
+                (o.hp, o.goal, o.mood, o.level, o.xp, o.visible, o.sink, o.enter) =
+                    (hp, hp, st, level, xp, true, 0, 20);
+                o.sprite = kin::art::finish(kind as usize, SIZE[s], gild);
                 if gild {
                     o.aura = (24, 0xffe9a0);
                 }
@@ -391,13 +392,13 @@ impl Arena {
                 self.wait = 12;
             }
             Step::Xp(f) => {
-                self.sh[0].xp = f;
+                self.shown[0].xp = f;
                 self.wait = 14;
             }
             Step::Level(l) => {
-                self.sh[0].level = l;
-                self.sh[0].xp = 0.0;
-                self.sh[0].aura = (30, 0xffc14d);
+                self.shown[0].level = l;
+                self.shown[0].xp = 0.0;
+                self.shown[0].aura = (30, 0xffc14d);
                 a.sfx(Sfx::Level);
                 self.wait = 26;
             }
@@ -405,15 +406,15 @@ impl Arena {
     }
 
     fn commit(&mut self, act: Action, rng: &mut Rng) {
-        self.b.turn(act, rng);
-        self.steps = std::mem::take(&mut self.b.steps).into();
+        self.battle.turn(act, rng);
+        self.steps = std::mem::take(&mut self.battle.steps).into();
         self.ui = Ui::Play;
         self.wait = 0;
-        self.msg.clear();
+        self.message.clear();
     }
 
     pub fn tick(&mut self, p: &Pad, bag: &mut [i32; N_ITEMS], rng: &mut Rng, a: &mut Synth) {
-        for s in self.sh.iter_mut() {
+        for s in self.shown.iter_mut() {
             let k = (s.goal - s.hp).abs().max(6.0) / 16.0;
             s.hp += (s.goal - s.hp).clamp(-k, k);
             s.flash = (s.flash - 1).max(0);
@@ -435,17 +436,17 @@ impl Arena {
             }
         }
         let n = match self.ui {
-            Ui::Cmd => 5,
-            Ui::Fight => self.b.kin(0).moves.len(),
+            Ui::Command => 5,
+            Ui::Fight => self.battle.kin(0).moves.len(),
             Ui::Bag => N_BATTLE,
-            Ui::Swap(_) | Ui::Target(_) => self.b.mine.len(),
+            Ui::Swap(_) | Ui::Target(_) => self.battle.mine.len(),
             Ui::Play => 1,
         };
-        let old = self.cur;
+        let old = self.cursor;
         match self.ui {
             Ui::Play => {
                 if self.wait == 9999 {
-                    let total: usize = self.msg.iter().map(|l| l.len()).sum();
+                    let total: usize = self.message.iter().map(|l| l.len()).sum();
                     self.typed += if self.fast || p.held(Pad::A) || p.held(Pad::B) { 4 } else { 1 };
                     if self.typed > total + if self.fast { 60 } else { 38 }
                         || (self.typed >= total && (p.hit(Pad::A) || p.hit(Pad::B)))
@@ -463,56 +464,56 @@ impl Arena {
                 }
                 return;
             }
-            Ui::Cmd => {
-                if p.hit(Pad::RIGHT) && self.cur % 3 < 2 && self.cur + 1 < n {
-                    self.cur += 1
+            Ui::Command => {
+                if p.hit(Pad::RIGHT) && self.cursor % 3 < 2 && self.cursor + 1 < n {
+                    self.cursor += 1
                 }
-                if p.hit(Pad::LEFT) && self.cur % 3 > 0 {
-                    self.cur -= 1
+                if p.hit(Pad::LEFT) && self.cursor % 3 > 0 {
+                    self.cursor -= 1
                 }
-                if p.hit(Pad::DOWN) && self.cur < 3 {
-                    self.cur = (self.cur + 3).min(4)
+                if p.hit(Pad::DOWN) && self.cursor < 3 {
+                    self.cursor = (self.cursor + 3).min(4)
                 }
-                if p.hit(Pad::UP) && self.cur > 2 {
-                    self.cur -= 3
+                if p.hit(Pad::UP) && self.cursor > 2 {
+                    self.cursor -= 3
                 }
             }
             Ui::Fight => {
-                if p.hit(Pad::RIGHT) && self.cur % 2 == 0 && self.cur + 1 < n {
-                    self.cur += 1
+                if p.hit(Pad::RIGHT) && self.cursor % 2 == 0 && self.cursor + 1 < n {
+                    self.cursor += 1
                 }
-                if p.hit(Pad::LEFT) && self.cur % 2 == 1 {
-                    self.cur -= 1
+                if p.hit(Pad::LEFT) && self.cursor % 2 == 1 {
+                    self.cursor -= 1
                 }
-                if p.hit(Pad::DOWN) && self.cur + 2 < n {
-                    self.cur += 2
+                if p.hit(Pad::DOWN) && self.cursor + 2 < n {
+                    self.cursor += 2
                 }
-                if p.hit(Pad::UP) && self.cur > 1 {
-                    self.cur -= 2
+                if p.hit(Pad::UP) && self.cursor > 1 {
+                    self.cursor -= 2
                 }
             }
             _ => {
                 if p.hit(Pad::DOWN) {
-                    self.cur = (self.cur + 1) % n
+                    self.cursor = (self.cursor + 1) % n
                 }
                 if p.hit(Pad::UP) {
-                    self.cur = (self.cur + n - 1) % n
+                    self.cursor = (self.cursor + n - 1) % n
                 }
             }
         }
-        if self.cur != old {
+        if self.cursor != old {
             a.sfx(Sfx::Blip);
         }
         if p.hit(Pad::B) {
             match self.ui {
                 Ui::Fight | Ui::Bag | Ui::Swap(false) => {
-                    self.ui = Ui::Cmd;
-                    self.cur = self.last_cmd;
+                    self.ui = Ui::Command;
+                    self.cursor = self.last_cmd;
                     a.sfx(Sfx::Back);
                 }
                 Ui::Target(it) => {
                     self.ui = Ui::Bag;
-                    self.cur = it;
+                    self.cursor = it;
                     a.sfx(Sfx::Back);
                 }
                 _ => {}
@@ -524,65 +525,65 @@ impl Arena {
         }
         a.sfx(Sfx::Ok);
         match self.ui {
-            Ui::Cmd => {
-                self.last_cmd = self.cur;
-                match self.cur {
+            Ui::Command => {
+                self.last_cmd = self.cursor;
+                match self.cursor {
                     0 => {
                         self.ui = Ui::Fight;
-                        self.cur = self.last_move.min(self.b.kin(0).moves.len() - 1);
+                        self.cursor = self.last_move.min(self.battle.kin(0).moves.len() - 1);
                     }
                     1 => self.commit(Action::Brace, rng),
                     2 => {
                         self.ui = Ui::Bag;
-                        self.cur = 0;
+                        self.cursor = 0;
                     }
                     3 => {
                         self.ui = Ui::Swap(false);
-                        self.cur = 0;
+                        self.cursor = 0;
                     }
                     _ => self.commit(Action::Flee, rng),
                 }
             }
             Ui::Fight => {
-                if self.b.affordable(0, self.cur) {
-                    self.last_move = self.cur;
-                    self.commit(Action::Move(self.cur), rng);
+                if self.battle.affordable(0, self.cursor) {
+                    self.last_move = self.cursor;
+                    self.commit(Action::Move(self.cursor), rng);
                 } else {
                     a.sfx(Sfx::Bump);
                 }
             }
             Ui::Bag => {
-                let it = self.cur;
-                if bag[it] == 0 || self.b.ration == Some(0) {
+                let it = self.cursor;
+                if bag[it] == 0 || self.battle.ration == Some(0) {
                     a.sfx(Sfx::Bump);
                 } else if it == LANTERN || it == BRIGHT {
-                    if self.b.foe.wild() {
+                    if self.battle.foe.wild() {
                         bag[it] -= 1;
                     }
                     self.commit(Action::Item(it, 0), rng);
                 } else {
                     self.ui = Ui::Target(it);
-                    self.cur = self.b.side[0].at;
+                    self.cursor = self.battle.sides[0].at;
                 }
             }
             Ui::Target(it) => {
-                if self.b.mine[self.cur].can_use(it) {
+                if self.battle.mine[self.cursor].can_use(it) {
                     bag[it] -= 1;
-                    if let Some(n) = &mut self.b.ration {
+                    if let Some(n) = &mut self.battle.ration {
                         *n -= 1;
                     }
-                    self.commit(Action::Item(it, self.cur), rng);
+                    self.commit(Action::Item(it, self.cursor), rng);
                 } else {
                     a.sfx(Sfx::Bump);
                 }
             }
             Ui::Swap(forced) => {
-                let i = self.cur;
-                if !self.b.mine[i].alive() || (i == self.b.side[0].at) {
+                let i = self.cursor;
+                if !self.battle.mine[i].alive() || (i == self.battle.sides[0].at) {
                     a.sfx(Sfx::Bump);
                 } else if forced {
-                    self.b.send_in(i);
-                    self.steps = std::mem::take(&mut self.b.steps).into();
+                    self.battle.send_in(i);
+                    self.steps = std::mem::take(&mut self.battle.steps).into();
                     self.ui = Ui::Play;
                     self.wait = 0;
                 } else {
@@ -598,13 +599,13 @@ impl Arena {
         format!(
             "{:?} cur {} focus {} wait {} queued {} mine {:?} foe {:?} hp {}",
             self.ui,
-            self.cur,
-            self.b.side[0].focus,
+            self.cursor,
+            self.battle.sides[0].focus,
             self.wait,
             self.steps.len(),
-            self.b.kin(0),
-            self.b.kin(1).name(),
-            self.b.kin(1).hp
+            self.battle.kin(0),
+            self.battle.kin(1).name(),
+            self.battle.kin(1).hp
         )
     }
 
@@ -617,17 +618,17 @@ impl Arena {
         (
             match self.ui {
                 Ui::Play => 0,
-                Ui::Cmd => 1,
+                Ui::Command => 1,
                 Ui::Fight => 2,
                 Ui::Swap(true) => 3,
                 _ => 4,
             },
-            self.cur,
+            self.cursor,
         )
     }
 
     pub fn tune(&self) -> Tune {
-        match self.b.foe {
+        match self.battle.foe {
             Foe::Wild | Foe::Trial(_) => Tune::Battle,
             Foe::Rare(_) => Tune::Hush,
             Foe::Boss => Tune::Hush,
@@ -636,10 +637,10 @@ impl Arena {
     }
 
     pub fn draw(&self, c: &mut Canvas, bag: &[i32; N_ITEMS], t: u64) {
-        c.px.copy_from_slice(&self.bg);
+        c.px.copy_from_slice(&self.backdrop);
         for s in [1usize, 0] {
-            let o = &self.sh[s];
-            if !o.vis {
+            let o = &self.shown[s];
+            if !o.visible {
                 continue;
             }
             let n = SIZE[s];
@@ -672,9 +673,9 @@ impl Arena {
             }
             if o.sink > 0 {
                 let r = (n - o.sink * 3).max(0);
-                c.blit_fx(&o.spr, x, y + n - r, s == 1, INK, (o.sink as f32 / 30.0).min(0.8), r);
+                c.blit_fx(&o.sprite, x, y + n - r, s == 1, INK, (o.sink as f32 / 30.0).min(0.8), r);
             } else {
-                c.blit_fx(&o.spr, x, y, s == 1, tint, k.min(1.0), n);
+                c.blit_fx(&o.sprite, x, y, s == 1, tint, k.min(1.0), n);
             }
         }
         if self.strike.0 > 0 {
@@ -712,8 +713,8 @@ impl Arena {
             c.text(W - w + 2, 13, self.sky.name(), CREAM);
         }
         for s in 0..2 {
-            let o = &self.sh[s];
-            if !o.vis {
+            let o = &self.shown[s];
+            if !o.visible {
                 continue;
             }
             let k = self.kin(s);
@@ -737,13 +738,13 @@ impl Arena {
             }
         }
         // Under the foe: what a trick is doing, or what a Quiet Scarf can tell.
-        let note = self.b.trick.and_then(|t| (t.gauge)(&self.b)).or_else(|| {
-            (self.b.reveal && self.b.foe.wild()).then(|| {
-                let k = self.b.kin(1);
+        let note = self.battle.trick.and_then(|t| (t.gauge)(&self.battle)).or_else(|| {
+            (self.battle.reveal && self.battle.foe.wild()).then(|| {
+                let k = self.battle.kin(1);
                 (format!("{}, {}", TEMPERS[k.temper as usize].0, k.talent().info().0), -1.0)
             })
         });
-        if let (Some((s, f)), true) = (note, self.sh[1].vis) {
+        if let (Some((s, f)), true) = (note, self.shown[1].visible) {
             c.panel(6, 48, (text_w(&s) + 18).max(70), if f < 0.0 { 20 } else { 28 });
             c.text(14, 53, &s, CREAM);
             if f >= 0.0 {
@@ -754,45 +755,45 @@ impl Arena {
         match self.ui {
             Ui::Play => {
                 let mut left = self.typed;
-                for (i, l) in self.msg.iter().take(3).enumerate() {
+                for (i, l) in self.message.iter().take(3).enumerate() {
                     let n = l.len().min(left);
                     left -= n;
                     c.text(12, 190 + i as i32 * 15, &l[..n], CREAM);
                 }
             }
-            Ui::Cmd => {
+            Ui::Command => {
                 c.text(12, 190, "What will", DIM);
-                c.text(12, 205, &format!("{} do?", self.b.kin(0).name()), CREAM);
+                c.text(12, 205, &format!("{} do?", self.battle.kin(0).name()), CREAM);
                 for (i, n) in ["Fight", "Brace", "Bag", "Kin", "Flee"].iter().enumerate() {
                     let (x, y) = (136 + (i as i32 % 3) * 60, 192 + (i as i32 / 3) * 20);
-                    if i == self.cur {
+                    if i == self.cursor {
                         c.select(x - 4, y - 4, 56, 17);
                         c.text(x, y, ">", AMBER);
                     }
-                    c.text(x + 9, y, n, if i == self.cur { CREAM } else { DIM });
+                    c.text(x + 9, y, n, if i == self.cursor { CREAM } else { DIM });
                 }
             }
             Ui::Fight => {
-                let k = self.b.kin(0);
+                let k = self.battle.kin(0);
                 for (i, &mi) in k.moves.iter().enumerate() {
                     let m = &MOVES[mi as usize];
                     let (x, y) = (8 + (i as i32 % 2) * 153, 185 + (i as i32 / 2) * 17);
-                    if i == self.cur {
+                    if i == self.cursor {
                         c.select(x, y - 1, 150, 16);
                     }
                     c.chip(x + 4, y + 2, m.ty.color());
-                    c.text(x + 14, y + 2, m.name, if self.b.affordable(0, i) { CREAM } else { 0x7a6f98 });
-                    for f in 0..self.b.cost(0, m) {
-                        c.pip(x + 143 - f * 7, y + 6, if f < self.b.side[0].focus { AMBER } else { RED });
+                    c.text(x + 14, y + 2, m.name, if self.battle.affordable(0, i) { CREAM } else { 0x7a6f98 });
+                    for f in 0..self.battle.cost(0, m) {
+                        c.pip(x + 143 - f * 7, y + 6, if f < self.battle.sides[0].focus { AMBER } else { RED });
                     }
                 }
-                let m = &MOVES[k.moves[self.cur] as usize];
+                let m = &MOVES[k.moves[self.cursor] as usize];
                 c.text(12, 222, m.desc, DIM);
                 if m.power > 0 {
                     c.text_right(310, 222, &format!("Pow {}", m.power), AMBER);
                     // How it will land: the match-up, a status reaction, and the weather.
-                    let foe = self.b.kin(1);
-                    let (e, sky) = (foe.species().takes(m.ty), self.b.sky.boost(m.ty));
+                    let foe = self.battle.kin(1);
+                    let (e, sky) = (foe.species().takes(m.ty), self.battle.sky.boost(m.ty));
                     let mut tag: Vec<&str> = vec![];
                     if e > 1.0 {
                         tag.push("Strong match-up")
@@ -821,7 +822,7 @@ impl Arena {
             }
             Ui::Bag => {
                 c.panel(150, 66, 166, 112);
-                if let Some(n) = self.b.ration {
+                if let Some(n) = self.battle.ration {
                     let s = format!("{n} left");
                     let w = text_w(&s) + 16;
                     c.panel(316 - w, 45, w, 20);
@@ -829,20 +830,22 @@ impl Arena {
                 }
                 for (i, it) in ITEMS.iter().enumerate().take(N_BATTLE) {
                     let y = 74 + i as i32 * 16;
-                    if i == self.cur {
+                    if i == self.cursor {
                         c.select(155, y - 2, 156, 15);
                     }
                     c.text(162, y, it.name, if bag[i] > 0 { CREAM } else { 0x7a6f98 });
                     c.text_right(306, y, &format!("x{}", bag[i]), AMBER);
                 }
-                for (i, l) in wrap(ITEMS[self.cur].desc, 296).iter().enumerate() {
+                for (i, l) in wrap(ITEMS[self.cursor].desc, 296).iter().enumerate() {
                     c.text(12, 190 + i as i32 * 15, l, CREAM);
                 }
             }
             Ui::Swap(f) => {
-                draw_party(c, &self.b.mine, self.cur, if f { "Who shines next?" } else { "Swap with whom?" }, t)
+                draw_party(c, &self.battle.mine, self.cursor, if f { "Who shines next?" } else { "Swap with whom?" }, t)
             }
-            Ui::Target(it) => draw_party(c, &self.b.mine, self.cur, &format!("Use {} on whom?", ITEMS[it].name), t),
+            Ui::Target(it) => {
+                draw_party(c, &self.battle.mine, self.cursor, &format!("Use {} on whom?", ITEMS[it].name), t)
+            }
         }
     }
 }

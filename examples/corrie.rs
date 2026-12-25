@@ -109,7 +109,7 @@ fn main() {
                 let c = g.arena().unwrap().screen();
                 g.tick(if t % 2 == 1 {
                     0
-                } else if c.0 == 3 && !g.arena().unwrap().b.mine[c.1].alive() {
+                } else if c.0 == 3 && !g.arena().unwrap().battle.mine[c.1].alive() {
                     Pad::DOWN
                 } else if c.0 > 3 {
                     Pad::B

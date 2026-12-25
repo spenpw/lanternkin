@@ -62,7 +62,7 @@ fn win(g: &mut Game) {
             None => Pad::A,
             Some(a) => {
                 fought = true;
-                let k = a.b.kin(0);
+                let k = a.battle.kin(0);
                 let steer = |cur: usize, to: usize, cols: usize| {
                     if cur == to {
                         Pad::A
@@ -81,13 +81,13 @@ fn win(g: &mut Game) {
                     (2, c) => steer(
                         c,
                         (0..k.moves.len())
-                            .filter(|&i| a.b.affordable(0, i))
-                            .max_by_key(|&i| (a.b.estimate(0, &MOVES[k.moves[i] as usize]) * 10.0) as i32)
+                            .filter(|&i| a.battle.affordable(0, i))
+                            .max_by_key(|&i| (a.battle.estimate(0, &MOVES[k.moves[i] as usize]) * 10.0) as i32)
                             .unwrap(),
                         2,
                     ),
                     (3, c) => {
-                        if a.b.mine[c].alive() {
+                        if a.battle.mine[c].alive() {
                             Pad::A
                         } else {
                             Pad::DOWN
@@ -314,7 +314,7 @@ fn rematches_are_a_fair_fight() {
                     let me = b.kin(0);
                     if me.hp * 3 < me.max_hp() && heals > 0 {
                         heals -= 1;
-                        let i = b.side[0].at;
+                        let i = b.sides[0].at;
                         b.turn(Action::Item(HONEY, i), &mut r);
                         continue;
                     }

@@ -21,6 +21,7 @@ use crate::flags::{
     nooks::watch as nooks,
     watch::*,
 };
+
 use crate::game::{Event, Game};
 use crate::kin;
 use crate::world::maps::*;
@@ -1751,7 +1752,7 @@ mod tests {
                     let me = b.kin(0);
                     let a = if left > 0 && me.hp * 3 < me.max_hp() && n > 0 {
                         left -= 1;
-                        Action::Item(HONEY, b.side[0].at)
+                        Action::Item(HONEY, b.sides[0].at)
                     } else {
                         (0..me.moves.len())
                             .filter(|&i| b.affordable(0, i))
@@ -1860,10 +1861,10 @@ mod tests {
                 g.tick(0);
                 continue;
             }
-            let me = a.b.kin(0);
+            let me = a.battle.kin(0);
             let best = (0..me.moves.len())
-                .filter(|&m| a.b.affordable(0, m))
-                .max_by_key(|&m| a.b.estimate(0, &MOVES[me.moves[m] as usize]) as i32);
+                .filter(|&m| a.battle.affordable(0, m))
+                .max_by_key(|&m| a.battle.estimate(0, &MOVES[me.moves[m] as usize]) as i32);
             g.tick(match a.screen() {
                 (0, _) => Pad::A,
                 (1, c) => {
@@ -1901,7 +1902,7 @@ mod tests {
                     }
                 }
                 (3, c) => {
-                    if a.b.mine[c].alive() {
+                    if a.battle.mine[c].alive() {
                         Pad::A
                     } else {
                         Pad::DOWN
@@ -2028,7 +2029,7 @@ mod tests {
                 continue;
             }
             touch(g, mark(LONGWATCH, c));
-            assert_eq!(g.arena().unwrap().b.foe, Foe::Keeper(MASTER + i));
+            assert_eq!(g.arena().unwrap().battle.foe, Foe::Keeper(MASTER + i));
             if k == MASTER + i {
                 return;
             }
@@ -2040,7 +2041,7 @@ mod tests {
             run(g, 0, 60);
         }
         touch(g, mark(LAMPROOM, 'N'));
-        assert_eq!(g.arena().unwrap().b.foe, Foe::Keeper(WON));
+        assert_eq!(g.arena().unwrap().battle.foe, Foe::Keeper(WON));
     }
 
     /// All the player owns that a climb could cost them.
@@ -2072,7 +2073,7 @@ mod tests {
             g = resume(&g.to_save(), 9, 40);
             assert!(g.flags[CLIMB] && !region(&g).contains_key(&(9, 1)), "master {i} can be walked round");
             touch(&mut g, mark(LONGWATCH, c));
-            assert_eq!(g.arena().unwrap().b.foe, Foe::Keeper(MASTER + i));
+            assert_eq!(g.arena().unwrap().battle.foe, Foe::Keeper(MASTER + i));
             fight(&mut g);
             assert!(g.flags[MASTER + i], "lost to master {i}");
             read(&mut g);
@@ -2184,7 +2185,7 @@ mod tests {
         let mut g = start(champions());
         let had = purse(&g);
         climb_to(&mut g, MASTER);
-        assert_eq!(g.arena().unwrap().b.ration, Some(5));
+        assert_eq!(g.arena().unwrap().battle.ration, Some(5));
         // Hurt first, so that there's something to mend. A lantern offered to a keeper's kin costs nothing.
         for _ in 0..2 {
             if let Some(k) = g.arena_mine() {
@@ -2192,7 +2193,7 @@ mod tests {
             }
             use_in_battle(&mut g, HONEY);
         }
-        assert_eq!(g.arena().unwrap().b.ration, Some(3));
+        assert_eq!(g.arena().unwrap().battle.ration, Some(3));
         // Closing the game here goes back to before the battle.
         let h = resume(&g.save_out.clone().unwrap(), 9, 40);
         assert!(h.flags[CLIMB] && purse(&h).0 == had.0 && h.story.watch.left() == 5);
@@ -2226,7 +2227,7 @@ mod tests {
             k[0].hp = 40;
         }
         use_in_battle(&mut g, HONEY);
-        assert_eq!((g.arena().unwrap().b.ration, g.bag[HONEY]), (Some(0), had.0[HONEY] - 2));
+        assert_eq!((g.arena().unwrap().battle.ration, g.bag[HONEY]), (Some(0), had.0[HONEY] - 2));
         // Losing gives everything back, at once.
         g.finish(Outcome::Lost);
         for g in [&g, &resume(&g.to_save(), 9, 40)] {

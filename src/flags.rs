@@ -182,6 +182,7 @@ registry! { FLAGS, N_FLAGS:
         /// The Long Watch has been won.
         WON = 247;
     }
+
     /// For src/story/proving.rs, which only exists in unit tests. Take these last.
     proving {
         GUARD = 249;

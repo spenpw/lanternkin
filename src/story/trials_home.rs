@@ -2277,7 +2277,7 @@ mod tests {
                 }
                 press(&mut g, Pad::A);
             }
-            assert_eq!(g.arena().unwrap().b.foe, Foe::Keeper(WARDENS[w]));
+            assert_eq!(g.arena().unwrap().battle.foe, Foe::Keeper(WARDENS[w]));
             g.finish(Outcome::Won);
             read(&mut g);
             assert!(g.flags[WARDENS[w]]);

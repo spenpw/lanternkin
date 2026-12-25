@@ -168,7 +168,7 @@ fn a_wild_kin_can_be_met_or_left() {
         let before = g.party.len();
         tap(&mut g, Pad::A);
         run(&mut g, 0, 40);
-        assert!(g.in_battle() && lvls.contains(&g.arena().unwrap().b.kin(1).level));
+        assert!(g.in_battle() && lvls.contains(&g.arena().unwrap().battle.kin(1).level));
         // Run away: back on the bank, everyone still there.
         while !g.idle() {
             let b = if g.ticks % 8 < 4 {
@@ -218,10 +218,10 @@ fn pastimes_pay_less_than_battling() {
                         (1, 0) => Pad::A,
                         (1, _) => Pad::LEFT,
                         (2, c) => {
-                            let k = a.b.kin(0);
+                            let k = a.battle.kin(0);
                             let best = (0..k.moves.len())
-                                .filter(|&i| a.b.affordable(0, i))
-                                .max_by_key(|&i| a.b.estimate(0, &MOVES[k.moves[i] as usize]) as i32)
+                                .filter(|&i| a.battle.affordable(0, i))
+                                .max_by_key(|&i| a.battle.estimate(0, &MOVES[k.moves[i] as usize]) as i32)
                                 .unwrap();
                             if c == best {
                                 Pad::A
@@ -236,7 +236,7 @@ fn pastimes_pay_less_than_battling() {
                             }
                         }
                         (3, c) => {
-                            if a.b.mine[c].alive() {
+                            if a.battle.mine[c].alive() {
                                 Pad::A
                             } else {
                                 Pad::DOWN

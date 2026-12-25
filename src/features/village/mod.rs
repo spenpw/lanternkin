@@ -41,7 +41,6 @@ pub const GLASS: usize = 2;
 
 /// Not a pastime of its own: keeps the book of everyone's records.
 pub const RECORDS: usize = 3;
-
 pub const MARKET: usize = 3;
 
 /// Said once, before the first go.

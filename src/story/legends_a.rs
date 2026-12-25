@@ -532,7 +532,7 @@ pub static FEATURE: Feature = Feature {
             start: |b| {
                 b.say("Fog rolls out of its mouth. Somewhere behind the teeth hangs a lamp, long gone dark.");
                 b.set_sky(Weather::Fog);
-                b.side[1].stage[1] = 1;
+                b.sides[1].stage[1] = 1;
             },
             after: rekindle,
             bond: |b, _, c| if b.notes[LIT] == 1 { (c * 3).min(95) } else { c * 2 / 3 },
@@ -857,12 +857,12 @@ fn gallop(b: &mut Battle, _: &mut Rng) {
             b.say("You stand your ground. With nobody to race, Auroryx slows to a walk.");
         }
         b.notes[PACE] = 0;
-        (b.side[1].stage[0], b.side[1].stage[2]) = (0, 0);
+        (b.sides[1].stage[0], b.sides[1].stage[2]) = (0, 0);
         return;
     }
     b.notes[PACE] = (b.notes[PACE] + 1).min(3);
     // The quicker it goes, the harder it lands.
-    (b.side[1].stage[0], b.side[1].stage[2]) = (b.notes[PACE] - 1, b.notes[PACE]);
+    (b.sides[1].stage[0], b.sides[1].stage[2]) = (b.notes[PACE] - 1, b.notes[PACE]);
     match b.notes[PACE] {
         1 => b.say("Auroryx breaks into a run."),
         2 => b.say("Auroryx runs faster still. It's only a streak of light!"),
@@ -884,7 +884,7 @@ fn rekindle(b: &mut Battle, _: &mut Rng) {
     b.steps.push(Step::Aura(1, 0xffe08a));
     b.say("Deep inside Fathomaw, the drowned lamp flickers. It remembers!");
     b.set_sky(Weather::Clear);
-    b.side[1].stage[1] = -1;
+    b.sides[1].stage[1] = -1;
     b.say("The fog melts away. Fathomaw lets down its guard and holds quite still, listening to the light.");
 }
 
@@ -911,7 +911,7 @@ fn breath(b: &mut Battle, _: &mut Rng) {
         _ => {
             b.say("Borealisk breathes out. The first winter rolls over all your kin!");
             b.steps.push(Step::Aura(0, 0xb8e8ff));
-            let at = b.side[0].at;
+            let at = b.sides[0].at;
             for (i, k) in b.mine.iter_mut().enumerate() {
                 if i != at && k.alive() {
                     k.hp = (k.hp - k.max_hp() / 10).max(1);
@@ -2434,11 +2434,11 @@ pub(super) mod tests {
                 continue;
             }
             let Some(a) = g.arena() else { return };
-            let tired = !win && a.b.kin(1).hp * 2 < a.b.kin(1).max_hp();
+            let tired = !win && a.battle.kin(1).hp * 2 < a.battle.kin(1).max_hp();
             let k = match a.screen() {
                 (0, _) => Pad::A,
                 (1, c) => {
-                    let want = if a.b.foe == Foe::Rare(AURORYX) && a.b.notes[PACE] > 1 {
+                    let want = if a.battle.foe == Foe::Rare(AURORYX) && a.battle.notes[PACE] > 1 {
                         1
                     } else if tired {
                         2
@@ -2456,11 +2456,11 @@ pub(super) mod tests {
                     }
                 }
                 (2, c) => {
-                    let best = (0..a.b.kin(0).moves.len())
-                        .filter(|i| a.b.affordable(0, *i))
+                    let best = (0..a.battle.kin(0).moves.len())
+                        .filter(|i| a.battle.affordable(0, *i))
                         .max_by_key(|i| {
-                            let e = a.b.estimate(0, &MOVES[a.b.kin(0).moves[*i] as usize]) as i32;
-                            if win || e * 3 < a.b.kin(1).hp as i32 * 2 {
+                            let e = a.battle.estimate(0, &MOVES[a.battle.kin(0).moves[*i] as usize]) as i32;
+                            if win || e * 3 < a.battle.kin(1).hp as i32 * 2 {
                                 e
                             } else if e > 0 {
                                 -e
@@ -2484,7 +2484,7 @@ pub(super) mod tests {
                     }
                 }
                 (3, c) => {
-                    if a.b.mine[c].alive() {
+                    if a.battle.mine[c].alive() {
                         Pad::A
                     } else {
                         Pad::DOWN
@@ -2770,7 +2770,7 @@ pub(super) mod tests {
             let p = seat(&g).unwrap();
             press(&mut g, p);
             assert!(read(&mut g));
-            let foe = &g.arena().unwrap().b;
+            let foe = &g.arena().unwrap().battle;
             assert_eq!((foe.foe, foe.kin(1).kind, foe.kin(1).level), (Foe::Rare(l.flag), l.kin, l.level));
             fight(&mut g, true);
             for _ in 0..80 {
@@ -2848,7 +2848,7 @@ pub(super) mod tests {
             // Lose first: everyone is mended and still here, and no lantern is spent.
             press(&mut g, p);
             assert!(read(&mut g));
-            let b = &g.arena().unwrap().b;
+            let b = &g.arena().unwrap().battle;
             assert_eq!((b.kin(1).level, b.bond_chance(BRIGHT)), (44.max(l.level), 0));
             let (coins, bright) = (g.coins, g.bag[BRIGHT]);
             g.bag[BRIGHT] -= 2;
@@ -3037,9 +3037,9 @@ pub(super) mod tests {
     }
 
     fn using(b: &mut Battle, m: u8) -> Action {
-        let k = b.side[0].at;
+        let k = b.sides[0].at;
         b.mine[k].moves[0] = m;
-        b.side[0].focus = 6;
+        b.sides[0].focus = 6;
         Action::Move(0)
     }
 
@@ -3069,7 +3069,7 @@ pub(super) mod tests {
         assert!(b.bond_chance(BRIGHT) < still);
         b.mine[0].heal_full();
         b.turn(Action::Brace, &mut r);
-        assert_eq!((b.notes[PACE], b.side[1].stage[2]), (0, 0));
+        assert_eq!((b.notes[PACE], b.sides[1].stage[2]), (0, 0));
     }
 
     #[test]

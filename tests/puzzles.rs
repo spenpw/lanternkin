@@ -541,7 +541,7 @@ fn play(door: usize, mark: char, map: usize) {
             }
             c.g.tick(if i % 2 == 0 { Pad::A } else { 0 });
         }
-        let k = c.g.arena().expect("a meeting").b.kin(1);
+        let k = c.g.arena().expect("a meeting").battle.kin(1);
         assert!(k.kind == sp && k.gild);
         // Once befriended it leaves the hall for good.
         b.g.flags[flag] = true;

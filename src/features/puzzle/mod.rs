@@ -48,6 +48,7 @@ pub static FEATURE: Feature = Feature {
     },
     ..Feature::PLAIN
 };
+
 #[derive(Clone, Copy)]
 pub enum Piece {
     Boulder,

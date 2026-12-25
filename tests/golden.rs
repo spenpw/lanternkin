@@ -174,9 +174,15 @@ impl Player {
 
     fn finish(mut self) -> String {
         self.saves.text(&self.game.to_save());
-        // Values only: what a field is called may change.
+        // Numbers only: what a field or a menu is called may change.
         let state = self.game.debug();
-        self.saves.text(&state.split(' ').filter(|word| !word.ends_with(':')).collect::<Vec<_>>().join(" "));
+        self.saves.text(
+            &state
+                .split(' ')
+                .filter(|word| word.contains(|c: char| c.is_ascii_digit()))
+                .collect::<Vec<_>>()
+                .join(" "),
+        );
         format!("{} {:016x} {:016x} {:016x}", self.frames, self.pictures.0, self.sound.0, self.saves.0)
     }
 }

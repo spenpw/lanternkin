@@ -52,6 +52,10 @@ impl Trait {
     }
 }
 
+/// The three stats besides HP, as `Kin::stat`, moves and tempers count them.
+pub const ATTACK: usize = 0;
+pub const GUARD: usize = 1;
+pub const SPEED: usize = 2;
 pub const STAT: [&str; 3] = ["Attack", "Guard", "Speed"];
 
 /// Tempers nudge one stat up a tenth and another down. (name, up, down); 0 attack, 1 guard, 2 speed.

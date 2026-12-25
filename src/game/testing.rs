@@ -29,15 +29,15 @@ impl Game {
         let Mode::Battle(mut a) = std::mem::replace(&mut self.mode, Mode::World) else {
             panic!("no battle: {}", self.debug())
         };
-        a.b.over = Some(o);
-        self.end_fight(a.b);
+        a.battle.over = Some(o);
+        self.end_fight(a.battle);
     }
 
     /// The player's kin in the current battle.
     #[cfg(test)]
     pub(crate) fn arena_mine(&mut self) -> Option<&mut Vec<Kin>> {
         if let Mode::Battle(a) = &mut self.mode {
-            Some(&mut a.b.mine)
+            Some(&mut a.battle.mine)
         } else {
             None
         }
