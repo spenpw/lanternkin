@@ -6,7 +6,7 @@ pub const RATE: u32 = 32000;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tune { Silence, Title, Town, Road, Cave, Shore, Marsh, Battle, Warden, Hush, Win, Dawn }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Sfx { Blip, Ok, Back, Bump, Hit, Strong, Heal, Level, Door, Alert, Catch, Flicker, Faint, Beacon, Coin }
+pub enum Sfx { Blip, Ok, Back, Bump, Hit, Strong, Heal, Level, Door, Alert, Catch, Flicker, Faint, Beacon, Coin, Roll, Thud, Clunk, Turn, Chime, Bell, Solve }
 
 struct Song { bpm: u32, looped: bool, lead: &'static str, harm: &'static str, bass: &'static str, drum: &'static str }
 
@@ -166,6 +166,13 @@ impl Synth {
             Sfx::Flicker => &[(0., 440., 620., 0.12, 0.05)],
             Sfx::Faint => &[(0., 440., 70., 0.5, 0.15)],
             Sfx::Beacon => &[(0., 90., 700., 0.9, 0.35), (0.7, 880., 880., 0.3, 0.), (0.9, 1109., 1109., 0.3, 0.), (1.1, 1319., 1319., 0.7, 0.)],
+            Sfx::Roll => &[(0., 70., 52., 0.26, 0.75), (0.06, 95., 60., 0.16, 0.6)],
+            Sfx::Thud => &[(0., 150., 40., 0.28, 0.55), (0.04, 90., 45., 0.3, 0.8)],
+            Sfx::Clunk => &[(0., 210., 120., 0.07, 0.35), (0.07, 110., 70., 0.12, 0.45)],
+            Sfx::Turn => &[(0., 700., 940., 0.04, 0.15), (0.05, 940., 1250., 0.05, 0.1)],
+            Sfx::Chime => &[(0., 1568., 1568., 0.18, 0.), (0.06, 2093., 2093., 0.3, 0.)],
+            Sfx::Bell => &[(0., 494., 490., 0.9, 0.), (0., 1245., 1238., 0.5, 0.), (0.35, 494., 490., 0.8, 0.)],
+            Sfx::Solve => &[(0., 523., 523., 0.12, 0.), (0.1, 784., 784., 0.12, 0.), (0.2, 1047., 1047., 0.14, 0.), (0.32, 1319., 1319., 0.45, 0.), (0.1, 80., 55., 0.6, 0.6)],
             Sfx::Coin => &[(0., 1319., 1319., 0.05, 0.), (0.05, 1760., 1760., 0.15, 0.)],
         };
         if self.sfx.len() > 24 { self.sfx.clear(); }

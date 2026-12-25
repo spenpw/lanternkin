@@ -6,9 +6,8 @@ Next up is at the top.
    today's isle guardians.
 5. **More storyline, with a villain gang.** An original crew with grunts, bosses, hideouts and a scheme that runs through
    the whole story, plus other groups and rivals. The gang could be after the legendary kin, tying in with item 4.
-6. **Puzzles.** Things to work out in caves, ruins and hideouts, such as boulders, switches, light beams and riddles.
-   Each needs a way to reset, and must never leave a player or a save stuck. The gang's hideouts and the legendary kin's
-   lairs are natural homes for the best ones.
+6. **More puzzles.** The first three ruins are in. The gang's hideouts, the beacon trials and the legendary kin's lairs come next,
+   built from the same pieces (`src/puzzle.rs`).
 7. **A returning rival.** Someone who sets out when you do and turns up through the story, with a team that grows and
    evolves alongside yours and answers your first kin. Their path crosses the gang's (item 5).
 8. **Beacon trials (our gyms).** Today a Warden stands alone at each beacon. Give each one a proper lead-up: two to four

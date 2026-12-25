@@ -7,6 +7,8 @@ pub mod battle;
 pub mod audio;
 pub mod maps;
 pub mod isles;
+pub mod puzzle;
+pub mod puzzle_art;
 pub mod tiles;
 pub mod houses;
 pub mod arena;

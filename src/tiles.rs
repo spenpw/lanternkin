@@ -26,7 +26,7 @@ pub fn cloud(x: i32, y: i32, s: i32) -> f32 {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum K { Grass, Path, Sand, Water, Dock, Rock, Cave, CaveWall, Floor, Wall, House, Void }
+enum K { Grass, Path, Sand, Water, Dock, Rock, Cave, Slab, CaveWall, Floor, Wall, House, Void }
 
 fn kind(c: char) -> K {
     match c {
@@ -36,6 +36,7 @@ fn kind(c: char) -> K {
         '=' => K::Dock,
         '#' | 'V' => K::Rock,
         'o' | 'u' | '^' => K::Cave,
+        'q' => K::Slab,
         '%' => K::CaveWall,
         '_' | 'r' | 'x' | 'k' | 'h' | 'p' | 'b' | 't' | 'c' => K::Floor,
         '|' => K::Wall,
@@ -123,6 +124,17 @@ pub fn ground(m: &Map) -> [Sprite; 2] {
                     else if (x + b * 37) % 64 == 0 { 0x6d4a35 } else { [0xb0825a, 0xb88a62, 0xa97b54][(hash(b, 3) % 3) as usize] }
                 }
                 K::Cave => { let g = cloud(x, y, 34); if n % 149 == 0 { 0x9a8fa8 } else if g > 0.68 { 0x877a9a } else if g < 0.28 { 0x766a8a } else { 0x7f7492 } }
+                K::Slab => {
+                    // Fitted flagstones, one or two to a tile, chipped at the corners and swept clean.
+                    let split = hash(tx * 7, ty * 5) % 4;
+                    let (ix, sx, sy, sw, sh) = (x % P, x % P % if split == 1 { 16 } else { P }, iy % if split == 2 { 16 } else { P }, if split == 1 { 16 } else { P }, if split == 2 { 16 } else { P });
+                    let id = hash(tx * 2 + ix / sw, ty * 2 + iy / sh);
+                    let base = [0x8a82a0, 0x928aa8, 0x857d9a, 0x8e86a2][(id % 4) as usize];
+                    let edge = sx.min(sy).min(sw - 1 - sx).min(sh - 1 - sy);
+                    let corner = sx.min(sw - 1 - sx) + sy.min(sh - 1 - sy);
+                    if near(x, y, 2, k) { 0x4f4668 } else if edge == 0 || corner < 3 { 0x5d5476 } else if sy == 1 || sx == 1 { 0xa8a0ba } else if sy == sh - 2 || sx == sw - 2 { 0x766d8c }
+                    else if cloud(x, y, 9) > 0.86 { ramp(base, 1) } else if n % 97 == 0 { 0xa49cb6 } else { base }
+                }
                 K::Rock | K::CaveWall => {
                     let (top, side) = match (k, m.biome) {
                         (K::CaveWall, _) => (0x4a4260, 0x635878),
