@@ -325,42 +325,16 @@ fn glyph(ch: char) -> &'static Glyph {
     static F: OnceLock<Vec<Option<Glyph>>> = OnceLock::new();
     let f = F.get_or_init(|| {
         let mut v: Vec<Option<Glyph>> = (0..128).map(|_| None).collect();
-        for l in include_str!("font.txt").lines().filter(|l| l.len() > 4) {
-            let ch = l.as_bytes()[0] as usize;
-            let top = (l.as_bytes()[2] - b'0') as i32;
-            let rows: Vec<&str> = l[4..].trim().split('/').collect();
-            let bits: Vec<Vec<bool>> = rows.iter().map(|r| r.bytes().map(|b| b == b'#').collect()).collect();
-            v[ch] = Some(Glyph { w: rows[0].len() as i32, top, fine: smooth(&bits) });
+        for (ch, f) in FACES.iter().enumerate().filter(|f| f.1.w > 0) {
+            let bits: Vec<Vec<bool>> = f.rows[..f.h as usize].iter().map(|r| (0..f.w).map(|x| r & 0x80 >> x != 0).collect()).collect();
+            v[ch] = Some(Glyph { w: f.w as i32, top: f.top as i32, fine: smooth(&bits) });
         }
         v
     });
     f.get(ch as usize).and_then(|g| g.as_ref()).unwrap_or_else(|| f[b'?' as usize].as_ref().unwrap())
 }
 
-pub fn has_glyph(ch: char) -> bool {
-    ch == ' ' || ch == '\n' || ch == '?' || (ch.is_ascii() && !std::ptr::eq(glyph(ch), glyph('?')))
-}
-
-pub fn text_w(s: &str) -> i32 {
-    s.chars().map(|c| if c == ' ' { 4 } else { glyph(c).w + 1 }).sum()
-}
-
-pub fn wrap(s: &str, w: i32) -> Vec<String> {
-    let mut out = vec![];
-    for para in s.split('\n') {
-        let mut line = String::new();
-        for word in para.split(' ') {
-            let cand = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
-            if text_w(&cand) > w && !line.is_empty() {
-                out.push(std::mem::replace(&mut line, word.to_string()));
-            } else {
-                line = cand;
-            }
-        }
-        out.push(line);
-    }
-    out
-}
+pub use lanternkin_core::font::{has_glyph, text_w, wrap, FACES};
 
 // ---------------------------------------------------------------- painter
 

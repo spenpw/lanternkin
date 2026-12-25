@@ -73,10 +73,20 @@ impl Kin {
         k.hp = k.max_hp();
         k
     }
+    /// Whoever steps out of the grass, given how common each kind is there and how strong they get.
+    pub fn met(wild: &[(u16, u32)], lvls: (u8, u8), r: &mut Rng) -> Self {
+        let mut n = r.below(wild.iter().map(|w| w.1).sum());
+        let sp = wild.iter().find(|w| if n < w.1 { true } else { n -= w.1; false }).expect("somebody lives here").0;
+        let l = lvls.0 + r.below((lvls.1 - lvls.0 + 1) as u32) as u8;
+        Kin::wild(sp, l, r)
+    }
+    #[inline(never)]
     pub fn talent(&self) -> Trait { self.species().traits[self.knack as usize & 1] }
     pub fn points_left(&self) -> i32 { self.lvl as i32 - self.train.iter().map(|t| *t as i32).sum::<i32>() }
+    #[inline(never)]
     pub fn species(&self) -> &'static Species { &SPECIES[self.sp as usize] }
     /// What it is called: its own name, or else its species. For the species alone, ask `species().name`.
+    #[inline(never)]
     pub fn name(&self) -> &'static str { self.nick.unwrap_or(self.species().name) }
     /// All moves this kin has learned so far, oldest first, then those it was taught.
     pub fn known(&self) -> Vec<u8> {
@@ -89,11 +99,13 @@ impl Kin {
         for &m in &self.taught { if !v.contains(&m) { v.push(m); } }
         v
     }
+    #[inline(never)]
     pub fn max_hp(&self) -> i32 {
         let (b, l) = (self.species().base[0], self.lvl as i32);
         let b = b + (self.gift[0] as i32 - 7) / 2;
         (10 + l + b * (l + 6) / 42) * (100 + self.train[0] as i32) / 100
     }
+    #[inline(never)]
     pub fn stat(&self, i: usize) -> i32 {
         let b = self.species().base[i + 1] + (self.gift[i + 1] as i32 - 7) / 2;
         let t = TEMPERS[self.temper as usize % TEMPERS.len()];
@@ -117,6 +129,13 @@ impl Kin {
     }
     /// Makes sure all of these count as known. Used when a kin blazes up into a form that would not have learned them.
     pub fn keep(&mut self, moves: &[u8]) { for &m in moves { if !self.known().contains(&m) { self.taught.push(m); } } }
+    /// Turns into a later form, keeping all it knows.
+    pub fn blaze(&mut self, to: u16) {
+        let (hp, knew) = (self.max_hp(), self.known());
+        self.sp = to;
+        self.keep(&knew);
+        self.hp += self.max_hp() - hp;
+    }
     /// Can this item do anything right now?
     pub fn can_use(&self, item: usize) -> bool {
         match item {
@@ -234,6 +253,7 @@ const MAX_FOCUS: i32 = 6;
 pub fn glow_pct(foe: i32, mine: i32, wild: bool) -> i32 { (100 + 15 * (foe - mine)).clamp(if wild { WILD_LEAST } else { 10 }, 130) }
 const WILD_LEAST: i32 = 70;
 
+// These are called from all over. Kept apart from their callers, they take half the room on the calculator.
 impl Battle {
     pub fn new(edition: &'static Edition, foe: Foe, mine: Vec<Kin>, theirs: Vec<Kin>) -> Self { Self::under(edition, Weather::Clear, foe, mine, theirs) }
     pub fn under(edition: &'static Edition, sky: Weather, foe: Foe, mine: Vec<Kin>, theirs: Vec<Kin>) -> Self {
@@ -265,13 +285,18 @@ impl Battle {
         (self.home_sky, self.sky, self.sky_left) = (w, w, 0);
         self.steps.push(Step::Sky(w));
     }
+    #[inline(never)]
     pub fn kin(&self, s: usize) -> &Kin {
         if s == 0 { &self.mine[self.side[0].at] } else { &self.theirs[self.side[1].at] }
     }
+    #[inline(never)]
     pub fn kin_mut(&mut self, s: usize) -> &mut Kin {
         if s == 0 { &mut self.mine[self.side[0].at] } else { &mut self.theirs[self.side[1].at] }
     }
-    pub fn say(&mut self, s: impl Into<String>) { self.steps.push(Step::Say(s.into())) }
+    pub fn say(&mut self, s: impl Into<String>) { self.step(Step::Say(s.into())) }
+    #[inline(never)]
+    fn step(&mut self, s: Step) { self.steps.push(s) }
+    #[inline(never)]
     pub fn label(&self, s: usize) -> String {
         let n = self.kin(s).name();
         if s == 0 || matches!(self.foe, Foe::Boss | Foe::Rare(_)) { n.into() } else if self.foe == Foe::Wild { format!("Wild {n}") } else { format!("Rival {n}") }
@@ -286,8 +311,8 @@ impl Battle {
             let n = self.kin(0).name();
             self.say(format!("Shine, {n}!"));
         }
-        self.steps.push(Step::Enter(s, at));
-        self.steps.push(Step::Focus(s, focus));
+        self.step(Step::Enter(s, at));
+        self.step(Step::Focus(s, focus));
         let l = self.label(s);
         let sky = match t { Trait::Sunbringer => Weather::Sun, Trait::Rainbringer => Weather::Rain, Trait::Windcaller => Weather::Gale, Trait::Fogweaver => Weather::Fog, _ => Weather::Clear };
         if sky != Weather::Clear && sky != self.sky { self.say(format!("{l}'s {}!", t.info().0)); self.call_sky(sky, charm == VANE); }
@@ -296,12 +321,13 @@ impl Battle {
     pub fn call_sky(&mut self, w: Weather, long: bool) {
         self.sky = w;
         self.sky_left = if long { 9 } else { 5 };
-        self.steps.push(Step::Sky(w));
+        self.step(Step::Sky(w));
         self.say(match w { Weather::Sun => "The sun blazes down.", Weather::Rain => "Rain begins to fall.", Weather::Gale => "A high wind picks up.", Weather::Fog => "Fog rolls across the field.", _ => "The sky clears." });
     }
+    #[inline(never)]
     pub fn set_focus(&mut self, s: usize, f: i32) {
         self.side[s].focus = f.clamp(0, MAX_FOCUS);
-        self.steps.push(Step::Focus(s, self.side[s].focus));
+        self.step(Step::Focus(s, self.side[s].focus));
     }
     pub fn stat(&self, s: usize, i: usize) -> f32 {
         let st = self.side[s].stage[i] as f32;
@@ -393,8 +419,8 @@ impl Battle {
                 self.theirs[i].apply(it);
                 let (who, n, hp) = (self.rival(), self.theirs[i].name(), self.theirs[i].hp);
                 self.say(format!("{who} gives {n} some Honeyglow."));
-                self.steps.push(Step::Aura(1, 0x9ff0b0));
-                self.steps.push(Step::Hp(1, hp));
+                self.step(Step::Aura(1, 0x9ff0b0));
+                self.step(Step::Hp(1, hp));
             }
             _ => {}
         }
@@ -413,9 +439,9 @@ impl Battle {
                     self.say(format!("You used {} on {n}.", ITEMS[it].name));
                     if i == self.side[0].at {
                         let (hp, st) = (self.mine[i].hp, self.mine[i].status);
-                        self.steps.push(Step::Aura(0, 0x9ff0b0));
-                        self.steps.push(Step::Hp(0, hp));
-                        self.steps.push(Step::Mood(0, st));
+                        self.step(Step::Aura(0, 0x9ff0b0));
+                        self.step(Step::Hp(0, hp));
+                        self.step(Step::Mood(0, st));
                     }
                 }
             }
@@ -454,7 +480,7 @@ impl Battle {
             self.sky_left -= 1;
             if self.sky_left == 0 {
                 self.sky = self.home_sky;
-                self.steps.push(Step::Sky(self.sky));
+                self.step(Step::Sky(self.sky));
                 self.say("The weather settles.");
             }
         }
@@ -462,8 +488,8 @@ impl Battle {
             self.phase = 1;
             self.say("Umbrahart's antlers flare cold blue. The Hush pours in from every corner!");
             self.kin_mut(1).status = Status::Fine;
-            self.steps.push(Step::Mood(1, Status::Fine));
-            self.steps.push(Step::Aura(1, 0x7fe8ff));
+            self.step(Step::Mood(1, Status::Fine));
+            self.step(Step::Aura(1, 0x7fe8ff));
             self.side[1].stage = [1, 0, 0];
             self.set_focus(1, 3);
             self.call_sky(Weather::Fog, false);
@@ -490,13 +516,15 @@ impl Battle {
         let f = self.side[s].focus + 1;
         self.set_focus(s, f);
     }
+    #[inline(never)]
     pub fn mend(&mut self, s: usize, n: i32) {
         let k = self.kin_mut(s);
         k.hp = (k.hp + n).min(k.max_hp());
         let hp = k.hp;
-        self.steps.push(Step::Aura(s, 0x9ff0b0));
-        self.steps.push(Step::Hp(s, hp));
+        self.step(Step::Aura(s, 0x9ff0b0));
+        self.step(Step::Hp(s, hp));
     }
+    #[inline(never)]
     fn rival(&self) -> String {
         match self.foe { Foe::Keeper(k) => (self.edition.keeper)(k).map_or("Someone", |k| k.name).into(), _ => "The trial".into() }
     }
@@ -507,7 +535,7 @@ impl Battle {
         if self.kin(o).talent() == Trait::Steadfast { self.say(format!("{l} is Steadfast. It shrugs that off.")); return true; }
         if self.side[o].ribbon { self.side[o].ribbon = false; self.say(format!("{l}'s Clear Ribbon keeps it safe!")); return true; }
         self.kin_mut(o).status = st;
-        self.steps.push(Step::Mood(o, st));
+        self.step(Step::Mood(o, st));
         self.say(match st {
             Status::Scorch => format!("{l} was scorched!"),
             Status::Chill => format!("{l} is chilled and slow!"),
@@ -518,20 +546,22 @@ impl Battle {
         true
     }
 
+    #[inline(never)]
     fn brace(&mut self, s: usize) {
         self.side[s].brace = true;
         let l = self.label(s);
         self.say(format!("{l} braces and gathers Focus."));
-        self.steps.push(Step::Aura(s, 0x8fb8ff));
+        self.step(Step::Aura(s, 0x8fb8ff));
         let f = self.side[s].focus + if self.kin(s).talent() == Trait::Patient { 2 } else { 1 };
         self.set_focus(s, f);
     }
 
+    #[inline(never)]
     pub fn hurt(&mut self, s: usize, d: i32) {
         let k = self.kin_mut(s);
         k.hp = (k.hp - d).max(0);
         let hp = k.hp;
-        self.steps.push(Step::Hp(s, hp));
+        self.step(Step::Hp(s, hp));
     }
 
     fn act(&mut self, s: usize, i: usize, rng: &mut Rng) {
@@ -540,7 +570,7 @@ impl Battle {
             Status::Snooze => {
                 if rng.pct(40) {
                     self.kin_mut(s).status = Status::Fine;
-                    self.steps.push(Step::Mood(s, Status::Fine));
+                    self.step(Step::Mood(s, Status::Fine));
                     self.say(format!("{l} woke up!"));
                 } else {
                     self.say(format!("{l} is snoozing..."));
@@ -579,7 +609,7 @@ impl Battle {
         let ol = self.label(o);
         let mut dealt = 0;
         if mv.pow > 0 {
-            self.steps.push(Step::Strike(s, mv.ty));
+            self.step(Step::Strike(s, mv.ty));
             let lucky = if self.kin(s).talent() == Trait::Lucky { 14 } else { 0 } + if self.kin(s).charm == CLOVER { 9 } else { 0 };
             let crit = rng.pct(6 + lucky);
             let mut d = raw * (0.9 + rng.below(21) as f32 / 100.0);
@@ -602,7 +632,7 @@ impl Battle {
             if let Some(msg) = reaction(self.kin(o).status, mv.ty) {
                 self.say(msg);
                 self.kin_mut(o).status = Status::Fine;
-                self.steps.push(Step::Mood(o, Status::Fine));
+                self.step(Step::Mood(o, Status::Fine));
             }
             if self.kin(o).alive() && self.kin(s).talent() == Trait::HotTouch && self.kin(o).status == Status::Fine && rng.pct(14) { self.afflict(o, Status::Scorch, true); }
             let prick = if self.kin(o).talent() == Trait::Spiny { 14 } else if self.kin(o).charm == THORN_BAND { 11 } else { 0 };
@@ -619,8 +649,8 @@ impl Battle {
             Fx::Cleanse => {
                 self.kin_mut(s).status = Status::Fine;
                 for v in self.side[s].stage.iter_mut() { *v = (*v).max(0); }
-                self.steps.push(Step::Aura(s, 0xfff0b0));
-                self.steps.push(Step::Mood(s, Status::Fine));
+                self.step(Step::Aura(s, 0xfff0b0));
+                self.step(Step::Mood(s, Status::Fine));
                 self.say(format!("{l} feels clear again."));
             }
             Fx::Recoil if dealt > 0 => {
@@ -638,7 +668,7 @@ impl Battle {
                     if new == old {
                         self.say(format!("{tl}'s {} won't budge.", STAT[st]));
                     } else {
-                        self.steps.push(Step::Aura(t, if up { 0xffc14d } else { 0x6a5fb0 }));
+                        self.step(Step::Aura(t, if up { 0xffc14d } else { 0x6a5fb0 }));
                         self.say(format!("{tl}'s {} {}!", STAT[st], if up { "rose" } else { "fell" }));
                     }
                 }
@@ -647,20 +677,20 @@ impl Battle {
                 let k = self.kin_mut(s);
                 k.hp = (k.hp + k.max_hp() * p / 100).min(k.max_hp());
                 let hp = k.hp;
-                self.steps.push(Step::Aura(s, 0x9ff0b0));
-                self.steps.push(Step::Hp(s, hp));
+                self.step(Step::Aura(s, 0x9ff0b0));
+                self.step(Step::Hp(s, hp));
                 self.say(format!("{l} feels better."));
             }
             Fx::Drain => {
                 let k = self.kin_mut(s);
                 k.hp = (k.hp + dealt / 2).min(k.max_hp());
                 let hp = k.hp;
-                self.steps.push(Step::Aura(s, 0x9ff0b0));
-                self.steps.push(Step::Hp(s, hp));
+                self.step(Step::Aura(s, 0x9ff0b0));
+                self.step(Step::Hp(s, hp));
             }
             Fx::Gather(n) => {
                 let f = self.side[s].focus + n;
-                self.steps.push(Step::Aura(s, 0xffc14d));
+                self.step(Step::Aura(s, 0xffc14d));
                 self.set_focus(s, f);
             }
             Fx::Siphon if self.side[o].focus > 0 => {
@@ -672,7 +702,7 @@ impl Battle {
         }
         if mv.pow > 0 && self.kin(o).alive() && self.kin(o).status == Status::Snooze && rng.pct(50) {
             self.kin_mut(o).status = Status::Fine;
-            self.steps.push(Step::Mood(o, Status::Fine));
+            self.step(Step::Mood(o, Status::Fine));
             self.say(format!("{ol} was jolted awake!"));
         }
     }
@@ -681,14 +711,14 @@ impl Battle {
     pub fn settle(&mut self) {
         if !self.kin(1).alive() {
             let l = self.label(1);
-            self.steps.push(Step::Faint(1));
+            self.step(Step::Faint(1));
             self.say(if self.foe == Foe::Boss { "The fog tears open, and light pours in!".into() } else { format!("{l} guttered out.") });
             self.award();
         }
         let mine_down = !self.kin(0).alive();
         if mine_down {
             let l = self.label(0);
-            self.steps.push(Step::Faint(0));
+            self.step(Step::Faint(0));
             self.say(format!("{l} guttered out!"));
         }
         if !self.kin(1).alive() {
@@ -724,7 +754,7 @@ impl Battle {
             (i, if self.mine[i].charm == LOCKET { gain * 3 / 2 } else { gain })
         }).collect();
         // The kin on the field goes first, then everyone else, with equal shares told together.
-        gains.sort_by_key(|g| (g.0 != out, -g.1));
+        sort(&mut gains, |g| (g.0 != out, -g.1));
         let mut told = None;
         for &(i, gain) in &gains {
             let active = i == out;
@@ -758,15 +788,15 @@ impl Battle {
                     }
                 }
                 if active {
-                    self.steps.push(Step::Xp(1.0));
-                    self.steps.push(Step::Level(lvl));
-                    self.steps.push(Step::Hp(0, hp));
+                    self.step(Step::Xp(1.0));
+                    self.step(Step::Level(lvl));
+                    self.step(Step::Hp(0, hp));
                 }
                 for m in msgs { self.say(m); }
             }
             if active {
                 let f = self.mine[i].xp as f32 / self.mine[i].xp_need() as f32;
-                self.steps.push(Step::Xp(f));
+                self.step(Step::Xp(f));
             }
         }
     }
@@ -795,7 +825,7 @@ impl Battle {
         let c = self.bond_chance(item);
         let ok = rng.pct(c);
         let flickers = if ok { 3 } else { rng.below(3) };
-        self.steps.push(Step::Lantern(flickers, ok));
+        self.step(Step::Lantern(flickers, ok));
         let n = self.kin(1).name();
         if ok {
             self.say(format!("{n} stepped into the light. You've made a friend!"));

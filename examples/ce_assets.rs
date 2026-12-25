@@ -1,13 +1,20 @@
-//! Draws what the calculator edition needs, with the game's own art, into ce/gen: ce_assets [map]
-//! The map becomes one finished picture with a shared palette, split into strips that each fit an AppVar.
-use lanternkin::{data::look, gfx::Sprite, houses, kin_art, maps::*, tiles};
-use std::collections::HashMap;
+//! Draws what the calculator edition needs, with the game's own art, into ce/gen: ce_assets [maps...]
+//! Each map becomes one finished picture with its own colours, split into strips that each fit an AppVar. CONVBIN is the
+//! path of CEdev's convbin, which does the squeezing.
+use lanternkin::{arena, data::{self, look, KEEPERS, SPECIES}, gfx::{Sprite, PH, PW}, houses, kin_art, maps::*, tiles};
+use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write;
 
 /// Rows of the map picture in each strip; must match ce/src/main.rs.
 const STRIP: usize = 96;
-/// Colours below this are the calculator's own: 0 is see-through, then text colours.
-const FIRST: usize = 4;
+/// Who owns which of the 256 colours; must match ce/src/paint.rs. Below 4: see-through and the text colours.
+const HERO: (usize, usize) = (4, 24);
+const PET: (usize, usize) = (28, 24);
+const LAND: (usize, usize) = (52, 204);
+const BACK: (usize, usize) = (52, 76);
+/// Colours in the picture of a kin, and its size.
+const KIN: usize = 32;
+const SIZE: i32 = 80;
 
 struct Pic { w: usize, h: usize, px: Vec<Option<[u8; 3]>> }
 /// Two real pixels a side become one; mostly see-through blocks stay see-through.
@@ -46,36 +53,75 @@ fn palette(pics: &[&Pic], n: usize) -> Vec<[u8; 3]> {
     }
     boxes.iter().map(|b| { let t: usize = b.iter().map(|p| p.1).sum(); [0, 1, 2].map(|c| (b.iter().map(|p| p.0[c] as usize * p.1).sum::<usize>() / t) as u8) }).collect()
 }
-fn index(p: &Pic, pal: &[[u8; 3]], memo: &mut HashMap<[u8; 3], u8>) -> Vec<u8> {
+/// Colour numbers for a picture, starting from `first`; 0 where it is see-through.
+fn index(p: &Pic, pal: &[[u8; 3]], first: usize) -> Vec<u8> {
+    let mut memo: HashMap<[u8; 3], u8> = HashMap::new();
     p.px.iter().map(|c| c.map_or(0, |c| *memo.entry(c).or_insert_with(|| {
         let far = |q: &[u8; 3]| (0..3).map(|i| { let d = q[i] as i32 - c[i] as i32; d * d * [3, 6, 1][i] }).sum::<i32>();
-        (FIRST + (0..pal.len()).min_by_key(|&i| far(&pal[i])).unwrap()) as u8
+        (first + (0..pal.len()).min_by_key(|&i| far(&pal[i])).unwrap()) as u8
     }))).collect()
 }
-/// The calculator's font has plain ASCII, eight pixels a letter.
-fn pages(s: &str) -> Vec<Vec<String>> {
-    let s: String = s.chars().map(|c| if c == '\n' || (' '..='~').contains(&c) { c } else { '?' }).collect();
-    let mut lines = vec![];
-    for para in s.split('\n') {
-        let mut l = String::new();
-        for w in para.split(' ') {
-            if !l.is_empty() && l.len() + 1 + w.len() > 36 { lines.push(std::mem::take(&mut l)); }
-            if !l.is_empty() { l.push(' '); }
-            l += w;
-        }
-        lines.push(l);
+/// The screen takes 5 bits each of red, green and blue, with green's sixth and lowest bit on top.
+fn rgb(c: &[u8; 3]) -> u16 { (c[1] as u16 >> 2 & 1) << 15 | (c[0] as u16 >> 3) << 10 | (c[1] as u16 >> 3) << 5 | c[2] as u16 >> 3 }
+fn colours(pal: &[[u8; 3]]) -> Vec<u16> { pal.iter().map(rgb).collect() }
+fn write(name: &str, b: &[u8]) { std::fs::write(format!("ce/gen/{name}"), b).unwrap(); }
+fn squeeze(name: &str, b: &[u8]) -> Vec<u8> {
+    let (raw, out) = (format!("ce/gen/{name}.raw"), format!("ce/gen/{name}.zx0"));
+    std::fs::write(&raw, b).unwrap();
+    let tool = std::env::var("CONVBIN").expect("CONVBIN is the path of convbin");
+    let done = std::process::Command::new(tool).args(["-l", "1", "-j", "bin", "-k", "bin", "-c", "zx0", "-i", &raw, "-o", &out]).status().unwrap();
+    assert!(done.success(), "convbin failed on {name}");
+    std::fs::read(out).unwrap()
+}
+/// A picture on its own: how many colours, width, height, the colours, and the squeezed dots, numbered from `first`.
+fn picture(name: &str, s: &Sprite, first: usize, n: usize) -> Vec<u8> {
+    let p = halve(s);
+    let pal = palette(&[&p], n);
+    let mut b = vec![pal.len() as u8, p.w as u8, p.h as u8];
+    for c in &pal { b.extend(rgb(c).to_le_bytes()); }
+    b.extend(squeeze(name, &index(&p, &pal, first)));
+    b
+}
+/// Files of pictures: how many, then a species and a place for each, then the pictures.
+fn pack(name: &str, all: &[(u16, Vec<u8>)]) {
+    let (mut files, mut now, mut size) = (vec![], vec![], 0);
+    for e in all {
+        if size + e.1.len() + 4 > 60000 { files.push(std::mem::take(&mut now)); size = 0; }
+        size += e.1.len() + 4;
+        now.push(e);
     }
-    lines.chunks(3).map(|c| c.to_vec()).collect()
+    files.push(now);
+    for (i, f) in files.iter().enumerate() {
+        let mut b = (f.len() as u16).to_le_bytes().to_vec();
+        let mut at = 2 + f.len() * 4;
+        for e in f { b.extend(e.0.to_le_bytes()); b.extend((at as u16).to_le_bytes()); at += e.1.len(); }
+        for e in f { b.extend(&e.1); }
+        write(&format!("{name}{i}.bin"), &b);
+        println!("{name}{i}: {} pictures, {} bytes", f.len(), b.len());
+    }
+}
+/// The backdrop of a battle, above the message window.
+fn backdrop(b: Biome) -> (Vec<u8>, Vec<u16>) {
+    let mut p = halve(&Sprite { w: PW, h: PH, px: arena::backdrop(b).into_iter().map(|p| p | 0xff000000).collect() });
+    p.px.truncate(p.w * 180);
+    let pal = palette(&[&p], BACK.1);
+    (index(&p, &pal, BACK.0), colours(&pal))
 }
 
-fn main() {
-    let id = std::env::args().nth(1).map_or(WICK, |s| s.parse().expect("a map number"));
+/// Somebody on the spot, facing `d`. The art looks right when it looks sideways.
+fn standing(l: data::Look, hero: bool, d: u8) -> Sprite {
+    let mut s = tiles::person(l, hero)[(d as usize).min(2)][0].clone();
+    if d == LEFT { for r in s.px.chunks_exact_mut(s.w as usize) { r.reverse(); } }
+    s
+}
+/// Draws a map and writes down what is on it. `first` is the number of its first strip.
+fn area(id: usize, all: &[usize], first: usize, back: usize) -> (String, usize) {
     let m = &MAPS[id];
     let mut flags = vec![false; N_FLAGS];
     (flags[F_ALWAYS], flags[F_START]) = (true, true);
     let mut pic = tiles::ground(m, &flags)[0].clone();
     let props = tiles::Props::new();
-    let (mut grid, mut talk) = (String::new(), String::new());
+    let (mut grid, mut talk, mut warps, mut keepers) = (String::new(), String::new(), String::new(), String::new());
     for y in 0..m.h() {
         for x in 0..m.w() {
             let (px, py) = (x * tiles::P, y * tiles::P);
@@ -87,41 +133,90 @@ fn main() {
                 '^' => put(&props.crystal, -3, -6),
                 _ => {}
             }
-            let mut say = |s: &str| writeln!(talk, "    ({x}, {y}, &{:?}),", pages(s).iter().map(|p| p.join("\n")).collect::<Vec<_>>()).unwrap();
+            let mut say = |s: &str| write!(talk, "({x}, {y}, {s:?}), ").unwrap();
             let news = |list: &[(usize, &'static str)]| list.iter().filter(|l| flags[l.0]).last().map(|l| l.1);
             match m.ent(x, y) {
                 Some(Ent::Sign(s)) => { if c != 'r' { put(&props.sign, -2, -5); } say(s); c = '#'; }
                 Some(Ent::Npc(l, d, list) | Ent::Pastime(_, l, d, list)) => {
-                    put(&tiles::person(*l, *l == look::HERO)[(*d as usize).min(2)][0], -4, -9);
+                    put(&standing(*l, *l == look::HERO, *d), -4, -9);
                     if let Some(s) = news(list) { say(s); }
                     c = '#';
                 }
-                // The rest of the world isn't there yet, so its doors and roads stay closed.
-                Some(Ent::Warp(..)) => c = '#',
+                Some(Ent::Keeper(k, d)) => {
+                    put(&standing(KEEPERS[*k].look, false, *d), -4, -9);
+                    write!(keepers, "({x}, {y}, {k}), ").unwrap();
+                    c = '#';
+                }
+                // Doors and roads to places that aren't there yet stay closed.
+                Some(Ent::Warp(to, mark, d)) => match (all.iter().position(|a| a == to), MAPS[*to].find(*mark)) {
+                    (Some(i), Some((tx, ty))) => { let (dx, dy) = delta(*d); write!(warps, "({x}, {y}, {i}, {}, {}, {d}), ", tx + dx, ty + dy).unwrap(); }
+                    _ => c = '#',
+                },
                 _ => {}
             }
             grid.push(c);
         }
     }
     let ground = halve(&pic);
-    let hero: Vec<Pic> = tiles::person(look::HERO, true).iter().flatten().map(halve).collect();
-    let kin = halve(&kin_art::render(0, 24));
-    let all: Vec<&Pic> = [&ground, &kin].into_iter().chain(&hero).collect();
-    let pal = palette(&all, 256 - FIRST);
-    let mut memo = HashMap::new();
-    std::fs::create_dir_all("ce/gen").unwrap();
-    let write = |name: &str, b: &[u8]| std::fs::write(format!("ce/gen/{name}"), b).unwrap();
-    for (i, s) in index(&ground, &pal, &mut memo).chunks(ground.w * STRIP).enumerate() { write(&format!("LKMAP{i}.bin"), s); }
-    // The screen takes 5 bits each of red, green and blue, with green's sixth and lowest bit on top.
-    let rgb = |c: [u8; 3]| (c[1] as u16 >> 2 & 1) << 15 | (c[0] as u16 >> 3) << 10 | (c[1] as u16 >> 3) << 5 | c[2] as u16 >> 3;
-    let colours: Vec<u16> = [[255, 0, 255], [26, 20, 48], [253, 243, 216], [255, 193, 77]].into_iter().chain(pal.iter().copied()).map(rgb).collect();
-    let mut sprite = |p: &Pic| { let mut b = vec![p.w as u8, p.h as u8]; b.extend(index(p, &pal, &mut memo)); b };
-    for (i, p) in hero.iter().enumerate() { write(&format!("hero{i}.bin"), &sprite(p)); }
-    write("kin.bin", &sprite(&kin));
+    let pal = palette(&[&ground], LAND.1);
+    let strips = ground.h.div_ceil(STRIP);
+    for (i, s) in index(&ground, &pal, LAND.0).chunks(ground.w * STRIP).enumerate() { write(&format!("LKMAP{}.bin", first + i), s); }
+    println!("{}: {}x{} pixels, {strips} strips", m.name, ground.w, ground.h);
     let (sx, sy) = m.ents.iter().find_map(|e| matches!(e.2, Ent::Warp(LODGE, ..)).then(|| m.find(e.0)).flatten()).map_or((m.w() / 2, m.h() / 2), |(x, y)| (x, y + 1));
-    let out = format!("// Made by examples/ce_assets.rs.\npub const W: i32 = {};\npub const H: i32 = {};\npub const START: (i32, i32) = ({sx}, {sy});\npub static GRID: &[u8] = &{:?};\npub static PALETTE: [u16; {}] = {:?};\npub static TALK: &[(i32, i32, &[&str])] = &[\n{talk}];\n",
-        m.w(), m.h(), grid.as_bytes(), colours.len(), colours);
-    std::fs::write("ce/gen/map.rs", out).unwrap();
-    std::fs::write("ce/gen/LKBOOK.bin", lanternkin_core::book::bind()).unwrap();
-    println!("{}: {}x{} pixels, {} colours, {} strips", m.name, ground.w, ground.h, colours.len(), ground.h.div_ceil(STRIP));
+    (format!("    Area {{ id: {id}, w: {}, h: {}, strip: {first}, back: {back}, start: ({sx}, {sy}), wild: &{:?}, lvls: {:?},\n        grid: b{:?},\n        palette: &{:?},\n        talk: &[{talk}],\n        warps: &[{warps}],\n        keepers: &[{keepers}] }},\n",
+        m.w(), m.h(), m.wild, m.lvls, grid, colours(&pal)), strips)
+}
+
+fn main() {
+    let mut ids: Vec<usize> = std::env::args().skip(1).map(|s| s.parse().expect("a map number")).collect();
+    if ids.is_empty() { ids = vec![WICK, FERN]; }
+    std::fs::create_dir_all("ce/gen").unwrap();
+    // Backdrops, one for each kind of place.
+    let mut kinds: Vec<Biome> = vec![];
+    for i in &ids { if !kinds.contains(&MAPS[*i].biome) { kinds.push(MAPS[*i].biome); } }
+    let mut out = String::from("// Made by examples/ce_assets.rs.\npub static BACKS: &[&[u16]] = &[\n");
+    for (i, b) in kinds.iter().enumerate() {
+        let (dots, pal) = backdrop(*b);
+        write(&format!("LKBACK{i}.bin"), &dots);
+        writeln!(out, "    &{pal:?},").unwrap();
+    }
+    out += "];\npub static AREAS: &[Area] = &[\n";
+    let mut strip = 0;
+    for i in &ids {
+        let (s, n) = area(*i, &ids, strip, kinds.iter().position(|k| *k == MAPS[*i].biome).unwrap());
+        out += &s;
+        strip += n;
+    }
+    // The player wears the same colours everywhere.
+    let hero: Vec<Pic> = tiles::person(look::HERO, true).iter().flatten().map(halve).collect();
+    let pal = palette(&hero.iter().collect::<Vec<_>>(), HERO.1);
+    writeln!(out, "];\npub static HERO_COLOURS: &[u16] = &{:?};", colours(&pal)).unwrap();
+    let mut b = vec![];
+    for p in &hero { b.extend([p.w as u8, p.h as u8]); b.extend(index(p, &pal, HERO.0)); }
+    write("LKHERO.bin", &b);
+    std::fs::write("ce/gen/world.rs", out).unwrap();
+    write("LKBOOK.bin", &lanternkin_core::book::bind());
+    // Every kin that can be met or chosen so far, and whatever those can turn into.
+    let mut cast: BTreeSet<u16> = [0, 2, 4].into();
+    for i in &ids {
+        cast.extend(MAPS[*i].wild.iter().map(|w| w.0));
+        for e in MAPS[*i].ents { if let Ent::Keeper(k, _) = e.2 { cast.extend(KEEPERS[k].team.iter().map(|t| t.0)); } }
+    }
+    loop {
+        let more: Vec<u16> = cast.iter().filter_map(|k| SPECIES[*k as usize].evo.map(|e| e.1)).filter(|k| !cast.contains(k)).collect();
+        if more.is_empty() { break; }
+        cast.extend(more);
+    }
+    let cast: Vec<u16> = cast.into_iter().collect();
+    let made: Vec<_> = std::thread::scope(|t| {
+        let jobs: Vec<_> = cast.chunks(cast.len().div_ceil(8)).map(|c| t.spawn(move || c.iter().map(|&k| {
+            let big = picture(&format!("kin{k}"), &kin_art::render(k as usize, SIZE), 1, KIN);
+            let small = picture(&format!("pet{k}"), &kin_art::render(k as usize, 24), PET.0, PET.1);
+            ((k, big), (k, small))
+        }).collect::<Vec<_>>())).collect();
+        jobs.into_iter().flat_map(|j| j.join().unwrap()).collect()
+    });
+    let (big, small): (Vec<_>, Vec<_>) = made.into_iter().unzip();
+    pack("LKKIN", &big);
+    pack("LKPET", &small);
 }

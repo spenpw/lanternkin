@@ -927,11 +927,8 @@ impl Game {
         if self.rolled() { return; }
         let m = self.m();
         if self.grace < 0 && wild_tile(self.tile(self.map, self.x, self.y)) && !m.wild.is_empty() && self.party.iter().any(|k| k.alive()) && !story::quiet(self) && self.rng.pct(10) {
-            let mut r = self.rng.below(m.wild.iter().map(|w| w.1).sum());
-            let sp = m.wild.iter().find(|w| if r < w.1 { true } else { r -= w.1; false }).unwrap().0;
-            let l = m.lvls.0 + self.rng.below((m.lvls.1 - m.lvls.0 + 1) as u32) as u8;
             self.synth.sfx(Sfx::Alert);
-            let k = Kin::wild(sp, l, &mut self.rng);
+            let k = Kin::met(m.wild, m.lvls, &mut self.rng);
             let k = self.flock(k);
             self.fade_to(Go::Fight(Foe::Wild, vec![k]));
         }
@@ -1158,11 +1155,8 @@ impl Game {
                 if t == 150 {
                     let k = &mut self.party[i];
                     {
-                        let (old, hp) = (k.name(), k.max_hp());
-                        let knew = k.known();
-                        k.sp = to;
-                        k.keep(&knew);
-                        k.hp += k.max_hp() - hp;
+                        let old = k.name();
+                        k.blaze(to);
                         let new = k.species().name;
                         (self.seen[to as usize], self.friend[to as usize]) = (true, true);
                         self.synth.sfx(Sfx::Catch);

@@ -572,6 +572,13 @@ impl Species {
 pub fn learnset(sp: usize) -> Vec<(u8, u8)> {
     let mut v = SPECIES[sp].from.map_or(vec![], |f| learnset(f as usize));
     v.extend_from_slice(&SPECIES[sp].learn);
-    v.sort_by_key(|m| m.0);
+    sort(&mut v, |m| m.0);
     v
+}
+/// A stable sort for short lists. The standard one sets 4 KB of stack aside, which is all that the calculator has.
+pub(crate) fn sort<T, K: Ord>(v: &mut [T], key: impl Fn(&T) -> K) {
+    for i in 1..v.len() {
+        let mut j = i;
+        while j > 0 && key(&v[j - 1]) > key(&v[j]) { v.swap(j - 1, j); j -= 1; }
+    }
 }

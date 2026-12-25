@@ -19,7 +19,7 @@ fn main() {
         js += &format!("[{:?},{:?},\"#{:06x}\",{:?}],", k.name, k.ty2.map_or(k.ty.name().to_string(), |t| format!("{} / {}", k.ty.name(), t.name())), k.ty.color(), k.note);
     }
     js += "];\nconst FONT={";
-    for l in include_str!("../src/font.txt").lines().filter(|l| l.len() > 4) {
+    for l in include_str!("../core/src/font.txt").lines().filter(|l| l.len() > 4) {
         js += &format!("{:?}:{:?},", &l[..1], l[2..].trim());
     }
     js += "};\n";

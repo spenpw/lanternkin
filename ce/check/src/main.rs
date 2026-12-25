@@ -1,6 +1,7 @@
 //! Fights the core's sample battles on the calculator. Every line should end in "same".
 #![no_std]
 #![no_main]
+extern crate alloc;
 use core::fmt::Write;
 use ferrisce::{os, time};
 use lanternkin_core::check::{bout, BOUTS};

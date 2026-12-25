@@ -79,7 +79,7 @@ fn room() -> Vec<u32> {
     }
     c.px
 }
-fn backdrop(b: Biome) -> Vec<u32> {
+pub fn backdrop(b: Biome) -> Vec<u32> {
     if b == Biome::Indoor { return room(); }
     let mut c = Canvas::new();
     let (top, low, far, gnd) = match b {
