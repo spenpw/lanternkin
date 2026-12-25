@@ -17,31 +17,18 @@ use crate::data::*;
 use crate::engine::audio::{Sfx, Tune};
 use crate::engine::gfx::*;
 use crate::features::skills::{self, PRUNE, SHINE};
+use crate::flags::{
+    bushel::{MAGS as MAGS_FIRST, ORRIN as ORRIN_FIRST, SKERRY, SKERRY_AGAIN, SPRAKE as SPRAKE_FIRST, WILF_AGAIN},
+    corrie::{BASKET as CORRIE_FLATS, LANDING as CORRIE_LANDING},
+    farwick::*,
+    nooks::farwick as nooks,
+    watch::WON as WATCH_WON,
+};
 use crate::game::{Ev, Game};
 use crate::world::maps::*;
 use crate::world::tiles::{hash, P};
 
-const MAGS: usize = 222;
-const ORRIN: usize = 223;
-/// Wilf has opened the last door.
-const DOOR_OPEN: usize = 224;
-const TIBB: usize = 229;
-const SPRAKE: usize = 230;
-const ADA: usize = 231;
-/// Wickerlorn is calm, and Farwick is lit.
-const LIT: usize = 232;
-const REPLY: usize = 233;
-const FRIEND: usize = 240;
 // Other people's flags that matter here.
-const MAGS_FIRST: usize = 214;
-const ORRIN_FIRST: usize = 215;
-const WILF_ICE: usize = 218;
-const SPRAKE_FIRST: usize = 227;
-const SKERRY_DONE: usize = 228;
-const CORRIE_FLATS: usize = 194;
-const CORRIE_LANDING: usize = 195;
-const MAREN: usize = 33;
-const WATCH_WON: usize = 247;
 
 // Small things done, one bit each, on the `farwick` line of the save.
 /// The player has walked into Farwick and looked around.
@@ -550,14 +537,14 @@ fn wilf(g: &mut Game, _: (i32, i32)) {
             look at him.",
         );
     }
-    if !g.flags[WILF_ICE] {
+    if !g.flags[WILF_AGAIN] {
         g.say(
             "Pint Wilf: It's you! I waited for you at Rimeholm! It was on the rota! 'Wilf, bout, snow.' I practised \
             my line and everything.\n\
             Can we do it now? Please? Then I can hand in the form.",
         );
         return if g.party.iter().any(|k| k.alive()) {
-            g.duel(WILF_ICE)
+            g.duel(WILF_AGAIN)
         };
     }
     g.flags[DOOR_OPEN] = true;
@@ -923,7 +910,9 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
             );
             g.ev.push_back(Ev::Ask("Stay, and open the basket again?".into(), vec![Ev::Do(lift)]));
         }
-        (GRANARY, DARK) if !g.cleared[68] && !g.cut_off() && !(g.knows(SHINE) && g.helper(SHINE).is_ok()) => {
+        (GRANARY, DARK)
+            if !g.cleared[nooks::GRANARY_DARK] && !g.cut_off() && !(g.knows(SHINE) && g.helper(SHINE).is_ok()) =>
+        {
             // Nobody to shine: there is a jar for that.
             g.ev.push_back(Ev::Ask(
                 "The dark here is old and thick, and none of your kin can shine through it just now. But a jar with \
@@ -931,7 +920,7 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
                 Sign for it?"
                     .into(),
                 vec![Ev::Do(|g| {
-                    g.cleared[68] = true;
+                    g.cleared[nooks::GRANARY_DARK] = true;
                     g.synth.sfx(Sfx::Flicker);
                     g.say(
                         "Two names are on the list already. They both say 'Wilf'.\n\
@@ -1480,7 +1469,7 @@ fn dawning(g: &mut Game, t: i32) {
 use Ent::{Actor, If, Keeper as K, Mist, Nook, Npc, Shop, Sign, Thing as It, Warp};
 
 /// The road to Farwick is clear.
-const OPEN: When = When::after(&[F_END, SKERRY_DONE, SPRAKE_FIRST, CORRIE_FLATS]);
+const OPEN: When = When::after(&[F_END, SKERRY_AGAIN, SPRAKE_FIRST, CORRIE_FLATS]);
 const HUSHED: When = When::before(&[LIT]);
 const HOME: When = When::after(&[LIT]);
 pub static FEATURE: Feature = Feature {
@@ -1522,9 +1511,17 @@ pub static FEATURE: Feature = Feature {
             ents: &[
                 ('1', ':', Warp(STAR, '>', LEFT)),
                 ('D', 'D', Warp(GRANARY, '1', UP)),
-                ('d', '.', Nook(69, skills::Thing::Snag(PRUNE))),
-                ('g', '.', Nook(70, skills::Thing::Find(&[Prize::Item(DAYHEART, 1), Prize::Item(HONEY, 3)]))),
-                ('i', '.', Nook(71, skills::Thing::Find(&[Prize::Item(EMBERSEED, 3), Prize::Item(DEW, 5)]))),
+                ('d', '.', Nook(nooks::FARWICK_HEDGE, skills::Thing::Snag(PRUNE))),
+                (
+                    'g',
+                    '.',
+                    Nook(nooks::FARWICK_BOX, skills::Thing::Find(&[Prize::Item(DAYHEART, 1), Prize::Item(HONEY, 3)])),
+                ),
+                (
+                    'i',
+                    '.',
+                    Nook(nooks::FARWICK_JAR, skills::Thing::Find(&[Prize::Item(EMBERSEED, 3), Prize::Item(DEW, 5)])),
+                ),
                 ('b', 'w', It(&BOARDS)),
                 ('E', ':', It(&LAMP)),
                 ('M', '.', It(&POST)),
@@ -1650,7 +1647,7 @@ pub static FEATURE: Feature = Feature {
                 ('S', '_', If(HUSHED, '_', &K(SPRAKE, DOWN))),
                 ('A', '_', If(HUSHED, '_', &K(ADA, DOWN))),
                 ('W', '_', If(HUSHED, '_', &Actor(bushel::LOOK_WILF, DOWN, wilf))),
-                ('X', '_', Nook(68, skills::Thing::Snag(SHINE))),
+                ('X', '_', Nook(nooks::GRANARY_DARK, skills::Thing::Snag(SHINE))),
                 ('J', '_', It(&JAR)),
                 ('V', '_', It(&LEVERS)),
                 ('N', '_', It(&RULES)),
@@ -1681,12 +1678,12 @@ pub static FEATURE: Feature = Feature {
         Patch::Add(STAR, &[(35, 12)], '>', ':', If(OPEN, 'T', &Warp(FARWICK, '1', RIGHT))),
         // Those who moved into the Granary have left their old posts, and what they still had to settle is settled
         // there.
-        Patch::Swap(COOPERAGE, 'M', If(When::before(&[SKERRY_DONE]), '_', &K(MAGS_FIRST, UP))),
-        Patch::Swap(COOPERAGE, 'O', If(When::before(&[SKERRY_DONE]), '_', &K(ORRIN_FIRST, UP))),
-        Patch::Swap(COOPERAGE, 'T', If(When::before(&[SKERRY_DONE]), '_', &K(225, DOWN))),
-        Patch::Swap(RIME, '(', If(When::after(&[226]).until(&[DOOR_OPEN]), '.', &K(WILF_ICE, UP))),
-        Patch::Swap(CIDER, ')', If(When::after(&[226]).until(&[CORRIE_LANDING, MAGS]), '.', &K(SPRAKE_FIRST, DOWN))),
-        Patch::Swap(FOUNDRY, ')', If(When::after(&[226]).until(&[LIT]), '.', &K(SKERRY_DONE, DOWN))),
+        Patch::Swap(COOPERAGE, 'M', If(When::before(&[SKERRY_AGAIN]), '_', &K(MAGS_FIRST, UP))),
+        Patch::Swap(COOPERAGE, 'O', If(When::before(&[SKERRY_AGAIN]), '_', &K(ORRIN_FIRST, UP))),
+        Patch::Swap(COOPERAGE, 'T', If(When::before(&[SKERRY_AGAIN]), '_', &K(225, DOWN))),
+        Patch::Swap(RIME, '(', If(When::after(&[SKERRY]).until(&[DOOR_OPEN]), '.', &K(WILF_AGAIN, UP))),
+        Patch::Swap(CIDER, ')', If(When::after(&[SKERRY]).until(&[CORRIE_LANDING, MAGS]), '.', &K(SPRAKE_FIRST, DOWN))),
+        Patch::Swap(FOUNDRY, ')', If(When::after(&[SKERRY]).until(&[LIT]), '.', &K(SKERRY_AGAIN, DOWN))),
         // Everybody goes home, and minds a lamp.
         Patch::Add(LOW, &[(10, 6)], '<', '.', If(HOME, '.', &Actor(look::TIBB, RIGHT, tibb))),
         Patch::Add(KILN, &[(11, 5)], '<', '.', If(HOME, '.', &Actor(look::SPRAKE, RIGHT, sprake))),
@@ -1758,7 +1755,7 @@ pub static FEATURE: Feature = Feature {
         Line {
             map: SALT,
             mark: '4',
-            when: When::after(&[8, MAREN, LIT]),
+            when: When::after(&[MARLO, MAREN, LIT]),
             text: "Maren's asleep upstairs, and Skerry's asleep in a chair with her boots on, and I'm standing up \
                 here with a lamp that nobody needs to be guided by tonight.\n\
                 I've lit it anyway. I'll always light it.",
@@ -2132,7 +2129,7 @@ mod tests {
         touch(&mut g, mark(GRANARY, 'n'));
         assert!(!region(&g).contains_key(&(10, 31)));
         touch(&mut g, DARK);
-        assert!(g.cleared[68]);
+        assert!(g.cleared[nooks::GRANARY_DARK]);
         assert_eq!(walk(&mut g, (10, 28)), [Foe::Keeper(ORRIN)]);
         // The lids: nothing but the front strip is lit, the edge explains itself, and the lever undoes everything.
         for c in ['N', 'V'] {
@@ -2266,16 +2263,16 @@ mod tests {
         }
         let had = g.coins;
         assert_eq!(walk(&mut g, (10, 33)), [Foe::Keeper(MAGS)]);
-        assert!(g.flags[214] && g.coins == had + 1300 + 220);
+        assert!(g.flags[MAGS_FIRST] && g.coins == had + 1300 + 220);
         touch(&mut g, DARK);
-        assert!(g.cleared[68]);
+        assert!(g.cleared[nooks::GRANARY_DARK]);
         assert_eq!(walk(&mut g, (10, 28)), [Foe::Keeper(ORRIN)]);
-        assert!(g.flags[215]);
+        assert!(g.flags[ORRIN_FIRST]);
         let mut g = at(GRANARY, 10, 10, UP, DUFFER, &[READY, BEATEN], 3);
-        g.flags[WILF_ICE] = false;
+        g.flags[WILF_AGAIN] = false;
         g.flags[DOOR_OPEN] = false;
-        assert!(matches!(g.here(RIME, 25, 17), Some(K(WILF_ICE, _))));
-        assert_eq!(touch(&mut g, mark(GRANARY, 'W')), [Foe::Keeper(WILF_ICE)]);
+        assert!(matches!(g.here(RIME, 25, 17), Some(K(WILF_AGAIN, _))));
+        assert_eq!(touch(&mut g, mark(GRANARY, 'W')), [Foe::Keeper(WILF_AGAIN)]);
         assert!(!g.flags[DOOR_OPEN]);
         touch(&mut g, mark(GRANARY, 'W'));
         assert!(g.flags[DOOR_OPEN] && g.here(RIME, 25, 17).is_none());

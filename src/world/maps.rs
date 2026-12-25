@@ -2,25 +2,9 @@
 use crate::data::Look;
 use crate::engine::audio::Tune;
 use crate::engine::gfx::Canvas;
+pub use crate::flags::{item_flag, world::*, N_FLAGS};
 use crate::game::Game;
 use std::sync::LazyLock;
-
-pub const F_ITEM: usize = 40;
-pub const F_START: usize = 80;
-pub const F_BEACON: usize = 81; // 81, 82, 83
-pub const F_END: usize = 84;
-pub const F_NONE: usize = 90; // never set
-pub const F_ALWAYS: usize = 91; // always set
-pub const N_FLAGS: usize = 256;
-
-/// Story flag for the `i`th treasure. The first forty sit below the story flags, the rest above.
-pub fn item_flag(i: usize) -> usize {
-    if i < 40 {
-        F_ITEM + i
-    } else {
-        60 + i
-    }
-}
 
 pub const UP: u8 = 0;
 pub const DOWN: u8 = 1;

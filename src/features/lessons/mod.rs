@@ -7,6 +7,7 @@ use crate::data::*;
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::*;
 use crate::features::Feature;
+pub use crate::flags::lessons::*;
 use crate::game::Figure;
 use crate::game::{Ev, Game, Pad};
 use crate::kin;
@@ -42,10 +43,6 @@ pub static FEATURE: Feature = Feature {
     },
     ..Feature::PLAIN
 };
-
-/// Story flags: lessons explained, tutors explained.
-pub const F_TOLD_LESSON: usize = 177;
-pub const F_TOLD_TUTOR: usize = 178;
 
 // ---------------------------------------------------------------------------- what there is to learn
 #[derive(Clone, Copy, PartialEq, Debug)]

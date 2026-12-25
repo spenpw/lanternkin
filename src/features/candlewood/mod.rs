@@ -19,15 +19,10 @@ pub mod art;
 use crate::battle::{Kin, Rng};
 use crate::data::{Look, LAST_WICK, SPECIES};
 use crate::engine::audio::{Sfx, Synth, Tune};
+pub use crate::flags::candlewood::*;
 use crate::game::{Ev, Game, Go, Pad};
 use crate::world::maps::{Ent::*, *};
 use std::collections::VecDeque;
-
-/// The keeper has explained the wood.
-pub const F_TOLD: usize = 186;
-
-/// The keepsake for winning over all twelve has been handed over.
-pub const F_KEEPSAKE: usize = 187;
 
 /// What a candle costs. The first one is free.
 pub const FEE: i32 = 120;

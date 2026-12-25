@@ -10,11 +10,13 @@
 use super::{Duel, Feature, Gate, Page, Patch};
 use crate::battle::{Battle, Foe};
 use crate::data::{look, Keeper, Prize, Weather, BRIGHT, COALHEART, EMBERSEED, HONEY};
+use crate::data::{BRINDLE, MARLO, SABLE};
 use crate::engine::audio::{Sfx, Tune};
 use crate::engine::gfx::*;
 use crate::features::puzzle;
 use crate::features::puzzle::Ray;
 use crate::features::skills::{Thing::*, CRUMBLE, SHINE};
+use crate::flags::{nooks::trials_home as nooks, trials_home::*, watch::CLIMB};
 use crate::game::{Ev, Game, Pad};
 use crate::kin;
 use crate::world::maps::*;
@@ -22,22 +24,8 @@ use crate::world::tiles::{cloud, hash, put, P};
 use std::sync::OnceLock;
 use Ent::{If, Nook, Sign, Warp};
 
-const POSY: usize = 197;
-const TOBIT: usize = 198;
-const RUNA: usize = 199;
-const DUNSTAN: usize = 200;
-const NETTIE: usize = 201;
-const GWENNA: usize = 202;
-const JEM: usize = 203;
-const PERRIN: usize = 204;
-/// The six keepsakes in the order of `KEEPSAKES`: 234 to 239.
-pub const F_KEEPSAKE: usize = 234;
-const WHISTLE: usize = F_KEEPSAKE;
-const GLOVE: usize = F_KEEPSAKE + 1;
-const BELL: usize = F_KEEPSAKE + 2;
-const SCARF: usize = F_KEEPSAKE + 3;
-const GLASS: usize = F_KEEPSAKE + 4;
-const COAL: usize = F_KEEPSAKE + 5;
+/// The first of the six keepsakes, in the order of `KEEPSAKES`.
+pub const F_KEEPSAKE: usize = WHISTLE;
 
 /// What this chunk remembers between frames. Only what `save` writes out survives closing the game.
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -350,8 +338,8 @@ const KILN_MAP: Map = Map {
         ('5', 'q', Ent::Thing(&DAMPER)),
         ('6', 'q', Ent::Thing(&DAMPER)),
         ('7', 'q', Ent::Thing(&DAMPER)),
-        ('d', 'o', Nook(56, Snag(SHINE))),
-        ('g', 'o', Nook(57, Find(&[Prize::Item(COALHEART, 1), Prize::Item(EMBERSEED, 2)]))),
+        ('d', 'o', Nook(nooks::KILN_DARK, Snag(SHINE))),
+        ('g', 'o', Nook(nooks::KILN_BOX, Find(&[Prize::Item(COALHEART, 1), Prize::Item(EMBERSEED, 2)]))),
         (
             'S',
             'o',
@@ -408,7 +396,7 @@ const LOFT_MAP: Map = Map {
         ('B', '_', Ent::Thing(&MIRROR)),
         ('C', '_', Ent::Thing(&MIRROR)),
         ('d', '_', Ent::Thing(&MIRROR)),
-        ('q', '_', Nook(58, Snag(CRUMBLE))),
+        ('q', '_', Nook(nooks::LOFT_ROCK, Snag(CRUMBLE))),
         ('5', '_', Ent::Thing(&CLEAT)),
         ('6', '_', Ent::Thing(&CLEAT)),
         ('7', '_', Ent::Thing(&CLEAT)),
@@ -417,7 +405,7 @@ const LOFT_MAP: Map = Map {
         ('O', '|', Ent::Thing(&PORTHOLE)),
         ('X', '_', Ent::Thing(&CRATE)),
         ('Z', '_', Ent::Thing(&COIL)),
-        ('g', '_', Nook(59, Find(&[Prize::Item(HONEY, 3), Prize::Item(BRIGHT, 2)]))),
+        ('g', '_', Nook(nooks::LOFT_BOX, Find(&[Prize::Item(HONEY, 3), Prize::Item(BRIGHT, 2)]))),
         (
             'S',
             '_',
@@ -592,7 +580,7 @@ pub static FEATURE: Feature = Feature {
     ],
     gates: &[
         Gate {
-            keeper: 2,
+            keeper: BRINDLE,
             when: When::after(TRIALS[0]),
             text: "You've come about the light. I'm Brindle, the Warden. I'm... resting. Posy and Tobit see to \
                 things now.\n\
@@ -600,14 +588,14 @@ pub static FEATURE: Feature = Feature {
                 taper from each of them. Then I'll have to face you, won't I?",
         },
         Gate {
-            keeper: 5,
+            keeper: SABLE,
             when: When::after(TRIALS[1]),
             text: "I'm Sable. I don't fight cold. Go through the Long Kiln first, and bring me a lit taper from each \
                 of my three.\n\
                 It's the tunnel in the north cliff, next to the bakery door. If you come out warm, we'll talk.",
         },
         Gate {
-            keeper: 8,
+            keeper: MARLO,
             when: When::after(TRIALS[2]),
             text: "Marlo. Warden of nothing much, these days. If you want a bout, see the Rope Loft first, up the \
                 path at the east end of town.\n\
@@ -865,7 +853,10 @@ fn sky_name(w: Weather) -> &'static str {
 
 /// The bell carries over open country, but not out of a trial, a lair, or the Long Watch.
 fn rings(g: &Game) -> bool {
-    crate::features::skills::open_sky(g.map) && (g.map < FROGWALK || g.map == FARWICK) && !g.flags[246] && g.in_world()
+    crate::features::skills::open_sky(g.map)
+        && (g.map < FROGWALK || g.map == FARWICK)
+        && !g.flags[CLIMB]
+        && g.in_world()
 }
 
 fn page_keys(g: &mut Game, p: &Pad) {
@@ -2438,7 +2429,7 @@ mod tests {
         }
         // A climb only lasts while the player is on those stairs, so a save can't put one here.
         let mut g = at(MOSS, (3, 9), &[BELL]);
-        g.flags[246] = true;
+        g.flags[CLIMB] = true;
         assert!(!rings(&g));
     }
 

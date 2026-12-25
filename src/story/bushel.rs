@@ -16,39 +16,27 @@
 //! - `jar` and `barrel` draw the gang's furniture. `State::did(MAREN)` tells whether Skerry knows that Maren is alive,
 //!   and `State::did(ADA)` whether the player has met Ada on the quay.
 use super::{Duel, Feature, Gate, Line, Page, Patch};
+use crate::data::MAREN as MET_MAREN;
 use crate::data::*;
 use crate::engine::audio::{Sfx, Tune};
 use crate::engine::gfx::*;
 use crate::features::skills::{self, CRUMBLE, SHINE};
+use crate::flags::{
+    bushel::*,
+    corrie::BASKET as CORRIE_FLATS,
+    farwick::{self, DOOR_OPEN as LAST_DOOR, LIT as FARWICK_LIT},
+    nooks::bushel as nooks,
+};
 use crate::game::{Ev, Game, Pad};
 use crate::world::maps::*;
 use crate::world::tiles::{self, P};
 use std::sync::LazyLock;
 
 // Beaten.
-const WILF: usize = 213;
-const MAGS: usize = 214;
-const ORRIN: usize = 215;
-const BODKIN: usize = 216;
-const LETTICE: usize = 217;
-const WILF2: usize = 218;
-const DORRIE: usize = 219;
-const CLEM: usize = 220;
-const HOBDAY: usize = 221;
-const TIBB: usize = 225;
-const SKERRY: usize = 226;
-const SPRAKE: usize = 227;
-const SKERRY2: usize = 228;
 // Other people's flags that matter here.
 const MOSS_LIT: usize = F_BEACON;
 const KILN_LIT: usize = F_BEACON + 1;
 const SALT_LIT: usize = F_BEACON + 2;
-const MARLO: usize = 8;
-const MET_MAREN: usize = 33;
-/// Corrie's bout on the Flats. The one on the pier is a few steps from Ada, and must not send her away.
-const CORRIE5: usize = 194;
-const FARWICK_LIT: usize = 232;
-const LAST_DOOR: usize = 224;
 
 // Small things done, one bit each, on the `bushel` line of the save.
 /// Mossmere has its measure of light back.
@@ -701,7 +689,7 @@ const DUELS: &[Duel] = &[
         late: true,
         sight: 2,
         ..Duel::new(
-            WILF2,
+            WILF_AGAIN,
             who(
                 "Pint Wilf",
                 LOOK_WILF,
@@ -784,7 +772,7 @@ const DUELS: &[Duel] = &[
         tune: Some(Tune::Warden),
         then: Some(cold),
         ..Duel::new(
-            SKERRY2,
+            SKERRY_AGAIN,
             who(
                 "Peck Skerry",
                 look::SKERRY,
@@ -904,7 +892,7 @@ fn alive(g: &mut Game) {
 }
 
 fn recruit(g: &mut Game, _: (i32, i32)) {
-    if g.flags[SKERRY2] {
+    if g.flags[SKERRY_AGAIN] {
         return g.say(
             "Peck Skerry handed her hat in. Her actual hat! I don't know which box to put it in. There isn't a box \
             for that.\n\
@@ -1091,7 +1079,9 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
             "A door cut from one slab of salt, with a round eye in the middle. It looks as if it wants light. A lot \
             of it, all at once."
         }),
-        (CELLAR, (10, 22)) if !g.cleared[66] && !g.cut_off() && !(g.knows(CRUMBLE) && g.helper(CRUMBLE).is_ok()) => {
+        (CELLAR, (10, 22))
+            if !g.cleared[nooks::CELLAR_ROCK] && !g.cut_off() && !(g.knows(CRUMBLE) && g.helper(CRUMBLE).is_ok()) =>
+        {
             // Nobody to crumble it: there is a bell.
             g.ev.push_back(Ev::Ask(
                 "A great stone, cracked right through. None of your kin can break it just now, but there's a bell on \
@@ -1099,7 +1089,7 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
                 Ring it?"
                     .into(),
                 vec![Ev::Do(|g| {
-                    g.cleared[66] = true;
+                    g.cleared[nooks::CELLAR_ROCK] = true;
                     g.synth.sfx(Sfx::Bell);
                     g.say(
                         "'Who is it?'\n\
@@ -1117,8 +1107,8 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
             one finger.",
         ),
         (FOUNDRY, _)
-            if matches!(g.here(FOUNDRY, x, y), Some(Ent::Keeper(SKERRY2, _)))
-                && g.flags[SKERRY2]
+            if matches!(g.here(FOUNDRY, x, y), Some(Ent::Keeper(SKERRY_AGAIN, _)))
+                && g.flags[SKERRY_AGAIN]
                 && g.flags[MET_MAREN] =>
         {
             if g.story.bushel.did(MAREN) {
@@ -1660,7 +1650,10 @@ pub static LEDGER: &[Member] = &[
         now: &[
             (after(&[WILF]), "Afraid of the dark. Joined for the free lamp. Bad at secrets."),
             (after(&[SKERRY]), "Promoted, and posted to Rimeholm to scoop light out of the ice."),
-            (after(&[WILF2]), "Acting Deputy Under-Peck for Ice. Wants to go home. Can't, because of a ladle."),
+            (
+                after(&[WILF_AGAIN]),
+                "Acting Deputy Under-Peck for Ice. Wants to go home. Can't, because of a ladle.",
+            ),
             (
                 after(&[LAST_DOOR]),
                 "Opened the last door in the Granary, without being told to. Then apologised to the door.",
@@ -1674,7 +1667,10 @@ pub static LEDGER: &[Member] = &[
         look: LOOK_MAGS,
         now: &[
             (after(&[MAGS]), "Carries the barrels at the Cooperage. Has opinions about the stairs."),
-            (after(&[222]), "Carries the jars at the Granary. Has more opinions, because it has more stairs."),
+            (
+                after(&[farwick::MAGS]),
+                "Carries the jars at the Granary. Has more opinions, because it has more stairs.",
+            ),
             (after(&[FARWICK_LIT]), "Minds the lamp posts in Mossmere. Has only broken the one."),
         ],
     },
@@ -1684,7 +1680,10 @@ pub static LEDGER: &[Member] = &[
         look: LOOK_ORRIN,
         now: &[
             (after(&[ORRIN]), "Chalks the labels at the Cooperage. Sorry about the heavy one."),
-            (after(&[223]), "Gave you a visitor's form at the Granary. It was the first one ever filled in."),
+            (
+                after(&[farwick::ORRIN]),
+                "Gave you a visitor's form at the Granary. It was the first one ever filled in.",
+            ),
             (
                 after(&[FARWICK_LIT]),
                 "Home in Wickhollow, chalking a number on every lamp post. The numbers don't come out right.",
@@ -1701,7 +1700,7 @@ pub static LEDGER: &[Member] = &[
                 "Keeps the books and weighs light to the nearest flicker. Would like to be asked to a party.",
             ),
             (
-                after(&[229]),
+                after(&[farwick::TIBB]),
                 "Moved to the Granary with all his books. Says the lids are safe with him. They weren't.",
             ),
             (
@@ -1734,7 +1733,10 @@ pub static LEDGER: &[Member] = &[
                 after(&[SKERRY]),
                 "A boatwoman who hasn't rowed in three years. Hard to argue with. Bound for the isles.",
             ),
-            (after(&[SKERRY2]), "Has handed in her hat. She found out what becomes of light that is shut away."),
+            (
+                after(&[SKERRY_AGAIN]),
+                "Has handed in her hat. She found out what becomes of light that is shut away.",
+            ),
             (after(&[FARWICK_LIT]), "Rowing again. She brings the people of Farwick home, one boat at a time."),
         ],
     },
@@ -1759,7 +1761,7 @@ pub static LEDGER: &[Member] = &[
                 after(&[SPRAKE]),
                 "Sold bottled light that went out in a week. Packing up for somewhere with bigger jars.",
             ),
-            (after(&[230]), "Caught leaving the Granary with the best jars under his coat."),
+            (after(&[farwick::SPRAKE]), "Caught leaving the Granary with the best jars under his coat."),
             (
                 after(&[FARWICK_LIT]),
                 "Polishes lamp posts in Kilnrow, and is paid by the shine. They have never been shinier.",
@@ -1786,9 +1788,12 @@ pub static LEDGER: &[Member] = &[
         rank: "Who the Bushel does it for",
         look: look::ADA,
         now: &[
-            (after(&[231]), "Waited forty years for somebody to light a lamp. Asks everyone if they've eaten."),
+            (
+                after(&[farwick::ADA]),
+                "Waited forty years for somebody to light a lamp. Asks everyone if they've eaten.",
+            ),
             (after(&[FARWICK_LIT]), "Keeper of the Farwick lamp. She has never once been late."),
-            (after(&[233]), "Has had an answer. She is writing back."),
+            (after(&[farwick::REPLY]), "Has had an answer. She is writing back."),
         ],
     },
 ];
@@ -1816,21 +1821,21 @@ pub fn lead(g: &Game) -> &'static str {
         "The Bushel has gone out to the isles. The ferry leaves from Saltspire."
     } else if !f(SPRAKE) {
         "Someone sells bottled light by the road on Cider Isle."
-    } else if !f(SKERRY2) {
+    } else if !f(SKERRY_AGAIN) {
         "Five hundred jar lids were ordered from the Old Foundry."
     } else if f(233) {
         "Every lamp has somebody. That was the whole idea."
     } else if f(FARWICK_LIT) {
         "Farwick is lit. Ada still wonders who had her letters. Somebody at the Tallow Light would know."
-    } else if !f(F_END) && !(f(WILF2) && f(CLEM) && f(HOBDAY)) {
+    } else if !f(F_END) && !(f(WILF_AGAIN) && f(CLEM) && f(HOBDAY)) {
         "There are basket hats in snow, in ash and by the foundry, too."
     } else if !f(F_END) {
         "The way to Farwick is lost in fog, and only the Tallow Light reaches that far."
-    } else if !f(CORRIE5) && !(f(WILF2) && f(CLEM) && f(HOBDAY)) {
+    } else if !f(CORRIE_FLATS) && !(f(WILF_AGAIN) && f(CLEM) && f(HOBDAY)) {
         "One basket hat is on Thunder Flats, and more are in snow, in ash and by the foundry."
-    } else if !f(CORRIE5) {
+    } else if !f(CORRIE_FLATS) {
         "Someone in a basket hat is counting jars on Thunder Flats. You know that satchel."
-    } else if !(f(WILF2) && f(CLEM) && f(HOBDAY)) {
+    } else if !(f(WILF_AGAIN) && f(CLEM) && f(HOBDAY)) {
         "Farwick lies past Starfall. There are basket hats in snow, in ash and by the foundry, too."
     } else {
         "Farwick. Past Starfall, and not on anyone's map."
@@ -1947,9 +1952,16 @@ pub static FEATURE: Feature = Feature {
                 ('j', '_', It(&SHELF)),
                 ('H', '_', It(&HATS)),
                 ('N', '_', It(&NOTICE)),
-                ('X', '_', Nook(64, skills::Thing::Snag(SHINE))),
+                ('X', '_', Nook(nooks::COOPERAGE_DARK, skills::Thing::Snag(SHINE))),
                 ('C', '_', It(&COLD)),
-                ('f', '_', Nook(65, skills::Thing::Find(&[Prize::Charm(WARM_STONE), Prize::Item(BRIGHT, 1)]))),
+                (
+                    'f',
+                    '_',
+                    Nook(
+                        nooks::COOPERAGE_BOX,
+                        skills::Thing::Find(&[Prize::Charm(WARM_STONE), Prize::Item(BRIGHT, 1)]),
+                    ),
+                ),
             ],
         },
         Map {
@@ -2006,8 +2018,12 @@ pub static FEATURE: Feature = Feature {
                 ('K', 'o', It(&BARREL)),
                 ('N', 'o', It(&NOTICE)),
                 ('C', 'o', It(&COLD)),
-                ('R', 'o', Nook(66, skills::Thing::Snag(CRUMBLE))),
-                ('f', 'o', Nook(67, skills::Thing::Find(&[Prize::Item(RILLHEART, 1), Prize::Item(HONEY, 2)]))),
+                ('R', 'o', Nook(nooks::CELLAR_ROCK, skills::Thing::Snag(CRUMBLE))),
+                (
+                    'f',
+                    'o',
+                    Nook(nooks::CELLAR_BOX, skills::Thing::Find(&[Prize::Item(RILLHEART, 1), Prize::Item(HONEY, 2)])),
+                ),
             ],
         },
     ],
@@ -2021,7 +2037,7 @@ pub static FEATURE: Feature = Feature {
             &[(15, 12)],
             '(',
             's',
-            If(When::after(&[SALT_LIT, SKERRY]).until(&[CORRIE5]), 's', &Actor(look::ADA, RIGHT, old_woman)),
+            If(When::after(&[SALT_LIT, SKERRY]).until(&[CORRIE_FLATS]), 's', &Actor(look::ADA, RIGHT, old_woman)),
         ),
         // Act 5: the isles.
         Patch::Add(
@@ -2032,7 +2048,7 @@ pub static FEATURE: Feature = Feature {
             If(ABROAD.until(&[FARWICK_LIT]), '.', &Actor(look::pint(0xb07a58), DOWN, recruit)),
         ),
         Patch::Add(LOW, &[(9, 8)], '[', '.', If(ABROAD.until(&[FARWICK_LIT]), '.', &It(&DESK))),
-        Patch::Add(RIME, &[(25, 17)], '(', '.', If(ABROAD, '.', &K(WILF2, UP))),
+        Patch::Add(RIME, &[(25, 17)], '(', '.', If(ABROAD, '.', &K(WILF_AGAIN, UP))),
         Patch::Add(CIDER, &[(11, 8)], '(', '.', If(ABROAD, '.', &K(DORRIE, RIGHT))),
         Patch::Add(CIDER, &[(10, 8)], ')', '.', If(ABROAD, '.', &K(SPRAKE, DOWN))),
         Patch::Add(CIDER, &[(7, 8), (8, 8), (9, 8)], '[', '.', If(ABROAD, '.', &It(&STALL))),
@@ -2090,7 +2106,7 @@ pub static FEATURE: Feature = Feature {
             ),
         ),
         Patch::Add(FOUNDRY, &[(12, 11)], '(', '.', If(ABROAD, '.', &K(CLEM, DOWN))),
-        Patch::Add(FOUNDRY, &[(16, 8)], ')', '.', If(ABROAD, '.', &K(SKERRY2, DOWN))),
+        Patch::Add(FOUNDRY, &[(16, 8)], ')', '.', If(ABROAD, '.', &K(SKERRY_AGAIN, DOWN))),
         Patch::Add(FOUNDRY, &[(18, 8), (17, 7), (13, 11)], '[', '.', If(ABROAD, '.', &It(&LIDS))),
         Patch::Add(FOUNDRY, &[(14, 8), (15, 7)], '{', '.', If(ABROAD, '.', &It(&COLD))),
         Patch::Add(ASH, &[(21, 20)], '(', '.', If(ABROAD, '.', &K(HOBDAY, RIGHT))),
@@ -2114,7 +2130,7 @@ pub static FEATURE: Feature = Feature {
         Line {
             map: SALT,
             mark: '4',
-            when: When::after(&[MARLO, SKERRY2, MET_MAREN]),
+            when: When::after(&[MARLO, SKERRY_AGAIN, MET_MAREN]),
             text: "Maren's coming home! And there's a letter from Skerry. It just says, 'Is it all right if I come \
                 too?'\n\
                 I've written YES so big that it won't fit in the envelope.",
@@ -2443,7 +2459,9 @@ mod tests {
         let mut met = touch(&mut g, mark(COOPERAGE, 'X'));
         touch(&mut g, mark(COOPERAGE, 'C'));
         touch(&mut g, mark(COOPERAGE, 'f'));
-        assert!(g.cleared[64] && g.cleared[65] && g.charms[WARM_STONE as usize] == 1);
+        assert!(
+            g.cleared[nooks::COOPERAGE_DARK] && g.cleared[nooks::COOPERAGE_BOX] && g.charms[WARM_STONE as usize] == 1
+        );
         // Tibb sees you through the doorway. The win is kept even if the game closes there.
         met.extend(walk(&mut g, (10, 4)));
         assert_eq!(met, [Foe::Keeper(TIBB)]);
@@ -2476,7 +2494,7 @@ mod tests {
             touch(&mut g, mark(CELLAR, 'N'));
             assert!(!region(&g).contains_key(&(10, 20)));
             touch(&mut g, (10, 22));
-            assert!(g.cleared[66]);
+            assert!(g.cleared[nooks::CELLAR_ROCK]);
             let mut met = walk(&mut g, (11, 18));
             // Both lookouts can be dodged, and still be talked to.
             met.extend(touch(&mut g, mark(CELLAR, 'B')));
@@ -2496,7 +2514,7 @@ mod tests {
             for c in ['S', 'b', 'C', 'j', 'f'] {
                 touch(&mut g, mark(CELLAR, c));
             }
-            assert!(g.cleared[67] && !dim(&g, KILN));
+            assert!(g.cleared[nooks::CELLAR_BOX] && !dim(&g, KILN));
             let mut g = resume(&g.to_save());
             walk(&mut g, mark(CELLAR, '1'));
             assert_eq!((g.map, g.x, g.y), (SHORE, 27, 1));
@@ -2515,7 +2533,7 @@ mod tests {
         let new = |map, x, y| at(map, x, y, DOWN, ABLE, &[LIT, gone, &(0..32).collect::<Vec<_>>()]);
         assert!(new(WHISPER, 13, 13).here(WHISPER, 12, 12).is_none(), "Wilf has been posted elsewhere");
         let mut g = new(RIME, 24, 14);
-        assert_eq!(touch(&mut g, (25, 17)), [Foe::Keeper(WILF2)]);
+        assert_eq!(touch(&mut g, (25, 17)), [Foe::Keeper(WILF_AGAIN)]);
         touch(&mut g, (25, 17));
         // Sprake sends you to the queue first.
         let mut g = new(CIDER, 10, 10);
@@ -2533,7 +2551,7 @@ mod tests {
         touch(&mut g, (21, 20));
         let mut g = new(FOUNDRY, 12, 14);
         assert_eq!(walk(&mut g, (12, 13)), [Foe::Keeper(CLEM)]);
-        assert_eq!(touch(&mut g, (16, 8)), [Foe::Keeper(SKERRY2)]);
+        assert_eq!(touch(&mut g, (16, 8)), [Foe::Keeper(SKERRY_AGAIN)]);
         for p in [(18, 8), (14, 8), (12, 11), (16, 8)] {
             touch(&mut g, p);
         }
@@ -2552,7 +2570,7 @@ mod tests {
         for p in [(10, 8), (9, 8), (11, 6)] {
             touch(&mut g, p);
         }
-        g.flags[SKERRY2] = true;
+        g.flags[SKERRY_AGAIN] = true;
         touch(&mut g, (10, 8));
         g.flags[FARWICK_LIT] = true;
         assert!(!g.blocked(LOW, 10, 8) && !g.blocked(LOW, 9, 8));
@@ -2562,7 +2580,7 @@ mod tests {
         touch(&mut g, (9, 4));
         touch(&mut g, (21, 12));
         assert!(g.story.bushel.did(ADA));
-        g.flags[CORRIE5] = true;
+        g.flags[CORRIE_FLATS] = true;
         assert!(!g.blocked(SALT, 15, 12));
     }
 
@@ -2603,9 +2621,9 @@ mod tests {
             }
             g.flags[SALT_LIT] = true;
             leads.push(lead(&g));
-            for f in [SPRAKE, SKERRY2, WILF2, CLEM, HOBDAY] {
+            for f in [SPRAKE, SKERRY_AGAIN, WILF_AGAIN, CLEM, HOBDAY] {
                 g.flags[f] = true;
-                if f != WILF2 && f != CLEM {
+                if f != WILF_AGAIN && f != CLEM {
                     leads.push(lead(&g));
                 }
             }

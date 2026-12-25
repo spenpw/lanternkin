@@ -12,6 +12,7 @@ use crate::data::*;
 use crate::engine::audio::Sfx;
 use crate::features::skills;
 use crate::features::{hooks, Feature};
+pub use crate::flags::bicycle::*;
 use crate::game::Figure;
 use crate::game::{Ev, Game, Pad, WAYS};
 use crate::world::maps::*;
@@ -52,11 +53,6 @@ pub static FEATURE: Feature = Feature {
     signs: art::errand,
     ..Feature::PLAIN
 };
-
-/// The bicycle is yours; Tansy has talked about running; warm buns have been delivered once.
-pub const F_BIKE: usize = 179;
-pub const F_RUN: usize = 180;
-pub const F_BUNS: usize = 181;
 
 // ---------------------------------------------------------------- people and things
 pub const TANSY: usize = 0;

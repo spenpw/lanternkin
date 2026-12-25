@@ -11,6 +11,7 @@ use crate::data::*;
 use crate::engine::audio::{Sfx, Synth, Tune};
 use crate::engine::gfx::*;
 use crate::features::Feature;
+pub use crate::flags::village::*;
 use crate::game::Figure;
 use crate::game::Pad;
 use crate::kin;
@@ -41,9 +42,6 @@ pub const GLASS: usize = 2;
 /// Not a pastime of its own: keeps the book of everyone's records.
 pub const RECORDS: usize = 3;
 
-/// Story flags: each pastime and the market explained (170 to 173), keepsakes handed over (174 to 176).
-pub const F_TOLD: usize = 170;
-pub const F_KEEPSAKE: usize = 174;
 pub const MARKET: usize = 3;
 
 /// Said once, before the first go.

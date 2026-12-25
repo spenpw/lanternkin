@@ -16,21 +16,18 @@ use crate::data::*;
 use crate::engine::audio::{Sfx, Tune};
 use crate::engine::gfx::*;
 use crate::features::skills::{self, PRUNE, SHINE};
+use crate::flags::{
+    farwick::{LIT as FARWICK_LIT, REPLY},
+    nooks::watch as nooks,
+    watch::*,
+};
 use crate::game::{Ev, Game};
 use crate::kin;
 use crate::world::maps::*;
 use crate::world::tiles::{self, hash, P};
 use std::sync::LazyLock;
 
-/// The four masters beaten in this climb: 242 to 245.
-const MASTER: usize = 242;
-/// A climb is under way.
-const CLIMB: usize = 246;
-/// The Long Watch has been won, once at least. It is also Nana Tallow's number as a keeper.
-const WON: usize = 247;
 // Other people's flags that matter here.
-const FARWICK_LIT: usize = 232;
-const REPLY: usize = 233;
 
 /// How many things from the bag a whole climb allows.
 pub const RATION: i32 = 5;
@@ -1613,10 +1610,18 @@ pub static FEATURE: Feature = Feature {
                 ('D', 'x', If(When::before(&[MASTER + 3]), 'x', &Actor(AVIS, DOWN, master))),
                 ('I', 'x', If(When::before(&[MASTER + 3]), 'x', &It(&CORD))),
                 ('8', 'q', If(When::after(&[MASTER + 3]), 'q', &Actor(AVIS, LEFT, master))),
-                ('N', 'q', Nook(80, skills::Thing::Snag(PRUNE))),
-                ('O', 'q', Nook(81, skills::Thing::Find(&[Prize::Item(EMBERSEED, 2), Prize::Item(BALM, 3)]))),
-                ('Y', 'q', Nook(82, skills::Thing::Snag(SHINE))),
-                ('Z', 'q', Nook(83, skills::Thing::Find(&[Prize::Item(BRIGHT, 3), Prize::Item(NIGHTHEART, 1)]))),
+                ('N', 'q', Nook(nooks::HEDGE, skills::Thing::Snag(PRUNE))),
+                (
+                    'O',
+                    'q',
+                    Nook(nooks::HEDGE_BOX, skills::Thing::Find(&[Prize::Item(EMBERSEED, 2), Prize::Item(BALM, 3)])),
+                ),
+                ('Y', 'q', Nook(nooks::DARK, skills::Thing::Snag(SHINE))),
+                (
+                    'Z',
+                    'q',
+                    Nook(nooks::DARK_BOX, skills::Thing::Find(&[Prize::Item(BRIGHT, 3), Prize::Item(NIGHTHEART, 1)])),
+                ),
             ],
         },
         Map {
@@ -2178,7 +2183,7 @@ mod tests {
             let b = if g.asked() { Pad::START } else { Pad::A };
             press(&mut g, b);
         }
-        assert!(g.flags[240] && g.party.iter().any(|k| k.sp == WICKERLORN));
+        assert!(g.flags[crate::flags::farwick::FRIEND] && g.party.iter().any(|k| k.sp == WICKERLORN));
         assert!(!crate::menus::guide::next_step(&g).contains("Ada"));
         // And another night, any time, for a smaller prize.
         let mut g = resume(&save_at(&g, LONGWATCH, 9, 41, UP));

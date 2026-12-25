@@ -732,9 +732,9 @@ pub const NIGHT_MAP: Map = Map {
     ents: &[
         ('1', ':', Warp(CIDER, '2', DOWN)),
         ('2', ':', Warp(STAR, '1', UP)),
-        ('$', ':', Fog(20)),
-        ('@', ':', Fog(24)),
-        ('!', ':', Fog(26)),
+        ('$', ':', Fog(FRITH)),
+        ('@', ':', Fog(TOLLA)),
+        ('!', ':', Fog(COLE)),
         ('A', '.', Keeper(29, DOWN)),
         ('B', '.', Keeper(30, UP)),
         ('C', '.', Item(44, NIGHTHEART, 1)),

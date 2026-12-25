@@ -1,5 +1,6 @@
 //! Skills in the main story, in pictures: the three Wardens' scenes and what stands across the road after each. Writes
 //! shots/r_*.ppm.
+use lanternkin::flags;
 use lanternkin::{battle::Kin, engine::gfx::save_ppm, features::skills::*, game::*, world::maps::*};
 
 fn run(g: &mut Game, b: u16, n: usize) {
@@ -20,7 +21,7 @@ fn at((map, x, y, d): (usize, i32, i32, u8), team: &[u16], flags: &[usize], taug
         h.flags[*f] = true;
     }
     for n in 0..taught {
-        h.cleared[N_TAUGHT + n] = true;
+        h.cleared[flags::nooks::skills::TAUGHT + n] = true;
         for (k, _) in SKILLS.iter().enumerate().filter(|k| taught_by(k.0) == n) {
             h.flags[F_SKILL + k] = true;
         }

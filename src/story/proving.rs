@@ -5,16 +5,11 @@ use crate::battle::{Action, Outcome};
 use crate::data::{look, Keeper, Weather, DEW};
 use crate::engine::audio::Tune;
 use crate::engine::gfx::AMBER;
+use crate::flags::proving::*;
 use crate::game::{Ev, Pad};
 use crate::world::maps::*;
 
 const PROVING: usize = CANDLEWOOD + 1;
-const GUARD: usize = 249;
-const RIVAL: usize = 250;
-const OATH: usize = 251; // what the guard waits for
-const LEGEND: usize = 252;
-const DAWN: usize = 253;
-const LATE: usize = 254;
 
 #[derive(Clone, Default, PartialEq, Debug)]
 pub struct State {

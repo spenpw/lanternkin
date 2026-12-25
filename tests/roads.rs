@@ -1,5 +1,6 @@
 //! What stands across the main road after each beacon, who teaches the way past it, and that nobody is ever stuck
 //! there.
+use lanternkin::flags;
 use lanternkin::{battle::Kin, data::*, engine::gfx::has_glyph, features::skills::*, game::*, world::maps::*};
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -68,7 +69,7 @@ fn taught(n: usize) -> Game {
     let mut g = Game::new(3, None);
     g.flags[F_START] = true;
     for b in 0..n {
-        (g.flags[BEACONS[b]], g.cleared[N_TAUGHT + b], g.flags[[2, 5, 8][b]]) = (true, true, true);
+        (g.flags[BEACONS[b]], g.cleared[flags::nooks::skills::TAUGHT + b], g.flags[[2, 5, 8][b]]) = (true, true, true);
         for k in 0..N_SKILLS {
             if taught_by(k) == b {
                 g.flags[F_SKILL + k] = true;
@@ -231,7 +232,9 @@ fn wardens_teach_as_their_beacon_burns() {
             if checked % 31 == 1 {
                 let b = Game::new(1, Some(&g.to_save()));
                 assert!(
-                    b.flags[BEACONS[n]] && b.cleared[N_TAUGHT + n] && mine.iter().all(|k| b.knows(*k)),
+                    b.flags[BEACONS[n]]
+                        && b.cleared[flags::nooks::skills::TAUGHT + n]
+                        && mine.iter().all(|k| b.knows(*k)),
                     "{} at {checked}",
                     KEEPERS[w.keeper].name
                 );
@@ -513,7 +516,7 @@ fn old_saves_can_still_learn() {
     assert_eq!(ROADS.map(|r| g.cleared[r.nook]), [true, true, false]);
     let mut h = Game::new(1, None);
     h.load(&g.to_save());
-    (h.flags[BEACONS[1]], h.cleared[N_TAUGHT + 1]) = (true, true);
+    (h.flags[BEACONS[1]], h.cleared[flags::nooks::skills::TAUGHT + 1]) = (true, true);
     let mut b = Game::new(1, None);
     b.load(&h.to_save());
     assert_eq!(ROADS.map(|r| b.cleared[r.nook]), [true, true, false]);

@@ -2,6 +2,7 @@ pub mod battle;
 pub mod data;
 pub mod engine;
 pub mod features;
+pub mod flags;
 pub mod game;
 pub mod kin;
 pub mod menus;

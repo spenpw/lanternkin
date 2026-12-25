@@ -29,6 +29,7 @@ use crate::data::*;
 use crate::engine::audio::{Sfx, Tune};
 use crate::engine::gfx::*;
 use crate::features::skills::{Thing::*, CRUMBLE, PRUNE};
+use crate::flags::{legends_a::*, nooks::legends_a as nooks};
 use crate::game::{Ev, Game, Pad};
 use crate::kin;
 use crate::world::maps::*;
@@ -37,10 +38,6 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::LazyLock;
 
 pub type At = (i32, i32);
-const AURORYX: usize = 92;
-const FATHOMAW: usize = 93;
-const BOREALISK: usize = 94;
-const ELDERGROVE: usize = 95;
 pub(super) fn step(p: At, d: u8) -> At {
     (p.0 + delta(d).0, p.1 + delta(d).1)
 }
@@ -343,8 +340,8 @@ const SHELF_MAP: Map = Map {
         ('1', '.', Ent::Warp(FELL, 'v', DOWN)),
         ('G', '.', waits(&Ent::Guardian(48, 24, AURORYX))),
         ('S', '.', Ent::Thing(&STONE)),
-        ('d', '.', Ent::Nook(72, Snag(CRUMBLE))),
-        ('f', '.', Ent::Nook(73, Find(&[Prize::Item(GALEHEART, 1), Prize::Item(BRIGHT, 2)]))),
+        ('d', '.', Ent::Nook(nooks::SHELF_ROCK, Snag(CRUMBLE))),
+        ('f', '.', Ent::Nook(nooks::SHELF_BOX, Find(&[Prize::Item(GALEHEART, 1), Prize::Item(BRIGHT, 2)]))),
     ],
 };
 
@@ -495,8 +492,8 @@ const WOOD_MAP: Map = Map {
                 If somebody new is standing there, that's the one who knows the way. Say good evening.",
             ),
         ),
-        ('d', '.', Ent::Nook(74, Snag(PRUNE))),
-        ('f', '.', Ent::Nook(75, Find(&[Prize::Item(FERNHEART, 1), Prize::Item(HONEY, 3)]))),
+        ('d', '.', Ent::Nook(nooks::WOOD_HEDGE, Snag(PRUNE))),
+        ('f', '.', Ent::Nook(nooks::WOOD_BOX, Find(&[Prize::Item(FERNHEART, 1), Prize::Item(HONEY, 3)]))),
     ],
 };
 
@@ -2840,7 +2837,16 @@ pub(super) mod tests {
         /// Someone who befriended all of them long ago can still play it all, for a bout that costs nothing.
         pub fn bout(&self) {
             let (l, solve) = (self.l, self.solve);
-            let mut g = self.enter(&[92, 93, 94, 95, 96, 97, 98, 99]);
+            let mut g = self.enter(&[
+                AURORYX,
+                FATHOMAW,
+                BOREALISK,
+                ELDERGROVE,
+                crate::flags::legends_b::THUNDRAUGHT,
+                crate::flags::legends_b::CALDERON,
+                crate::flags::legends_b::CHRONOCOG,
+                crate::flags::legends_b::STARWARDEN,
+            ]);
             solve(&mut g);
             let p = seat(&g).expect("its light is here");
             // Lose first: everyone is mended and still here, and no lantern is spent.
@@ -3240,7 +3246,7 @@ pub(super) mod tests {
             }
         }
         // The journal.
-        let mut g = at(LODGE, (7, 6), UP, &[93]);
+        let mut g = at(LODGE, (7, 6), UP, &[FATHOMAW]);
         g.story.legends_a.clues = [1, 2, 0, 7, 3, 7, 7, 7, 7, 0, 7, 0];
         g.been[FROSTLIGHT] = true;
         for i in 0..legends().count() {

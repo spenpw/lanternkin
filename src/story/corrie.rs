@@ -8,28 +8,20 @@ use super::{edge_kin, first_kin, grown, third_kin, Duel, Feature, Patch};
 use crate::data::{look, Keeper, Look, Weather, BRIGHT, DEW, EMBERSEED, HONEY, SPECIES};
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::{Canvas, AMBER, CREAM, INK};
+pub use crate::flags::corrie::*;
+use crate::flags::{
+    bushel::{SKERRY, SKERRY_AGAIN, SPRAKE as SPRAKE_FIRST},
+    farwick::LIT as FARWICK_LIT,
+    watch::WON as WATCH_WON,
+};
 use crate::game::{Ev, Game};
 use crate::kin;
 use crate::world::maps::*;
 use crate::world::tiles;
 use std::collections::VecDeque;
 
-/// Bout 1 is this flag, and the others follow.
-const BOUT: usize = 190;
-const FERNWAY: usize = BOUT;
-pub const LAKE: usize = BOUT + 1;
-const OVENS: usize = BOUT + 2;
-const PIER: usize = BOUT + 3;
-const BASKET: usize = BOUT + 4;
-const LANDING: usize = BOUT + 5;
-const STAIRS: usize = BOUT + 6;
-const LETTER: usize = 248;
-// Flags of other chunks.
-const SKERRY: usize = 226;
-const SPRAKE_AGAIN: usize = 227;
-const SKERRY_AGAIN: usize = 228;
-const FARWICK_LIT: usize = 232;
-const WATCH_WON: usize = 247;
+/// The first bout. The others follow.
+const BOUT: usize = FERNWAY;
 
 /// What this chunk remembers between frames. Only what `save` writes out survives closing the game.
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -702,7 +694,7 @@ pub static FEATURE: Feature = Feature {
             'a',
             '.',
             Ent::If(
-                When::after(&[F_END, SKERRY_AGAIN, SPRAKE_AGAIN, BASKET]).until(&[LANDING]),
+                When::after(&[F_END, SKERRY_AGAIN, SPRAKE_FIRST, BASKET]).until(&[LANDING]),
                 '.',
                 &Ent::Actor(look::CORRIE, DOWN, meet),
             ),

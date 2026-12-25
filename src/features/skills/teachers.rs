@@ -1,5 +1,6 @@
 //! Who teaches each skill, what they say, and what stands on the roads until somebody has learnt it.
 use super::*;
+use crate::flags::nooks;
 
 /// Who teaches what: map, marker, the flag that makes them ready to, the skill, and what they say.
 /// Then the kin they give to anyone who has none to do it with, and what they say about that.
@@ -100,7 +101,7 @@ pub struct Warden {
 
 pub const WARDENS: [Warden; 3] = [
     Warden {
-        keeper: 2,
+        keeper: BRINDLE,
         first: "Look at that. Green, all the way down to the frogs. I'd stopped believing in green.",
         shows: [
             Some((
@@ -123,7 +124,7 @@ pub const WARDENS: [Warden; 3] = [
         late: "You lit my lamp, and I let you walk off without a lesson. I was busy crying. Here.",
     },
     Warden {
-        keeper: 5,
+        keeper: SABLE,
         first: "There she burns. Now, the south road. Half the cliff came down on it the winter this light went out, \
             and I've glared at it every morning since.",
         shows: [
@@ -145,7 +146,7 @@ pub const WARDENS: [Warden; 3] = [
         late: "You left in a hurry last time, with half of what I owed you. Stand still and burn quietly for a moment.",
     },
     Warden {
-        keeper: 8,
+        keeper: MARLO,
         first: "She'll see that. Wherever she is, she'll see that.\n\
             You'll be wanting the old causeway. The sea took the middle of it the night my sister sailed, and I \
             never mended it. I told myself nobody ought to go out there.",
@@ -191,10 +192,6 @@ pub const ROADS: [Road; 3] = [
     },
 ];
 
-/// Two more numbers in the same row of the save: Nana Tallow has been told, and which of the three Wardens have taught
-/// what they know.
-pub const N_NANA: usize = 52;
-pub const N_TAUGHT: usize = 53;
 pub(super) const HUSH_WATER: &str = "The Hush lies low on this water. No kin will swim here until the light is back.";
 pub(super) const GAP: &str = "The sea has taken the middle of the causeway. Only a few old posts still stand.";
 
@@ -225,7 +222,7 @@ pub static PLANKS: crate::world::maps::Thing =
 /// For a save that lit a beacon before its Warden taught anything: the road on from it was open, and stays open.
 pub(crate) fn settle(g: &mut Game) {
     for n in 0..3 {
-        if g.flags[F_BEACON + n] && !g.cleared[N_TAUGHT + n] {
+        if g.flags[F_BEACON + n] && !g.cleared[nooks::skills::TAUGHT + n] {
             for r in &ROADS {
                 if taught_by(r.skill) == n {
                     g.cleared[r.nook] = true;

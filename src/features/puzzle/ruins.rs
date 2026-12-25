@@ -2,12 +2,9 @@
 use super::*;
 use crate::data::*;
 use crate::engine::audio::Tune;
+pub use crate::flags::puzzle::*;
 use crate::world::maps::*;
 use Ent::{Piece as Pc, Warp};
-
-pub const F_TUMBLE: usize = 150; // and 151, 152, then the chest
-pub const F_GALLERY: usize = 154; // and 155, 156, then the chest
-pub const F_HALL: usize = 158; // to 161, then the chest and the friend
 
 pub(super) const RUINS: &[Room] = &[
     Room { map: TUMBLE, area: [3, 28, 11, 36], flag: F_TUMBLE },

@@ -6,6 +6,7 @@ use crate::data::*;
 use crate::engine::gfx::*;
 use crate::features::village::Village;
 use crate::features::Feature;
+pub use crate::flags::rekindle::*;
 use crate::game::Figure;
 use crate::game::{Ev, Game};
 use crate::world::maps::*;
@@ -42,8 +43,6 @@ pub static FEATURE: Feature = Feature {
     ..Feature::PLAIN
 };
 
-/// Story flag: the player has been told how relit lanterns work.
-pub const F_TOLD: usize = 182;
 /// Days a keeper rests: after the first battle, and how many more after each rematch, up to five times.
 const REST: i32 = 4;
 const LONGER: i32 = 2;

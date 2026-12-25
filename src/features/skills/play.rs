@@ -1,6 +1,7 @@
 //! How skills meet the rest of the game: teaching, asking a kin for help, swimming and flying.
 use super::*;
 use crate::features::hooks;
+use crate::flags::nooks;
 
 pub enum Act {
     /// Number, tile, helper in the party (none if it simply gives way), frame.
@@ -117,7 +118,7 @@ impl Game {
         WARDENS.iter().enumerate().position(|(n, w)| {
             w.keeper == *k
                 && self.flags[F_BEACON + n]
-                && !self.cleared[N_TAUGHT + n]
+                && !self.cleared[nooks::skills::TAUGHT + n]
                 && w.shows.iter().flatten().any(|s| !self.knows(s.2))
         })
     }
@@ -129,7 +130,7 @@ impl Game {
 
     /// Whether whoever stands here has something new to do with skills.
     pub(crate) fn beckons(&self, x: i32, y: i32) -> bool {
-        self.lesson(x, y).is_some_and(|l| !self.cleared[N_TAUGHT + taught_by(l.skill)])
+        self.lesson(x, y).is_some_and(|l| !self.cleared[nooks::skills::TAUGHT + taught_by(l.skill)])
             || self.spare(x, y).is_some()
             || self.owing(x, y).is_some()
     }
@@ -138,7 +139,7 @@ impl Game {
     /// skills count as learned if the game closes before the end, see `Game::to_save`.
     pub(crate) fn warden_teaches(&mut self, n: usize) {
         self.ev.push_back(Ev::Light(n, 0));
-        self.cleared[N_TAUGHT + n] = true;
+        self.cleared[nooks::skills::TAUGHT + n] = true;
         if n == 2 {
             self.flags[F_GAP] = true;
         }
@@ -427,10 +428,10 @@ impl Game {
 
     /// The first flight home with news of the Kiln Light.
     fn nana(&mut self) {
-        if self.cleared[N_NANA] || !self.flags[F_BEACON + 1] {
+        if self.cleared[nooks::skills::NANA] || !self.flags[F_BEACON + 1] {
             return;
         }
-        self.cleared[N_NANA] = true;
+        self.cleared[nooks::skills::NANA] = true;
         self.say(
             "Nana Tallow: I saw you coming over the roofs! I was out on the step before you'd landed, knees and all.",
         );

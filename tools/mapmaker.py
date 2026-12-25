@@ -3,7 +3,7 @@ Each layout is retried until every keeper, treasure and exit can be reached on f
 import random, re, math, os, subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 rd = lambda p: open(os.path.join(ROOT, p)).read()
-NAMES = re.findall(r'^    s\("([^"]+)"', rd('src/data/mod.rs'), re.M) + re.findall(r'^    r\("([^"]+)"', rd('src/data/roster.rs'), re.M)
+NAMES = re.findall(r'^    s\("([^"]+)"', rd('src/data/species.rs'), re.M) + re.findall(r'^    r\("([^"]+)"', rd('src/data/roster.rs'), re.M)
 ID = {n: i for i, n in enumerate(NAMES)}
 assert len(NAMES) == 258  # the last two are legends, and never go on a map's wild list
 U, D, L, R = 'UP', 'DOWN', 'LEFT', 'RIGHT'
@@ -146,7 +146,7 @@ area('ASH', 'Ashfall Crater', 'Ash', 'Ash', (34, 28), 'F_ALWAYS', (30, 33), 'Cin
 area('FOUNDRY', 'The Old Foundry', 'Foundry', 'Foundry', (34, 26), 'F_ALWAYS', (32, 35), 'Rivetail Ironclam Brasspire Gearwright Geodillo Locomole Filamander Tankasaurus Coglet',
      [(L, '1', [], 'FLATS', '2')], [27, 28], [('CRAGHEART', 1), ('BOLTHEART', 1), ('EMBERSEED', 3)], [('G', 'Chronocog', 38, 98)], wall='#', ponds=False)
 area('NIGHT', 'The Nightgarden', 'Night', 'Night', (36, 28), 'F_ALWAYS', (33, 36), 'Nightjarra Bellarose Velvole Shadowlynx Moonmoth Morelurk Duskdrake Mopewell Sparkoil Hushling',
-     [(D, '1', [], 'CIDER', '2'), (U, '2', ['20', '24', '26'], 'STAR', '1')], [29, 30], [('NIGHTHEART', 1), ('DAYHEART', 1), ('HONEY', 5)], [npc('INDIGO', ('F_ALWAYS', 'Three banks of fog lie on the last road. One for each isle warden: Rimeholm, Thunder Flats and Ashfall Crater. Best them and it will let you by.'))], sky='Fog')
+     [(D, '1', [], 'CIDER', '2'), (U, '2', ['FRITH', 'TOLLA', 'COLE'], 'STAR', '1')], [29, 30], [('NIGHTHEART', 1), ('DAYHEART', 1), ('HONEY', 5)], [npc('INDIGO', ('F_ALWAYS', 'Three banks of fog lie on the last road. One for each isle warden: Rimeholm, Thunder Flats and Ashfall Crater. Best them and it will let you by.'))], sky='Fog')
 area('STAR', 'Starfall', 'Star', 'Star', (36, 28), 'F_ALWAYS', (37, 41), 'Cometkin Astrolabbit Orrery Voidle Sunvixen Vesperoar Candelabruin Lanternfin Crowdial',
      [(D, '1', [], 'NIGHT', '2')], [31, 32, 33], [('DAYHEART', 1), ('GALEHEART', 1), ('EMBERSEED', 5)], [('G', 'Starwarden', 45, 99)], ponds=True)
 
@@ -223,12 +223,12 @@ for a in A:
     if more: e.append(more)
     names = a['wild'].split()
     wild = ', '.join(f'({ID[n]}, {max(3, 14 - i)})' for i, n in enumerate(names))
-    out.append(f"pub const {a['const'].strip('_')}_MAP: Map = Map {{ name: \"{a['name']}\", biome: Biome::{a['biome']}, tune: Tune::{a['tune']}, roof: 0, lit_by: {a['lit']}, dark: {str(a['dark']).lower()}, wild: &[{wild}], lvls: {a['lv']}, rows: &[")
+    out.append(f"\npub const {a['const'].strip('_')}_MAP: Map = Map {{ name: \"{a['name']}\", biome: Biome::{a['biome']}, tune: Tune::{a['tune']}, roof: 0, lit_by: {a['lit']}, dark: {str(a['dark']).lower()}, wild: &[{wild}], lvls: {a['lv']}, rows: &[")
     out += ['    "' + r.replace('"', '\\"') + '",' for r in rows]
     out.append('    ], ents: &[' + ', '.join(e) + '] };')
     if a['sky'] != 'Clear': skies.append((a['const'].strip('_'), a['sky']))
     print(a['name'], 'seed', seed); print('\n'.join(rows))
-out.append('/// Weather that hangs over a place.\npub fn local_sky(map: usize) -> Weather {\n    match map { MARSH | ' + ' | '.join(c for c, s in skies if s == 'Fog') + ' => Weather::Fog, ' + ', '.join(' | '.join(c for c, q in skies if q == s) + f' => Weather::{s}' for s in ('Gale', 'Sun', 'Rain')) + ', _ => Weather::Clear }\n}')
+out.append('\n/// Weather that hangs over a place.\npub fn local_sky(map: usize) -> Weather {\n    match map { MARSH | ' + ' | '.join(c for c, s in skies if s == 'Fog') + ' => Weather::Fog, ' + ', '.join(' | '.join(c for c, q in skies if q == s) + f' => Weather::{s}' for s in ('Gale', 'Sun', 'Rain')) + ', _ => Weather::Clear }\n}')
 path = os.path.join(ROOT, 'src/world/isles.rs')
 open(path, 'w').write('\n'.join(broken(l) for l in out) + '\n')
 subprocess.run(['rustfmt', '--edition', '2021', path], check=True)

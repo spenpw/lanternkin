@@ -13,6 +13,15 @@ pub struct Keeper {
     pub beacon: Option<usize>,
 }
 
+// Places in the list below of those whom other files ask for by name: the Wardens, and Maren.
+pub const BRINDLE: usize = 2;
+pub const SABLE: usize = 5;
+pub const MARLO: usize = 8;
+pub const FRITH: usize = 20;
+pub const TOLLA: usize = 24;
+pub const COLE: usize = 26;
+pub const MAREN: usize = 33;
+
 pub const KEEPERS: &[Keeper] = &[
     Keeper {
         name: "Rambler Odd",
@@ -402,4 +411,24 @@ pub const KEEPERS: &[Keeper] = &[
 /// new story, in the files under src/story/.
 pub fn keeper(k: usize) -> Option<&'static Keeper> {
     KEEPERS.get(k).or_else(|| crate::story::duel(k).map(|d| &d.who))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn those_with_a_number_of_their_own_are_where_it_says() {
+        for (name, number) in [
+            ("Warden Brindle", BRINDLE),
+            ("Warden Sable", SABLE),
+            ("Warden Marlo", MARLO),
+            ("Warden Frith", FRITH),
+            ("Warden Tolla", TOLLA),
+            ("Warden Cole", COLE),
+            ("Sister Maren", MAREN),
+        ] {
+            assert_eq!(KEEPERS[number].name, name);
+        }
+    }
 }

@@ -1,5 +1,6 @@
 //! Field skills: searched over the real maps, and played through the buttons.
 use lanternkin::features::skills::Thing;
+use lanternkin::flags;
 use lanternkin::{
     battle::{Kin, Rng},
     data::*,
@@ -565,7 +566,7 @@ fn every_nook_can_be_reached_opened_and_kept() {
             // A treasure can be right behind its snag.
             let mut h = with(&lessons());
             for n in 0..3 {
-                h.cleared[N_TAUGHT + n] = true;
+                h.cleared[flags::nooks::skills::TAUGHT + n] = true;
             }
             if up_the_watch(m) {
                 for f in NIGHT {

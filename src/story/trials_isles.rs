@@ -8,10 +8,12 @@
 use super::{Duel, Feature, Gate, Patch};
 use crate::battle::{Battle, Foe, Outcome};
 use crate::data::{look, Keeper, Look, Prize, Weather, BALM, BRIGHT, EMBERSEED, HONEY};
+use crate::data::{COLE, FRITH, TOLLA};
 use crate::engine::audio::{Sfx, Tune};
 use crate::engine::gfx::*;
 use crate::features::puzzle::art::{ball, rolled};
 use crate::features::skills::{Thing::*, CRUMBLE, PRUNE};
+use crate::flags::{nooks::trials_isles as nooks, trials_home::SCARF as KEEP, trials_isles::*};
 use crate::game::{Ev, Game};
 use crate::kin;
 use crate::world::maps::*;
@@ -19,16 +21,11 @@ use crate::world::tiles::{cloud, P as TILE};
 use std::sync::LazyLock;
 
 type At = (i32, i32);
-const ELUNED: usize = 205;
-const INES: usize = 207;
-const RAGNA: usize = 210;
-/// Quiet Scarf, Storm Glass, Crater Coal.
-const KEEP: usize = 237;
 /// Each trial: its map, the Warden, and the apprentices' flags.
 const TRIALS: [(usize, usize, &[usize]); 3] = [
-    (QUIET, 20, &[ELUNED, ELUNED + 1]),
-    (RODYARD, 24, &[INES, INES + 1, INES + 2]),
-    (STAIR, 26, &[RAGNA, RAGNA + 1, RAGNA + 2]),
+    (QUIET, FRITH, &[ELUNED, ELUNED + 1]),
+    (RODYARD, TOLLA, &[INES, INES + 1, INES + 2]),
+    (STAIR, COLE, &[RAGNA, RAGNA + 1, RAGNA + 2]),
 ];
 
 fn step(p: At, d: u8) -> At {
@@ -151,8 +148,8 @@ const YARD_MAP: Map = Map {
                 Push the rods so that it reaches the gate. The sparks on the ground show where it will go.",
             ),
         ),
-        ('d', '.', Ent::Nook(60, Snag(PRUNE))),
-        ('e', '.', Ent::Nook(61, Find(&[Prize::Item(BRIGHT, 3), Prize::Item(EMBERSEED, 2)]))),
+        ('d', '.', Ent::Nook(nooks::YARD_HEDGE, Snag(PRUNE))),
+        ('e', '.', Ent::Nook(nooks::YARD_BOX, Find(&[Prize::Item(BRIGHT, 3), Prize::Item(EMBERSEED, 2)]))),
     ],
 };
 
@@ -208,8 +205,8 @@ const STAIR_MAP: Map = Map {
                 A stone that starts to roll here doesn't stop until something stops it.",
             ),
         ),
-        ('d', '.', Ent::Nook(62, Snag(CRUMBLE))),
-        ('e', '.', Ent::Nook(63, Find(&[Prize::Item(BALM, 3), Prize::Item(HONEY, 3)]))),
+        ('d', '.', Ent::Nook(nooks::STAIR_ROCK, Snag(CRUMBLE))),
+        ('e', '.', Ent::Nook(nooks::STAIR_BOX, Find(&[Prize::Item(BALM, 3), Prize::Item(HONEY, 3)]))),
     ],
 };
 
@@ -404,21 +401,21 @@ pub static FEATURE: Feature = Feature {
     ],
     gates: &[
         Gate {
-            keeper: 20,
+            keeper: FRITH,
             when: When::after(&[ELUNED, ELUNED + 1]),
             text: "Not yet, dear. My two apprentices keep the Quiet Hall, just east of here. Bring me a lit taper \
                 from each.\n\
                 And do go softly. Somebody's asleep in there.",
         },
         Gate {
-            keeper: 24,
+            keeper: TOLLA,
             when: When::after(&[INES, INES + 1, INES + 2]),
             text: "Five, six, seven... Boom! Hello. The Rod Yard's at the east end of this road, and my three \
                 apprentices are in it.\n\
                 Bring me a taper from each, still lit. In this rain! That's half the trial.",
         },
         Gate {
-            keeper: 26,
+            keeper: COLE,
             when: When::after(&[RAGNA, RAGNA + 1, RAGNA + 2]),
             text: "See the gap in the rock beside me? That's the Sleeping Stair. Three of mine look after it.\n\
                 Bring me a lit taper from each and I'll face you. Don't wake the mountain. It's been so good lately.",

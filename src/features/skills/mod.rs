@@ -24,6 +24,7 @@ pub mod art;
 use crate::battle::{Foe, Kin};
 use crate::data::*;
 use crate::engine::audio::Sfx;
+pub use crate::flags::{skills::*, N_NOOKS};
 use crate::game::{Ev, Game, Go};
 use crate::world::maps::*;
 
@@ -61,16 +62,6 @@ pub const CRUMBLE: usize = 2;
 pub const FLY: usize = 3;
 pub const SWIM: usize = 4;
 pub const N_SKILLS: usize = 5;
-
-/// Set once each skill is learned: 164 to 168.
-pub const F_SKILL: usize = 164;
-
-/// The sea has the middle of the causeway. Set as Marlo teaches swimming and unset at the winch, so saves from before
-/// never see it.
-pub const F_GAP: usize = 169;
-
-/// Room in the save for this many nooks.
-pub const N_NOOKS: usize = 96;
 
 pub struct Skill {
     pub name: &'static str,

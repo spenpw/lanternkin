@@ -14,19 +14,12 @@ use crate::data::*;
 use crate::engine::audio::{Sfx, Tune};
 use crate::engine::gfx::*;
 use crate::features::skills::{Thing::*, CRUMBLE, PRUNE};
+use crate::flags::{legends_b::*, nooks::legends_b as nooks, watch::WON as WATCH};
 use crate::game::{Ev, Game};
 use crate::world::maps::*;
 use crate::world::tiles::{cloud, P as TILE};
 use std::collections::HashSet;
 use std::sync::LazyLock;
-
-const THUNDRAUGHT: usize = 96;
-const CALDERON: usize = 97;
-const CHRONOCOG: usize = 98;
-const STARWARDEN: usize = 99;
-const STILL: usize = 241;
-/// The Long Watch has been won. Until then nobody counts the lamp posts.
-const WATCH: usize = 247;
 
 /// What this chunk remembers between frames. None of it is saved: every puzzle starts afresh.
 #[derive(Clone, Default, PartialEq, Debug)]
@@ -314,8 +307,8 @@ const ROCK_MAP: Map = Map {
                 Push the rods until it gets to the wire. If you make a muddle, walk out and come in again.",
             ),
         ),
-        ('d', '.', Ent::Nook(76, Snag(PRUNE))),
-        ('f', '.', Ent::Nook(77, Find(&[Prize::Item(BOLTHEART, 1), Prize::Item(BRIGHT, 2)]))),
+        ('d', '.', Ent::Nook(nooks::BREATH_HEDGE, Snag(PRUNE))),
+        ('f', '.', Ent::Nook(nooks::BREATH_BOX, Find(&[Prize::Item(BOLTHEART, 1), Prize::Item(BRIGHT, 2)]))),
     ],
 };
 
@@ -366,8 +359,8 @@ const TEMPER_MAP: Map = Map {
                 Ease out ten exactly. Fewer, and it's still cross. More, and it sulks.",
             ),
         ),
-        ('d', '.', Ent::Nook(78, Snag(CRUMBLE))),
-        ('f', '.', Ent::Nook(79, Find(&[Prize::Item(COALHEART, 1), Prize::Item(HONEY, 3)]))),
+        ('d', '.', Ent::Nook(nooks::TEMPER_ROCK, Snag(CRUMBLE))),
+        ('f', '.', Ent::Nook(nooks::TEMPER_BOX, Find(&[Prize::Item(COALHEART, 1), Prize::Item(HONEY, 3)]))),
     ],
 };
 
