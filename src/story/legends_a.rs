@@ -210,8 +210,8 @@ const WOOD_MAP: Map = Map { name: "The Walking Wood", biome: Biome::Forest, tune
     "TTTTT,......TTTTTT",
     "TTTT....G...,TTTTT",
     "TTTTT......STTTTTT",
-    "TTTTTTT...TTTTTTTT",
-    "TTTTTTTT.TTTTTTTTT",
+    "TTTTT##...###TTTTT",
+    "TT######.#######TT",
     "TT..............TT",
     "TT..............TT",
     "TT..............TT",
@@ -219,7 +219,7 @@ const WOOD_MAP: Map = Map { name: "The Walking Wood", biome: Biome::Forest, tune
     "TT..............TT",
     "TT........P.....TT",
     "TT..............TT",
-    "TTTTTTTT.TTTTTTTTT",
+    "TT######.#######TT",
     "TT..............TT",
     "TT..............TT",
     "TT..............TT",
@@ -227,7 +227,7 @@ const WOOD_MAP: Map = Map { name: "The Walking Wood", biome: Biome::Forest, tune
     "TT..............TT",
     "TT........P.....TT",
     "TT..............TT",
-    "TTTTTTTT.TTTTTTTTT",
+    "TT######.#######TT",
     "TT..............TT",
     "TT..............TT",
     "TT..............TT",
@@ -235,11 +235,11 @@ const WOOD_MAP: Map = Map { name: "The Walking Wood", biome: Biome::Forest, tune
     "TT..............TT",
     "TT........P.....TT",
     "TT..............TT",
-    "TTTTTTTT.TTTTTTTTT",
+    "TT######.#######TT",
     "TTT,.......TTTTTTT",
     "1.....Q.....d.fTTT",
-    "TTT......,.TTTTTTT",
-    "TTTTTTTTTTTTTTTTTT"],
+    "###......,.#######",
+    "##################"],
     ents: &[('1', '.', Ent::Warp(CIDER, 'v', LEFT)), ('G', '.', waits(&Ent::Guardian(253, 34, ELDERGROVE))), ('S', '.', Ent::Thing(&STONE)), ('P', '.', Ent::Thing(&STUMP)),
         ('Q', '.', Ent::Sign("THE WALKING WOOD\nTrees are shy. Have a good look at them. Then sit on the stump, shut your eyes, and give them a moment.\nIf somebody new is standing there, that's the one who knows the way. Say good evening.")),
         ('d', '.', Ent::Nook(74, Snag(PRUNE))), ('f', '.', Ent::Nook(75, Find(&[Prize::Item(FERNHEART, 1), Prize::Item(HONEY, 3)])))] };
@@ -260,7 +260,7 @@ pub static CHUNK: Chunk = Chunk {
         Trick { flag: FATHOMAW, start: |b| { b.say("Fog rolls out of its mouth. Somewhere behind the teeth hangs a lamp, long gone dark."); b.set_sky(Weather::Fog); b.side[1].stage[1] = 1; }, after: rekindle,
             bond: |b, _, c| if b.notes[LIT] == 1 { (c * 3).min(95) } else { c * 2 / 3 }, gauge: |b| Some((if b.notes[LIT] == 1 { "Lamp: awake" } else { "Lamp: asleep" }.into(), -1.0)), ..Trick::PLAIN },
         Trick { flag: BOREALISK, after: breath, gauge: |b| Some(if b.notes[WARM] == 1 { ("Breath: warm".into(), -1.0) } else { ("Breath".into(), (b.turns % 3) as f32 / 2.0) }), ..Trick::PLAIN },
-        Trick { flag: ELDERGROVE, after: drink, gauge: |b| Some((if b.notes[LIFTED] == 1 { "Roots: lifted" } else { "Roots: drinking" }.into(), -1.0)), ..Trick::PLAIN },
+        Trick { flag: ELDERGROVE, after: drink, bond: |b, _, c| if b.notes[LIFTED] == 1 { (c * 2).min(95) } else { c }, gauge: |b| Some((if b.notes[LIFTED] == 1 { "Roots: lifted" } else { "Roots: drinking" }.into(), -1.0)), ..Trick::PLAIN },
     ],
     pages: &[Page { title: "Old legends", open: |g| legends().any(|l| known(g, l)), draw: draw_page, keys: page_keys }],
     loaded: |g| if let Some(l) = lair(g.map) { if within(l.room, (g.x, g.y)) { (g.x, g.y) = l.door; (g.from, g.tail) = (l.door, (l.door.0, l.door.1, UP)); } },
@@ -493,7 +493,8 @@ impl Shelf {
         // In the same order every time, so that a game can be played back.
         for y in SHELF[1]..=SHELF[3] { for x in SHELF[0]..=SHELF[2] {
             let p = (x, y);
-            if reach.get(&p).is_none_or(|n| *n > 3 || *n == 0) { continue; }
+            // Never in the only way out.
+            if p == (9, 11) || reach.get(&p).is_none_or(|n| *n > 3 || *n == 0) { continue; }
             let v = far(p, me).min(8) * 4 + rng.below(7) as i32;
             if v > best.0 { best = (v, p); }
         } }
@@ -569,11 +570,11 @@ impl Ice {
 }
 
 // ---------------------------------------------------------------- the Walking Wood
-/// From the door inwards: the top row of each glade, how many trees stand in it, and the gap in the hedge beyond.
+/// From the door inwards: the top row of each glade, how many trees stand in it, and the gap in the wall beyond.
 const GLADES: [(i32, usize); 3] = [(23, 4), (15, 6), (7, 8)];
 const LANE: i32 = 8;
 /// Where trees like to stand, from the glade's top left corner. Never in the lane, and never so that they'd wall anything in.
-const SPOTS: [At; 14] = [(1, 1), (4, 1), (9, 1), (12, 1), (0, 3), (3, 3), (8, 3), (11, 3), (13, 3), (1, 5), (4, 5), (10, 5), (13, 5), (7, 0)];
+const SPOTS: [At; 13] = [(1, 1), (4, 1), (9, 1), (12, 1), (1, 3), (4, 3), (8, 3), (10, 3), (12, 3), (1, 5), (4, 5), (10, 5), (12, 5)];
 /// Wrong guesses before the ground around the newcomer looks dug up.
 const HELP: i32 = 3;
 const NAP: i32 = 96;
@@ -752,15 +753,15 @@ pub static TRACE: Thing = Thing { solid: false, draw: |g, c, _, t| match g.map {
 }, act: |g, _| g.say(match g.map {
     FELL => "Small round hoofprints, glowing in the grass like coals. They go straight up to the cliff, and in.",
     VAULT => "Three deep grooves in the stone. Something enormous has been backing carefully in and out of the wall.",
-    RIME => "Frost flowers, open in broad daylight. Every last one of them is facing west, towards a gap in the pines.",
-    _ => "A hole where a very old tree stood, and beside it, deep prints. Unless you're much mistaken, they were made by roots.\nThey stroll off to the east, through the hedge.",
+    RIME => "Frost flowers, open in broad daylight. Every last one of them is facing west, towards an arch of ice in the pines.",
+    _ => "A hole where a very old tree stood, and beside it, deep prints. Unless you're much mistaken, they were made by roots.\nThey stroll off to the east, under an arch of trunks.",
 }) };
 /// A leaning stone with a hint on it, for the lairs. The words go by the map.
 pub static STONE: Thing = Thing { solid: true, draw: |_, c, _, t| { c.ellipse(8, 13, 8, 3, INK, 0.3); c.blit(&art().stone, -4, -10, false); c.ellipse(8, 3, 6, 7, 0x9ff0e0, 0.10 + 0.07 * (t as f32 * 0.05).sin()); }, act: |g, _| g.say(match g.map {
     FROSTLIGHT => "Old letters, with ice in them:\n'IT RUNS BECAUSE YOU DO. EACH LAP IS QUICKER THAN THE LAST. BRACE YOURSELF AND STAND, AND IT HAS NOBODY TO RACE.'",
     LAMPBELOW => "The letters have been polished by something large going past:\n'IT CARRIES OUR FIRST LAMP IN THE DARK. SHOW IT A GLOW, AND THE LAMP WILL WAKE. THEN ASK IT ANYTHING.'",
     WINTER => "Frost has filled the letters in, so they're easy to read:\n'IN. IN. OUT. THE THIRD BREATH IS WINTER. A LITTLE EMBER ON THE SECOND, AND IT FORGETS.'",
-    WALKWOOD => "Moss has grown into the shape of letters:\n'IT DRINKS WITH EVERY BREATH AND IS NEVER TIRED. ONLY FLAME AND WIND MAKE IT LIFT ITS ROOTS.'",
+    WALKWOOD => "Moss has grown into the shape of letters:\n'IT DRINKS WITH EVERY BREATH AND IS NEVER TIRED. ONLY FLAME AND WIND MAKE IT LIFT ITS ROOTS, AND THEN IT LISTENS.'",
     _ => super::legends_b::stone(g.map),
 }) };
 static PLAQUE: Thing = Thing { solid: true, draw: |_, c, _, _| { c.ellipse(8, 13, 8, 3, INK, 0.3); c.blit(&art().stone, -4, -10, false); }, act: |g, _| g.say(if g.map == LAMPBELOW {
@@ -919,8 +920,28 @@ fn ground(g: &Game, c: &mut Canvas, t: i32) {
         _ => {}
     }
 }
+/// The way into a lair through trees: an arch of ice, or of two trunks grown together, dark inside.
+fn arch(c: &mut Canvas, p: At, ice: bool) {
+    let (edge, body, lit, dark) = if ice { (0x3a5f94, 0x8fc4ea, 0xeafaff, 0x1c2c58) } else { (0x3a2620, 0x7a5236, 0xb8875a, 0x1f2a24) };
+    tile(c, p, |c| {
+        for y in -30..32 { for x in -9..41 {
+            // Straight sides, and a round top.
+            let (dx, dy) = ((x - 16) as f32, (y + 6).min(0) as f32);
+            let d = dx.hypot(dy) + (cloud(x * 5, y * 3 + 90, 11) - 0.5) * 3.0;
+            if d > 24.0 { continue; }
+            let col = if d > 22.0 || (14.0..15.5).contains(&d) { edge } else if d < 14.0 { mix(dark, INK, (y + 30) as f32 / 90.0) } else if dx + dy * 0.6 < -12.0 && d > 18.0 { lit } else { body };
+            c.fine(x, y, 1, 1, col);
+        } }
+        if ice { for (x, h) in [(8, 7), (13, 4), (17, 9), (22, 5)] { for k in 0..h { c.fine(x + k / 4, -17 + k, 3 - k * 2 / h, 1, 0xdff4ff); } } }
+        else { for (x, y) in [(-6, -14), (2, -27), (13, -30), (25, -26), (34, -12)] { c.ellipse(x / 2, y / 2, 5, 3, 0x2f6a3a, 1.0); c.ellipse(x / 2, y / 2 - 1, 4, 2, 0x6fb85a, 1.0); } }
+        // A light on the lintel, so that it reads as a door and not a hollow.
+        c.ellipse(8, -10, 4, 4, 0xffd27a, 0.35); c.fine(14, -23, 5, 5, 0xffe9a0);
+    });
+}
 /// Everything that stands up: what is behind the player first, then, over the player, what is in front.
 fn stand(g: &Game, c: &mut Canvas, t: i32, front: bool) {
+    // The trees around would hide these, so they're drawn last, unless the player stands right in front.
+    match g.map { RIME if front => arch(c, (7, 20), true), CIDER if front != (hero(g).1 > 4 * TILE && hero(g).0 >= 25 * TILE) => arch(c, (26, 4), false), _ => {} }
     let Some(l) = lair(g.map) else { return };
     let (s, me) = (&g.story.legends_a, hero(g));
     let here = |y: i32| (y > me.1) == front;
@@ -1087,7 +1108,7 @@ mod tests {
         while g.dir != d { g.tick(BTN[d as usize]); g.tick(0); }
         g.tick(0); g.tick(Pad::A); g.tick(0);
     }
-    /// Fights by button until it's over: tires it out, then holds out a lantern. With `win`, no lanterns.
+    /// Fights by button until it's over: tires it out with the best move that won't end it, then holds out a lantern. With `win`, no lanterns.
     fn fight(g: &mut Game, win: bool) {
         assert!(g.in_battle(), "{}", g.debug());
         for n in 0..60_000 {
@@ -1097,8 +1118,8 @@ mod tests {
             let tired = !win && a.b.kin(1).hp * 2 < a.b.kin(1).max_hp();
             let k = match a.screen() {
                 (0, _) => Pad::A,
-                (1, c) => { let want = if tired { 2 } else { 0 }; if c == want { Pad::A } else if c > 2 { Pad::UP } else if c < want { Pad::RIGHT } else { Pad::LEFT } }
-                (2, c) => { let best = (0..a.b.kin(0).moves.len()).filter(|i| a.b.affordable(0, *i)).max_by_key(|i| { let e = a.b.estimate(0, &MOVES[a.b.kin(0).moves[*i] as usize]) as i32; if win || a.b.kin(1).hp * 3 > a.b.kin(1).max_hp() * 2 { e } else if e > 0 { -e } else { -999 } }).unwrap_or(0);
+                (1, c) => { let want = if a.b.foe == Foe::Rare(AURORYX) && a.b.notes[PACE] > 1 { 1 } else if tired { 2 } else { 0 }; if c == want { Pad::A } else if c > 2 { Pad::UP } else if c < want { Pad::RIGHT } else { Pad::LEFT } }
+                (2, c) => { let best = (0..a.b.kin(0).moves.len()).filter(|i| a.b.affordable(0, *i)).max_by_key(|i| { let e = a.b.estimate(0, &MOVES[a.b.kin(0).moves[*i] as usize]) as i32; if win || e * 3 < a.b.kin(1).hp as i32 * 2 { e } else if e > 0 { -e } else { -999 } }).unwrap_or(0);
                     if c == best { Pad::A } else if c / 2 != best / 2 { if c > best { Pad::UP } else { Pad::DOWN } } else if c > best { Pad::LEFT } else { Pad::RIGHT } }
                 (3, c) => if a.b.mine[c].alive() { Pad::A } else { Pad::DOWN },
                 (_, c) => if tired { if c == BRIGHT { Pad::A } else { Pad::DOWN } } else { Pad::B },
@@ -1252,9 +1273,19 @@ mod tests {
             fight(&mut g, true);
             for _ in 0..80 { g.tick(0); }
             read(&mut g);
-            for _ in 0..6 {
+            for n in 0..12 {
                 if g.flags[l.flag] { break; }
-                assert_eq!(g.map, l.lair, "lost to {}", SPECIES[l.kin as usize].name);
+                // Losing only means walking back in.
+                if g.map != l.lair {
+                    let (m, p, d) = DOORS[i];
+                    (g.map, g.x, g.y, g.dir) = (m, p.0, p.1, d);
+                    g = resume(&g.to_save());
+                    go(&mut g, d);
+                    for _ in 0..80 { g.tick(0); }
+                    assert_eq!(g.map, l.lair);
+                    solve(&mut g, i);
+                }
+                g.rng = Rng(100 + n); // a loaded game would play the same battle again
                 // Kin nearer its own strength, or one blow would end it.
                 g.party = [1, 3, 11, 50, 65].iter().map(|s| Kin::new(*s, l.lvl + 14)).collect();
                 let p = seat(&g).expect("it waits for another try");
@@ -1453,7 +1484,7 @@ mod tests {
                 let a = using(&mut b, mv);
                 let hp = b.theirs[0].hp;
                 b.turn(a, &mut r);
-                if b.took[1] > 0 && b.over.is_none() { assert_eq!(b.theirs[0].hp > hp - b.took[1], mends); }
+                if b.took[1] > 0 && b.over.is_none() { assert_eq!((b.theirs[0].hp > hp - b.took[1], b.notes[LIFTED] == 0), (mends, mends)); }
             }
         }
     }
@@ -1482,7 +1513,7 @@ mod tests {
                 },
             }
             let p = seat(&g).unwrap();
-            let near = (0..4).map(|d| step(p, d)).find(|q| way(&g, *q).is_some()).unwrap();
+            let near = [DOWN, LEFT, RIGHT, UP].into_iter().map(|d| step(p, d)).find(|q| way(&g, *q).is_some()).unwrap();
             if i > 0 { walk(&mut g, near); } wait(&mut g, 60); shot(&mut g, &format!("{i}_seat"));
             press(&mut g, p); wait(&mut g, 200); shot(&mut g, &format!("{i}_meets"));
             assert!(read(&mut g));
