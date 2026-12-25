@@ -27,7 +27,7 @@ fn main() {
     // Only what a player can find: not the two legends or the maps still waiting for their part of the story.
     let (mut open, mut q) = (vec![WICK], vec![WICK]);
     while let Some(m) = q.pop() { for e in MAPS[m].all() { if let Ent::Warp(to, ..) = e { if !open.contains(to) { open.push(*to); q.push(*to); } } } }
-    println!("{} {} {} {} {}", N_COMMON, MOVES.len(), KEEPERS.len(), open.len(), QUESTS.len());
+    println!("{} {} {} {} {}", N_COMMON, MOVES.len(), KEEPERS.len() + lanternkin::story::duels().count(), open.len(), QUESTS.len());
     std::fs::write(format!("{out}/data.js"), js).unwrap();
     std::fs::write(format!("{out}/kin.rgba"), px).unwrap();
 }
