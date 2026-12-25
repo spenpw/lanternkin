@@ -29,7 +29,7 @@ fn reach(g: &mut Game, skills: &[usize], wary: bool) -> HashSet<Spot> {
     while let Some((m, x, y)) = q.pop_front() {
         let map = &MAPS[m];
         let mut next = vec![];
-        if let Some(&Ent::Warp(to, mk, d)) = map.ent(x, y) { let p = MAPS[to].find(mk).unwrap(); next.push((to, p.0 + delta(d).0, p.1 + delta(d).1)); }
+        if let Some(&Ent::Warp(to, mk, d)) = g.here(m, x, y) { let p = MAPS[to].find(mk).unwrap(); next.push((to, p.0 + delta(d).0, p.1 + delta(d).1)); }
         let afloat = swimmable(m, x, y);
         let wade = afloat || (skills.contains(&SWIM) && (g.flags[map.lit_by] || { (g.map, g.x, g.y) = (m, x, y); g.cut_off() }));
         for d in 0..4 {
@@ -114,7 +114,7 @@ fn no_skill_gets_round_a_keeper() {
 #[test]
 fn nothing_old_needs_a_skill() {
     let road = road();
-    for (m, map) in MAPS.iter().enumerate() { for y in 0..map.h() { for x in 0..map.w() {
+    for (m, map) in MAPS.iter().enumerate().take(FROGWALK) { for y in 0..map.h() { for x in 0..map.w() {
         let c = map.raw(x, y);
         if let Some(Ent::Keeper(..) | Ent::Asker(..) | Ent::Item(..) | Ent::Boss | Ent::Trial | Ent::Warp(..) | Ent::Sign(_) | Ent::Npc(..) | Ent::Pastime(..)) = map.ent(x, y) {
             let near = road.contains(&(m, x, y)) || (0..4).any(|d| road.contains(&(m, x + delta(d).0, y + delta(d).1)));
@@ -246,6 +246,8 @@ fn nobody_is_ever_stranded() {
 fn every_nook_can_be_reached_opened_and_kept() {
     let mut g = with(&lessons());
     for k in 0..KEEPERS.len() { g.flags[k] = true; }
+    // Some doors only open once somebody in the story has been beaten.
+    for d in lanternkin::story::duels() { g.flags[d.flag] = true; }
     let far = reach(&mut g, &ALL, false);
     let mut ids = HashSet::new();
     let mut used = [0; N_SKILLS];
