@@ -115,7 +115,7 @@ const STAIR_MAP: Map = Map { name: "The Sleeping Stair", biome: Biome::Ash, tune
     "#####.............##",
     "#####.......C.....##",
     "########d###########",
-    "#######.e###########",
+    "########e###########",
     "####################"],
     ents: &[('1', '.', Ent::Warp(ASH, 'm', UP)), ('A', '.', Ent::Keeper(RAGNA, RIGHT)), ('B', '.', Ent::Keeper(RAGNA + 1, LEFT)), ('C', '.', Ent::Keeper(RAGNA + 2, UP)),
         ('N', '.', Ent::Thing(&BELL)), ('H', '.', Ent::Thing(&SILL)),
