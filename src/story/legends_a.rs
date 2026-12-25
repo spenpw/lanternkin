@@ -6,8 +6,8 @@
 //! befriended it. Each puzzle has rules of its own without any drawing (`Shelf`, `Pools`, `Ice`, `Wood`), so tests can search
 //! them. Puzzles are never saved: leaving puts everything back, and a save made inside wakes up at the door.
 //!
-//! For whoever builds the last four (legends_b.rs):
-//! - Fill in `LEGENDS` there. `id` is the row in the journal and the place in the save: Dawnhart is 0, flags 92 to 99 are 1 to
+//! To add another (legends_b.rs has five more):
+//! - Add it to `LEGENDS` there. `id` is the row in the journal and the place in the save: Dawnhart is 0, flags 92 to 99 are 1 to
 //!   8, Wickerlorn is 9 and Stillwick 10. One in the open, without a lair, has `room` and `door` of no use: see Dawnhart.
 //! - Draw the lair with `G` where the legend waits: `('G', '.', waits(&Ent::Guardian(kin, level, flag)))`. It is there from the
 //!   start if `seat` is `HOME`. For one that moves, or hides until the puzzle is done, write your own `seat`.
@@ -36,13 +36,15 @@ const AURORYX: usize = 92;
 const FATHOMAW: usize = 93;
 const BOREALISK: usize = 94;
 const ELDERGROVE: usize = 95;
-fn step(p: At, d: u8) -> At { (p.0 + delta(d).0, p.1 + delta(d).1) }
-fn within(a: [i32; 4], p: At) -> bool { (a[0]..=a[2]).contains(&p.0) && (a[1]..=a[3]).contains(&p.1) }
+pub(super) fn step(p: At, d: u8) -> At { (p.0 + delta(d).0, p.1 + delta(d).1) }
+pub(super) fn within(a: [i32; 4], p: At) -> bool { (a[0]..=a[2]).contains(&p.0) && (a[1]..=a[3]).contains(&p.1) }
 
 // ---------------------------------------------------------------- legends
 pub struct Legend {
     /// Its row in the journal, and its number in the save.
     pub id: usize,
+    /// Nobody speaks of it before this flag is set.
+    pub after: usize,
     pub kin: u16,
     pub lvl: u8,
     /// Set once it is befriended.
@@ -75,30 +77,30 @@ const ROWS: usize = 12;
 
 #[rustfmt::skip]
 static LEGENDS: &[Legend] = &[
-    Legend { id: 0, kin: 25, lvl: 25, flag: F_END, lair: TALLOW, room: [0; 4], door: (0, 0), seat: |_| None, meets: "",
+    Legend { id: 0, after: F_BEACON, kin: 25, lvl: 25, flag: F_END, lair: TALLOW, room: [0; 4], door: (0, 0), seat: |_| None, meets: "",
         tale: "When folk stopped tending the last lamp, its keeper stayed on in the dark. The dark got in. Then somebody came with a light.",
         clues: [Clue { map: SALT, mark: '6', say: "", note: "Saltspire: the Hush was a guardian once." },
             Clue { map: MARSH, mark: '3', say: "", note: "A lost lamplighter: it isn't wicked, only very lonely." },
             Clue { map: LODGE, mark: '2', say: "", note: "Nana Tallow: it has one place left to hide. Her old post." }], target: (0, 100) },
-    Legend { id: 1, kin: 48, lvl: 24, flag: AURORYX, lair: FROSTLIGHT, room: SHELF, door: (9, 13), seat: |g| Some(g.story.legends_a.shelf.at),
+    Legend { id: 1, after: F_BEACON, kin: 48, lvl: 24, flag: AURORYX, lair: FROSTLIGHT, room: SHELF, door: (9, 13), seat: |g| Some(g.story.legends_a.shelf.at),
         meets: "Auroryx lowers its head until its horns touch your lantern. The whole sky leans in to look.",
         tale: "The lights in the winter sky are its hoofprints. They fade by morning, so nobody has ever followed them home.",
         clues: [Clue { map: FELL, mark: 'A', say: "There's a cave at the top of the summit path that isn't on my map. Cold light comes out of it. I didn't go in. I had a sandwich to finish.", note: "Bram: cold light comes from a cave at the very top of the fell." },
             Clue { map: FELL, mark: 'B', say: "", note: "Una: don't chase it. Just hold up your lantern." },
             Clue { map: SHORE, mark: '4', say: "My kite raced something up on the fell once. Every lap it got quicker. Then I dug my heels in, and it had nobody to run from.", note: "Pim: it gets quicker every lap, until you dig your heels in." }], target: (60, 90) },
-    Legend { id: 2, kin: 49, lvl: 27, flag: FATHOMAW, lair: LAMPBELOW, room: [2, 1, 16, 18], door: (9, 20), seat: HOME,
+    Legend { id: 2, after: F_BEACON, kin: 49, lvl: 27, flag: FATHOMAW, lair: LAMPBELOW, room: [2, 1, 16, 18], door: (9, 20), seat: HOME,
         meets: "Two pale eyes open under the water, a long way apart. Something rises, very gently, so as not to splash you.",
         tale: "It swallowed the first lamp ever lit on Tarnholm. It has been trying to give it back ever since, but nobody waits for the end of the sentence.",
         clues: [Clue { map: VAULT, mark: 'B', say: "The first lamp lies below us, behind the wall where the drag marks end. So does the one who swallowed it.", note: "Nerith: it lies below the vault, behind the wall. Speak softly." },
             Clue { map: VAULT, mark: 'A', say: "Those old wheels don't empty anything, you know. They only move the water next door. I found that out in my good trousers.", note: "Coll: the wheels only move the water next door." },
             Clue { map: GROTTO, mark: 'A', say: "A drowned lamp isn't broken. It has forgotten how, that's all. Show it another light and it'll remember.", note: "Orla: a drowned lamp remembers when it's shown a light." }], target: (60, 90) },
-    Legend { id: 3, kin: 250, lvl: 32, flag: BOREALISK, lair: WINTER, room: [2, 1, 17, 15], door: (17, 19), seat: HOME,
+    Legend { id: 3, after: F_BEACON, kin: 250, lvl: 32, flag: BOREALISK, lair: WINTER, room: [2, 1, 17, 15], door: (17, 19), seat: HOME,
         meets: "The snowdrift opens one eye. It has been asleep since before there were calendars, and it isn't sure you're not a dream.",
         tale: "The first winter lay down on Rimeholm for a rest. It meant to leave in spring. It's still having a lie-down.",
         clues: [Clue { map: RIME, mark: 'B', say: "The first winter is asleep past the frost flowers, down in the south-west. I've kept the quiet for it ever since I took the post.", note: "Frith: the first winter sleeps past the frost flowers, south-west." },
             Clue { map: RIME, mark: 'A', say: "Ice bends the light, did you know? Turn a slab and the sunbeam turns with it. Whatever it lands on starts to drip. Mostly my boots.", note: "Nils: ice bends sunlight, and what it lands on thaws." },
             Clue { map: RIME, mark: 'H', say: "And if you hear it breathe: in, in, and out on the third. Froze my whole boat. All but the pot, and that had only just come off the fire.", note: "A sailor: it breathes out on the third. A fire just before helps." }], target: (60, 90) },
-    Legend { id: 4, kin: 253, lvl: 34, flag: ELDERGROVE, lair: WALKWOOD, room: [2, 1, 15, 30], door: (8, 31), seat: HOME,
+    Legend { id: 4, after: F_BEACON, kin: 253, lvl: 34, flag: ELDERGROVE, lair: WALKWOOD, room: [2, 1, 15, 30], door: (8, 31), seat: HOME,
         meets: "\"Good evening,\" you say. The tree thinks about it. Then, in a voice like a door in an old house, it says it back.",
         tale: "The first tree on the isle got up one evening to see what lay beyond the hill. It liked the look of it, and it's still going.",
         clues: [Clue { map: CIDER, mark: 'B', say: "", note: "Sorrel: the oldest tree on the isle has eyes. Say good evening." },
@@ -280,12 +282,11 @@ fn known(g: &Game, l: &Legend) -> bool { g.flags[l.flag] || g.story.legends_a.cl
 fn heard(g: &Game, l: &Legend, i: usize) -> bool { g.flags[l.flag] || g.story.legends_a.clues[l.id] >> i & 1 == 1 }
 /// Whoever stands here may know something about a legend. They say it after their usual words, and the journal keeps it.
 fn ask_around(g: &mut Game, x: i32, y: i32) {
-    if !g.flags[F_BEACON] { return; }
     // Rivals have other things on their mind until they're beaten, or when they want a rematch.
     let free = match g.here(g.map, x, y) { Some(Ent::Npc(..)) => true, Some(Ent::Keeper(k, _)) => g.flags[*k] && !g.relit(*k), _ => false };
     if !free { return; }
     let mark = g.m().raw(x, y);
-    for l in legends() { for (i, c) in l.clues.iter().enumerate() { if (c.map, c.mark) == (g.map, mark) && !heard(g, l, i) {
+    for l in legends().filter(|l| g.flags[l.after]) { for (i, c) in l.clues.iter().enumerate() { if (c.map, c.mark) == (g.map, mark) && !heard(g, l, i) {
         g.story.legends_a.clues[l.id] |= 1 << i;
         g.story.legends_a.aside = Some(c.say);
         return;
@@ -479,7 +480,7 @@ fn steps_from(p: At, wall: At) -> HashMap<At, i32> {
     seen
 }
 impl Shelf {
-    fn go(&mut self, to: At) {
+    pub fn go(&mut self, to: At) {
         if to.0 != self.at.0 { self.left = to.0 < self.at.0; }
         self.prints.push(self.at);
         if self.prints.len() > 12 { self.prints.remove(0); }
@@ -770,8 +771,7 @@ static PLAQUE: Thing = Thing { solid: true, draw: |_, c, _, _| { c.ellipse(8, 13
 static WHEEL: Thing = Thing { solid: true, draw: |g, c, at, t| {
     let i = WHEELS.iter().position(|w| w.0 == at).unwrap_or(0);
     let s = &g.story.legends_a.pools;
-    c.ellipse(8, 13, 8, 3, INK, 0.3);
-    c.blit(&art().wheel[(s.turn[i] / 4 % 2) as usize], -4, -8, false);
+    wheel(c, s.turn[i]);
     // The two basins its pipe joins, each gem bright while there is water at that end.
     for (k, b) in WHEELS[i].1.into_iter().enumerate() { gem(c, 3 + k as i32 * 18, -30, b, s.full[b], t); }
     c.fine(13, -25, 6, 3, INK); c.fine(13, -24, 6, 1, 0xc87f45);
@@ -789,6 +789,8 @@ static STUMP: Thing = Thing { solid: true, draw: |_, c, _, _| { c.ellipse(8, 12,
     g.ev.push_back(Ev::Ask("A mossy stump, just the right height. Sit down and shut your eyes for a moment?".into(), vec![Ev::Do(|g| { g.story.legends_a.wood.nap = NAP; g.synth.sfx(Sfx::Flicker); }), Ev::Wait(NAP)]));
 } };
 
+/// A brass wheel on its post. It spins while `turn` counts down.
+pub(super) fn wheel(c: &mut Canvas, turn: i32) { c.ellipse(8, 13, 8, 3, INK, 0.3); c.blit(&art().wheel[(turn / 4 % 2) as usize], -4, -8, false); }
 struct Art { stone: Sprite, wheel: [Sprite; 2], slab: [Sprite; 2], block: Sprite, stump: Sprite, trees: [Sprite; 2] }
 fn art() -> &'static Art {
     static A: LazyLock<Art> = LazyLock::new(|| {
@@ -921,7 +923,7 @@ fn ground(g: &Game, c: &mut Canvas, t: i32) {
     }
 }
 /// The way into a lair through trees: an arch of ice, or of two trunks grown together, dark inside.
-fn arch(c: &mut Canvas, p: At, ice: bool) {
+pub(super) fn arch(c: &mut Canvas, p: At, ice: bool) {
     let (edge, body, lit, dark) = if ice { (0x3a5f94, 0x8fc4ea, 0xeafaff, 0x1c2c58) } else { (0x3a2620, 0x7a5236, 0xb8875a, 0x1f2a24) };
     tile(c, p, |c| {
         for y in -30..32 { for x in -9..41 {
@@ -1039,7 +1041,7 @@ fn aurora(c: &mut Canvas, t: i32) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use std::collections::HashSet;
 
@@ -1047,8 +1049,11 @@ mod tests {
     /// Each lair: the map outside, where to stand there, and which way to walk in.
     const DOORS: [(usize, At, u8); 4] = [(FELL, (30, 7), UP), (VAULT, (25, 2), UP), (RIME, (8, 20), LEFT), (CIDER, (25, 4), RIGHT)];
     fn mine(i: usize) -> &'static Legend { &LEGENDS[i + 1] }
+    /// A legend, its door outside, and how to get to it by button. The checks on whole visits take one, so legends_b.rs runs them too.
+    pub struct Visit { pub l: &'static Legend, pub door: (usize, At, u8), pub solve: fn(&mut Game) }
+    fn visits() -> [Visit; 4] { std::array::from_fn(|i| Visit { l: mine(i), door: DOORS[i], solve: ([|g| solve(g, 0), |g| solve(g, 1), |g| solve(g, 2), |g| solve(g, 3)] as [fn(&mut Game); 4])[i] }) }
 
-    fn resume(s: &str) -> Game {
+    pub fn resume(s: &str) -> Game {
         let mut g = Game::new(9, Some(&format!("{s}\ncorrie 1\n")));
         assert!(g.has_save(), "refused: {s}");
         g.drawing = false;
@@ -1056,7 +1061,7 @@ mod tests {
         for _ in 0..200 { g.tick(0); }
         g
     }
-    fn at(map: usize, p: At, d: u8, flags: &[usize]) -> Game {
+    pub fn at(map: usize, p: At, d: u8, flags: &[usize]) -> Game {
         let mut g = Game::new(9, None);
         g.party = vec![Kin::new(1, 46), Kin::new(3, 46), Kin::new(11, 46)];
         for f in [F_START, F_BEACON, F_BEACON + 1, F_BEACON + 2].iter().chain(flags) { g.flags[*f] = true; }
@@ -1064,27 +1069,28 @@ mod tests {
         (g.map, g.x, g.y, g.dir) = (map, p.0, p.1, d);
         resume(&g.to_save())
     }
-    fn enter(i: usize, flags: &[usize]) -> Game {
-        let (m, p, d) = DOORS[i];
+    fn enter(i: usize, flags: &[usize]) -> Game { visits()[i].enter(flags) }
+    impl Visit { pub fn enter(&self, flags: &[usize]) -> Game {
+        let (m, p, d) = self.door;
         let mut g = at(m, p, d, flags);
         go(&mut g, d);
         for _ in 0..80 { g.tick(0); }
-        assert_eq!(g.map, mine(i).lair);
+        assert_eq!(g.map, self.l.lair);
         g
-    }
+    } }
     /// Reads on until nothing is waiting. True if a battle began instead.
-    fn read(g: &mut Game) -> bool {
+    pub fn read(g: &mut Game) -> bool {
         for n in 0..6000 { if g.in_battle() { return true; } if g.idle() { return false; } g.tick(if n % 2 == 0 { Pad::A } else { 0 }); }
         panic!("still busy: {}", g.debug())
     }
     /// Holds a direction until something comes of it.
-    fn go(g: &mut Game, d: u8) {
+    pub fn go(g: &mut Game, d: u8) {
         let was = (g.map, g.x, g.y);
         for _ in 0..60 { g.tick(BTN[d as usize]); if (g.map, g.x, g.y) != was { break; } }
         for _ in 0..200 { if g.idle() || g.in_battle() || g.debug().contains("dialog true") { break; } g.tick(0); }
         for _ in 0..3 { g.tick(0); }
     }
-    fn way(g: &Game, to: At) -> Option<Vec<u8>> {
+    pub fn way(g: &Game, to: At) -> Option<Vec<u8>> {
         let me = (g.x, g.y);
         let (mut from, mut q) = (HashMap::from([(me, (me, 9))]), VecDeque::from([me]));
         while let Some(p) = q.pop_front() {
@@ -1093,7 +1099,7 @@ mod tests {
         }
         None
     }
-    fn walk(g: &mut Game, to: At) {
+    pub fn walk(g: &mut Game, to: At) {
         for _ in 0..90 {
             if (g.x, g.y) == to { return; }
             let d = way(g, to).unwrap_or_else(|| panic!("no way from {:?} to {to:?} in {}", (g.x, g.y), g.m().name))[0];
@@ -1102,14 +1108,14 @@ mod tests {
         panic!("never got to {to:?} in {}", g.m().name);
     }
     /// Faces this tile and presses A.
-    fn press(g: &mut Game, p: At) {
+    pub fn press(g: &mut Game, p: At) {
         let d = (0..4).filter_map(|d| way(g, step(p, d ^ 1)).map(|w| (w.len(), d))).min().map(|w| w.1).unwrap_or_else(|| panic!("nowhere to stand by {p:?} in {}", g.m().name));
         walk(g, step(p, d ^ 1));
         while g.dir != d { g.tick(BTN[d as usize]); g.tick(0); }
         g.tick(0); g.tick(Pad::A); g.tick(0);
     }
     /// Fights by button until it's over: tires it out with the best move that won't end it, then holds out a lantern. With `win`, no lanterns.
-    fn fight(g: &mut Game, win: bool) {
+    pub fn fight(g: &mut Game, win: bool) {
         assert!(g.in_battle(), "{}", g.debug());
         for n in 0..60_000 {
             if !g.in_battle() { return; }
@@ -1257,13 +1263,18 @@ mod tests {
     }
 
     #[test]
-    fn every_legend_is_reached_solved_battled_and_befriended_by_button() {
-        for i in 0..4 {
-            let l = mine(i);
-            let mut g = enter(i, &[]);
+    fn every_legend_is_reached_solved_battled_and_befriended_by_button() { for v in visits() { v.befriend(); } }
+    #[test]
+    fn old_friends_leave_a_light_for_a_bout() { for v in visits() { v.bout(); } }
+    #[test]
+    fn no_save_is_ever_shut_in() { for v in visits() { v.wake_anywhere(); } }
+    impl Visit {
+        pub fn befriend(&self) {
+            let (l, solve) = (self.l, self.solve);
+            let mut g = self.enter(&[]);
             let gate = seat(&g).unwrap();
-            if i > 0 { assert!((0..4).all(|d| way(&g, step(gate, d)).is_none()), "{} can be walked up to", l.lair); }
-            solve(&mut g, i);
+            if l.id > 1 { assert!((0..4).all(|d| way(&g, step(gate, d)).is_none()), "{} can be walked up to", l.lair); }
+            solve(&mut g);
             // Beaten, not befriended: it is still there, and can be asked again.
             let p = seat(&g).unwrap();
             press(&mut g, p);
@@ -1277,13 +1288,13 @@ mod tests {
                 if g.flags[l.flag] { break; }
                 // Losing only means walking back in.
                 if g.map != l.lair {
-                    let (m, p, d) = DOORS[i];
+                    let (m, p, d) = self.door;
                     (g.map, g.x, g.y, g.dir) = (m, p.0, p.1, d);
                     g = resume(&g.to_save());
                     go(&mut g, d);
                     for _ in 0..80 { g.tick(0); }
                     assert_eq!(g.map, l.lair);
-                    solve(&mut g, i);
+                    solve(&mut g);
                 }
                 g.rng = Rng(100 + n); // a loaded game would play the same battle again
                 // Kin nearer its own strength, or one blow would end it.
@@ -1304,21 +1315,18 @@ mod tests {
             let h = resume(&g.to_save());
             assert!(h.flags[l.flag] && h.map == l.lair && !h.blocked(h.map, h.x, h.y));
         }
-    }
 
-    /// Someone who befriended all of them long ago can still play it all, for a bout that costs nothing.
-    #[test]
-    fn old_friends_leave_a_light_for_a_bout() {
-        for i in 0..4 {
-            let l = mine(i);
-            let mut g = enter(i, &[92, 93, 94, 95]);
-            solve(&mut g, i);
+        /// Someone who befriended all of them long ago can still play it all, for a bout that costs nothing.
+        pub fn bout(&self) {
+            let (l, solve) = (self.l, self.solve);
+            let mut g = self.enter(&[92, 93, 94, 95, 96, 97, 98, 99]);
+            solve(&mut g);
             let p = seat(&g).expect("its light is here");
             // Lose first: everyone is mended and still here, and no lantern is spent.
             press(&mut g, p);
             assert!(read(&mut g));
             let b = &g.arena().unwrap().b;
-            assert_eq!((b.kin(1).lvl, b.bond_chance(BRIGHT)), (44, 0));
+            assert_eq!((b.kin(1).lvl, b.bond_chance(BRIGHT)), (44.max(l.lvl), 0));
             let (coins, bright) = (g.coins, g.bag[BRIGHT]);
             g.bag[BRIGHT] -= 2;
             g.finish(Outcome::Lost);
@@ -1332,44 +1340,43 @@ mod tests {
             read(&mut g);
             assert!(g.mats.iter().sum::<i32>() >= mats + 4 && seat(&g).is_none());
             // Out and in again, and it's back.
-            let (m, q, d) = DOORS[i];
+            let (m, q, d) = self.door;
             let door = MAPS[l.lair].find('1').unwrap();
             walk(&mut g, step(door, d));
             go(&mut g, d ^ 1);
             for _ in 0..80 { g.tick(0); }
-            assert_eq!((g.map, g.x, g.y), (m, q.0 , q.1));
+            assert_eq!((g.map, g.x, g.y), (m, q.0, q.1));
             go(&mut g, d);
             for _ in 0..80 { g.tick(0); }
             assert!(g.map == l.lair && seat(&g).is_some());
         }
-    }
 
-    /// A save made anywhere in a lair, or on an old guardian's doorstep, wakes up somewhere with a way out.
-    #[test]
-    fn no_save_is_ever_shut_in() {
-        for i in 0..4 {
-            let l = mine(i);
+        /// A save made anywhere in a lair, or on an old guardian's doorstep, wakes up somewhere with a way out.
+        pub fn wake_anywhere(&self) {
+            let l = self.l;
             let m = &MAPS[l.lair];
-            let door = step(m.find('1').unwrap(), DOORS[i].2);
+            let door = step(m.find('1').unwrap(), self.door.2);
+            // Pockets behind a hedge or a rock aren't places to wake up in.
+            let open = area(l.lair, door, &|_| false);
             for y in 0..m.h() { for x in 0..m.w() {
-                if solid(m.tile(x, y)) || (x * 5 + y * 3) % 4 > 0 || matches!(m.ent(x, y), Some(Ent::Nook(..) | Ent::Warp(..))) || i == 0 && y == 14 && x > 14 || i == 3 && y == 32 && x > 11 { continue; }
+                if solid(m.tile(x, y)) || (x * 5 + y * 3) % 4 > 0 || matches!(m.ent(x, y), Some(Ent::Nook(..) | Ent::Warp(..))) || !open.contains(&(x, y)) { continue; }
                 let g = at(l.lair, (x, y), DOWN, &[l.flag]);
                 assert!(g.map == l.lair && way(&g, door).is_some(), "shut in at {x},{y} in {}, now {},{}", m.name, g.x, g.y);
             } }
-            let (map, p, _) = DOORS[i];
+            let (map, p, _) = self.door;
             for f in [&[][..], &[l.flag]] { let g = at(map, p, UP, f); assert_eq!((g.map, g.x, g.y), (map, p.0, p.1)); }
         }
     }
 
     /// Mashing buttons in each lair never ends inside anything, and the way out is always there.
     #[test]
-    fn a_restless_player_is_never_shut_in() {
-        let mut r = Rng(5);
-        for i in 0..4 {
-            let l = mine(i);
-            let mut g = enter(i, &[l.flag]);
-            walk(&mut g, step(l.door, if i == 2 { UP } else { [UP, UP, UP, DOWN][i] }));
-            let door = step(MAPS[l.lair].find('1').unwrap(), DOORS[i].2);
+    fn a_restless_player_is_never_shut_in() { for v in visits() { v.mash(); } }
+    impl Visit {
+        pub fn mash(&self) {
+            let (l, mut r) = (self.l, Rng(5));
+            let mut g = self.enter(&[l.flag]);
+            walk(&mut g, l.door);
+            let door = step(MAPS[l.lair].find('1').unwrap(), self.door.2);
             let mut key = 0;
             for n in 0..30_000 {
                 if n % 13 == 0 { key = if r.pct(15) { Pad::A } else { BTN[r.below(4) as usize] }; }
@@ -1389,7 +1396,7 @@ mod tests {
             let k = match who { Some(Ent::Npc(..)) => None, Some(Ent::Keeper(k, _)) => Some(*k), _ => panic!("nobody at {} {}", MAPS[c.map].name, c.mark) };
             let near = (0..4).map(|d| step(p, d)).find(|q| !solid(MAPS[c.map].tile(q.0, q.1)) && MAPS[c.map].ent(q.0, q.1).is_none()).unwrap();
             let d = (0..4).find(|d| step(near, *d) == p).unwrap();
-            let mut g = at(c.map, near, d, &k.into_iter().collect::<Vec<_>>());
+            let mut g = at(c.map, near, d, &k.into_iter().chain([l.after]).collect::<Vec<_>>());
             assert!(!heard(&g, l, i));
             // Some of them have a keepsake or a lesson to hand over first.
             for _ in 0..4 { g.tick(Pad::A); g.tick(0); read(&mut g); }
@@ -1397,7 +1404,7 @@ mod tests {
             let h = resume(&g.to_save());
             assert_eq!(h.story.legends_a.clues, g.story.legends_a.clues);
             // A keeper who hasn't been beaten yet has only one thing on their mind.
-            if let Some(k) = k { let mut g = at(c.map, near, d, &[]); g.flags[k] = false; ask_around(&mut g, p.0, p.1); assert!(!heard(&g, l, i)); }
+            if let Some(k) = k { let mut g = at(c.map, near, d, &[l.after]); g.flags[k] = false; ask_around(&mut g, p.0, p.1); assert!(!heard(&g, l, i)); }
         } }
         // Silly lines in a save do no harm.
         let mut s = State::default();
@@ -1418,7 +1425,8 @@ mod tests {
             let mut lines = wrap(l.tale, 184).len();
             for c in &l.clues { ok(c.say); ok(c.note); lines += wrap(c.note, 176).len(); }
             assert!(lines <= 10, "{}: {lines} lines are too many for the page", SPECIES[l.kin as usize].name);
-            if l.id > 0 { assert!(matches!(MAPS[l.lair].all().find(|e| matches!(e, Ent::Guardian(..))), Some(Ent::Guardian(k, v, f)) if (*k, *v, *f) == (l.kin, l.lvl, l.flag))); }
+            // Dawnhart and Stillwick have no lair.
+            if (1..9).contains(&l.id) { assert!(matches!(MAPS[l.lair].all().find(|e| matches!(e, Ent::Guardian(..))), Some(Ent::Guardian(k, v, f)) if (*k, *v, *f) == (l.kin, l.lvl, l.flag))); }
         }
         for m in CHUNK.maps { let mut g = Game::new(1, None); g.map = MAPS.iter().position(|n| n.name == m.name).unwrap(); for t in [&STONE, &PLAQUE, &TRACE] { (t.act)(&mut g, (0, 0)); } while let Some(Ev::Say(s)) = g.ev.pop_front() { ok(&s); } }
     }
@@ -1523,7 +1531,7 @@ mod tests {
         }
         // The journal.
         let mut g = at(LODGE, (7, 6), UP, &[93]);
-        g.story.legends_a.clues = [1, 2, 0, 7, 3, 0, 0, 0, 0, 0, 0, 0];
+        g.story.legends_a.clues = [1, 2, 0, 7, 3, 7, 7, 7, 7, 0, 7, 0];
         g.been[FROSTLIGHT] = true;
         for i in 0..legends().count() {
             g.story.legends_a.cur = i;

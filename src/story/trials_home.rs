@@ -1128,7 +1128,10 @@ mod tests {
         assert_eq!((g.map, g.x, g.y), home, "{}", g.debug());
         assert!(g.idle());
         for (m, p) in [(FROGWALK, entrance(0)), (KILNWAY, entrance(1)), (ROPELOFT, entrance(2))] { assert!(!rings(&at(m, p, &[BELL]))); }
-        assert!(!rings(&at(MOSS, (3, 9), &[BELL, 246])));
+        // A climb only lasts while the player is on those stairs, so a save can't put one here.
+        let mut g = at(MOSS, (3, 9), &[BELL]);
+        g.flags[246] = true;
+        assert!(!rings(&g));
     }
 
     #[test]

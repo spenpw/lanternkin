@@ -316,15 +316,6 @@ pub fn patch(maps: &mut [Map], patches: &[Patch]) {
     }
 }
 
-/// A plain room for a map that nobody has drawn yet. Nothing leads here.
-const fn bare(name: &'static str, biome: Biome, tune: Tune, lit_by: usize) -> Map {
-    const ROOM: &[&str] = &["||||||||||||", "|__________|", "|__________|", "|__________|", "|__________|", "|__________|", "||||||||||||"];
-    const CAVERN: &[&str] = &["%%%%%%%%%%%%", "%oooooooooo%", "%oooooooooo%", "%oooooooooo%", "%oooooooooo%", "%oooooooooo%", "%%%%%%%%%%%%"];
-    const GROVE: &[&str] = &["TTTTTTTTTTTT", "T..........T", "T..........T", "T..........T", "T..........T", "T..........T", "TTTTTTTTTTTT"];
-    let rows = match biome { Biome::Indoor | Biome::Tower => ROOM, Biome::Cave | Biome::Foundry | Biome::Ash => CAVERN, _ => GROVE };
-    Map { name, rows, ents: &[], biome, tune, roof: 0, lit_by, dark: false, wild: &[], lvls: (0, 0) }
-}
-
 // ---------------------------------------------------------------- teams
 /// The kin the player set out with: 0, 2 or 4.
 pub fn first_kin(g: &Game) -> u16 { g.story.first.unwrap_or(0) }

@@ -5,7 +5,7 @@
 //! (`Lids`), Tibb and Sprake; Wilf opens the last door; Ada is beaten (231) and opens her own basket; that battle (`BASKET`)
 //! is won by not fighting it (232); Farwick lights up (`DAWNING`) and everybody finds a job (`CHUNK.patches` and `lines`).
 //!
-//! For whoever builds the Long Watch: once 247 is set, the player is carrying Nana's reply. There is no flag for that. Ada
+//! The Long Watch (watch.rs) leads back here: once 247 is set, the player is carrying Nana's reply. There is no flag for that. Ada
 //! takes it from them the next time they talk (233), and after that Wickerlorn can be asked along from the lamp (240). Nana's
 //! words at the lodge before and after are in `CHUNK.lines`. A later chunk's line for the same person wins over these.
 use super::{bushel, late, Chunk, Duel, Gate, Line, Patch, Show, Trick};

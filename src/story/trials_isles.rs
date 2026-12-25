@@ -493,12 +493,12 @@ pub(super) fn hero(g: &Game) -> At {
     (g.from.0 * TILE + (g.x - g.from.0) * TILE * k / 48, g.from.1 * TILE + (g.y - g.from.1) * TILE * k / 48)
 }
 /// A thick line from corner to corner, in real pixels.
-fn line(c: &mut Canvas, a: At, b: At, w: i32, col: u32, k: u32) {
+pub(super) fn line(c: &mut Canvas, a: At, b: At, w: i32, col: u32, k: u32) {
     let n = (b.0 - a.0).abs().max((b.1 - a.1).abs()).max(1);
     for i in 0..=n { let (x, y) = (a.0 + (b.0 - a.0) * i / n, a.1 + (b.1 - a.1) * i / n); for o in 0..w * w { c.blend_dot(x + o % w - w / 2, y + o / w - w / 2, col, k); } }
 }
 /// A flash of lightning between two points, different every few frames.
-fn bolt(c: &mut Canvas, a: At, b: At, t: i32) {
+pub(super) fn bolt(c: &mut Canvas, a: At, b: At, t: i32) {
     let n = (((b.0 - a.0).abs() + (b.1 - a.1).abs()) / 18).max(2);
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let len = ((dx * dx + dy * dy) as f32).sqrt().max(1.0);
