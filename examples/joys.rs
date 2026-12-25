@@ -20,7 +20,9 @@ fn main() {
     let dir = std::env::args().nth(1).expect("output directory");
     std::fs::create_dir_all(&dir).unwrap();
     let out = |n: &str, g: &Game| save_ppm(&g.cv, &format!("{dir}/{n}.ppm"));
-    names(&out);
+    let on = |s: &str| std::env::args().nth(2).is_none_or(|a| a == s);
+    if on("names") { names(&out); }
+    if on("rivals") { rivals(&out); }
 }
 fn names(out: &dyn Fn(&str, &Game)) {
     let wide = |g: &mut Game| { g.party[1].nick = lanternkin::names::clean("Miss Ember"); g.party[2].nick = lanternkin::names::clean("WWWWWWWWWWWWWWWWW"); g.lodge[0].nick = g.party[2].nick; };
@@ -52,4 +54,21 @@ fn names(out: &dyn Fn(&str, &Game)) {
     for i in 0..600 { if g.arena().is_some_and(|a| a.screen().0 == 1) { break; } g.tick(if i % 2 == 0 { Pad::A } else { 0 }); }
     for _ in 0..30 { g.tick(0); }
     out("name7", &g);
+}
+const ALL: [usize; 4] = [F_BEACON, F_BEACON + 1, F_BEACON + 2, F_END];
+fn wait(g: &mut Game, n: usize) { for _ in 0..n { g.tick(0); } }
+fn rivals(out: &dyn Fn(&str, &Game)) {
+    let past = |g: &mut Game| { for k in 0..34 { g.flags[k] = true; g.embers.beaten(k, 0); } g.been.fill(true); g.village.pass(9000); };
+    let (x, y) = MAPS[FERN].find('4').unwrap();
+    let mut g = start(FERN, x + 1, y, &ALL, "", past);
+    out("rival0", &g);
+    for b in [Pad::LEFT, Pad::A] { tap(&mut g, b); }
+    wait(&mut g, 300);
+    out("rival1", &g);
+    for _ in 0..3 { tap(&mut g, Pad::A); wait(&mut g, 300); }
+    out("rival2", &g);
+    let mut g = start(MOSS, 20, 7, &ALL, "", past);
+    taps(&mut g, &[Pad::START, Pad::UP, Pad::UP, Pad::UP, Pad::UP, Pad::A, Pad::DOWN]);
+    wait(&mut g, 10);
+    out("rival3", &g);
 }

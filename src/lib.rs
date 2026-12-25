@@ -21,4 +21,5 @@ pub mod game;
 pub mod village;
 pub mod lessons;
 pub mod names;
+pub mod rekindle;
 pub mod web;

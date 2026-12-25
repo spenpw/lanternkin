@@ -13,6 +13,7 @@ use crate::maps::*;
 use crate::names::{self, Naming};
 use crate::puzzle::{self, Live};
 use crate::puzzle_art;
+use crate::rekindle;
 use crate::skills;
 use crate::tiles::{self, Props, P};
 use crate::village::{self, Gain, Good, Play, Village};
@@ -129,6 +130,8 @@ pub struct Game {
     /// Best round reached in the endless trial.
     pub trial: u32,
     pub village: Village,
+    /// Keepers who will want a rematch, and when.
+    pub embers: rekindle::Embers,
     /// Lessons owned.
     pub lessons: [bool; lessons::N],
     /// 0 gentle, 1 standard, 2 fierce.
@@ -220,7 +223,7 @@ impl Game {
     pub fn new(seed: u64, save: Option<&str>) -> Self {
         let mut g = Game {
             cv: Canvas::new(), synth: Synth::new(), save_out: None, host: Host::default(), quit: false, drawing: true, flags: [false; N_FLAGS], map: WICK, x: 6, y: 9, dir: DOWN,
-            party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, village: Village::new(seed), lessons: [false; lessons::N], level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()], been: (0..MAPS.len()).map(|m| m == WICK).collect(),
+            party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, village: Village::new(seed), embers: Default::default(), lessons: [false; lessons::N], level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()], been: (0..MAPS.len()).map(|m| m == WICK).collect(),
             rng: Rng(seed | 1), ticks: 0, puzzle: Live::default(), cleared: vec![false; skills::N_NOOKS], home: (LODGE, 7, 7), from: (6, 9), prog: 0, step: 0, turn_wait: 0, tail: (6, 9, DOWN), tail_from: (6, 9), grace: 6,
             fast_text: false, pad: Pad::default(), mode: Mode::Title(0), menu: vec![], ev: VecDeque::new(), dlg: None, fade: None, banner: 0,
             toast: (0, String::new()), saved: save.map(|s| s.to_string()),
@@ -244,6 +247,7 @@ impl Game {
         s += &format!("charms {}\nmats {}\nquests {}\nmore {} {}\n", self.charms.map(|b| b.to_string()).join(" "), self.mats.map(|b| b.to_string()).join(" "),
             self.quests.map(|q| format!("{} {}", q.0, q.1)).join(" "), self.trial, self.level);
         s += &self.village.to_save();
+        s += &self.embers.to_save();
         s += &format!("been {}\ncleared {}\n", bits(&self.been), bits(&self.cleared));
         for k in &self.party { s += &format!("party {}\n", kin(k)); }
         for k in &self.lodge { s += &format!("lodge {}\n", kin(k)); }
@@ -272,6 +276,7 @@ impl Game {
                 "quests" => for (q, v) in self.quests.iter_mut().zip(n.chunks_exact(2)) { *q = (v[0].clamp(0, 2) as u8, v[1].clamp(0, 9999)) },
                 "more" if n.len() == 2 => { self.trial = n[0].clamp(0, 99999) as u32; self.level = n[1].clamp(0, 2) as u8; }
                 "flags" => bits(&mut self.flags),
+                "embers" => self.embers.load(&n),
                 "seen" => bits(&mut self.seen),
                 "friend" => bits(&mut self.friend),
                 "cleared" => bits(&mut self.cleared),
@@ -311,6 +316,7 @@ impl Game {
         self.flags[F_NONE] = false;
         // A win is saved a few seconds before its beacon lights. Closing the game in between left the road fogged for good.
         for (k, kp) in KEEPERS.iter().enumerate() { if let Some(n) = kp.beacon { if self.flags[k] { self.flags[F_BEACON + n] = true; } } }
+        self.embers.settle(&self.flags, self.village.day());
         if !counted { self.been = worldmap::retrace(&self.flags, &self.quests, &[self.map, self.home.0]); }
         self.party = party;
         self.lodge = lodge;
@@ -474,6 +480,7 @@ impl Game {
                 self.synth.play(self.m().tune);
                 if new { self.banner = 130; }
                 self.arrived(new);
+                if new { self.relit_news(); }
                 if self.flags[F_START] { self.autosave(); }
             }
             Go::Fight(foe, theirs) => {
@@ -484,7 +491,7 @@ impl Game {
                     w => w,
                 };
                 let mut b = Battle::under(sky, foe, std::mem::take(&mut self.party), theirs);
-                b.edge = self.level as i32 * 15 - 15;
+                b.edge = self.level as i32 * 15 - 15 + self.rematch_edge(foe);
                 let a = Arena::new(b, self.m().biome, self.fast_text);
                 self.synth.play(a.tune());
                 self.mode = Mode::Battle(Box::new(a));
@@ -542,7 +549,7 @@ impl Game {
     }
     fn chart_view(&self) -> worldmap::View {
         let favours = (0..N_QUESTS).map(|q| { let (a, b) = self.progress(q); worldmap::Favour { quest: q, state: self.quests[q].0, ready: a >= b, line: format!("{} - {}", QUESTS[q].name, self.goal_line(q)) } }).collect();
-        worldmap::View { flags: self.flags.to_vec(), been: self.been.clone(), map: self.map, favours }
+        worldmap::View { flags: self.flags.to_vec(), been: self.been.clone(), map: self.map, favours, relit: (0..MAPS.len()).filter(|&m| self.been[m]).flat_map(|m| self.relit_on(m).map(move |n| (worldmap::place_of(m), n))).collect() }
     }
     fn goal_line(&self, q: usize) -> String {
         let (a, b) = self.progress(q);
@@ -612,8 +619,10 @@ impl Game {
                 return;
             }
             Some(Outcome::Won) => match b.foe {
+                Foe::Keeper(k) if self.flags[k] => self.rematch_won(k),
                 Foe::Keeper(k) => {
                     self.flags[k] = true;
+                    self.embers.beaten(k, self.village.day());
                     let kp = &KEEPERS[k];
                     self.synth.play(Tune::Win);
                     self.ev.push_back(Ev::Say(format!("{}: {}", kp.name, kp.beaten)));
@@ -821,7 +830,7 @@ impl Game {
                 _ => "A wall of cold fog. It won't part until the Salt Light burns again.",
             } }),
             Ent::Item(i, it, n) => { self.ev.push_back(Ev::Flag(item_flag(i))); self.ev.push_back(Ev::Give(it, n)); }
-            Ent::Keeper(k, _) => if self.flags[k] { self.say(&format!("{}: {}", KEEPERS[k].name, KEEPERS[k].after)) } else if self.party.iter().any(|k| k.alive()) { self.challenge(k) },
+            Ent::Keeper(k, _) => if self.rematch_ask(k) {} else if self.flags[k] { self.say(&format!("{}: {}", KEEPERS[k].name, KEEPERS[k].after)) } else if self.party.iter().any(|k| k.alive()) { self.challenge(k) },
             Ent::Beacon(n) => { self.say(if self.flags[F_BEACON + n] { "The beacon burns steadily. Moths and small kin circle the glow." } else { "The great brazier is cold and wet with fog." }); self.say(puzzle::BEACON_STONES[n]) }
             Ent::Host(_) => {
                 self.say("Welcome to the hearth! Come in, sit down, get warm.");
@@ -1213,7 +1222,7 @@ impl Game {
         self.cv.blit(&self.ground[(t / 32 % 2) as usize], 0, 0, false);
         self.puzzle.draw_floor(&mut self.cv);
 
-        enum D { Tree(usize), Lamp, Sign, Item, Beacon(bool), Crystal, Person(Look, u8, i32, bool), Kin(u8, u8, i32, bool), Fog, Boss, Great(u8), Mark(bool), Stall(usize, Look), Bunting(i32), Puzzle(puzzle_art::Thing), Nook(skills::Thing, i32), Afloat, Lesson(usize) }
+        enum D { Tree(usize), Lamp, Sign, Item, Beacon(bool), Crystal, Person(Look, u8, i32, bool), Kin(u8, u8, i32, bool), Fog, Boss, Great(u8), Mark(bool), Stall(usize, Look), Bunting(i32), Puzzle(puzzle_art::Thing), Nook(skills::Thing, i32), Afloat, Lesson(usize), Relit }
         let mut list: Vec<(i32, i32, i32, D)> = vec![]; // depth, x, y in real pixels
         for ty in (cy / P - 2)..=(cy + PH) / P + 2 {
             for tx in (cx / P - 2)..=(cx + PW) / P + 2 {
@@ -1231,7 +1240,7 @@ impl Game {
                     Ent::Npc(l, d, _) | Ent::Pastime(_, l, d, _) | Ent::Later(_, l, d, _) => D::Person(l, d, 0, false),
                     Ent::Stall(i, l, _) if m.raw(tx - 1, ty) != m.raw(tx, ty) => D::Stall(i, l),
                     Ent::Host(l) | Ent::Shop(l) => D::Person(l, DOWN, 0, false),
-                    Ent::Keeper(k, d) => D::Person(KEEPERS[k].look, d, 0, false),
+                    Ent::Keeper(k, d) => { if self.relit(k) { list.push((y + 1, x, y, D::Relit)); } D::Person(KEEPERS[k].look, d, 0, false) }
                     Ent::Item(..) | Ent::Nook(_, skills::Thing::Find(_)) => D::Item,
                     Ent::Nook(_, t) => D::Nook(t, tiles::hash(tx, ty) as i32 & 63),
                     Ent::Sign(_) if m.tile(tx, ty) != 'r' => D::Sign,
@@ -1316,6 +1325,7 @@ impl Game {
                 D::Puzzle(a) => self.puzzle.draw(&mut self.cv, a, k, t),
                 D::Nook(a, n) => crate::skill_art::snag(&mut self.cv, a, m.biome, t + n),
                 D::Afloat => self.draw_afloat(t),
+                D::Relit => rekindle::draw_mark(&mut self.cv, t),
                 D::Great(sp) => {
                     let bob = (t / 28) % 2;
                     self.cv.ellipse(x + 8, y + 13, 26, 9, 0xffe9a0, 0.16 + 0.05 * (t as f32 * 0.06).sin());
