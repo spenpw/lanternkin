@@ -40,14 +40,17 @@ dialog button{display:block;width:100%;min-height:46px;margin-top:10px;border:2p
 dialog button.go{background:#ffc14d;border-color:#ffc14d;color:#1a1430}dialog button:disabled{opacity:.45}
 dialog button:focus-visible{outline:3px solid #fdf3d8;outline-offset:2px}
 #note:empty{display:none}#have{margin:16px 0 0;font-size:13px}#note{color:#ffd98a}[hidden]{display:none!important}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin-bottom:14px;font-size:14px}dl h3{grid-column:1/-1;font-size:14px;color:#ffc14d}dt{color:#cfc6e4}dd{text-align:right}
 dialog{touch-action:pan-y;overscroll-behavior:contain}
-@media (max-height:480px){dialog{width:min(600px,calc(100vw - 32px));padding:14px 18px}#main:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:0 10px}#main h2,#main p,#close{grid-column:1/-1}#main h2{margin:0}#main #have{margin-top:10px}#main button{min-height:42px}}
+@media (max-height:640px){dialog button{min-height:42px;margin-top:8px}dialog{padding:14px 20px}}
+@media (max-height:480px){dialog{width:min(600px,calc(100vw - 32px));padding:12px 18px}#main:not([hidden]){display:flex;flex-wrap:wrap;gap:0 10px}#main button{flex:1 1 30%;width:auto}#main h2,#main p,#main #close{flex-basis:100%;margin-bottom:0}#main #have{margin-top:8px}
+#lists{display:flex;gap:18px}dl{flex:1 1 auto;margin-bottom:4px;font-size:13px}}
 #A{left:70%;top:33%}#B{left:30%;top:52%;background:#5a4a9a}
 #S{left:50%;top:85%;width:96px;height:36px;aspect-ratio:auto;border-radius:18px;background:#3d3468;font-size:14px}
 @media (orientation:landscape){#app{grid-template:1fr/minmax(130px,1fr) auto minmax(130px,1fr);grid-template-areas:"l s r"}
 canvas{width:auto;height:100%;max-height:100vh;max-width:calc(100vw - 270px)}
 #pad{width:min(19vw,40vh,140px);top:40%}.b{width:min(9.5vw,70px)}#S{width:84px;height:32px;aspect-ratio:auto}}
-@media (hover:hover) and (pointer:fine){.side,#mode{display:none!important}#corner{display:block}#app{display:grid;grid-template:1fr/1fr;grid-template-areas:"s"}canvas{width:100%;height:100%;max-width:none;max-height:none}}
+@media (hover:hover) and (pointer:fine){.side,#mode{display:none!important}#corner{display:block}#app{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);grid-template-areas:"s"}canvas{width:100%;height:100%;max-width:none;max-height:none}}
 #msg{position:absolute;inset:auto 0 8px;text-align:center;color:#ffb0a0;pointer-events:none}
 </style>
 </head>
@@ -65,9 +68,11 @@ canvas{width:auto;height:100%;max-height:100vh;max-width:calc(100vw - 270px)}
 <p id="note" role="status"></p>
 <button id="update" type="button">Check for updates</button>
 <button id="mode" type="button"></button>
+<button id="controls" type="button">Controls</button>
 <p id="have"></p>
 <button id="export" type="button">Export save to a file</button>
 <button id="import" type="button">Import save from a file</button>
+<button id="oldsave" type="button" hidden></button>
 <button id="close" class="go" type="button">Back to the game</button>
 </div>
 <div id="ask" hidden>
@@ -78,9 +83,14 @@ canvas{width:auto;height:100%;max-height:100vh;max-width:calc(100vw - 270px)}
 </div>
 <div id="risk" hidden>
 <h2>Update now?</h2>
-<p>The game can't save at this exact moment, so you'd go back to your last save. To keep everything, finish what you're doing and then update.</p>
+<p id="lose"></p>
 <button id="wait" class="go" type="button">Keep playing</button>
 <button id="force" type="button">Update anyway</button>
+</div>
+<div id="keys" hidden>
+<h2>Controls</h2>
+<div id="lists"></div>
+<button id="back" class="go" type="button">Back to settings</button>
 </div>
 <input id="pick" type="file" hidden>
 </dialog>
