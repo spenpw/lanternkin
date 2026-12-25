@@ -37,7 +37,7 @@ pub const LESSONS: &[Lesson] = &[
     l(94, Sold(HMOSS, 500), "Sold at the hearth in Mossmere."),
     l(80, Sold(HMOSS, 600), "Sold at the hearth in Mossmere."),
     l(47, Gift(2, "You'll want this. It's how I keep the brambles off the hill. The hill has never thanked me."), "Warden Brindle knows it."),
-    l(76, Found(CAVE, 18, 18), "Deep in Cinder Hollow, by the way down."),
+    l(76, Found(CAVE, 17, 17), "Deep in Cinder Hollow, in the corner by the way down."),
     l(60, Found(WHISPER, 8, 20), "Far down in the south of Whisperwood."),
     l(66, Sold(HKILN, 900), "Sold at the hearth in Kilnrow."),
     l(93, Sold(HKILN, 1200), "Sold at the hearth in Kilnrow."),

@@ -127,32 +127,48 @@ def area(const, name, biome, tune, size, lit, lv, wild, exits, keepers, items, e
 area('DOWN_', 'Buttercup Down', 'Meadow', 'Road', (30, 24), 'F_START', (2, 6), 'Fernfawn Hopscotch Quackling Nubbear Pebblet Wispwing Puddlet Leafleck Glowgrub Dandelark Burrlet Tickadee',
      [(R, '1', [], 'WICK', '8')], [16], [('DEW', 2), ('LANTERN', 3), ('HONEY', 1)],
      [npc('ELDER', ('F_ALWAYS', 'Every kin has a temper. Eager ones are quick, Sturdy ones are tough. Look at their details page.'), ('F_BEACON', "Points! Each level earns a kin one training point. Spend them from the Kin menu, and change your mind any time."))])
-area('WHISPER', 'Whisperwood', 'Forest', 'Marsh', (34, 28), 'F_BEACON', (10, 13), 'Truffin Sporelet Drizzlamb Matchit Duskitten Twigling Vinecoil Gloomlet Cawlico Blotlet Sootle Bookwyrm Tanglemop Honeysuckler',
+area('WHISPER', 'Whisperwood', 'Forest', 'Whisper', (34, 28), 'F_BEACON', (10, 13), 'Truffin Sporelet Drizzlamb Matchit Duskitten Twigling Vinecoil Gloomlet Cawlico Blotlet Sootle Bookwyrm Tanglemop Honeysuckler',
      [(R, '1', [], 'FERN', '8')], [10, 11], [('HONEY', 2), ('FERNHEART', 1), ('BRIGHT', 2)], [('Q', 7, 'MOSS')], sky='Fog')
-area('GROTTO', 'Glimmer Grotto', 'Cave', 'Cave', (32, 24), 'F_ALWAYS', (9, 13), 'Geminnow Glimble Claypot Fumelet Buzzbulb Geodillo Fossilet Beamling Driplet Eelet Coglet Salamantle Sconcelet Cobbin',
+area('GROTTO', 'Glimmer Grotto', 'Cave', 'Grotto', (32, 24), 'F_ALWAYS', (9, 13), 'Geminnow Glimble Claypot Fumelet Buzzbulb Geodillo Fossilet Beamling Driplet Eelet Coglet Salamantle Sconcelet Cobbin',
      [(R, '1', [], 'CAVE', '8')], [17, 18], [('COALHEART', 1), ('EMBERSEED', 1), ('HONEY', 2)], [npc('MINER', ('F_ALWAYS', 'See that glow in the rock? Heartstones. Hold one near the right kin and it turns into something you never expected.'))], cave=True, wall='%', dark=True)
-area('FELL', 'Skyreach Fell', 'Fell', 'Road', (36, 28), 'F_BEACON + 1', (15, 19), 'Menhirk Wickub Singelet Weathercock Snuffleup Woolwick Dawnkit Wyrmlet Fizzkit Pinwheelk Marbleo Tramster Thrumbee Dustbun Crickle',
+area('FELL', 'Skyreach Fell', 'Fell', 'Fell', (36, 28), 'F_BEACON + 1', (15, 19), 'Menhirk Wickub Singelet Weathercock Snuffleup Woolwick Dawnkit Wyrmlet Fizzkit Pinwheelk Marbleo Tramster Thrumbee Dustbun Crickle',
      [(L, '1', [], 'KILN', '9')], [12, 13], [('GALEHEART', 1), ('HONEY', 3), ('CRAGHEART', 1)], [('G', 'Auroryx', 24, 92)], sky='Gale', wall='#')
-area('VAULT', 'Sunken Vault', 'Cave', 'Cave', (32, 28), 'F_ALWAYS', (21, 25), 'Narwink Starfishio Firefry Brinecoil Quillpus Joltoise Steepotter Geminnow Sparkoil Windshell Kelpendant Lumedusa',
+area('VAULT', 'Sunken Vault', 'Cave', 'Vault', (32, 28), 'F_ALWAYS', (21, 25), 'Narwink Starfishio Firefry Brinecoil Quillpus Joltoise Steepotter Geminnow Sparkoil Windshell Kelpendant Lumedusa',
      [(D, '1', [], 'SHORE', '8')], [14, 15], [('RILLHEART', 1), ('EMBERSEED', 2), ('NIGHTHEART', 1)], [('G', 'Fathomaw', 27, 93), ('Q', 8, 'ELDER')], cave=True, wall='%', dark=True)
-area('RIME', 'Rimeholm', 'Snow', 'Shore', (36, 28), 'F_ALWAYS', (24, 27), 'Flurrybunt Tuskadee Frostoat Icebloom Icicool Floeling Zephyrabbit Moonmoth Haloon Slushlet',
+area('RIME', 'Rimeholm', 'Snow', 'Rime', (36, 28), 'F_ALWAYS', (24, 27), 'Flurrybunt Tuskadee Frostoat Icebloom Icicool Floeling Zephyrabbit Moonmoth Haloon Slushlet',
      [(R, '1', [], 'LOW', '2'), (U, '2', [], 'ASH', '1')], [19, 20], [('HONEY', 3), ('RILLHEART', 1), ('EMBERSEED', 2)], [('G', 'Borealisk', 32, 94), npc('SAILOR', ('F_ALWAYS', 'In fog, aim for something big. In rain, bring Tide or Spark. In wind, hold on to your hat.'))])
-area('CIDER', 'Cider Isle', 'Orchard', 'Town', (34, 28), 'F_ALWAYS', (26, 29), 'Applejack Bumblebarrow Cidermander Clovermew Grinnygourd Conewarden Honeysuckler Kettlekin Prayerie Roostoker Tinderfly Cayenne',
+area('CIDER', 'Cider Isle', 'Orchard', 'Cider', (34, 28), 'F_ALWAYS', (26, 29), 'Applejack Bumblebarrow Cidermander Clovermew Grinnygourd Conewarden Honeysuckler Kettlekin Prayerie Roostoker Tinderfly Cayenne',
      [(D, '1', [], 'LOW', '3'), (U, '2', [], 'NIGHT', '1')], [21, 22], [('HONEY', 4), ('FERNHEART', 1), ('BRIGHT', 4)], [('G', 'Eldergrove', 34, 95), npc('ROSE', ('F_ALWAYS', 'Gilded kin are one in two hundred. I saw one once and dropped my whole basket.'))], sky='Sun')
-area('FLATS', 'Thunder Flats', 'Flats', 'Road', (38, 26), 'F_ALWAYS', (28, 31), 'Thunderhen Ohmadillo Teslamb Staticow Telegrackle Hiccrab Gustrel Ampferret Pinwheelk Thrumbee',
+area('FLATS', 'Thunder Flats', 'Flats', 'Flats', (38, 26), 'F_ALWAYS', (28, 31), 'Thunderhen Ohmadillo Teslamb Staticow Telegrackle Hiccrab Gustrel Ampferret Pinwheelk Thrumbee',
      [(L, '1', [], 'LOW', '4'), (R, '2', [], 'FOUNDRY', '1')], [23, 24], [('BOLTHEART', 1), ('HONEY', 4), ('EMBERSEED', 2)], [('G', 'Thundraught', 35, 96)], sky='Rain')
-area('ASH', 'Ashfall Crater', 'Ash', 'Cave', (34, 28), 'F_ALWAYS', (30, 33), 'Cinderling Lavalamb Pumicelot Smoulderake Basaltoad Samovarg Hobgrate Smeltmole Salamantle Waxipede',
+area('ASH', 'Ashfall Crater', 'Ash', 'Ash', (34, 28), 'F_ALWAYS', (30, 33), 'Cinderling Lavalamb Pumicelot Smoulderake Basaltoad Samovarg Hobgrate Smeltmole Salamantle Waxipede',
      [(D, '1', [], 'RIME', '2')], [25, 26], [('COALHEART', 1), ('HONEY', 5), ('BRIGHT', 5)], [('G', 'Calderon', 37, 97)], sky='Sun', wall='#', ponds=False)
-area('FOUNDRY', 'The Old Foundry', 'Foundry', 'Cave', (34, 26), 'F_ALWAYS', (32, 35), 'Rivetail Ironclam Brasspire Gearwright Geodillo Locomole Filamander Tankasaurus Coglet',
+area('FOUNDRY', 'The Old Foundry', 'Foundry', 'Foundry', (34, 26), 'F_ALWAYS', (32, 35), 'Rivetail Ironclam Brasspire Gearwright Geodillo Locomole Filamander Tankasaurus Coglet',
      [(L, '1', [], 'FLATS', '2')], [27, 28], [('CRAGHEART', 1), ('BOLTHEART', 1), ('EMBERSEED', 3)], [('G', 'Chronocog', 38, 98)], wall='#', ponds=False)
-area('NIGHT', 'The Nightgarden', 'Night', 'Marsh', (36, 28), 'F_ALWAYS', (33, 36), 'Nightjarra Bellarose Velvole Shadowlynx Moonmoth Morelurk Duskdrake Mopewell Sparkoil Hushling',
+area('NIGHT', 'The Nightgarden', 'Night', 'Night', (36, 28), 'F_ALWAYS', (33, 36), 'Nightjarra Bellarose Velvole Shadowlynx Moonmoth Morelurk Duskdrake Mopewell Sparkoil Hushling',
      [(D, '1', [], 'CIDER', '2'), (U, '2', ['20', '24', '26'], 'STAR', '1')], [29, 30], [('NIGHTHEART', 1), ('DAYHEART', 1), ('HONEY', 5)], [npc('INDIGO', ('F_ALWAYS', 'Three banks of fog lie on the last road. One for each isle warden: Rimeholm, Thunder Flats and Ashfall Crater. Best them and it will let you by.'))], sky='Fog')
-area('STAR', 'Starfall', 'Star', 'Hush', (36, 28), 'F_ALWAYS', (37, 41), 'Cometkin Astrolabbit Orrery Voidle Sunvixen Vesperoar Candelabruin Lanternfin Crowdial',
+area('STAR', 'Starfall', 'Star', 'Star', (36, 28), 'F_ALWAYS', (37, 41), 'Cometkin Astrolabbit Orrery Voidle Sunvixen Vesperoar Candelabruin Lanternfin Crowdial',
      [(D, '1', [], 'NIGHT', '2')], [31, 32, 33], [('DAYHEART', 1), ('GALEHEART', 1), ('EMBERSEED', 5)], [('G', 'Starwarden', 45, 99)], ponds=True)
 
-out = ['//! Wild areas and outer isles. Generated by tools/mapmaker.py: edit the notes there, not here.', 'use crate::audio::Tune;', 'use crate::data::*;', 'use crate::maps::{Biome, Ent::*, Map, *};', '']
+out = ['//! Wild areas and outer isles. Generated by tools/mapmaker.py: edit the notes there, not here.', 'use crate::audio::Tune;', 'use crate::data::*;', 'use crate::maps::{Biome, Ent::*, Map, *};', 'use crate::skills::{Thing::*, CRUMBLE, PRUNE, SHINE};', '']
 # Cave mouths carved into a finished layout, for the puzzle ruins: (column, row, marker, destination).
 MOUTHS = {'GROTTO': (12, 1, '2', 'GALLERY'), 'VAULT': (8, 14, '2', 'HALL')}
+# Places for skills to open, likewise laid over a finished layout: (column, row, tiles) and the entities among them.
+# Only walls, trees and water are ever changed, so nobody's old save is left standing in a rock. See src/skills.rs.
+PATCHES = {
+    'DOWN_': ([(22, 8, 'g'), (19, 3, 'd.e'), (20, 4, 'ff')], "('g', '.', Nook(3, Find(&[Prize::Item(HONEY, 1)]))), ('d', '.', Nook(4, Snag(PRUNE))), ('e', '.', Nook(5, Find(&[Prize::Item(BALM, 2), Prize::Item(DEW, 2)])))"),
+    'WHISPER': ([(13, 6, 'g'), (30, 6, 'd'), (29, 5, 'e.'), (29, 6, 'f')], "('g', '.', Nook(19, Find(&[Prize::Item(HONEY, 2)]))), ('d', '.', Nook(20, Snag(PRUNE))), ('e', '.', Nook(21, Find(&[Prize::Item(BRIGHT, 2)])))"),
+    'GROTTO': ([(20, 17, 'g'), (6, 17, 'd'), (6, 18, 'ooooooooo'), (15, 18, 'e'), (10, 19, 'i')], "('g', 'o', Nook(18, Find(&[Prize::Item(RILLHEART, 1)]))), ('d', 'o', Nook(15, Snag(CRUMBLE))), ('e', 'o', Nook(16, Snag(SHINE))), ('i', 'o', Nook(17, Find(&[Prize::Item(HONEY, 2), Prize::Item(BRIGHT, 1)])))"),
+    'FELL': ([(7, 12, 'g'), (22, 17, 'd...')], "('g', '.', Nook(23, Find(&[Prize::Item(HONEY, 2)]))), ('d', '.', Nook(22, Snag(CRUMBLE)))"),
+    'VAULT': ([(19, 17, 'g'), (26, 14, 'doo'), (27, 15, 'oe'), (6, 24, 'i'), (6, 25, 'oj')], "('g', 'o', Nook(28, Find(&[Prize::Item(HONEY, 3)]))), ('d', 'o', Nook(24, Snag(SHINE))), ('e', 'o', Nook(25, Find(&[Prize::Charm(LAST_WICK)]))), ('i', 'o', Nook(26, Snag(CRUMBLE))), ('j', 'o', Nook(27, Find(&[Prize::Item(EMBERSEED, 2)])))"),
+    'RIME': ([(7, 10, 'g'), (31, 8, 'd'), (30, 7, 'e.'), (30, 8, 'f')], "('g', '.', Nook(29, Find(&[Prize::Item(HONEY, 3)]))), ('d', '.', Nook(30, Snag(PRUNE))), ('e', '.', Nook(31, Find(&[Prize::Item(BRIGHT, 3), Prize::Item(BALM, 2)])))"),
+    'CIDER': ([(22, 13, 'd'), (21, 12, 'e.'), (21, 13, 'f')], "('d', '.', Nook(32, Snag(PRUNE))), ('e', '.', Nook(33, Find(&[Prize::Item(HONEY, 3), Prize::Item(EMBERSEED, 1)])))"),
+    'FLATS': ([(14, 15, 'g.')], "('g', '.', Nook(34, Find(&[Prize::Item(BOLTHEART, 1)])))"),
+    'ASH': ([(25, 16, 'd'), (25, 15, '.'), (25, 14, '.')], "('d', '.', Nook(35, Snag(CRUMBLE)))"),
+    'FOUNDRY': ([(30, 10, 'd'), (30, 9, '.e')], "('d', '.', Nook(36, Snag(CRUMBLE))), ('e', '.', Nook(37, Find(&[Prize::Item(EMBERSEED, 3)])))"),
+    'NIGHT': ([(7, 13, 'g'), (30, 10, 'd'), (29, 9, 'e.'), (29, 10, 'f')], "('g', '.', Nook(38, Find(&[Prize::Item(HONEY, 4)]))), ('d', '.', Nook(39, Snag(PRUNE))), ('e', '.', Nook(40, Find(&[Prize::Item(NIGHTHEART, 1)])))"),
+    'STAR': ([(29, 5, 'g')], "('g', '.', Nook(41, Find(&[Prize::Item(DAYHEART, 1), Prize::Item(BRIGHT, 3)])))"),
+}
 item_no = 14
 skies = []
 for a in A:
@@ -187,6 +203,11 @@ for a in A:
         if x[0] == 'N': e.append(f"('{m}', '{fl0}', Npc(look::{x[1]}, DOWN, &[" + ', '.join('(%s, "%s")' % (f, t) for f, t in x[2]) + "]))")
         elif x[0] == 'G': e.append(f"('{m}', '{fl0}', Guardian({ID[x[1]]}, {x[2]}, {x[3]}))")
         else: e.append(f"('{m}', '{fl0}', Asker({x[1]}, look::{x[2]}, DOWN))")
+    tiles, more = PATCHES.get(a['const'], ([], ''))
+    for x, y, new in tiles:
+        assert all(c in '~%#T' for c in rows[y][x:x + len(new)]), a['name'] + ': a patch covers open ground'
+        rows[y] = rows[y][:x] + new + rows[y][x + len(new):]
+    if more: e.append(more)
     names = a['wild'].split()
     wild = ', '.join(f'({ID[n]}, {max(3, 14 - i)})' for i, n in enumerate(names))
     out.append('#[rustfmt::skip]')
