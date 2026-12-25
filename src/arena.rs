@@ -65,7 +65,41 @@ pub fn weather(c: &mut Canvas, sky: Weather, snow: bool, t: i32, h: i32) {
     }
 }
 
+/// Under a roof: a timber wall, two hanging lamps and a boarded floor.
+fn room() -> Vec<u32> {
+    let mut c = Canvas::new();
+    let (wall, beam, floor) = (0x8a6248, 0x4e3444, 0xa87a50);
+    c.fine(0, 0, PW, PH, wall);
+    for i in 0..=PW / 40 {
+        let x = i * 40;
+        c.fine(x, 0, 2, 220, mix(wall, beam, 0.6));
+        c.fine(x + 2, 0, 1, 220, mix(wall, 0xffe0b0, 0.25));
+        for k in 0..5 { c.fine(x + 9 + (i * 13 + k * 7) % 22, (i * 53 + k * 47) % 200, 1, 14, mix(wall, beam, 0.25)); }
+    }
+    // Posts, the beam they carry, and a rail along the wall.
+    for x in [96, 320, 544] { c.fine(x - 9, 0, 18, 220, beam); c.fine(x - 7, 0, 3, 220, mix(beam, 0xffc890, 0.25)); }
+    for (y, h) in [(0, 22), (176, 8), (212, 8)] { c.fine(0, y, PW, h, beam); c.fine(0, y, PW, 2, mix(beam, 0xffc890, 0.35)); }
+    for x in [208, 432] {
+        for (r, k) in [(74, 0.10), (52, 0.12), (32, 0.16)] { c.ellipse(x / RES, 33, r, r * 2 / 3, 0xffd890, k); }
+        c.fine(x - 1, 22, 2, 24, 0x2f2038);
+        c.fine(x - 9, 46, 18, 4, 0x2f2038); c.fine(x - 8, 50, 16, 20, 0xffd070); c.fine(x - 4, 54, 8, 14, 0xfff4c8); c.fine(x - 10, 70, 20, 4, 0x2f2038);
+    }
+    c.fine(0, 220, PW, PH - 220, floor);
+    for (i, y) in [220, 236, 256, 280, 308, 340].into_iter().enumerate() {
+        c.fine(0, y, PW, 2, ramp(floor, 1));
+        c.fine(0, y + 2, PW, 1, ramp(floor, 3));
+        for k in 0..5 { c.fine((i as i32 * 83 + k * 151) % PW, y, 2, 16 + i as i32 * 4, ramp(floor, 1)); }
+    }
+    for (x, y, rx, ry) in [(252, 130, 56, 11), (82, 174, 72, 14)] {
+        c.ellipse(x, y + 2, rx, ry, ramp(0x9a4458, 1), 1.0);
+        c.ellipse(x, y, rx, ry, 0x9a4458, 1.0);
+        c.ellipse(x, y, rx - 5, ry - 2, 0xe0b070, 1.0);
+        c.ellipse(x, y, rx - 7, ry - 3, 0xb0566a, 1.0);
+    }
+    c.px
+}
 fn backdrop(b: Biome) -> Vec<u32> {
+    if b == Biome::Indoor { return room(); }
     let mut c = Canvas::new();
     let (top, low, far, gnd) = match b {
         Biome::Meadow | Biome::Indoor => (0x8fd0e8, 0xfdf0c8, 0x7fb894, 0x86c07a),
@@ -119,7 +153,7 @@ fn backdrop(b: Biome) -> Vec<u32> {
     // Scattered tufts or pebbles tie the ground to the overworld tiles.
     for i in 0..46i32 {
         let (x, y) = ((i * 197 + 31) % PW, 232 + (i * 89) % 126);
-        if matches!(b, Biome::Meadow | Biome::Marsh | Biome::Indoor) {
+        if matches!(b, Biome::Meadow | Biome::Marsh) {
             for (dx, l) in [(-4, 4), (0, 7), (4, 5)] { for k in 0..l { c.fine(x + dx + k * dx / 8, y - k, 2, 1, if k + 2 > l { ramp(gnd, 3) } else { ramp(gnd, 1) }); } }
         } else { c.fine(x, y, 5, 3, ramp(gnd, 1)); c.fine(x, y, 4, 2, ramp(gnd, 3)); }
     }

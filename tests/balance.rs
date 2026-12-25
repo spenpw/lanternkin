@@ -69,6 +69,11 @@ fn balance_report() {
         tell(k.to_string(), kp.name, sky(k), lvl, play(Foe::Keeper(k), sky(k), kp.team, &teams, if k > 4 { HONEY } else { DEW }), fair);
     }
     tell("-".into(), "Umbrahart", story::sky(TALLOW), 24, play(Foe::Boss, story::sky(TALLOW), &[(24, 24)], &[party[10].to_vec()], HONEY), UMBRAHART);
+    // The legends, in the weather of their lairs. Nobody here knows their tricks.
+    for l in story::legends_a::legends().filter(|l| l.id > 0) {
+        let w = story::sky(l.lair);
+        tell(l.flag.to_string(), SPECIES[l.kin as usize].name, w, l.lvl, play(Foe::Rare(l.flag), w, &[(l.kin, l.lvl)], &peers(l.lvl, 4), HONEY), l.target);
+    }
     // The new story. Someone whose team depends on the player's first kin is met with each of the three, and that kin comes along.
     for d in story::duels() {
         let firsts: &[u16] = if d.team.is_some() { &[0, 2, 4] } else { &[0] };

@@ -208,7 +208,7 @@ pub struct Battle {
     pub ration: Option<i32>,
     /// Shows a wild kin's temper and trait.
     pub reveal: bool,
-    /// How well lanterns work, in per cent.
+    /// How well lanterns work, in per cent. With 0 they don't: this one can't be befriended.
     pub warmth: i32,
 }
 
@@ -758,6 +758,7 @@ impl Battle {
     }
 
     pub fn bond_chance(&self, item: usize) -> u32 {
+        if self.warmth == 0 { return 0; }
         let k = self.kin(1);
         let tired = 1.0 - 0.7 * k.hp as f32 / k.max_hp() as f32;
         let lamp = if item == BRIGHT { 1.8 } else { 1.0 };
@@ -771,6 +772,10 @@ impl Battle {
         self.say(format!("You hold out {}...", a(ITEMS[item].name)));
         if !self.foe.wild() {
             self.say("That kin already travels with someone!");
+            return false;
+        }
+        if self.warmth == 0 {
+            self.say("It's only made of light. There's nothing here for a lantern to hold.");
             return false;
         }
         let c = self.bond_chance(item);

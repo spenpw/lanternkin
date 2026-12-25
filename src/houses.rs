@@ -28,7 +28,8 @@ pub fn region(b: Biome) -> Region {
 enum Style { Thatch, Log, Brick, Clap }
 
 /// Finds every building on the map and draws it whole.
-pub fn all(s: &mut Sprite, m: &Map, phase: i32) {
+/// With `empty`, nobody is home: no smoke, and no light in any window.
+pub fn all(s: &mut Sprite, m: &Map, phase: i32, empty: bool) {
     for ty in 0..m.h() { for tx in 0..m.w() {
         let r = |x: i32, y: i32| m.tile(x, y) == 'R';
         if !r(tx, ty) || r(tx - 1, ty) || r(tx, ty - 1) { continue; }
@@ -42,7 +43,7 @@ pub fn all(s: &mut Sprite, m: &Map, phase: i32) {
         // Hearth-houses get the sign and the awning.
         let door = (0..w).find(|i| m.tile(tx + i, ty + h + walls - 1) == 'D').unwrap_or(w / 2);
         let inn = matches!(m.ent(tx + door, ty + h + walls - 1), Some(Ent::Warp(to, ..)) if MAPS[*to].all().any(|e| matches!(e, Ent::Host(_) | Ent::Starter(_))));
-        house(s, tx * P, ty * P, w * P, h * P, walls * P, door * P + P / 2, style, inn, m.roof, phase);
+        house(s, tx * P, ty * P, w * P, h * P, walls * P, door * P + P / 2, style, inn, m.roof, phase, empty);
     } }
 }
 
@@ -128,7 +129,7 @@ fn beam(s: &mut Sprite, a: (i32, i32), b: (i32, i32), w: i32, c: u32) {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn house(s: &mut Sprite, x: i32, y: i32, w: i32, rh: i32, wh: i32, door: i32, style: Style, inn: bool, roof: u32, phase: i32) {
+fn house(s: &mut Sprite, x: i32, y: i32, w: i32, rh: i32, wh: i32, door: i32, style: Style, inn: bool, roof: u32, phase: i32, empty: bool) {
     let trim = match style { Style::Thatch => 0x7a4e36, Style::Log => 0x6d4630, Style::Brick => 0xe0c8a8, Style::Clap => 0x4a7098 };
     let (wt, foot) = (y + rh, y + rh + wh);
     // Shadow on the lawn.
@@ -144,7 +145,7 @@ fn house(s: &mut Sprite, x: i32, y: i32, w: i32, rh: i32, wh: i32, door: i32, st
     } }
     block(s, cx - 3, y - 30, 24, 6, ramp(stone, 1));
     rect(s, cx + 3, y - 32, 12, 3, 0x3a2a30);
-    for i in 0..4 { let r = 3 + i; blob(s, cx + 9 + i * 3 + (phase * 2 - 1) * (i & 1), y - 38 - i * 8 - phase * 2, r, r - 1, mix(0xf4f0f4, 0xb8b4c8, i as f32 * 0.2)); }
+    if !empty { for i in 0..4 { let r = 3 + i; blob(s, cx + 9 + i * 3 + (phase * 2 - 1) * (i & 1), y - 38 - i * 8 - phase * 2, r, r - 1, mix(0xf4f0f4, 0xb8b4c8, i as f32 * 0.2)); } }
     // Walls.
     for yy in 0..wh { for xx in 0..w {
         let c = wall(style, x + xx, wt + yy, yy);
@@ -233,6 +234,7 @@ fn house(s: &mut Sprite, x: i32, y: i32, w: i32, rh: i32, wh: i32, door: i32, st
         block(s, sx, wt + 17, 18, 20, 0xc89c5a);
         rect(s, sx + 6, wt + 20, 6, 2, 0x5a3a30); blob(s, sx + 9, wt + 27, 4, 5, 0xffb347); blob(s, sx + 9, wt + 28, 1, 2, 0xfffbe0);
     }
+    if empty { for yy in y..foot { for xx in x..x + w { if xx >= 0 && yy >= 0 && xx < s.w && yy < s.h && [0xfff6cc, 0xffc95e, 0xffdc82, 0xffd977, 0xfff2b8, 0xffe89a].contains(&(s.px[(yy * s.w + xx) as usize] & 0xffffff)) { put(s, xx, yy, if (xx + yy) % 23 < 4 { 0x4a4a70 } else { 0x33325a }); } } } }
     // Climbing ivy, and something leaning by the wall.
     if matches!(style, Style::Thatch | Style::Log) {
         let left = door > w / 2;

@@ -8,6 +8,11 @@ use crate::maps::*;
 #[derive(Clone, Default, PartialEq, Debug)]
 pub struct State {}
 
+/// Their journal pages: see the top of legends_a.rs.
+pub static LEGENDS: &[super::legends_a::Legend] = &[];
+/// What the hint stone (`legends_a::STONE`) says in each of these lairs.
+pub fn stone(_map: usize) -> &'static str { "The letters have worn away." }
+
 pub static CHUNK: Chunk = Chunk {
     maps: &[
         bare("Breath Rock", Biome::Flats, Tune::Flats, F_ALWAYS),
