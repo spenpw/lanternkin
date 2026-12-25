@@ -348,7 +348,7 @@ fn arrive(g: &mut Game) {
         let s = &mut g.story.farwick;
         (s.lids, s.glow) = if all { (Lids::ALL, [24; 10]) } else { (Lids::default(), [0; 10]) };
     }
-    if g.map == FARWICK && !g.story.farwick.did(SEEN) {
+    if (g.map, g.x, g.y) == (FARWICK, 1, 12) && !g.story.farwick.did(SEEN) {
         g.story.farwick.done |= SEEN;
         if !g.flags[LIT] { g.say("No smoke, no voices, and no fog either. Even the Hush has nothing to do here.\nFarwick. Somebody has swept the road."); }
     }
@@ -642,7 +642,7 @@ pub static CHUNK: Chunk = Chunk {
     patches: &[
         Patch::Add(STAR, &[(34, 12)], '<', ':', Mist(OPEN, "A narrow path, and a bank of fog as solid as a wall. A little basket is chalked on the nearest tree.\nIt's waiting for a light from the far side of the sea, and for everyone who knows this road to have told you all of it.")),
         Patch::Add(STAR, &[(33, 11)], '?', '.', It(&STONES)),
-        Patch::Add(STAR, &[(35, 12)], '>', ':', Warp(FARWICK, '1', RIGHT)),
+        Patch::Add(STAR, &[(35, 12)], '>', ':', If(OPEN, 'T', &Warp(FARWICK, '1', RIGHT))),
         // Those who moved into the Granary have left their old posts, and what they still had to settle is settled there.
         Patch::Swap(COOPERAGE, 'M', If(When::before(&[SKERRY_DONE]), '_', &K(MAGS_FIRST, UP))),
         Patch::Swap(COOPERAGE, 'O', If(When::before(&[SKERRY_DONE]), '_', &K(ORRIN_FIRST, UP))),
