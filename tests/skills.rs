@@ -31,7 +31,7 @@ fn reach(g: &mut Game, skills: &[usize], wary: bool) -> HashSet<Spot> {
         let mut next = vec![];
         if let Some(&Ent::Warp(to, mk, d)) = map.ent(x, y) { let p = MAPS[to].find(mk).unwrap(); next.push((to, p.0 + delta(d).0, p.1 + delta(d).1)); }
         let afloat = swimmable(m, x, y);
-        let wade = afloat || (skills.contains(&SWIM) && (g.flags[map.lit_by] || { (g.map, g.x, g.y) = (m, x, y); g.cut_off() }));
+        let wade = afloat || (skills.contains(&SWIM) && (g.flags[map.lit_by] || { let was = (g.map, g.x, g.y); (g.map, g.x, g.y) = (m, x, y); let cut = g.cut_off(); (g.map, g.x, g.y) = was; cut }));
         for d in 0..4 {
             let n = (x + delta(d).0, y + delta(d).1);
             if !g.blocked(m, n.0, n.1) || (wade && swimmable(m, n.0, n.1)) { next.push((m, n.0, n.1)); }
