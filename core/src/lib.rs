@@ -12,5 +12,6 @@ pub mod edition;
 mod lazy;
 pub mod pad;
 pub mod roster;
+pub mod stage;
 pub mod walk;
 pub use pad::Pad;

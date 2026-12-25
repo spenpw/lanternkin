@@ -20,8 +20,7 @@ impl Tune {
     /// Samples in one time through.
     pub fn samples(self) -> usize { score(self).map_or(0, |(s, _)| (parse(s.lead).len() as f32 * step_len(s.bpm)).round() as usize) }
 }
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Sfx { Blip, Ok, Back, Bump, Hit, Strong, Heal, Level, Door, Alert, Catch, Flicker, Faint, Beacon, Coin, Roll, Thud, Clunk, Turn, Chime, Bell, Solve, Splash, Reel, Puff, Ting, Mount, Spoke }
+pub use lanternkin_core::stage::Sfx;
 
 pub(crate) struct Song { pub bpm: u32, pub looped: bool, pub lead: &'static str, pub harm: &'static str, pub bass: &'static str, pub drum: &'static str }
 

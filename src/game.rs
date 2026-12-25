@@ -625,7 +625,7 @@ impl Game {
             }
             Go::EndFight => {
                 let Mode::Battle(a) = std::mem::replace(&mut self.mode, Mode::World) else { return };
-                self.end_fight(a.b);
+                self.end_fight(a.stage.b);
             }
             Go::Play(n) => {
                 let a = Play::new(n, self.map, &self.party, self.level == 0);
@@ -816,7 +816,7 @@ impl Game {
     pub(crate) fn finish(&mut self, o: Outcome) {
         let Mode::Battle(mut a) = std::mem::replace(&mut self.mode, Mode::World) else { panic!("no battle: {}", self.debug()) };
         a.b.over = Some(o);
-        self.end_fight(a.b);
+        self.end_fight(a.stage.b);
     }
     /// The player's kin in the current battle.
     #[cfg(test)]
