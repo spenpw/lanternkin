@@ -45,6 +45,7 @@ const MET_MAREN: usize = 33;
 /// Corrie's bout on the Flats. The one on the pier is a few steps from Ada, and must not send her away.
 const CORRIE5: usize = 194;
 const FARWICK_LIT: usize = 232;
+const LAST_DOOR: usize = 224;
 
 // Small things done, one bit each, on the `bushel` line of the save.
 /// Mossmere has its measure of light back.
@@ -249,9 +250,9 @@ const fn who(name: &'static str, look: Look, intro: &'static str, beaten: &'stat
 }
 const PINT: (u32, u32) = (75, 100);
 const PECK: (u32, u32) = (55, 90);
-const LOOK_WILF: Look = look::pint(0xf2c69c);
-const LOOK_MAGS: Look = look::pint(0xc98f68);
-const LOOK_ORRIN: Look = look::pint(0xe8b890);
+pub(super) const LOOK_WILF: Look = look::pint(0xf2c69c);
+pub(super) const LOOK_MAGS: Look = look::pint(0xc98f68);
+pub(super) const LOOK_ORRIN: Look = look::pint(0xe8b890);
 const LOOK_BODKIN: Look = look::pint(0x9a6a4a);
 const LOOK_LETTICE: Look = look::pint(0xf4cda8);
 const LOOK_DORRIE: Look = look::pint(0x7a5038);
@@ -624,17 +625,18 @@ pub struct Member { pub name: &'static str, pub rank: &'static str, pub look: Lo
 const fn after(f: &'static [usize]) -> When { When::after(f) }
 #[rustfmt::skip]
 pub static LEDGER: &[Member] = &[
-    Member { name: "Wilf", rank: "Pint", look: LOOK_WILF, now: &[(after(&[WILF]), "Afraid of the dark. Joined for the free lamp. Bad at secrets."), (after(&[SKERRY]), "Promoted, and posted to Rimeholm to scoop light out of the ice."), (after(&[WILF2]), "Acting Deputy Under-Peck for Ice. Wants to go home. Can't, because of a ladle.")] },
-    Member { name: "Mags", rank: "Pint", look: LOOK_MAGS, now: &[(after(&[MAGS]), "Carries the barrels at the Cooperage. Has opinions about the stairs.")] },
-    Member { name: "Orrin", rank: "Pint", look: LOOK_ORRIN, now: &[(after(&[ORRIN]), "Chalks the labels at the Cooperage. Sorry about the heavy one.")] },
-    Member { name: "Tibb", rank: "Peck, red band", look: look::TIBB, now: &[(after(&[TIBB]), "Keeps the books and weighs light to the nearest flicker. Would like to be asked to a party.")] },
+    Member { name: "Wilf", rank: "Pint", look: LOOK_WILF, now: &[(after(&[WILF]), "Afraid of the dark. Joined for the free lamp. Bad at secrets."), (after(&[SKERRY]), "Promoted, and posted to Rimeholm to scoop light out of the ice."), (after(&[WILF2]), "Acting Deputy Under-Peck for Ice. Wants to go home. Can't, because of a ladle."), (after(&[LAST_DOOR]), "Opened the last door in the Granary, without being told to. Then apologised to the door."), (after(&[FARWICK_LIT]), "Ada's assistant in Farwick. Sleeps under the lamp. Nobody minds.")] },
+    Member { name: "Mags", rank: "Pint", look: LOOK_MAGS, now: &[(after(&[MAGS]), "Carries the barrels at the Cooperage. Has opinions about the stairs."), (after(&[222]), "Carries the jars at the Granary. Has more opinions, because it has more stairs."), (after(&[FARWICK_LIT]), "Minds the lamp posts in Mossmere. Has only broken the one.")] },
+    Member { name: "Orrin", rank: "Pint", look: LOOK_ORRIN, now: &[(after(&[ORRIN]), "Chalks the labels at the Cooperage. Sorry about the heavy one."), (after(&[223]), "Gave you a visitor's form at the Granary. It was the first one ever filled in."), (after(&[FARWICK_LIT]), "Home in Wickhollow, chalking a number on every lamp post. The numbers don't come out right.")] },
+    Member { name: "Tibb", rank: "Peck, red band", look: look::TIBB, now: &[(after(&[TIBB]), "Keeps the books and weighs light to the nearest flicker. Would like to be asked to a party."), (after(&[229]), "Moved to the Granary with all his books. Says the lids are safe with him. They weren't."), (after(&[FARWICK_LIT]), "Checks every lamp in Low Harbour, twice a night. Has been to a party. Is still talking about it.")] },
     Member { name: "Bodkin", rank: "Pint", look: LOOK_BODKIN, now: &[(after(&[BODKIN]), "Lookout at the Salt Cellar. Looks out. Doesn't always notice.")] },
     Member { name: "Lettice", rank: "Pint", look: LOOK_LETTICE, now: &[(after(&[LETTICE]), "Joined because of her gran, who sat in the dark from one autumn to the next spring.")] },
-    Member { name: "Skerry", rank: "Peck, blue band", look: look::SKERRY, now: &[(after(&[SKERRY]), "A boatwoman who hasn't rowed in three years. Hard to argue with. Bound for the isles."), (after(&[SKERRY2]), "Has handed in her hat. She found out what becomes of light that is shut away.")] },
+    Member { name: "Skerry", rank: "Peck, blue band", look: look::SKERRY, now: &[(after(&[SKERRY]), "A boatwoman who hasn't rowed in three years. Hard to argue with. Bound for the isles."), (after(&[SKERRY2]), "Has handed in her hat. She found out what becomes of light that is shut away."), (after(&[FARWICK_LIT]), "Rowing again. She brings the people of Farwick home, one boat at a time.")] },
     Member { name: "Dorrie", rank: "Pint", look: LOOK_DORRIE, now: &[(after(&[DORRIE]), "Kept the queue for Sprake's cart on Cider Isle, until she asked who was saving it."), (after(&[SPRAKE]), "Gave everybody's light back. Has opened a complaints book.")] },
-    Member { name: "Sprake", rank: "Peck, yellow band", look: look::SPRAKE, now: &[(after(&[SPRAKE]), "Sold bottled light that went out in a week. Packing up for somewhere with bigger jars.")] },
+    Member { name: "Sprake", rank: "Peck, yellow band", look: look::SPRAKE, now: &[(after(&[SPRAKE]), "Sold bottled light that went out in a week. Packing up for somewhere with bigger jars."), (after(&[230]), "Caught leaving the Granary with the best jars under his coat."), (after(&[FARWICK_LIT]), "Polishes lamp posts in Kilnrow, and is paid by the shine. They have never been shinier.")] },
     Member { name: "Clem", rank: "Pint", look: LOOK_CLEM, now: &[(after(&[CLEM]), "Makes lids at the Old Foundry. Has touched all five hundred.")] },
-    Member { name: "Hobday", rank: "Pint", look: LOOK_HOBDAY, now: &[(after(&[HOBDAY]), "Tried to scoop lava at Ashfall Crater. Down to no ladles and one eyebrow.")] },
+    Member { name: "Hobday", rank: "Pint", look: LOOK_HOBDAY, now: &[(after(&[HOBDAY]), "Tried to scoop lava at Ashfall Crater. Down to no ladles and one eyebrow."), (after(&[HOBDAY, FARWICK_LIT]), "Minds the lamp on the crater path. The eyebrow is growing back.")] },
+    Member { name: "Ada", rank: "Who the Bushel does it for", look: look::ADA, now: &[(after(&[231]), "Waited forty years for somebody to light a lamp. Asks everyone if they've eaten."), (after(&[FARWICK_LIT]), "Keeper of the Farwick lamp. She has never once been late."), (after(&[233]), "Has had an answer. She is writing back.")] },
 ];
 static PORTRAITS: LazyLock<Vec<Sprite>> = LazyLock::new(|| LEDGER.iter().map(|m| tiles::person(m.look, false)[1][0].clone()).collect());
 fn known(g: &Game, m: &Member) -> Option<&'static str> { m.now.iter().rev().find(|l| l.0.holds(&g.flags)).map(|l| l.1) }
@@ -649,7 +651,13 @@ pub fn lead(g: &Game) -> &'static str {
     else if !f(SALT_LIT) { "The Bushel has gone out to the isles. The ferry leaves from Saltspire." }
     else if !f(SPRAKE) { "Someone sells bottled light by the road on Cider Isle." }
     else if !f(SKERRY2) { "Five hundred jar lids were ordered from the Old Foundry." }
-    else if !(f(WILF2) && f(CLEM) && f(HOBDAY)) { "More basket hats have been seen in snow, in ash and by the foundry." }
+    else if f(233) { "Every lamp has somebody. That was the whole idea." }
+    else if f(FARWICK_LIT) { "Farwick is lit. Ada still wonders who had her letters. Somebody at the Tallow Light would know." }
+    else if !f(F_END) && !(f(WILF2) && f(CLEM) && f(HOBDAY)) { "There are basket hats in snow, in ash and by the foundry, too." }
+    else if !f(F_END) { "The way to Farwick is lost in fog, and only the Tallow Light reaches that far." }
+    else if !f(CORRIE5) && !(f(WILF2) && f(CLEM) && f(HOBDAY)) { "One basket hat is on Thunder Flats, and more are in snow, in ash and by the foundry." }
+    else if !f(CORRIE5) { "Someone in a basket hat is counting jars on Thunder Flats. You know that satchel." }
+    else if !(f(WILF2) && f(CLEM) && f(HOBDAY)) { "Farwick lies past Starfall. There are basket hats in snow, in ash and by the foundry, too." }
     else { "Farwick. Past Starfall, and not on anyone's map." }
 }
 const PAGE: Page = Page {
@@ -659,8 +667,8 @@ const PAGE: Page = Page {
         let cur = g.story.bushel.cur.min(LEDGER.len() - 1);
         c.panel(8, 24, 116, 172);
         for (i, m) in LEDGER.iter().enumerate() {
-            let y = 31 + i as i32 * 14;
-            if i == cur { c.select(12, y - 2, 108, 14); }
+            let y = 30 + i as i32 * 13;
+            if i == cur { c.select(12, y - 1, 108, 13); }
             let on = known(g, m).is_some();
             c.text(20, y, if on { m.name } else { "- - -" }, if on { CREAM } else { 0x7a6f98 });
         }
@@ -1130,7 +1138,7 @@ mod tests {
         g.drawing = true;
         press(&mut g, Pad::START); for _ in 0..5 { press(&mut g, Pad::DOWN); } press(&mut g, Pad::A); press(&mut g, Pad::A); press(&mut g, Pad::RIGHT);
         for _ in 0..12 { press(&mut g, Pad::DOWN); }
-        assert_eq!(g.story.bushel.cur, 1);
+        assert_eq!(g.story.bushel.cur, 0);
         for _ in 0..3 { press(&mut g, Pad::B); }
         assert!(g.idle());
     }
