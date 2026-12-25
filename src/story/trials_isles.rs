@@ -1,10 +1,10 @@
-//! The trials of the three isle Wardens (docs/STORY.md section 5), and their three keepsakes.
+//! The trials of the three isle Wardens (docs/STORY.md section 5). What their keepsakes do is in trials_home.rs.
 //! Flags 205 to 212 and 237 to 239. Nooks 60 to 63. Markers on old maps: `j l m`. The save line is `isles`.
 //!
 //! Each trial is one puzzle with its last apprentice behind it, so nobody can skip it. Getting past it once also unbars a side
 //! passage back to the door, and that stays open: losing to the last apprentice never means solving the puzzle twice. The puzzle
 //! itself starts afresh on every visit. The rules (`Hall`, `chain`, `Vents`) know nothing about drawing, so the tests can search them.
-use super::{Chunk, Duel, Gate, Page, Patch};
+use super::{Chunk, Duel, Gate, Patch};
 use crate::audio::{Sfx, Tune};
 use crate::battle::{Battle, Foe, Outcome};
 use crate::data::{look, Keeper, Look, Prize, Weather, BALM, BRIGHT, EMBERSEED, HONEY};
@@ -33,7 +33,6 @@ fn within(a: [i32; 4], p: At) -> bool { (a[0]..=a[2]).contains(&p.0) && (a[1]..=
 pub struct State {
     /// Side passages unbarred, one for each trial. Saved.
     open: [bool; 3],
-    glass: Glass,
     /// A Warden just beaten, whose keepsake is still to be handed over.
     won: Option<usize>,
     /// The map the player was last on.
@@ -178,22 +177,15 @@ pub static CHUNK: Chunk = Chunk {
         Gate { keeper: 26, when: When::after(&[RAGNA, RAGNA + 1, RAGNA + 2]), text: "See the gap in the rock beside me? That's the Sleeping Stair. Three of mine look after it.\nBring me a lit taper from each and I'll face you. Don't wake the mountain. It's been so good lately." },
     ],
     skies: &[(RODYARD, Weather::Rain)],
-    pages: &[Page { title: "The Storm Glass", open: |g| g.flags[KEEP + 1], draw: glass_page, keys: glass_keys }],
     loaded: |g| if let Some(i) = trial(g.map) { if within(ROOMS[i], (g.x, g.y)) { (g.x, g.y) = DOORS[i]; } },
-    arrive, step: tread, tick, poke, shove, blocks, ready, ended,
+    arrive, step: tread, tick, poke, shove, blocks, ended,
     floor: |g, c, t| { ground(g, c, t); stand(g, c, t, false); },
     paint: |g, c, t| { stand(g, c, t, true); above(g, c, t); },
     save: |s| {
-        let s = &s.trials_isles;
-        let n = [s.open[0] as i32, s.open[1] as i32, s.open[2] as i32, s.glass.used as i32, s.glass.next as i32];
-        if n == [0; 5] { String::new() } else { format!("isles {} {} {} {} {}\n", n[0], n[1], n[2], n[3], n[4]) }
+        let n = s.trials_isles.open.map(|o| o as i32);
+        if n == [0; 3] { String::new() } else { format!("isles {} {} {}\n", n[0], n[1], n[2]) }
     },
-    load: |s, k, n| if k == "isles" {
-        let s = &mut s.trials_isles;
-        for (o, v) in s.open.iter_mut().zip(n) { *o = *v == 1; }
-        s.glass.used = n.get(3) == Some(&1);
-        s.glass.next = n.get(4).and_then(|v| SKIES.get(*v as usize)).copied().unwrap_or_default();
-    },
+    load: |s, k, n| if k == "isles" { for (o, v) in s.trials_isles.open.iter_mut().zip(n) { *o = *v == 1; } },
     ..Chunk::PLAIN
 };
 
@@ -298,59 +290,16 @@ impl Vents {
 }
 
 // ---------------------------------------------------------------- keepsakes
-#[derive(Clone, Default, PartialEq, Debug)]
-struct Glass {
-    /// It has changed the sky since the last rest. Saved.
-    used: bool,
-    /// The sky it will bring to the next battle, or Clear for none of its business. Saved.
-    next: Weather,
-    cur: usize,
-}
-/// Clear stands for leaving the sky alone.
-const SKIES: [Weather; 5] = [Weather::Clear, Weather::Sun, Weather::Rain, Weather::Gale, Weather::Fog];
-
 fn keepsake(g: &mut Game, i: usize) {
     g.flags[KEEP + i] = true;
     g.synth.sfx(Sfx::Level);
     g.say([
         "Warden Frith: Take my scarf. When it's quiet enough, you can hear what somebody is like before they've said a word.\nYou were given the Quiet Scarf! In battle, it tells you a wild kin's temper and trait.",
-        "Warden Tolla: This is for you. It always knows what's coming. I prefer the surprise.\nYou were given the Storm Glass! It shows you the sky, and once after each rest it can change the weather for a battle.\nYou'll find it among the last pages of your journal.",
+        "Warden Tolla: This is for you. It always knows what's coming. I prefer the surprise.\nYou were given the Storm Glass! It shows you the sky, and once after each rest it can change the weather for a battle.\nKeepsakes have a page of their own, at the back of your journal.",
         "Warden Cole: Here. A coal from the very bottom. It hasn't gone out in a thousand years, and it's ever so polite.\nYou were given the Crater Coal! Your lanterns burn warmer, and wild kin find them a little harder to refuse.",
     ][i]);
     g.autosave();
 }
-fn glass_keys(g: &mut Game, p: &Pad) {
-    let s = &mut g.story.trials_isles.glass;
-    let n = p.hit(Pad::DOWN) as usize + p.hit(Pad::UP) as usize * (SKIES.len() - 1);
-    if n > 0 { s.cur = (s.cur + n) % SKIES.len(); g.synth.sfx(Sfx::Blip); }
-    if p.hit(Pad::A) {
-        if s.used { g.synth.sfx(Sfx::Bump); } else { s.next = SKIES[s.cur]; g.synth.sfx(Sfx::Chime); g.autosave(); }
-    }
-}
-fn sky_name(w: Weather) -> &'static str { if w == Weather::Clear { "Clear" } else { w.name() } }
-fn glass_page(g: &Game, c: &mut Canvas, t: i32) {
-    let s = &g.story.trials_isles.glass;
-    let here = super::sky(g.map);
-    let shown = if s.next == Weather::Clear { here } else { s.next };
-    storm_glass(c, shown, t);
-    c.panel(136, 28, 176, 34);
-    c.text(148, 34, &format!("Sky here: {}", sky_name(here)), CREAM);
-    c.text(148, 46, g.m().name, DIM);
-    c.panel(136, 68, 176, 98);
-    c.text(148, 75, "For the next battle", AMBER);
-    for (i, w) in SKIES.iter().enumerate() {
-        let y = 90 + i as i32 * 14;
-        if i == s.cur && !s.used { c.select(142, y - 2, 164, 13); }
-        c.text(152, y, if i == 0 { "Leave it be" } else { w.name() }, if s.used { DIM } else { CREAM });
-        if *w == s.next && !s.used { c.text_right(298, y, "Set", AMBER); }
-    }
-    c.panel(8, 172, 304, 58);
-    let what = if s.used { "The glass has gone dull. Rest at a hearth and it will clear.".to_string() }
-        else if s.next != Weather::Clear { format!("{} will be there when your next battle begins, unless the place has other ideas.", s.next.name()) }
-        else { "Pick a sky and press A. It works for one battle, and then the glass needs you to rest at a hearth.".into() };
-    for (i, l) in wrap(&what, 280).iter().take(3).enumerate() { c.text(20, 181 + i as i32 * 14, l, CREAM); }
-}
-
 // ---------------------------------------------------------------- how it all meets the game
 fn arrive(g: &mut Game) {
     let new = g.story.trials_isles.at != g.map;
@@ -397,7 +346,6 @@ fn tread(g: &mut Game) -> bool {
     true
 }
 fn tick(g: &mut Game) {
-    if g.ev.iter().any(|e| matches!(e, Ev::Heal)) { g.story.trials_isles.glass.used = false; }
     if let Some(i) = g.story.trials_isles.won.take() { keepsake(g, i); }
     let Some(i) = trial(g.map) else { return };
     let still = g.prog == 0;
@@ -431,8 +379,8 @@ impl Roll {
 }
 fn poke(g: &mut Game, x: i32, y: i32) -> bool {
     // A Warden beaten long ago still owes you something.
-    if let Some(Ent::Keeper(k, _)) = g.here(g.map, x, y) {
-        if let Some(i) = TRIALS.iter().position(|t| t.1 == *k) { if g.flags[*k] && !g.flags[KEEP + i] { keepsake(g, i); return true; } }
+    if let Some(e @ Ent::Keeper(k, _)) = g.here(g.map, x, y) {
+        if let Some(i) = TRIALS.iter().position(|t| t.1 == *k) { if g.flags[*k] && !g.flags[KEEP + i] { keepsake(g, i); g.lesson_gift(e); return true; } }
     }
     let Some(i) = trial(g.map) else { return false };
     let s = &g.story.trials_isles;
@@ -481,25 +429,10 @@ fn blocks(g: &Game, x: i32, y: i32) -> bool {
     let (Some(i), s) = (trial(g.map), &g.story.trials_isles) else { return false };
     ((x, y) == BARS[i] && !s.open[i]) || match i { 0 => matches!(hall((x, y)), '#' | 'W'), 1 => s.yard.rods.contains(&(x, y)) || (x, y) == YARD_GATE && !s.yard.done, _ => s.stair.v.solid((x, y)) }
 }
-fn ready(g: &mut Game, b: &mut Battle) {
-    if b.foe.wild() {
-        if g.flags[KEEP] { b.reveal = true; }
-        if g.flags[KEEP + 2] { b.warmth = b.warmth * 115 / 100; }
-    }
-    // Some skies are part of the battle, and the glass has the manners to wait for another.
-    let set = b.trick.is_some() || b.foe.flag().and_then(super::duel).is_some_and(|d| d.sky.is_some());
-    let s = &mut g.story.trials_isles.glass;
-    if s.next != Weather::Clear && !set && g.flags[KEEP + 1] {
-        b.set_sky(std::mem::take(&mut s.next));
-        s.used = true;
-    }
-}
 fn ended(g: &mut Game, b: &Battle) -> bool {
     let s = &mut g.story.trials_isles;
     match (b.over, b.foe) {
         (Some(Outcome::Won), Foe::Keeper(k)) => if let Some(i) = TRIALS.iter().position(|t| t.1 == k) { if !g.flags[KEEP + i] { g.flags[KEEP + i] = true; s.won = Some(i); } },
-        // Being carried back to the hearth is a rest as well.
-        (Some(Outcome::Lost), _) if !matches!(b.foe, Foe::Trial(_)) && b.foe.flag().and_then(super::duel).is_none_or(|d| d.friendly.is_none()) => s.glass.used = false,
         _ => {}
     }
     false
@@ -776,38 +709,11 @@ fn above(g: &Game, c: &mut Canvas, t: i32) {
         _ => {}
     }
 }
-/// The glass itself, with today's or tomorrow's weather in it.
-fn storm_glass(c: &mut Canvas, w: Weather, t: i32) {
-    let (x, y) = (68, 92);
-    c.ellipse(x, 160, 40, 5, INK, 0.4);
-    c.rounded((x - 34) * RES, 144 * RES, 68 * RES, 14 * RES, 8, INK); c.rounded((x - 33) * RES, 145 * RES, 66 * RES, 12 * RES, 7, 0x8a5f40); c.fine((x - 30) * RES, 146 * RES, 60 * RES, 2, 0xd09a6a);
-    c.ellipse(x, y, 53, 53, INK, 1.0); c.ellipse(x, y, 52, 52, 0xdfa35c, 1.0); c.ellipse(x, y, 49, 49, INK, 1.0);
-    let (hi, lo) = match w { Weather::Clear => (0x3f6fb0, 0x8fc4e8), Weather::Sun => (0x5fa8e0, 0xffe9a8), Weather::Rain => (0x2f3a5c, 0x5f7a9c), Weather::Gale => (0x4a8a8a, 0xb4dcc8), Weather::Fog => (0x7a80a0, 0xc4c9de) };
-    let r = 47 * RES;
-    let mut dot = |px: i32, py: i32, col: u32, k: u32| if px * px + py * py < r * r { c.blend_dot(x * RES + px, y * RES + py, col, k) };
-    for py in -r..=r { for px in -r..=r { dot(px, py, mix(hi, lo, (py + r) as f32 / (2 * r) as f32), 256); } }
-    // A little island for it to happen to.
-    for px in -r..=r { let h = 40 + ((px as f32 * 0.05).sin() * 9.0) as i32 - px * px / 260; for py in 0..h.max(0) { dot(px, r - 18 - py, if py + 4 > h { 0x8fc47a } else { 0x4a7a5a }, 256); } for py in 0..18 { dot(px, r - py, 0x2f5f95, 256); } }
-    let disc = |dot: &mut dyn FnMut(i32, i32, u32, u32), cx: i32, cy: i32, q: i32, col: u32, k: u32| for j in -q..=q { for i in -q..=q { if i * i + j * j <= q * q { dot(cx + i, cy + j, col, k); } } };
-    match w {
-        Weather::Clear => for i in 0..2 { let cx = (t / 3 + i * 110) % 240 - 120; for (a, b, q) in [(-16, 4, 9), (0, 0, 14), (17, 4, 10)] { disc(&mut dot, cx + a, -40 + i * 26 + b, q, 0xffffff, 190); } },
-        Weather::Sun => { disc(&mut dot, 14, -34, 30 + (t / 14 % 3), 0xfff0b0, 90); disc(&mut dot, 14, -34, 19, 0xffd84a, 256); disc(&mut dot, 12, -36, 13, 0xfff6c0, 200); }
-        Weather::Rain => {
-            for (a, b, q) in [(-42, -50, 20), (-14, -58, 25), (20, -54, 24), (46, -48, 18)] { disc(&mut dot, a, b, q, 0x8a94b4, 256); }
-            for i in 0..46 { let (a, b) = ((i * 37) % 170 - 85, (i * 53 + t * 4) % 120 - 40); for k in 0..9 { dot(a - k / 3, b + k, 0xd4ecff, 190); } }
-            if t % 170 < 9 { for k in 0..52 { let a = 8 + [0, 4, 8, 12, 8, 4][(k / 4 % 6) as usize] - k / 4; for q in 0..4 { dot(a + q, -36 + k, 0xfff6a0, 256); } } }
-        }
-        Weather::Gale => for i in 0..12 { let (len, b) = (40 + i % 4 * 16, i * 13 - 82); let a = (i * 71 + t * (4 + i % 3)) % 300 - 180; for k in 0..len { let q = ((k as f32 * 0.09 + i as f32).sin() * 4.0) as i32; dot(a + k, b + q, 0xffffff, (220 * k / len) as u32); dot(a + k, b + q + 1, 0xffffff, (160 * k / len) as u32); } },
-        Weather::Fog => for i in 0..9 { let a = ((t as f32 * 0.012 + i as f32 * 1.9).sin() * 46.0) as i32; disc(&mut dot, a, i * 17 - 62, 27, 0xe4e8f4, 88); },
-    }
-    for k in 0..150 { let a = -2.5 + k as f32 * 0.007; for q in 0..5 { dot(((r - 12 - q) as f32 * a.cos()) as i32, ((r - 12 - q) as f32 * a.sin()) as i32, 0xffffff, 60); } }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::battle::Kin;
-    use crate::data::{keeper, LANTERN};
+    use crate::data::keeper;
     use std::collections::{HashMap, HashSet, VecDeque};
 
     const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
@@ -1131,52 +1037,11 @@ mod tests {
     }
 
     #[test]
-    fn the_scarf_and_the_coal_work_on_wild_kin_only() {
-        let fight = |foe: Foe, flags: &[usize]| {
-            let mut g = at(RIME, (32, 15), LEFT, flags);
-            let k = if foe == Foe::Wild { 50 } else { 214 };
-            g.ev.push_back(Ev::Fight(foe, vec![Kin::new(k, 25)]));
-            read(&mut g);
-            let b = &g.arena().unwrap().b;
-            (b.reveal, b.warmth, if foe.wild() { b.bond_chance(LANTERN) } else { 0 })
-        };
-        let (none, both) = (fight(Foe::Wild, &[]), fight(Foe::Wild, &[KEEP, KEEP + 2]));
-        assert_eq!((none.0, none.1, both.0, both.1), (false, 100, true, 115));
-        assert!(both.2 > none.2, "{none:?} {both:?}");
-        assert_eq!(fight(Foe::Keeper(ELUNED), &[KEEP, KEEP + 2]).0, false);
-    }
-
-    #[test]
-    fn the_storm_glass_changes_one_sky_for_each_rest() {
-        let mut g = at(RIME, (32, 15), LEFT, &[KEEP + 1]);
-        let rain = |g: &mut Game| { let mut p = Pad::default(); g.story.trials_isles.glass.cur = 1; p.feed(Pad::DOWN); glass_keys(g, &p); p.feed(0); p.feed(Pad::A); glass_keys(g, &p); };
-        let sky = |g: &mut Game, foe: Foe| { g.ev.push_back(Ev::Fight(foe, vec![Kin::new(50, 5)])); read(g); let w = g.arena().unwrap().b.sky; g.finish(Outcome::Fled); read(g); w };
-        rain(&mut g);
-        assert_eq!(g.story.trials_isles.glass.next, Weather::Rain);
-        g = resume(&g.to_save());
-        assert_eq!(sky(&mut g, Foe::Wild), Weather::Rain);
-        assert_eq!(sky(&mut g, Foe::Wild), Weather::Clear, "only once");
-        g = resume(&g.to_save());
-        rain(&mut g);
-        assert_eq!((g.story.trials_isles.glass.used, g.story.trials_isles.glass.next), (true, Weather::Clear), "not before a rest");
-        g.say("Come in, sit down.");
-        g.ev.push_back(Ev::Heal);
-        read(&mut g);
-        rain(&mut g);
-        assert_eq!(sky(&mut g, Foe::Wild), Weather::Rain);
-        // Nonsense in the file does no harm, and nor does its absence.
-        let s = g.to_save();
-        assert_eq!(resume(&s.replace("isles 0 0 0 1 0", "isles 7 x 9")).story.trials_isles.glass, Glass::default());
-        assert_eq!(resume(&s.replace("isles 0 0 0 1 0\n", "")).story.trials_isles.open, [false; 3]);
-    }
-
-    #[test]
     fn every_line_can_be_printed_and_fits() {
         let ok = |s: &str| assert!(s.chars().all(|c| c == '\n' || has_glyph(c)), "{s}");
         for d in CHUNK.duels { ok(d.who.intro); ok(d.who.beaten); ok(d.who.after); ok(d.who.name); }
         for g in CHUNK.gates { ok(g.text); }
         for m in CHUNK.maps { for (_, _, e) in m.ents { if let Ent::Sign(s) = e { ok(s); } } }
-        for w in SKIES { assert!(text_w(&format!("Sky here: {}", sky_name(w))) < 156); assert!(wrap(&format!("{} will be there when your next battle begins, unless the place has other ideas.", w.name()), 280).len() <= 3); }
     }
 
     /// `TRIAL_SHOTS=1 cargo test --lib trial_pictures` draws every map, puzzle state and scene into shots/ti_*.ppm.
@@ -1215,16 +1080,12 @@ mod tests {
             wait(&mut g, 13); if i == 1 { shot(&mut g, "stair_roll"); }
             wait(&mut g, 90); shot(&mut g, &format!("stair{}", i + 1));
         }
-        // Words, and the glass.
+        // Words.
         let mut g = at(QUIET, (7, 16), DOWN, &[]);
         g.duel(ELUNED); wait(&mut g, 150); shot(&mut g, "words"); 
         let mut g = at(RIME, (28, 15), RIGHT, &[]);
         press(&mut g, (29, 15)); wait(&mut g, 260); shot(&mut g, "gate");
         let mut g = at(RIME, (28, 15), RIGHT, &[20]);
         press(&mut g, (29, 15)); wait(&mut g, 100); shot(&mut g, "gift");
-        let mut g = at(FLATS, (16, 12), RIGHT, &[KEEP + 1]);
-        for (i, w) in SKIES.iter().enumerate() { g.story.trials_isles.glass = Glass { used: i == 0, next: *w, cur: i }; let mut c = std::mem::replace(&mut g.cv, Canvas::new()); c.clear(0x352c63); glass_page(&g, &mut c, 400); g.cv = c; save_ppm(&g.cv, &format!("shots/ti_glass{i}.ppm")); }
-        let mut g = at(RIME, (32, 15), LEFT, &[KEEP, KEEP + 2]);
-        g.ev.push_back(Ev::Fight(Foe::Wild, vec![Kin::new(50, 25)])); read(&mut g); wait(&mut g, 300); shot(&mut g, "scarf");
     }
 }
