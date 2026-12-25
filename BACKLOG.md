@@ -23,3 +23,8 @@ Next up is at the top.
 11. **More varied music.** Keep the current tunes and their feel; the player likes them. Give places that share a tune today
     their own, such as forest, snow, orchard, storm plains, volcano, foundry, night garden and starfall, and let villages differ
     from one another. Later, themes for the gang, the rival, legendary kin and the final four.
+12. **Teaching moves to kin.** Today kin only learn moves by levelling up. Let the player choose moves to teach: lessons to find,
+    buy and win, and tutors in the villages, with clear limits on which kin can learn what. Nothing a kin knows is ever lost.
+13. **Skills outside battle.** Kin that help you get about: fly to villages you've visited, swim across water, and others such as
+    lighting dark caves, breaking rocks and clearing growth. They open short cuts and secrets, never skip the Hush or the story,
+    and never leave the player stranded.
