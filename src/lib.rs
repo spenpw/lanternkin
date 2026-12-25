@@ -20,4 +20,5 @@ pub mod worldmap;
 pub mod game;
 pub mod village;
 pub mod lessons;
+pub mod names;
 pub mod web;

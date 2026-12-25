@@ -10,6 +10,7 @@ use crate::kin_art;
 use crate::isles::local_sky;
 use crate::lessons;
 use crate::maps::*;
+use crate::names::{self, Naming};
 use crate::puzzle::{self, Live};
 use crate::puzzle_art;
 use crate::skills;
@@ -72,6 +73,8 @@ pub enum Ev {
     /// Receive a lesson, or see what a tutor teaches.
     Lesson(usize),
     Tutor(usize),
+    /// Offer to name a kin that has just joined.
+    Name(names::Who),
 }
 
 struct Dialog { pages: Vec<Vec<String>>, page: usize, typed: usize, yes: Option<Vec<Ev>>, cur: usize }
@@ -97,6 +100,7 @@ enum Menu {
     Lodge(usize, usize),
     Market(usize, usize),
     Lesson(lessons::Page),
+    Name(Naming),
 }
 
 enum Mode { Title(usize), World, Battle(Box<Arena>), Ending(i32), Play(Box<Play>) }
@@ -195,6 +199,7 @@ pub fn draw_party(c: &mut Canvas, list: &[Kin], cur: usize, title: &str, t: u64)
 }
 
 const MAIN: [&str; 10] = ["Kin", "Bag", "Craft", "Lessons", "Favours", "Journal", "Map", "Save", "Options", "Close"];
+const ACTS: [&str; 7] = ["Details", "Train", "Charm", "Teach", "Name", "Lead party", "Cancel"];
 /// Name, amount made and materials for a row of the crafting list: items first, then charms.
 fn recipe(i: usize) -> (&'static str, i32, [i32; 4]) {
     if i < RECIPES.len() { let r = &RECIPES[i]; (ITEMS[r.0].name, r.1, r.2) } else { let c = &CHARMS[i - RECIPES.len() + 1]; (c.name, 1, c.mats) }
@@ -243,6 +248,7 @@ impl Game {
         for k in &self.party { s += &format!("party {}\n", kin(k)); }
         for k in &self.lodge { s += &format!("lodge {}\n", kin(k)); }
         s += &lessons::to_save(&self.lessons, &self.party, &self.lodge);
+        s += &names::to_save(&self.party, &self.lodge);
         s
     }
     /// Loads a save; returns false (possibly partly applied, so the title offers only New Game) if malformed.
@@ -296,6 +302,7 @@ impl Game {
             }
         }
         lessons::load(s, &mut self.lessons, &mut party, &mut lodge);
+        names::load(s, &mut party, &mut lodge);
         let ok = |m: usize, x: i32, y: i32| m < MAPS.len() && skills::stands(m, x, y);
         if !ok(self.map, self.x, self.y) || !ok(self.home.0, self.home.1, self.home.2) || party.len() > 6 { return false; }
         // Nobody travels alone once they have set out, so the rest of this file is missing.
@@ -581,8 +588,10 @@ impl Game {
                 let first = !self.friend[k.sp as usize];
                 self.friend[k.sp as usize] = true;
                 if first { self.ev.push_back(Ev::Say(format!("{n}'s page was added to your journal!"))); }
-                if self.party.len() < 6 { self.party.push(k); }
-                else { k.heal_full(); self.lodge.push(k); self.ev.push_back(Ev::Say(format!("Your party is full, so {n} went ahead to the hearth lodge."))); }
+                let lodge = self.party.len() >= 6;
+                if lodge { k.heal_full(); self.lodge.push(k); self.ev.push_back(Ev::Say(format!("Your party is full, so {n} went ahead to the hearth lodge."))); }
+                else { self.party.push(k); }
+                self.ev.push_back(Ev::Name((lodge, if lodge { self.lodge.len() } else { self.party.len() } - 1)));
             }
             Some(Outcome::Lost) if matches!(b.foe, Foe::Trial(_)) => {
                 let Foe::Trial(r) = b.foe else { return };
@@ -896,7 +905,9 @@ impl Game {
                 (self.seen[sp as usize], self.friend[sp as usize]) = (true, true);
                 self.synth.sfx(Sfx::Catch);
                 let n = k.name();
-                if self.party.len() < 6 { self.party.push(k) } else { self.lodge.push(k) }
+                let lodge = self.party.len() >= 6;
+                if lodge { self.lodge.push(k) } else { self.party.push(k) }
+                self.ev.push_front(Ev::Name((lodge, if lodge { self.lodge.len() } else { self.party.len() } - 1)));
                 self.open(&format!("{n} joined you!"), None);
                 self.autosave();
             }
@@ -950,7 +961,7 @@ impl Game {
                         k.sp = to;
                         k.keep(&knew);
                         k.hp += k.max_hp() - hp;
-                        let new = k.name();
+                        let new = k.species().name;
                         (self.seen[to as usize], self.friend[to as usize]) = (true, true);
                         self.synth.sfx(Sfx::Catch);
                         self.toast = (0, format!("{old} blazed up into {new}!"));
@@ -967,10 +978,12 @@ impl Game {
             Ev::Market(i) => self.menu.push(Menu::Market(i, 0)),
             Ev::Lesson(i) => self.lesson_get(i),
             Ev::Tutor(i) => self.menu.push(Menu::Lesson(lessons::Page::Tutor(i, 0))),
+            Ev::Name(w) => if let Some(k) = self.whose(w) { let n = Naming::new(w, k, true); self.menu.push(Menu::Name(n)); },
         }
     }
 
     // ------------------------------------------------------------ menus
+    pub(crate) fn name_screen(&self) -> Option<&Naming> { if let Some(Menu::Name(n)) = self.menu.last() { Some(n) } else { None } }
     fn menus(&mut self, p: &Pad) {
         // Something agreed to on a page, such as a flight, closes it.
         if let Some(Ev::Skill(_)) = self.ev.front() { return self.menu.clear(); }
@@ -1026,15 +1039,15 @@ impl Game {
                 } }
             }
             Menu::PartyAct(i, c) => {
-                moved = mv(c, 6);
-                if a { keep = false; match *c { 0 => push = Some(Menu::Info(*i, 0)), 1 => push = Some(Menu::Train(*i, 0)), 2 => push = Some(Menu::Charm(*i, 0)), 3 => push = Some(Menu::Lesson(lessons::Page::Book(0, Some(*i)))), 4 => { let k = self.party.remove(*i); self.party.insert(0, k); } _ => {} } }
+                moved = mv(c, ACTS.len());
+                if a { keep = false; match *c { 0 => push = Some(Menu::Info(*i, 0)), 1 => push = Some(Menu::Train(*i, 0)), 2 => push = Some(Menu::Charm(*i, 0)), 3 => push = Some(Menu::Lesson(lessons::Page::Book(0, Some(*i)))), 4 => push = Some(Menu::Name(Naming::new((false, *i), &self.party[*i], false))), 5 => { let k = self.party.remove(*i); self.party.insert(0, k); } _ => {} } }
             }
             Menu::Info(i, c) => {
                 let n = self.party[*i].moves.len();
-                moved = mv(c, n + 3);
+                moved = mv(c, n + 4);
                 if p.hit(Pad::RIGHT) { *i = (*i + 1) % n_party; *c = 0; moved = true; }
                 if p.hit(Pad::LEFT) { *i = (*i + n_party - 1) % n_party; *c = 0; moved = true; }
-                if a { if *c < n { push = Some(Menu::Teach(*i, *c, 0)) } else if *c == n + 1 { push = Some(Menu::Charm(*i, 0)) } }
+                if a { if *c < n { push = Some(Menu::Teach(*i, *c, 0)) } else if *c == n + 1 { push = Some(Menu::Charm(*i, 0)) } else if *c == n + 3 { push = Some(Menu::Name(Naming::new((false, *i), &self.party[*i], false))) } }
             }
             Menu::Train(i, c) => {
                 moved = mv(c, 4);
@@ -1137,6 +1150,7 @@ impl Game {
                 }
             }
             Menu::Lesson(page) => { let t = self.lesson_page(page, p); (moved, keep, push) = (t.moved, !t.close, t.push.map(Menu::Lesson)); }
+            Menu::Name(n) => keep = !self.naming(n, p),
             Menu::Lodge(col, c) => {
                 if (p.hit(Pad::LEFT) || p.hit(Pad::RIGHT)) && (*col == 1 || !self.lodge.is_empty()) { *col = 1 - *col; *c = 0; moved = true; }
                 moved |= mv(c, if *col == 0 { n_party } else { self.lodge.len() });
@@ -1459,8 +1473,8 @@ impl Game {
                     }
                 }
                 Menu::PartyAct(_, cur) => {
-                    c.panel(214, 78, 98, 111);
-                    for (i, s) in ["Details", "Train", "Charm", "Teach", "Lead party", "Cancel"].iter().enumerate() {
+                    c.panel(214, 78, 98, 9 + ACTS.len() as i32 * 17);
+                    for (i, s) in ACTS.iter().enumerate() {
                         let y = 85 + i as i32 * 17;
                         if i == *cur { c.select(218, y - 2, 90, 16); }
                         c.text(226, y + 1, s, if i == *cur { AMBER } else { CREAM });
@@ -1468,12 +1482,15 @@ impl Game {
                 }
                 Menu::Info(i, cur) => {
                     let k = &self.party[*i];
-                    page(c, k.name());
+                    page(c, "");
+                    if *cur == k.moves.len() + 3 { c.select(8, 5, text_w(k.name()) + 8, 15); }
+                    c.text(12, 8, k.name(), AMBER);
                     draw_types(c, 308 - types_w(k.species()), 8, k.species());
                     c.text_right(300 - types_w(k.species()), 8, &format!("Lv{}", k.lvl), CREAM);
                     if k.gild { c.text(text_w(k.name()) + 20, 8, "Gilded", 0xffe9a0); }
                     c.panel(8, 24, 112, 104);
-                    c.blit(&kin_art::finish(k.sp as usize, 92, k.gild), 18, 30, false);
+                    c.blit(&kin_art::finish(k.sp as usize, 92, k.gild), 18, if k.nick.is_some() { 26 } else { 30 }, false);
+                    if k.nick.is_some() { c.text_center(64, 115, k.species().name, CREAM); }
                     c.panel(124, 24, 188, 104);
                     for (j, (n, v)) in [("HP", format!("{}/{}", k.hp, k.max_hp())), ("Attack", k.stat(0).to_string()), ("Guard", k.stat(1).to_string()), ("Speed", k.stat(2).to_string())].iter().enumerate() {
                         let (x, y) = (134 + j as i32 % 2 * 88, 30 + j as i32 / 2 * 12);
@@ -1504,6 +1521,7 @@ impl Game {
                     }
                     let (d, hint) = if *cur < n { (MOVES[k.moves[*cur] as usize].desc, "A: swap move   Left/Right: next kin") }
                         else if *cur == n { (k.talent().info().1, "Every kin is born with one trait") }
+                        else if *cur == n + 3 { (if k.nick.is_some() { "The name painted on its lantern." } else { "Its lantern has no name on it yet." }, "A: paint a name") }
                         else if *cur == n + 2 { crate::skill_art::about(k.sp as usize, &self.flags) } else { (CHARMS[k.charm as usize].desc, "A: change charm") };
                     c.text(18, 205, d, CREAM);
                     c.text(18, 220, hint, DIM);
@@ -1654,6 +1672,7 @@ impl Game {
                     self.chart.draw(c, &v, t as i32);
                     if let Some(s) = self.fly_hint(worldmap::PLACES[self.chart.cur].map) { crate::skill_art::hint(&mut self.cv, s); }
                 },
+                Menu::Name(n) => if let Some(k) = if n.who.0 { self.lodge.get(n.who.1) } else { self.party.get(n.who.1) } { n.draw(c, k, t) },
                 Menu::Controls => self.host.draw_controls(c),
                 Menu::Options(cur) => {
                     let v = |f: f32| format!("< {} >", (f * 10.0).round() as i32);
@@ -1679,7 +1698,7 @@ impl Game {
                             if k == *col && j == *cur { c.select(x + 4, y, 142, 28); }
                             c.blit(&icon(kn), x + 8, y, false);
                             c.text(x + 38, y + 4, kn.name(), CREAM);
-                            c.text(x + 38, y + 16, &format!("Lv{}", kn.lvl), DIM);
+                            c.text(x + 38, y + 16, &if kn.nick.is_some() { format!("Lv{} {}", kn.lvl, kn.species().name) } else { format!("Lv{}", kn.lvl) }, DIM);
                         }
                     }
                     c.text(12, 222, "A: move   Left/Right: switch side   B: done", DIM);
