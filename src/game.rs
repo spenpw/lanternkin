@@ -842,6 +842,9 @@ impl Game {
         a.b.over = Some(o);
         self.end_fight(a.b);
     }
+    /// The player's kin in the current battle.
+    #[cfg(test)]
+    pub(crate) fn arena_mine(&mut self) -> Option<&mut Vec<Kin>> { if let Mode::Battle(a) = &mut self.mode { Some(&mut a.b.mine) } else { None } }
     /// How many rows the journal has.
     #[cfg(test)]
     pub(crate) fn debug_kinds(&self) -> usize { self.kinds().len() }
@@ -1333,7 +1336,7 @@ impl Game {
             }
             Menu::Bag(c) => {
                 moved = mv(c, ITEMS.len());
-                if a { if self.bag[*c] > 0 && *c != LANTERN && *c != BRIGHT && n_party > 0 { push = Some(Menu::Party(0, Some(*c))) } else { self.synth.sfx(Sfx::Bump) } }
+                if a { if self.bag[*c] > 0 && story::bars(self, MAIN[1]).is_none() && *c != LANTERN && *c != BRIGHT && n_party > 0 { push = Some(Menu::Party(0, Some(*c))) } else { self.synth.sfx(Sfx::Bump) } }
             }
             Menu::Journal(c) => {
                 let n = self.kinds().len();
