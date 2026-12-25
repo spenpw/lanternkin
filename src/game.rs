@@ -3,6 +3,7 @@
 use crate::arena::{weather, Arena};
 use crate::audio::{Sfx, Synth, Tune};
 use crate::battle::*;
+use crate::bicycle;
 use crate::data::*;
 use crate::flame::{self, Reading};
 use crate::gather;
@@ -89,6 +90,7 @@ pub enum Ev {
     Name(names::Who),
     /// Choose a kin whose flame the lantern folder will read.
     Flame,
+    Wheels(bicycle::Act),
 }
 
 struct Dialog { pages: Vec<Vec<String>>, page: usize, typed: usize, yes: Option<Vec<Ev>>, cur: usize }
@@ -167,6 +169,8 @@ pub struct Game {
     pub story: story::State,
     /// Hedges cut, rocks broken and hidden things found, by number: see skills.rs.
     pub cleared: Vec<bool>,
+    /// The bicycle, and whether walking runs: see bicycle.rs.
+    pub wheels: bicycle::Wheels,
     pub(crate) home: (usize, i32, i32),
     pub(crate) from: (i32, i32),
     pub(crate) prog: i32,
@@ -294,7 +298,7 @@ impl Game {
         let mut g = Game {
             cv: Canvas::new(), synth: Synth::new(), save_out: None, host: Host::default(), quit: false, drawing: true, flags: [false; N_FLAGS], map: WICK, x: 6, y: 9, dir: DOWN,
             party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, village: Village::new(seed), embers: Default::default(), gathering: Default::default(), leaf: [false; leaf::N], lessons: [false; lessons::N], level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()], been: (0..MAPS.len()).map(|m| m == WICK).collect(),
-            rng: Rng(seed | 1), ticks: 0, puzzle: Live::default(), story: Default::default(), cleared: vec![false; skills::N_NOOKS], home: (LODGE, 7, 7), from: (6, 9), prog: 0, step: 0, turn_wait: 0, tail: (6, 9, DOWN), tail_from: (6, 9), grace: 6,
+            rng: Rng(seed | 1), ticks: 0, puzzle: Live::default(), story: Default::default(), cleared: vec![false; skills::N_NOOKS], wheels: Default::default(), home: (LODGE, 7, 7), from: (6, 9), prog: 0, step: 0, turn_wait: 0, tail: (6, 9, DOWN), tail_from: (6, 9), grace: 6,
             fast_text: false, pad: Pad::default(), mode: Mode::Title(0), menu: vec![], ev: VecDeque::new(), dlg: None, fade: None, banner: 0,
             toast: (0, String::new()), saved: save.map(|s| s.to_string()),
             ground: [Sprite { w: 0, h: 0, px: vec![] }, Sprite { w: 0, h: 0, px: vec![] }], ground_map: (999, 0), props: Props::new(), people: vec![], chart: Default::default(),
@@ -326,6 +330,7 @@ impl Game {
         s += &self.gathering.to_save();
         s += &format!("leaf {}\n", bits(&self.leaf));
         s += &format!("been {}\ncleared {}\n", bits(&self.been), bits(&self.cleared));
+        s += &self.wheels.to_save();
         s += &story.to_save();
         for k in &o.party { s += &format!("party {}\n", kin(k)); }
         for k in &o.lodge { s += &format!("lodge {}\n", kin(k)); }
@@ -340,6 +345,7 @@ impl Game {
         // Zero bytes are what a power cut leaves in a half-written file.
         if lines.next() != Some("lanternkin 1") || s.contains('\0') { return false; }
         let (mut party, mut lodge, mut counted) = (vec![], vec![], false);
+        self.wheels = Default::default();
         self.village = Village::new(0); // what a save from before village life gets
         self.story = Default::default();
         for l in lines {
@@ -362,6 +368,7 @@ impl Game {
                 "seen" => bits(&mut self.seen),
                 "friend" => bits(&mut self.friend),
                 "cleared" => bits(&mut self.cleared),
+                "wheels" => self.wheels.load(&n),
                 "been" => { bits(&mut self.been); counted = true; }
                 "opts" if n.len() == 3 => { self.synth.music_vol = n[0] as f32 / 10.0; self.synth.sfx_vol = n[1] as f32 / 10.0; self.fast_text = n[2] == 1; }
                 "party" | "lodge" => {
@@ -477,6 +484,7 @@ impl Game {
     pub fn debug_event(&mut self, e: Ev) { self.ev.push_back(e); }
     pub fn arena(&self) -> Option<&Arena> { if let Mode::Battle(a) = &self.mode { Some(a) } else { None } }
     pub fn pastime(&self) -> Option<&Play> { if let Mode::Play(a) = &self.mode { Some(a) } else { None } }
+    pub(crate) fn banner_gone(&self) -> bool { self.banner == 0 }
     pub fn in_world(&self) -> bool { matches!(self.mode, Mode::World) }
     pub fn idle(&self) -> bool { self.in_world() && self.menu.is_empty() && self.ev.is_empty() && self.dlg.is_none() && self.fade.is_none() && self.prog == 0 }
     /// Terrain as it is at this point in the story.
@@ -506,7 +514,7 @@ impl Game {
         }
     }
     pub fn blocked(&self, m: usize, x: i32, y: i32) -> bool {
-        solid(self.tile(m, x, y)) || self.here(m, x, y).is_some_and(|e| self.present(e)) || (m == self.puzzle.map && self.puzzle.solid(x, y)) || (m == self.map && story::blocks(self, x, y)) || lessons::at(m, x, y, &self.lessons).is_some()
+        solid(self.tile(m, x, y)) || self.here(m, x, y).is_some_and(|e| self.present(e)) || (m == self.puzzle.map && self.puzzle.solid(x, y)) || (m == self.map && story::blocks(self, x, y)) || lessons::at(m, x, y, &self.lessons).is_some() || bicycle::at(m, x, y, &self.flags).is_some()
     }
 
     // ------------------------------------------------------------ main loop
@@ -584,6 +592,7 @@ impl Game {
                 let mut g = Game::new(self.rng.0 ^ self.ticks, None);
                 (g.synth.music_vol, g.synth.sfx_vol, g.fast_text) = (m, s, f);
                 g.level = self.level;
+                g.wheels.always = self.wheels.always;
                 g.drawing = self.drawing;
                 g.pad = p.clone();
                 g.host = std::mem::take(&mut self.host);
@@ -605,6 +614,7 @@ impl Game {
                 self.grace = 5;
                 self.synth.play(self.m().tune);
                 if new { self.banner = 130; }
+                self.wheels_arrive();
                 self.arrived(new);
                 story::arrive(self);
                 self.gather();
@@ -862,6 +872,7 @@ impl Game {
             return;
         }
         if !self.menu.is_empty() { return self.menus(p); }
+        self.wheels_frame(p);
         if self.prog > 0 { return self.walk(p); }
         if let Some(e) = self.ev.pop_front() { return self.event(e, p); }
         if p.hit(Pad::START) || p.hit(Pad::SELECT) {
@@ -871,7 +882,7 @@ impl Game {
         }
         if p.hit(Pad::A) { return self.interact(); }
         self.turn_wait = (self.turn_wait - 1).max(0);
-        let want = [(Pad::UP, UP), (Pad::DOWN, DOWN), (Pad::LEFT, LEFT), (Pad::RIGHT, RIGHT)].iter().find(|b| p.held(b.0)).map(|b| b.1);
+        let want = if self.cycling() { self.steer() } else { [(Pad::UP, UP), (Pad::DOWN, DOWN), (Pad::LEFT, LEFT), (Pad::RIGHT, RIGHT)].iter().find(|b| p.held(b.0)).map(|b| b.1) };
         let Some(d) = want else { self.step = 0; return };
         if d != self.dir {
             self.dir = d;
@@ -906,7 +917,7 @@ impl Game {
     }
 
     fn walk(&mut self, p: &Pad) {
-        self.prog += if self.puzzle.rolling() { 3 } else if p.held(Pad::B) { 7 } else { 4 };
+        self.prog += if self.puzzle.rolling() { 3 } else { self.pace(p) };
         if self.prog < 48 { return; }
         self.prog = 0;
         self.village.pass(1);
@@ -923,6 +934,7 @@ impl Game {
         if self.party.iter().any(|k| k.alive()) && self.spotted() { return; }
         self.grace -= 1;
         if self.afloat() { return self.bob(); }
+        if self.rolled() { return; }
         let m = self.m();
         if self.grace < 0 && wild_tile(self.tile(self.map, self.x, self.y)) && !m.wild.is_empty() && self.party.iter().any(|k| k.alive()) && !story::quiet(self) && self.rng.pct(10) {
             let mut r = self.rng.below(m.wild.iter().map(|w| w.1).sum());
@@ -974,6 +986,7 @@ impl Game {
         if story::poke(self, x, y) { return; }
         if self.puzzle.solid(x, y) { return self.poke(x, y); }
         if let Some(s) = lessons::at(self.map, x, y, &self.lessons) { return self.lesson_meet(s); }
+        if self.wheel_talk(x, y) { return; }
         if self.field_skill(x, y) { return; }
         let m = self.m();
         let tile = self.tile(self.map, x, y);
@@ -988,7 +1001,7 @@ impl Game {
                 'k' => self.say("Rows of well-loved books. One is titled 'Moths: A Defence'."),
                 '~' => self.say("The water is cold and clear."),
                 'L' => self.say("A lamp post. It hums a little when you stand close."),
-                _ => {}
+                _ => self.ring(),
             }
             return;
         };
@@ -1171,6 +1184,7 @@ impl Game {
             }
             Ev::Puzzle(a) => self.puzzle_act(a),
             Ev::Skill(a) => self.skill_act(a, p.hit(Pad::A | Pad::B)),
+            Ev::Wheels(a) => self.wheels_act(a),
             Ev::Ending => self.fade_to(Go::Ending),
             Ev::Wait(n) => if n > 1 { self.ev.push_front(Ev::Wait(n - 1)) },
             Ev::Go(m, x, y, d) => self.fade_to(Go::Warp(m, x, y, d)),
@@ -1329,7 +1343,7 @@ impl Game {
                 if a { self.fly_to(worldmap::PLACES[self.chart.cur].map); }
             }
             Menu::Options(c) => {
-                let rows = 5 + !self.host.controls.is_empty() as usize;
+                let rows = 6 + !self.host.controls.is_empty() as usize;
                 moved = mv(c, rows);
                 let d = p.hit(Pad::RIGHT) as i32 - p.hit(Pad::LEFT) as i32;
                 let adj = |v: f32| ((v * 10.0).round() + d as f32).clamp(0.0, 10.0) / 10.0;
@@ -1338,7 +1352,8 @@ impl Game {
                     1 => self.synth.sfx_vol = adj(self.synth.sfx_vol),
                     2 => if d != 0 || a { self.fast_text = !self.fast_text },
                     3 => self.level = (self.level as i32 + d + if a { 1 } else { 0 }).rem_euclid(3) as u8,
-                    4 if rows == 6 => if a { push = Some(Menu::Controls) },
+                    4 => if d != 0 || a { self.wheels.always = !self.wheels.always },
+                    5 if rows == 7 => if a { push = Some(Menu::Controls) },
                     _ => if a { self.menu.clear(); self.fade_to(Go::Title); return; }
                 }
                 if d != 0 { self.synth.sfx(Sfx::Blip); }
@@ -1453,15 +1468,17 @@ impl Game {
         let k = if self.prog > 0 { self.prog } else { 48 };
         let (px, py) = lerp(self.from, (self.x, self.y), k);
         let cam = |p: i32, span: i32, view: i32| if span <= view { (span - view) / 2 } else { (p - view / 2 + P / 2).clamp(0, span - view) };
-        let (cx, cy) = (cam(px, m.w() * P, PW), cam(py, m.h() * P, PH));
+        let ahead = self.wheels.lead;
+        let (cx, cy) = (cam(px + ahead.0 as i32, m.w() * P, PW), cam(py + ahead.1 as i32, m.h() * P, PH));
         self.cv.clear(if matches!(m.biome, Biome::Indoor | Biome::Tower | Biome::Cave) { 0x1a1430 } else { 0x3f7a55 });
         self.cv.org = (-cx, -cy);
         self.cv.blit(&self.ground[(t / 32 % 2) as usize], 0, 0, false);
         self.puzzle.draw_floor(&mut self.cv);
+        self.draw_stones();
         self.draw_gathering((cx, cy), t);
         self.lend(|g, c| story::floor(g, c, t));
 
-        enum D { Tree(usize), Lamp, Sign, Item, Beacon(bool), Crystal, Person(Look, u8, i32, bool), Kin(u16, u8, i32, bool), Fog, Boss, Great(u16), Mark(bool), Stall(usize, Look), Bunting(i32), Puzzle(puzzle_art::Thing), Thing(&'static Thing, (i32, i32)), Lesson(usize), Nook(skills::Thing, i32), Afloat, Relit }
+        enum D { Tree(usize), Lamp, Sign, Item, Beacon(bool), Crystal, Person(Look, u8, i32, bool), Kin(u16, u8, i32, bool), Fog, Boss, Great(u16), Mark(bool), Stall(usize, Look), Bunting(i32), Puzzle(puzzle_art::Thing), Thing(&'static Thing, (i32, i32)), Lesson(usize), Nook(skills::Thing, i32), Afloat, Relit, Rider, Bicycle }
         let mut list: Vec<(i32, i32, i32, D)> = vec![]; // depth, x, y in real pixels
         for ty in (cy / P - 2)..=(cy + PH) / P + 2 {
             for tx in (cx / P - 2)..=(cx + PW) / P + 2 {
@@ -1502,6 +1519,7 @@ impl Game {
                 // Townsfolk turn to face you while you talk to them.
                 let d = match d {
                     D::Person(l, _, a, b) if self.dlg.is_some() && { let (dx, dy) = delta(self.dir); (self.x + dx, self.y + dy) == (tx, ty) } => D::Person(l, self.dir ^ 1, a, b),
+                    D::Person(l, d, a, b) if !matches!(e, Ent::Keeper(..)) => D::Person(l, self.heed(tx, ty).unwrap_or(d), a, b),
                     d => d,
                 };
                 list.push((y, x, y, d));
@@ -1512,15 +1530,22 @@ impl Game {
             let facing = { let (dx, dy) = delta(self.dir); (self.x + dx, self.y + dy) == (x, y) };
             list.push((y * P, x * P, y * P, match s { lessons::Spot::Scroll(i) => D::Lesson(i), lessons::Spot::Tutor(i) => { let t = &lessons::TUTORS[i]; D::Person(t.look, if facing && self.dlg.is_some() { self.dir ^ 1 } else { t.dir }, 0, false) } }));
         }
+        for (x, y, s) in bicycle::standing(self.map, &self.flags) {
+            let facing = { let (dx, dy) = delta(self.dir); (self.x + dx, self.y + dy) == (x, y) };
+            let bicycle::Spot::Who(i) = s else { list.push((y * P, x * P, y * P, D::Bicycle)); continue };
+            if self.wants_word(i) { list.push((y * P + 1, x * P, y * P, D::Mark(false))); }
+            let f = &bicycle::FOLK[i];
+            list.push((y * P, x * P, y * P, D::Person(f.look, if facing && self.dlg.is_some() { self.dir ^ 1 } else { self.heed(x, y).unwrap_or(f.dir) }, 0, false)));
+        }
         list.extend(self.puzzle.standing(k).into_iter().map(|(depth, x, y, a)| (depth, x, y, D::Puzzle(a))));
         let stride = if self.prog > 0 && self.prog < 34 { 1 + self.step % 2 } else { 0 };
         if let Some(l) = self.party.first() {
-            if ((self.tail.0, self.tail.1) != (self.x, self.y) || self.prog > 0) && !self.afloat() && self.tile(self.map, self.tail.0, self.tail.1) != '~' {
+            if ((self.tail.0, self.tail.1) != (self.x, self.y) || self.prog > 0) && !self.afloat() && !self.cycling() && self.tile(self.map, self.tail.0, self.tail.1) != '~' {
                 let (fx, fy) = lerp(self.tail_from, (self.tail.0, self.tail.1), k);
                 if (fx, fy) != (px, py) { list.push((fy - 1, fx, fy, D::Kin(l.sp, self.tail.2, if self.prog > 0 { self.prog / 12 % 2 } else { t / 24 % 2 }, l.gild))); }
             }
         }
-        list.push((py, px, py, if self.riding() { D::Afloat } else { D::Person(look::HERO, self.dir, stride, true) }));
+        list.push((py, px, py, if self.riding() { D::Afloat } else if self.cycling() { D::Rider } else { D::Person(look::HERO, self.dir, stride, true) }));
         list.sort_by_key(|e| e.0);
         let lit = self.flags[m.lit_by];
         for (depth, x, y, d) in list {
@@ -1570,6 +1595,8 @@ impl Game {
                 D::Nook(a, n) => crate::skill_art::snag(&mut self.cv, a, m.biome, t + n),
                 D::Afloat => self.draw_afloat(t),
                 D::Relit => rekindle::draw_mark(&mut self.cv, t),
+                D::Rider => self.draw_rider(t),
+                D::Bicycle => crate::bicycle_art::parked(&mut self.cv),
                 D::Great(sp) => {
                     let bob = (t / 28) % 2;
                     self.cv.ellipse(x + 8, y + 13, 26, 9, 0xffe9a0, 0.16 + 0.05 * (t as f32 * 0.06).sin());
@@ -1608,7 +1635,7 @@ impl Game {
         let wash = match self.ev.front() { Some(Ev::Light(_, tt)) => Some(*tt), _ => None };
         if !lit { self.cv.fade(0x5a6490, if m.biome == Biome::Marsh || m.biome == Biome::Tower { 0.42 } else { 0.30 }); }
         self.puzzle.draw_light(&mut self.cv, (cx, cy), t);
-        if m.dark { self.lamplight(px - cx + 16, py - cy + 12, if self.flags[F_END] && m.biome == Biome::Tower { 400.0 } else { self.lamp() }); }
+        if m.dark { self.lamplight(px - cx + 16, py - cy + 12, if self.flags[F_END] && m.biome == Biome::Tower { 400.0 } else { self.lamp() + self.headlamp() }); }
         let sky = if m.biome == Biome::Marsh && lit { Weather::Clear } else { story::sky(self.map) };
         weather(&mut self.cv, sky, m.biome == Biome::Snow, t, PH);
         if let Some(tt) = wash {
@@ -1628,7 +1655,7 @@ impl Game {
             self.cv.panel(6, y, w, 22);
             self.cv.text(20, y + 6, m.name, CREAM);
         }
-        if self.dlg.is_none() && self.menu.is_empty() { self.host.draw_failing(&mut self.cv); }
+        if self.dlg.is_none() && self.menu.is_empty() { self.host.draw_failing(&mut self.cv); self.draw_wheels(); }
         if self.toast.0 > 0 {
             let w = text_w(&self.toast.1) + 24;
             self.cv.panel(W - w - 6, 6, w, 22);
@@ -1956,11 +1983,11 @@ impl Game {
                 Menu::Controls => self.host.draw_controls(c),
                 Menu::Options(cur) => {
                     let v = |f: f32| format!("< {} >", (f * 10.0).round() as i32);
-                    let mut rows = vec![("Music", v(self.synth.music_vol)), ("Sounds", v(self.synth.sfx_vol)), ("Text speed", if self.fast_text { "< Fast >".into() } else { "< Normal >".into() }), ("Challenge", format!("< {} >", ["Gentle", "Standard", "Fierce"][self.level as usize])), ("Return to title", String::new())];
-                    if !self.host.controls.is_empty() { rows.insert(4, ("Controls", String::new())); }
-                    c.panel(60, 60, 200, 16 + rows.len() as i32 * 18);
+                    let mut rows = vec![("Music", v(self.synth.music_vol)), ("Sounds", v(self.synth.sfx_vol)), ("Text speed", if self.fast_text { "< Fast >".into() } else { "< Normal >".into() }), ("Challenge", format!("< {} >", ["Gentle", "Standard", "Fierce"][self.level as usize])), ("Always run", if self.wheels.always { "< Yes >".into() } else { "< No >".into() }), ("Return to title", String::new())];
+                    if !self.host.controls.is_empty() { rows.insert(5, ("Controls", String::new())); }
+                    c.panel(60, 50, 200, 16 + rows.len() as i32 * 18);
                     for (j, (n, s)) in rows.iter().enumerate() {
-                        let y = 70 + j as i32 * 18;
+                        let y = 60 + j as i32 * 18;
                         if j == *cur { c.select(64, y - 3, 192, 17); }
                         c.text(74, y, n, CREAM);
                         c.text_right(246, y, s, AMBER);

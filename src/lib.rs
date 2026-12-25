@@ -20,6 +20,8 @@ pub mod worldmap;
 pub mod game;
 pub mod story;
 pub mod village;
+pub mod bicycle;
+pub mod bicycle_art;
 pub mod flame;
 pub mod gather;
 pub mod leaf;
