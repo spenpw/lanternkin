@@ -1213,6 +1213,9 @@ impl Game {
     }
 
     // ------------------------------------------------------------ menus
+    /// A page, a list or a question is open.
+    #[cfg(test)]
+    pub(crate) fn asked(&self) -> bool { !self.menu.is_empty() }
     pub(crate) fn name_screen(&self) -> Option<&Naming> { if let Some(Menu::Name(n)) = self.menu.last() { Some(n) } else { None } }
     fn menus(&mut self, p: &Pad) {
         // Something agreed to on a page, such as a flight, closes it.
