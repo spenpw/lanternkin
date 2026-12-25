@@ -190,7 +190,7 @@ pub static MAPS: &[Map] = &[
         "TTTTTTTTTT11TTTTTTTTTT"],
         ents: &[('8', ':', Warp(WHISPER, '1', LEFT)), ('&', ':', Fog(F_BEACON)), ('Q', '.', Asker(0, look::ELDER, DOWN)), ('1', ':', Warp(WICK, '1', DOWN)), ('2', ':', Warp(MOSS, '1', UP)), ('3', '.', Sign("FERNWAY\nNorth: Mossmere. South: Wickhollow.\nPlease do not wake the thistles.")),
             ('4', '.', Keeper(0, RIGHT)), ('5', '.', Keeper(1, RIGHT)), ('6', '.', Item(1, LANTERN, 3)), ('7', '.', Item(2, HONEY, 1))] },
-    Map { name: "Mossmere", biome: Biome::Meadow, tune: Tune::Town, roof: 0x4f9a68, lit_by: F_BEACON, dark: false, wild: &[], lvls: (0, 0), rows: &[
+    Map { name: "Mossmere", biome: Biome::Meadow, tune: Tune::Mossmere, roof: 0x4f9a68, lit_by: F_BEACON, dark: false, wild: &[], lvls: (0, 0), rows: &[
         "TTTTTTTTTTTTTTTTTTTTTTTTTT",
         "TT....,..TT#####TT...,..TT",
         "T..~~~~...##.B.##........T",
@@ -238,7 +238,7 @@ pub static MAPS: &[Map] = &[
         "%%%%%%%%8oooooooooo%%%%%",
         "%%%%%%%%%%%%%%%%%%%%%%%%"],
         ents: &[('7', 'V', Warp(TUMBLE, '1', UP)), ('8', 'V', Warp(GROTTO, '1', LEFT)), ('1', 'o', Warp(MOSS, '3', LEFT)), ('2', 'o', Warp(KILN, '1', RIGHT)), ('3', 'o', Keeper(3, RIGHT)), ('4', 'o', Keeper(4, LEFT)), ('5', 'o', Item(3, EMBERSEED, 1)), ('6', 'o', Item(4, BRIGHT, 2))] },
-    Map { name: "Kilnrow", biome: Biome::Meadow, tune: Tune::Town, roof: 0xd98a3f, lit_by: F_BEACON + 1, dark: false, wild: &[], lvls: (0, 0), rows: &[
+    Map { name: "Kilnrow", biome: Biome::Meadow, tune: Tune::Kilnrow, roof: 0xd98a3f, lit_by: F_BEACON + 1, dark: false, wild: &[], lvls: (0, 0), rows: &[
         "############O#############",
         "#####.....,....####.B.####",
         "###..RRRRR.P...###..4..###",
@@ -281,7 +281,7 @@ pub static MAPS: &[Map] = &[
         "~~~~~~~~~~~~~~~~sss~~~~~~~~~~~~~~~~~",
         "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"],
         ents: &[('8', 'V', Warp(VAULT, '1', UP)), ('&', '.', Fog(F_BEACON + 2)), ('Q', '.', Asker(5, look::SAILOR, DOWN)), ('1', ':', Warp(KILN, '3', UP)), ('2', ':', Warp(SALT, '1', RIGHT)), ('3', 's', Keeper(6, UP)), ('4', '.', Keeper(7, DOWN)), ('5', 's', Item(5, HONEY, 2)), ('6', '.', Item(6, BRIGHT, 2))] },
-    Map { name: "Saltspire", biome: Biome::Shore, tune: Tune::Town, roof: 0x4a7fc0, lit_by: F_BEACON + 2, dark: false, wild: &[], lvls: (0, 0), rows: &[
+    Map { name: "Saltspire", biome: Biome::Shore, tune: Tune::Saltspire, roof: 0x4a7fc0, lit_by: F_BEACON + 2, dark: false, wild: &[], lvls: (0, 0), rows: &[
         "TTTTTTTTTTT33TTTTTTTTTTTTT",
         "TTTT.....T.&&.T....,..TTTT",
         "T..,.......::...RRRRR...TT",
@@ -328,7 +328,7 @@ pub static MAPS: &[Map] = &[
         "~~~~~~TT.6.::..TTT~~~~",
         "~~~~~~~~TTT11TTT~~~~~~"],
         ents: &[('1', ':', Warp(SALT, '3', DOWN)), ('2', ':', Warp(TALLOW, '1', UP)), ('3', ':', Keeper(9, DOWN)), ('4', '.', Item(8, HONEY, 3)), ('5', '.', Item(9, EMBERSEED, 1)), ('6', '.', Sign("The paint has worn away. Someone has scratched below:\n'It only wants company.'"))] },
-    Map { name: "The Tallow Light", biome: Biome::Tower, tune: Tune::Marsh, roof: 0, lit_by: F_END, dark: true, wild: &[], lvls: (0, 0), rows: &[
+    Map { name: "The Tallow Light", biome: Biome::Tower, tune: Tune::Tallow, roof: 0, lit_by: F_END, dark: true, wild: &[], lvls: (0, 0), rows: &[
         "||||||||||||||||",
         "||||||_33_||||||",
         "||||__3333__||||",
@@ -372,7 +372,7 @@ pub static MAPS: &[Map] = &[
         "||||||1|||||||"],
         ents: &[('1', 'x', Warp(WICK, '3', DOWN)), ('3', '_', Item(10, LANTERN, 5)),
             ('2', '_', Npc(look::KEEPER, LEFT, &[(F_ALWAYS, "Take the paper lanterns in the corner, dear. I only fold them to calm my nerves."), (F_END, "Clear skies! I may never fold another lantern. ...I'll fold ONE more.")]))] },
-    Map { name: "Frogkeeper's Cottage", biome: Biome::Indoor, tune: Tune::Town, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[], lvls: (0, 0), rows: &[
+    Map { name: "Frogkeeper's Cottage", biome: Biome::Indoor, tune: Tune::Mossmere, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[], lvls: (0, 0), rows: &[
         "||||||||||||||",
         "|kk_hh__p_bb_|",
         "|_________bb_|",
@@ -383,7 +383,7 @@ pub static MAPS: &[Map] = &[
         "||||||1|||||||"],
         ents: &[('1', 'x', Warp(MOSS, '8', DOWN)), ('3', '_', Item(11, DEW, 3)),
             ('2', '_', Npc(look::MOSS, DOWN, &[(F_ALWAYS, "Eleven frogs live here, and me. I pay the rent.\nTake those dewdrops, the frogs have plenty."), (F_BEACON, "They sang all night when the Moss Light came back. All night. All eleven.")]))] },
-    Map { name: "Glazier's Workshop", biome: Biome::Indoor, tune: Tune::Town, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[], lvls: (0, 0), rows: &[
+    Map { name: "Glazier's Workshop", biome: Biome::Indoor, tune: Tune::Kilnrow, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[], lvls: (0, 0), rows: &[
         "||||||||||||||",
         "|hh_kkkk__p__|",
         "|____________|",
@@ -394,7 +394,7 @@ pub static MAPS: &[Map] = &[
         "||||||1|||||||"],
         ents: &[('1', 'x', Warp(KILN, '8', DOWN)), ('3', '_', Item(12, BRIGHT, 2)),
             ('2', '_', Pastime(2, look::MINER, DOWN, &[(F_ALWAYS, "Every glass lantern on the island starts as sand and ends as somebody's friend.\nThose two by the wall came out crooked. They shine just the same, so take them."), (F_BEACON + 1, "With the Kiln Light lit, I can finally see what I'm blowing!")]))] },
-    Map { name: "Netloft", biome: Biome::Indoor, tune: Tune::Town, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[], lvls: (0, 0), rows: &[
+    Map { name: "Netloft", biome: Biome::Indoor, tune: Tune::Saltspire, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[], lvls: (0, 0), rows: &[
         "||||||||||||||",
         "|p__kk_hh__p_|",
         "|____________|",
@@ -406,7 +406,7 @@ pub static MAPS: &[Map] = &[
         ents: &[('1', 'x', Warp(SALT, '9', DOWN)), ('3', '_', Item(13, HONEY, 2)),
             ('2', '_', Npc(look::ELDER, DOWN, &[(F_ALWAYS, "Marlo's sister left her honey here for the voyage home. It keeps for years, you know.\nTake a little. She'd want a lamplighter to have it."), (F_BEACON + 2, "I've aired her bed and put the kettle on. Just in case.")]))] },
     crate::isles::DOWN_MAP, crate::isles::WHISPER_MAP, crate::isles::GROTTO_MAP, crate::isles::FELL_MAP, crate::isles::VAULT_MAP,
-    Map { name: "Low Harbour", biome: Biome::Shore, tune: Tune::Shore, roof: 0x4f8f9a, lit_by: F_ALWAYS, dark: false, wild: &[], lvls: (0, 0), rows: &[
+    Map { name: "Low Harbour", biome: Biome::Shore, tune: Tune::Harbour, roof: 0x4f8f9a, lit_by: F_ALWAYS, dark: false, wild: &[], lvls: (0, 0), rows: &[
         "~~~~~~~~~~~~33~~~~~~~~~~~~",
         "~~~~~~~~~~~~==~~~~~~~~~~~~",
         "~~~~ssssTTs.==.sTTssss~~~~",
@@ -448,7 +448,7 @@ pub static MAPS: &[Map] = &[
         ents: &[('1', 'x', Warp(WICK, 'H', DOWN)),
             ('2', '_', Pastime(3, look::ROSE, DOWN, &[(F_ALWAYS, "I'm Nettie, and I keep the island's records. Fishing, the Lily Dash at Mossmere, glassblowing at Kilnrow... Master one and I'll find you a keepsake."), (F_BEACON, "One beacon relit! That goes in the book in green ink. Now, records."), (F_BEACON + 1, "Two beacons! I've bought red ink specially. Now, records."), (F_BEACON + 2, "Three beacons in the book, and the last page is waiting. Now, records."), (F_END, "The Hush, befriended. I had to start a new volume. Now, records.")])),
             ('3', '_', Npc(look::MOSS, LEFT, &[(F_ALWAYS, "Nettie wrote down how many biscuits I had. Nine. It's official."), (F_BEACON, "I'm training for the Lily Dash. My Budwick runs best on reeds, so that's where we run."), (F_BEACON + 2, "A kin at home on the ground hardly gets puffed at all. That's when you sprint!"), (F_END, "Eleven biscuits. New record.")]))] },
-    Map { name: "Old Bakehouse", biome: Biome::Indoor, tune: Tune::Town, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[], lvls: (0, 0), rows: &[
+    Map { name: "Old Bakehouse", biome: Biome::Indoor, tune: Tune::Kilnrow, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[], lvls: (0, 0), rows: &[
         "||||||||||||||",
         "|p_hh_hh_hh_p|",
         "|____________|",
