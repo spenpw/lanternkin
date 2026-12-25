@@ -56,3 +56,12 @@ the Hush and kin. The names here are working names.
     in the villages. Shops sell hats, coats, scarves and satchels, each village with its own style, and new lanterns to carry with
     their own shape and colour of light. Some are won, not sold. It shows everywhere: walking, swimming, flying, fishing and on the
     bicycle. Looks only, no advantage in battle. Build after item 12, which draws the hero riding.
+30. **A thorough code review and tidy-up.** Asked for by the owner: highly modular, with clear responsibilities, so that new things are easy
+    to add. Do it straight after the branches now in progress have landed, before the next wave. Start with `src/game.rs`, which holds
+    saving, menus, dialogue, walking and drawing in one file: split it by responsibility, give features one common way to plug
+    in (the story's chunks are a good model), and find rules that are copied or belong elsewhere. Behaviour and saves must not change,
+    and the tests must show it.
+    It must also be pleasant for a person to read and contribute to: ordinary formatting (`cargo fmt`) and line lengths, names that say
+    what they are instead of single letters, small functions, a short note at the top of each module, and a CONTRIBUTING guide that walks
+    through adding a kin, a map, a person and a feature. Checks on pull requests should keep it that way.
+31. **A guided first hour.** Walk through the opening as a new player would: does each new thing get introduced when it's useful, one at a time?
