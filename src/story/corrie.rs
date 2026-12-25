@@ -16,7 +16,7 @@ use std::collections::VecDeque;
 /// Bout 1 is this flag, and the others follow.
 const BOUT: usize = 190;
 const FERNWAY: usize = BOUT;
-const LAKE: usize = BOUT + 1;
+pub const LAKE: usize = BOUT + 1;
 const OVENS: usize = BOUT + 2;
 const PIER: usize = BOUT + 3;
 const BASKET: usize = BOUT + 4;

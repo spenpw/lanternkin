@@ -1055,7 +1055,7 @@ impl Game {
             Ent::Starter(sp) => {
                 let s = &SPECIES[sp as usize];
                 self.ev.push_back(Ev::Ask(format!("{}, {} kin. {}\nIt looks up at your lantern. Travel together?", s.name, a(s.ty.name()), s.note),
-                    vec![Ev::Flag(F_START), Ev::Join(sp, 5), Ev::Say("The other two curl up by Nana's hearth, quite content.".into())]));
+                    vec![Ev::Flag(F_START), Ev::Join(sp, 5), Ev::Say("The other two curl up by Nana's hearth, quite content.\nNana Tallow: What a pair you make! Now, bouts. The dots by a kin's name are its Focus. Strong moves spend it, and every turn brings a little back. Brace to gather more.\nGo north through Fernway to Mossmere. Find Warden Brindle, and wake the Moss Light. I'll keep the fire in.".into())]));
             }
             Ent::Boss => {
                 self.say("The great lamp is dark. The fog in the room breathes in...\n...and turns to look at you.");
@@ -1748,6 +1748,7 @@ impl Game {
             let (stock, goals): (Vec<usize>, Vec<_>) = (self.stock(), (0..N_QUESTS).map(|q| (self.progress(q), self.goal_line(q))).collect());
             let (waiting, pages) = (self.leaves_waiting(), self.pages());
             let view = matches!(self.menu[i], Menu::Map).then(|| self.chart_view());
+            let next = if matches!(self.menu[i], Menu::Main(_)) { crate::guide::next_step(self) } else { String::new() };
             let (rows, more) = (self.kinds(), !self.open_pages().is_empty());
             let c = &mut self.cv;
             let page = |c: &mut Canvas, title: &str| { c.clear(0x352c63); for i in 0..15 { c.rect(0, i * 16, W, 8, 0x3a3069); } c.text(12, 8, title, AMBER); };
@@ -1762,6 +1763,9 @@ impl Game {
                         c.text(236, y + 1, s, if i == *cur { AMBER } else { CREAM });
                         if *s == "Journal" && waiting > 0 { c.pip(300, y + 6, if t / 16 % 2 == 0 { 0xffe9a0 } else { AMBER }); }
                     }
+                    c.panel(6, 184, 210, 48);
+                    c.text(16, 190, "What next?", AMBER);
+                    for (j, l) in wrap(&next, crate::guide::WIDTH).iter().take(2).enumerate() { c.text(16, 204 + j as i32 * 13, l, CREAM); }
                     c.panel(222, 171, 92, 40);
                     c.text(232, 178, &format!("$ {}", self.coins), AMBER);
                     c.text(232, 193, &format!("Beacons {}/3", (0..3).filter(|i| self.flags[F_BEACON + i]).count()), CREAM);

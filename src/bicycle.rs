@@ -243,7 +243,8 @@ impl Game {
             if self.wheels.errand.is_some() { self.delivered(); return true; }
             if !self.flags[F_RUN] { self.hail(TANSY); self.teach_running(); return true; }
         }
-        if m == MOSS && self.flags[F_BEACON] && !self.flags[F_BIKE] && (16..=20).contains(&x) && (7..=10).contains(&y) { self.hail(HESPER); self.offer(); return true; }
+        // One new friend at a time: Hesper doesn't call out while Corrie is still about, but can be spoken to.
+        if m == MOSS && self.flags[F_BEACON] && self.flags[crate::story::corrie::LAKE] && !self.flags[F_BIKE] && (16..=20).contains(&x) && (7..=10).contains(&y) { self.hail(HESPER); self.offer(); return true; }
         false
     }
     fn hail(&mut self, who: usize) { self.synth.sfx(Sfx::Alert); self.ev.push_back(Ev::Emote(FOLK[who].x, FOLK[who].y, 0)); }
