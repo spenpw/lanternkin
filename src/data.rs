@@ -195,7 +195,7 @@ pub const MOVES: &[Move] = &[
     m("Wink", Glow, 36, 1, 100, Fx::First, "Gone and back in a twinkle."),
     m("Trickle Charge", Spark, 0, 3, 100, Fx::Mend(45), "Tops itself up to mend wounds."),
     m("Kettle Steam", Tide, 52, 2, 95, Fx::Inflict(Status::Scorch, 40), "Whistling steam that often scorches."),
-    m("Bedrock", Stone, 0, 3, 100, Fx::Mend(45), "Sits very still until it feels better."),
+    m("Bedrock", Stone, 0, 3, 100, Fx::Mend(45), "Sits very still to mend wounds."),
 ];
 
 pub struct Species {
