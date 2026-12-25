@@ -38,13 +38,13 @@ pub enum Entity {
     Asker(usize, Look, u8),
     /// Runs the endless trial once the story is over.
     Trial,
-    /// Offers one of the pastimes in village.rs, after a word about the news.
+    /// Offers one of the pastimes in features/village, after a word about the news.
     Pastime(usize, Look, u8, Lines),
     /// A villager who turns up once a flag is set.
     Later(usize, Look, u8, Lines),
     /// A market cart three tiles wide: which one, who runs it, and the flag that brings it.
     Stall(usize, Look, usize),
-    /// Part of a puzzle room: see puzzle.rs.
+    /// Part of a puzzle room: see features/puzzle.
     Piece(crate::features::puzzle::Piece),
     /// Anything above, but only while the condition holds. Until then the tile is the one given here.
     If(When, char, &'static Entity),
@@ -54,7 +54,7 @@ pub enum Entity {
     Actor(Look, u8, Deed),
     /// An object with its own drawing, such as a jar or a scale.
     Thing(&'static Thing),
-    /// Something a skill opens up or leads to, and its own number in the save: see skills.rs.
+    /// Something a skill opens up or leads to, and its own number in the save: see features/skills.
     Nook(usize, crate::features::skills::Thing),
 }
 

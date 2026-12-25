@@ -1,6 +1,7 @@
 //! Who teaches each skill, what they say, and what stands on the roads until somebody has learnt it.
 use super::*;
 use crate::flags::nooks;
+use crate::flags::nooks::world::ROADS as ROAD_NOOKS;
 
 /// Who teaches what: map, marker, the flag that makes them ready to, the skill, and what they say.
 /// Then the kin they give to anyone who has none to do it with, and what they say about that.
@@ -171,20 +172,20 @@ pub struct Road {
 
 pub const ROADS: [Road; 3] = [
     Road {
-        nook: 48,
+        nook: ROAD_NOOKS,
         map: MOSS,
         skill: PRUNE,
         what: "Brambles have swallowed the whole east road. With nobody about in the fog, they grew exactly as they \
             pleased.",
     },
     Road {
-        nook: 49,
+        nook: ROAD_NOOKS + 1,
         map: CAVE,
         skill: SHINE,
         what: "The Hush left some of its dark down here, and it has made itself at home. Your lantern won't go in.",
     },
     Road {
-        nook: 50,
+        nook: ROAD_NOOKS + 2,
         map: KILN,
         skill: CRUMBLE,
         what: "Half the cliff is lying on the south road. Three winters of fog got into the stone. The biggest rock \

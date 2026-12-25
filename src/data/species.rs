@@ -1,5 +1,5 @@
 //! Every species: the first fifty by hand, the rest worked out from their row in roster.rs.
-use super::roster::{Role, ROSTER};
+use super::roster::{Role, Row, ROSTER};
 use super::*;
 use std::sync::LazyLock;
 use Trait::*;
@@ -21,11 +21,15 @@ pub struct Species {
     pub traits: [Trait; 2],
     /// hp, attack, guard, speed
     pub base: [i32; 4],
+    /// The level it blazes up at, and the species it becomes.
     pub evo: Option<(u8, u16)>,
     /// Other forms a heartstone can bring out: (item, species).
     pub alt: Vec<(usize, u16)>,
+    /// (level, move). For everything it knows by growing, ask `learnset`.
     pub learn: Vec<(u8, u8)>,
+    /// How readily it follows a lantern, in per cent.
     pub catch: u32,
+    /// Its page in the journal.
     pub note: &'static str,
 }
 
@@ -35,75 +39,70 @@ impl Species {
     }
 
     /// How hard a type of move lands on this species.
-    pub fn takes(&self, t: Ty) -> f32 {
-        (t.against(self.ty) * self.ty2.map_or(1.0, |u| t.against(u))).clamp(0.4, 2.0)
+    pub fn takes(&self, ty: Ty) -> f32 {
+        (ty.against(self.ty) * self.ty2.map_or(1.0, |own| ty.against(own))).clamp(0.4, 2.0)
     }
 }
 
 /// Every kin: the hand-drawn fifty, then the roster built from the creature kit.
 pub static SPECIES: LazyLock<Vec<Species>> = LazyLock::new(|| {
-    let mut v: Vec<Species> = HAND
-        .iter()
-        .zip(MAKEUP)
-        .map(|(h, m)| Species {
-            name: h.0,
-            ty: h.1,
-            ty2: m.0,
-            traits: [m.1, m.2],
-            base: h.2,
-            evo: h.3,
-            alt: vec![],
-            learn: h.4.to_vec(),
-            catch: h.5,
-            note: h.6,
-        })
-        .collect();
+    let mut all: Vec<Species> = HAND.iter().zip(MAKEUP).map(|(hand, makeup)| by_hand(hand, makeup)).collect();
     let mut from = 0; // level at which the row above blazes up into this one
-    for (i, r) in ROSTER.iter().enumerate() {
-        let id = HAND.len() + i;
-        let total = [0, 192, 238, 284, 318, 340][r.tier as usize] as f32;
-        let share = match r.role {
-            Role::Even => [1.05, 1.0, 1.0, 0.95],
-            Role::Swift => [0.92, 1.0, 0.85, 1.23],
-            Role::Fierce => [1.02, 1.22, 0.95, 0.81],
-            Role::Sturdy => [1.05, 0.92, 1.35, 0.68],
-            Role::Hearty => [1.38, 0.95, 1.02, 0.65],
-            Role::Glass => [0.85, 1.22, 0.75, 1.18],
-        };
-        let base = std::array::from_fn(|j| (total / 4.0 * share[j]) as i32 + (id * 7 + j * 5) as i32 % 5 - 2);
-        let (a, b) = (trait_pool(r.ty), trait_pool(r.ty2.unwrap_or(r.ty)));
-        let first = a[id % 4];
-        let second = *b.iter().cycle().skip(id / 4 % 4 + 1).find(|t| **t != first).unwrap();
-        v.push(Species {
-            name: r.name,
-            ty: r.ty,
-            ty2: r.ty2,
-            traits: [first, second],
-            base,
-            evo: (r.up > 0).then_some((r.up, (id + 1) as u16)),
-            alt: vec![],
-            learn: study(id, r.ty, r.ty2.unwrap_or(r.ty), from),
-            catch: [0, 68, 45, 28, 15, 14][r.tier as usize],
-            note: r.note,
-        });
-        from = r.up;
+    for row in ROSTER {
+        all.push(from_roster(all.len(), row, from));
+        from = row.up;
     }
-    for &(from, stone, to) in HEARTS {
-        v[from].alt.push((stone, to));
+    for &(from, stone, into) in HEARTS {
+        all[from].alt.push((stone, into));
     }
-    v
+    all
 });
 
+fn by_hand(&(name, ty, base, evo, learn, catch, note): &Hand, &(ty2, one, other): &Makeup) -> Species {
+    let (alt, learn) = (vec![], learn.to_vec());
+    Species { name, ty, ty2, traits: [one, other], base, evo, alt, learn, catch, note }
+}
+
+/// Works a kin out from its row. Its number scatters what the row leaves open, so that neighbours differ.
+fn from_roster(id: usize, row: &Row, from: u8) -> Species {
+    let total = [0, 192, 238, 284, 318, 340][row.tier as usize] as f32;
+    let share = match row.role {
+        Role::Even => [1.05, 1.0, 1.0, 0.95],
+        Role::Swift => [0.92, 1.0, 0.85, 1.23],
+        Role::Fierce => [1.02, 1.22, 0.95, 0.81],
+        Role::Sturdy => [1.05, 0.92, 1.35, 0.68],
+        Role::Hearty => [1.38, 0.95, 1.02, 0.65],
+        Role::Glass => [0.85, 1.22, 0.75, 1.18],
+    };
+    let scatter = |stat: usize| (id * 7 + stat * 5) as i32 % 5 - 2;
+    let other_type = row.ty2.unwrap_or(row.ty);
+    let first = trait_pool(row.ty)[id % 4];
+    let pool = trait_pool(other_type);
+    let second = *pool.iter().cycle().skip(id / 4 % 4 + 1).find(|other| **other != first).unwrap();
+    Species {
+        name: row.name,
+        ty: row.ty,
+        ty2: row.ty2,
+        traits: [first, second],
+        base: std::array::from_fn(|stat| (total / 4.0 * share[stat]) as i32 + scatter(stat)),
+        evo: (row.up > 0).then_some((row.up, (id + 1) as u16)),
+        alt: vec![],
+        learn: study(id, row.ty, other_type, from),
+        catch: [0, 68, 45, 28, 15, 14][row.tier as usize],
+        note: row.note,
+    }
+}
+
+/// Every (level, move) of a kin, with those of whatever it grew from.
 pub fn learnset(kind: usize) -> Vec<(u8, u8)> {
-    let mut v = SPECIES
-        .iter()
-        .position(|s| {
-            matches!(s.evo, Some((_, to)) if to as usize == kind) || s.alt.iter().any(|a| a.1 as usize == kind)
-        })
-        .map_or(vec![], learnset);
-    v.extend_from_slice(&SPECIES[kind].learn);
-    v.sort_by_key(|m| m.0);
-    v
+    let grows_into_it = |young: &Species| {
+        young.evo.is_some_and(|(_, into)| into as usize == kind)
+            || young.alt.iter().any(|(_, into)| *into as usize == kind)
+    };
+    let mut lessons = SPECIES.iter().position(grows_into_it).map_or(vec![], learnset);
+    lessons.extend_from_slice(&SPECIES[kind].learn);
+    lessons.sort_by_key(|(level, _)| *level);
+    lessons
 }
 
 /// Heartstone changes: (from, stone, into).
@@ -117,8 +116,8 @@ const HEARTS: &[(usize, usize, u16)] = &[
     (59, RILLHEART, 187), (34, BOLTHEART, 238),
 ];
 
-fn trait_pool(t: Ty) -> [Trait; 4] {
-    match t {
+fn trait_pool(ty: Ty) -> [Trait; 4] {
+    match ty {
         Plain => [Lucky, Steadfast, Quickstep, Hoarder],
         Moss => [Spiny, WindRider, Patient, DewDrinker],
         Ember => [HotTouch, SunRunner, Kindled, Sunbringer],
@@ -132,8 +131,8 @@ fn trait_pool(t: Ty) -> [Trait; 4] {
 }
 
 /// Moves by type: free, quick or cheap, middling, clever, mighty, ultimate.
-fn school(t: Ty) -> [&'static [u8]; 6] {
-    match t {
+fn school(ty: Ty) -> [&'static [u8]; 6] {
+    match ty {
         Plain => [&[0, 1], &[92], &[4, 53], &[2, 3, 94], &[93, 53], &[95, 59]],
         Moss => [&[5], &[60, 7], &[6, 47], &[9, 62, 10], &[8, 57, 61], &[63]],
         Ember => [&[11], &[43, 64], &[12, 49], &[14, 66, 38], &[13, 65], &[67]],
@@ -147,33 +146,35 @@ fn school(t: Ty) -> [&'static [u8]; 6] {
 }
 
 /// What a roster kin learns, and when. `from` is the level it blazed up at, or 0 for a first form.
-fn study(id: usize, a: Ty, b: Ty, from: u8) -> Vec<(u8, u8)> {
-    let (x, y) = (school(a), school(b));
-    let pick = |s: &[u8], k: usize| s[(id / 3 + k) % s.len()];
-    let w = (id % 3) as u8;
+fn study(id: usize, ty: Ty, other_type: Ty, from: u8) -> Vec<(u8, u8)> {
+    let [free, quick, middling, clever, mighty, ultimate] = school(ty);
+    let [_, _, middling2, clever2, mighty2, ultimate2] = school(other_type);
+    let pick = |moves: &[u8], shift: usize| moves[(id / 3 + shift) % moves.len()];
+    let late = (id % 3) as u8;
     if from == 0 {
         vec![
             (1, pick(school(Plain)[0], id)),
-            (1 + w, pick(x[0], 0)),
-            (6 + w, pick(x[1], 0)),
-            (9 + w, pick(x[3], 0)),
-            (13 + w, pick(y[2], 1)),
-            (18 + w, pick(x[2], 0)),
-            (22 + w, pick(y[3], 1)),
-            (27 + w, pick(x[4], 0)),
-            (33 + w, pick(y[4], 1)),
-            (40 + w, pick(x[5], 0)),
+            (1 + late, pick(free, 0)),
+            (6 + late, pick(quick, 0)),
+            (9 + late, pick(clever, 0)),
+            (13 + late, pick(middling2, 1)),
+            (18 + late, pick(middling, 0)),
+            (22 + late, pick(clever2, 1)),
+            (27 + late, pick(mighty, 0)),
+            (33 + late, pick(mighty2, 1)),
+            (40 + late, pick(ultimate, 0)),
         ]
     } else {
         vec![
-            (from + 1, pick(y[2], 0)),
-            (from + 4 + w, pick(x[4], 1)),
-            (from + 8 + w, pick(y[3], 0)),
-            (from + 12 + w, pick(y[5], 0)),
+            (from + 1, pick(middling2, 0)),
+            (from + 4 + late, pick(mighty, 1)),
+            (from + 8 + late, pick(clever2, 0)),
+            (from + 12 + late, pick(ultimate2, 0)),
         ]
     }
 }
 
+type Makeup = (Option<Ty>, Trait, Trait);
 type Hand = (&'static str, Ty, [i32; 4], Option<(u8, u16)>, &'static [(u8, u8)], u32, &'static str);
 
 const fn s(
@@ -294,7 +295,7 @@ const HAND: &[Hand] = &[
 
 /// Second type and the two possible traits, by species.
 #[rustfmt::skip]
-const MAKEUP: &[(Option<Ty>, Trait, Trait)] = &[
+const MAKEUP: &[Makeup] = &[
     (None, RoundShell, Spiny), (Some(Ember), RoundShell, Steadfast), (None, Quickstep, Kindled),
     (None, Lucky, Rainbringer), (None, WindRider, Kindled), (Some(Tide), WindRider, Rainbringer),
     (None, Spiny, Lucky), (Some(Stone), Spiny, Unshaken), (None, RoundShell, Patient),

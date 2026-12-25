@@ -409,8 +409,8 @@ pub const KEEPERS: &[Keeper] = &[
 
 /// A keeper's number is also the flag that says they are beaten. Below 40 they are listed here; the rest belong to the
 /// new story, in the files under src/story/.
-pub fn keeper(k: usize) -> Option<&'static Keeper> {
-    KEEPERS.get(k).or_else(|| crate::story::duel(k).map(|d| &d.who))
+pub fn keeper(number: usize) -> Option<&'static Keeper> {
+    KEEPERS.get(number).or_else(|| crate::story::duel(number).map(|duel| &duel.who))
 }
 
 #[cfg(test)]

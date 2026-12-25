@@ -1,6 +1,6 @@
 //! Rekindled rivals: a keeper you have beaten rests a few days, then relights their lantern and would like another go.
 //! Nobody steps out in front of you for it. A rematch changes nothing but coins, glow and when the next one is.
-//! A day here is a market day in village.rs, so time passes by doing things and never by waiting or loading.
+//! A day here is a market day in the village, so time passes by doing things and never by waiting or loading.
 use crate::battle::{Foe, Kin, MAX_LEVEL};
 use crate::data::*;
 use crate::engine::gfx::*;

@@ -9,8 +9,10 @@ pub const MAX_LEVEL: u8 = 50;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Kin {
+    /// Its species: a row of SPECIES.
     pub kind: u16,
     pub level: u8,
+    /// Glow gathered towards the next level.
     pub xp: i32,
     pub hp: i32,
     pub status: Status,
@@ -21,21 +23,23 @@ pub struct Kin {
     pub gift: [u8; 4],
     /// Training points spent, up to 20 in each; one is earned per level.
     pub train: [u8; 4],
+    /// A row of CHARMS. 0 is none.
     pub charm: u8,
+    /// Born golden, which is rare.
     pub gild: bool,
     /// Which of the species' two traits it was born with.
     pub knack: u8,
-    /// Moves it was taught, on top of those it learns by growing. See lessons.rs.
+    /// Moves it was taught, on top of those it learns by growing. See features/lessons.
     pub taught: Vec<u8>,
-    /// The name painted on its lantern, if it has one. Made by names.rs only, so it is always safe to draw and save.
+    /// The name painted on its lantern, if it has one. Made by features/names.rs only, so it is always safe to draw and save.
     pub nick: Option<&'static str>,
-    /// Its flame has been read, so its page shows its gifts. See flame.rs.
+    /// Its flame has been read, so its page shows its gifts. See features/flame.rs.
     pub read: bool,
 }
 
 impl Kin {
     pub fn new(kind: u16, level: u8) -> Self {
-        let mut k = Kin {
+        let mut kin = Kin {
             kind,
             level,
             xp: 0,
@@ -52,28 +56,28 @@ impl Kin {
             nick: None,
             read: false,
         };
-        let known = k.known();
-        k.moves = known[known.len().saturating_sub(4)..].to_vec();
+        let known = kin.known();
+        kin.moves = known[known.len().saturating_sub(4)..].to_vec();
         // Always keep a free attack available.
-        if !k.moves.iter().any(|&m| MOVES[m as usize].cost == 0 && MOVES[m as usize].power > 0) {
-            let free = known.iter().rev().find(|&&m| MOVES[m as usize].cost == 0 && MOVES[m as usize].power > 0);
-            if let Some(&f) = free {
-                k.moves[0] = f;
+        let free = |id: &&u8| MOVES[**id as usize].cost == 0 && MOVES[**id as usize].power > 0;
+        if !kin.moves.iter().any(|id| free(&id)) {
+            if let Some(&id) = known.iter().rev().find(free) {
+                kin.moves[0] = id;
             }
         }
-        k.hp = k.max_hp();
-        k
+        kin.hp = kin.max_hp();
+        kin
     }
 
     /// A kin met in the wild, with its own temper, gifts and trait. About one in two hundred is gilded.
-    pub fn wild(kind: u16, level: u8, r: &mut Rng) -> Self {
-        let mut k = Kin::new(kind, level);
-        k.temper = r.below(TEMPERS.len() as u32) as u8;
-        k.gild = r.below(200) == 0;
-        k.gift = std::array::from_fn(|_| if k.gild { 10 + r.below(6) } else { r.below(16) } as u8);
-        k.knack = r.below(2) as u8;
-        k.hp = k.max_hp();
-        k
+    pub fn wild(kind: u16, level: u8, rng: &mut Rng) -> Self {
+        let mut kin = Kin::new(kind, level);
+        kin.temper = rng.below(TEMPERS.len() as u32) as u8;
+        kin.gild = rng.below(200) == 0;
+        kin.gift = std::array::from_fn(|_| if kin.gild { 10 + rng.below(6) } else { rng.below(16) } as u8);
+        kin.knack = rng.below(2) as u8;
+        kin.hp = kin.max_hp();
+        kin
     }
 
     /// The same kin with none of its gifts below this.
@@ -104,36 +108,34 @@ impl Kin {
 
     /// All moves this kin has learned so far, oldest first, then those it was taught.
     pub fn known(&self) -> Vec<u8> {
-        let mut v = vec![];
-        for (l, m) in learnset(self.kind as usize) {
-            if l <= self.level && !v.contains(&m) {
-                v.push(m);
+        let grown_into = learnset(self.kind as usize).into_iter().filter(|(level, _)| *level <= self.level);
+        let mut known = vec![];
+        for id in grown_into.map(|(_, id)| id).chain(self.taught.iter().copied()) {
+            if !known.contains(&id) {
+                known.push(id);
             }
         }
-        for &m in &self.taught {
-            if !v.contains(&m) {
-                v.push(m);
-            }
-        }
-        v
+        known
     }
 
     pub fn max_hp(&self) -> i32 {
-        let (b, l) = (self.species().base[0], self.level as i32);
-        let b = b + (self.gift[0] as i32 - 7) / 2;
-        (10 + l + b * (l + 6) / 42) * (100 + self.train[0] as i32) / 100
+        let base = self.species().base[0] + (self.gift[0] as i32 - 7) / 2;
+        let level = self.level as i32;
+        (10 + level + base * (level + 6) / 42) * (100 + self.train[0] as i32) / 100
     }
 
-    pub fn stat(&self, i: usize) -> i32 {
-        let b = self.species().base[i + 1] + (self.gift[i + 1] as i32 - 7) / 2;
-        let t = TEMPERS[self.temper as usize % TEMPERS.len()];
-        let mood = 100 + if t.1 == i { 10 } else { 0 } - if t.2 == i { 10 } else { 0 };
-        (4 + b * (self.level as i32 + 10) / 32) * (100 + self.train[i + 1] as i32) / 100 * mood / 100
+    /// ATTACK, GUARD or SPEED.
+    pub fn stat(&self, stat: usize) -> i32 {
+        let base = self.species().base[stat + 1] + (self.gift[stat + 1] as i32 - 7) / 2;
+        let (_, up, down) = TEMPERS[self.temper as usize % TEMPERS.len()];
+        let mood = 100 + if up == stat { 10 } else { 0 } - if down == stat { 10 } else { 0 };
+        (4 + base * (self.level as i32 + 10) / 32) * (100 + self.train[stat + 1] as i32) / 100 * mood / 100
     }
 
+    /// Glow it takes to reach the next level.
     pub fn xp_need(&self) -> i32 {
-        let l = self.level as i32;
-        10 + 5 * l + l * l * 6 / 10
+        let level = self.level as i32;
+        10 + 5 * level + level * level * 6 / 10
     }
 
     pub fn alive(&self) -> bool {
@@ -151,7 +153,7 @@ impl Kin {
             DEW | HONEY => self.alive() && self.hp < self.max_hp(),
             BALM => self.alive() && self.status != Status::Fine,
             EMBERSEED => !self.alive(),
-            FERNHEART..=DAYHEART => self.alive() && self.species().alt.iter().any(|a| a.0 == item),
+            FERNHEART..=DAYHEART => self.alive() && self.species().alt.iter().any(|(stone, _)| *stone == item),
             _ => false,
         }
     }

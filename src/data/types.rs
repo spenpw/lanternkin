@@ -37,10 +37,11 @@ impl Ty {
         }
     }
 
-    pub fn against(self, d: Ty) -> f32 {
-        if self.beats().contains(&d) {
+    /// What a move of this type does to a kin of that one: half as much again, about half, or neither.
+    pub fn against(self, target: Ty) -> f32 {
+        if self.beats().contains(&target) {
             1.5
-        } else if self != Plain && (d == self || d.beats().contains(&self)) {
+        } else if self != Plain && (target == self || target.beats().contains(&self)) {
             0.6
         } else {
             1.0
@@ -83,8 +84,9 @@ impl Weather {
         ["", "Bright sun", "Rain", "High wind", "Fog"][self as usize]
     }
 
-    pub fn boost(self, t: Ty) -> f32 {
-        match (self, t) {
+    /// What this weather does for moves of a type.
+    pub fn boost(self, ty: Ty) -> f32 {
+        match (self, ty) {
             (Weather::Sun, Ember | Glow)
             | (Weather::Rain, Tide | Spark)
             | (Weather::Gale, Gale | Moss)
@@ -96,8 +98,8 @@ impl Weather {
 }
 
 /// Status reactions: striking an afflicted kin with the right type sets off a burst and clears the status.
-pub fn reaction(st: Status, t: Ty) -> Option<&'static str> {
-    match (st, t) {
+pub fn reaction(status: Status, ty: Ty) -> Option<&'static str> {
+    match (status, ty) {
         (Status::Scorch, Gale) => Some("Wildfire! The wind fans the scorch."),
         (Status::Chill, Stone) => Some("Shatter! The chill cracks."),
         (Status::Snooze, Gloom) => Some("Nightmare! The shadow finds a dream."),

@@ -12,7 +12,7 @@ pub enum Act {
     Light(usize),
 }
 
-/// How puzzles meet the rest of the game. `game.rs` calls these.
+/// How puzzles meet the rest of the game..
 impl Game {
     /// Runs every frame in the overworld: motion, landing boulders, and noticing a solved room.
     pub(crate) fn puzzle_frame(&mut self) {

@@ -6,14 +6,15 @@
 //!
 //! Everything goes in your own file, in `FEATURE` or your own `State`. Leave out what you don't need:
 //! `..Feature::PLAIN`.
-//! Flags come from the table in docs/STORY.md. Never invent one, never reuse one.
+//!
+//! Flags and nooks are listed in src/flags.rs, under your chunk's name. Add yours there: a test finds clashes.
 //! `src/story/proving.rs` is a small working chunk that uses most hooks. It only exists in unit tests: copy from it.
 //!
 //! **A map.** Yours are already in `maps`, empty, under their final numbers (`maps::FROGWALK` and so on). Redraw them
-//! in place; never add, drop or reorder one. Legend and markers work as in maps.rs. Give it a `Warp` out, and patch the
+//! in place; never add, drop or reorder one. Legend and markers work as in src/world/maps.rs. Give it a `Warp` out, and patch the
 //! way in:
 //!
-//! **A door, person or thing on an old map.** Add a `Patch`. Don't edit maps.rs or isles.rs.
+//! **A door, person or thing on an old map.** Add a `Patch`. Don't edit home.rs or isles.rs.
 //! `Patch::Add(KILN, &[(7, 0)], 'marker', 'D', If(When::after(&[83]), '#', &Warp(COOPERAGE, '1', UP)))`
 //! The marker letter must be new to that map. Each chunk has its own, so two chunks never clash on a map they share:
 //! corrie `a d`, trials_home `e g i`, trials_isles `j l m`, bushel `( ) [ ] { }`, farwick `< > ?`, legends_a `v y z`,
@@ -33,20 +34,20 @@
 //! say. `target` is the win rate that `cargo test balance_report -- --nocapture` holds you to.
 //!
 //! **A scene.** `Entity::Actor(look, facing, f)` runs `f(g, spot)` when spoken to; `Entity::Thing(&thing)` is the same for
-//! objects. Queue what happens: `g.say("...")`, or `g.ev.push_back(...)` with `Event::Ask`, `Give`, `Pay`, `Join`, `Wait`,
+//! objects. Queue what happens: `g.say("...")`, or `g.events.push_back(...)` with `Event::Ask`, `Give`, `Pay`, `Join`, `Wait`,
 //! `Go`, `Do`, `Show`. `Event::Fight(Foe::Rare(flag), kin)` starts a legend's battle, and `g.duel(flag)` a keeper's.
 //! **Results first, scene second**: set flags with `g.flags[f] = true` before you say anything. Whatever sits in the
 //! queue as a Flag, Pay, Give, Charm, Join or Light is already in the save file if the game closes half-way. What
 //! `Event::Do` or a "Yes" would do is not. To notice someone walking or arriving, use `step` and `arrive`. `arrive` runs
 //! again when a saved game continues.
 //!
-//! **A puzzle.** Pieces from puzzle.rs work on your maps: add the bounds to `rooms`, with `F_NONE` as the flag so that
+//! **A puzzle.** Pieces from src/features/puzzle work on your maps: add the bounds to `rooms`, with `F_NONE` as the flag so that
 //! leaving resets it. Pieces can't sit inside an `If`. For your own rules use `Thing`s, `step`, `poke`, `shove`,
 //! `blocks`, `floor` and `paint`, with the position kept in your `State`. Keep the rules free of drawing so a test can
 //! solve them.
 //!
 //! **A battle trick.** Add a `Trick` with the same flag as the foe. It may change any part of a turn and may keep
-//! numbers in `b.notes`. Don't add rules to battle.rs. For things around a battle, use `ready` and `ended`.
+//! numbers in `battle.notes`. Don't add rules to src/battle. For things around a battle, use `ready` and `ended`.
 //!
 //! **A save line.** `save` returns whole lines such as `"climb 1 0 3\n"`, `load` gets the key and its numbers. Only
 //! ever add keys, and cope with a missing or silly line. Things in your `State` that you don't save start afresh each

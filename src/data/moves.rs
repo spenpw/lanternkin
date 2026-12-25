@@ -143,7 +143,7 @@ pub const MOVES: &[Move] = &[
     m("Headlong", Plain, 70, 3, 100, Effect::None, "Lowers head. Does not stop."),
     m("Second Wind", Plain, 0, 2, 100, Effect::Mend(35), "A deep breath mends wounds."),
     m("Stampede", Plain, 104, 5, 90, Effect::None, "Sounds like many. Is one."), // 95
-    // Only ever taught, by the tutors in lessons.rs.
+    // Only ever taught, by the tutors in features/lessons.
     m("Burr Dart", Moss, 37, 1, 100, Effect::First, "Stuck on before you see it leave."),
     m("Fresh Air", Gale, 0, 1, 100, Effect::Cleanse, "Cures own status, restores lowered stats."),
     m("Rattlestone", Stone, 50, 2, 100, Effect::Inflict(Status::Daze, 35), "Clatters about the ears. May daze."),

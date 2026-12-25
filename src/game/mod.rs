@@ -1,6 +1,10 @@
-//! Game state, overworld, story events, menus and saving. Platform-independent:
-//! call `tick(buttons)` 60 times a second, then show `cv.px` and pull audio from `synth`.
-use dialog::Dialog;
+//! The game itself. Platform-independent:
+//! call `tick(buttons)` 60 times a second, then show `canvas.px` and pull audio from `synth`.
+//!
+//! This file is the state and the clock. Each other one is a concern of its own: `title`, `walking`, `talking` (who is
+//! there, and what they say), `events` (what happens next), `dialog`, `fights` (how battles begin and end), `blaze`,
+//! `travel` (from one place or screen to another), `places` (what stands where), `saving`, and for the picture `drawing`,
+//! `scene`, `figures` and `ending`. Menus are in src/menus, and everything else the player can do is in src/features.
 mod blaze;
 mod dialog;
 mod drawing;
@@ -43,15 +47,21 @@ use crate::story::{self, Show};
 use crate::world::maps::*;
 use crate::world::tiles::Props;
 use crate::world::worldmap;
+use dialog::Dialog;
 use std::collections::VecDeque;
 
+/// What fills the screen. A number is the frame it has reached.
 pub(crate) enum Mode {
+    /// With the cursor.
     Title(usize),
     World,
     Battle(Box<Arena>),
     Ending(i32),
+    /// One of the village's pastimes.
     Play(Box<Play>),
+    /// A full-screen scene of the story.
     Show(&'static Show, i32),
+    /// A visit to Candlewood.
     Wood(Box<candlewood::Inside>),
 }
 
@@ -64,12 +74,15 @@ pub struct Game {
     pub quit: bool,
     /// Tests turn this off to run the rules without rendering.
     pub drawing: bool,
+    /// What has happened so far. Every number is listed in src/flags.rs.
     pub flags: [bool; N_FLAGS],
+    // Where the player is. While they walk, this is already the tile they walk to.
     pub map: usize,
     pub x: i32,
     pub y: i32,
     pub dir: u8,
     pub party: Vec<Kin>,
+    /// Kin that stayed at the hearth.
     pub lodge: Vec<Kin>,
     pub bag: [i32; N_ITEMS],
     /// Loose charms by kind, crafting materials, and favours as (state, count): 0 unasked, 1 under way, 2 done.
@@ -90,40 +103,56 @@ pub struct Game {
     /// 0 gentle, 1 standard, 2 fierce.
     pub difficulty: u8,
     pub coins: i32,
+    /// By species: met, and befriended.
     pub seen: Vec<bool>,
     pub friend: Vec<bool>,
     /// Maps visited so far, for the map screen.
     pub been: Vec<bool>,
     pub rng: Rng,
+    /// Frames since the game was opened.
     pub ticks: u64,
     pub puzzle: Live,
     pub story: story::State,
-    /// Hedges cut, rocks broken and hidden things found, by number: see skills.rs.
+    /// Hedges cut, rocks broken and hidden things found, by number: see features/skills.
     pub cleared: Vec<bool>,
-    /// The bicycle, and whether walking runs: see bicycle.rs.
+    /// The bicycle, and whether walking runs: see features/bicycle.
     pub wheels: bicycle::Wheels,
+    /// The last hearth: map, x, y.
     pub(crate) home: (usize, i32, i32),
+    /// The tile being left, and how far the step has got, in 48ths. 0 is standing still.
     pub(crate) from: (i32, i32),
     pub(crate) stride: i32,
+    /// Steps taken without stopping.
     pub(crate) steps: i32,
+    /// Frames for which holding a button only turns the player round.
     pub(crate) turn_wait: i32,
+    /// The lead kin, one tile behind: where it is, where it looks, and which tile it is leaving.
     pub(crate) tail: (i32, i32, u8),
     pub(crate) tail_from: (i32, i32),
+    /// Steps left before wild kin come out again.
     pub(crate) grace: i32,
     pub(crate) fast_text: bool,
     pub(crate) pad: Pad,
     pub(crate) mode: Mode,
+    /// Open menus. The last one is on top.
     pub(crate) menu: Vec<Menu>,
+    /// What happens next, one after another.
     pub(crate) events: VecDeque<Event>,
     pub(crate) dialog: Option<Dialog>,
+    /// Going dark, and light again from frame 16 on. In between it goes there.
     pub(crate) fade: Option<(i32, Option<Go>)>,
+    /// Frames for which the place's name still shows.
     pub(crate) banner: i32,
+    /// Frames left, and a few words in the corner.
     pub(crate) toast: (i32, String),
+    /// The save that the title screen offers to continue.
     pub(crate) saved: Option<String>,
+    /// The painted ground of the current map, in the two pictures that its water moves between.
     pub(crate) ground: [Sprite; 2],
     /// The map it shows, and which conditional things were there.
     pub(crate) ground_map: (usize, u64),
     pub(crate) props: Props,
+    /// Everyone drawn so far: down, up and sideways, standing and with either foot forward.
     pub(crate) people: Vec<(Look, [[Sprite; 3]; 3])>,
     pub(crate) chart: worldmap::Chart,
 }
@@ -196,7 +225,7 @@ impl Game {
             banner: 0,
             toast: (0, String::new()),
             saved: save.map(|s| s.to_string()),
-            ground: [Sprite { w: 0, h: 0, px: vec![] }, Sprite { w: 0, h: 0, px: vec![] }],
+            ground: std::array::from_fn(|_| Sprite { w: 0, h: 0, px: vec![] }),
             ground_map: (999, 0),
             props: Props::new(),
             people: vec![],
@@ -248,6 +277,7 @@ impl Game {
         matches!(self.mode, Mode::World)
     }
 
+    /// Nothing is going on, so the player can walk.
     pub fn idle(&self) -> bool {
         self.in_world()
             && self.menu.is_empty()
@@ -257,17 +287,18 @@ impl Game {
             && self.stride == 0
     }
 
+    /// One frame. `buttons` are those held down now, as bits: see `Pad`.
     pub fn tick(&mut self, buttons: u16) {
         self.ticks += 1;
         self.pad.feed(buttons);
-        if let Some((t, go)) = self.fade.take() {
-            if t == 16 {
-                if let Some(g) = go {
-                    self.go(g);
+        if let Some((frame, go)) = self.fade.take() {
+            if frame == 16 {
+                if let Some(go) = go {
+                    self.go(go);
                 }
                 self.fade = Some((17, None));
-            } else if t < 32 {
-                self.fade = Some((t + 1, go));
+            } else if frame < 32 {
+                self.fade = Some((frame + 1, go));
             }
             self.veil();
             self.draw();
@@ -324,15 +355,16 @@ impl Game {
         self.synth.veil(on);
     }
 
-    fn gain(&mut self, g: Gain) {
-        match g {
-            Gain::Coins(n) => self.coins += n,
-            Gain::Mat(m) => self.mats[m] = (self.mats[m] + 1).min(999),
-            Gain::Item(i) => self.bag[i] = (self.bag[i] + 1).min(99),
+    /// Something won in a pastime.
+    fn gain(&mut self, gain: Gain) {
+        match gain {
+            Gain::Coins(coins) => self.coins += coins,
+            Gain::Mat(mat) => self.mats[mat] = (self.mats[mat] + 1).min(999),
+            Gain::Item(item) => self.bag[item] = (self.bag[item] + 1).min(99),
             Gain::Save => self.autosave(),
-            Gain::Wild(k) => {
+            Gain::Wild(kin) => {
                 self.synth.sfx(Sfx::Alert);
-                self.fade_to(Go::Fight(Foe::Wild, vec![k]))
+                self.fade_to(Go::Fight(Foe::Wild, vec![kin]))
             }
             Gain::Leave => self.fade_to(Go::Leave),
         }

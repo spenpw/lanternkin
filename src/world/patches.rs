@@ -13,7 +13,7 @@ pub enum Patch {
 }
 
 // ---------------------------------------------------------------- maps
-/// The game's maps: those drawn in maps.rs, then every chunk's own, all with every patch applied.
+/// The game's maps: those drawn in home.rs and isles.rs, then every chunk's own, all with every patch applied.
 pub fn settle_maps(drawn: &[Map]) -> Vec<Map> {
     let mut maps = drawn.to_vec();
     assert!(maps.len() == FROGWALK, "the story's maps start at {FROGWALK}, so new ones go at the very end");

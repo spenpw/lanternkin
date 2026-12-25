@@ -11,93 +11,95 @@ impl Game {
     }
 
     /// Terrain as it is at this point in the story.
-    pub fn tile(&self, m: usize, x: i32, y: i32) -> char {
-        MAPS[m].tile_in(x, y, &self.flags)
+    pub fn tile(&self, map: usize, x: i32, y: i32) -> char {
+        MAPS[map].tile_in(x, y, &self.flags)
     }
 
     /// Who or what is at this spot at this point in the story, seen through any condition.
-    pub fn here(&self, m: usize, x: i32, y: i32) -> Option<&'static Entity> {
-        let mut e = MAPS[m].ent(x, y)?;
-        while let Entity::If(w, _, inner) = e {
-            if !w.holds(&self.flags) {
+    pub fn here(&self, map: usize, x: i32, y: i32) -> Option<&'static Entity> {
+        let mut entity = MAPS[map].ent(x, y)?;
+        while let Entity::If(when, _, inner) = entity {
+            if !when.holds(&self.flags) {
                 return None;
             }
-            e = inner;
+            entity = inner;
         }
-        Some(e)
+        Some(entity)
     }
 
     /// Which entities currently stand on the map and block the way.
-    pub(crate) fn present(&self, e: &Entity) -> bool {
-        match e {
-            Entity::Fog(f) => !self.flags[*f],
+    pub(crate) fn present(&self, entity: &Entity) -> bool {
+        match entity {
+            Entity::Fog(until) => !self.flags[*until],
             Entity::Item(i, ..) => !self.flags[item_flag(*i)],
             Entity::Nook(i, _) => !self.cleared[*i],
-            Entity::Guardian(_, _, f) => !self.flags[*f],
+            Entity::Guardian(_, _, met) => !self.flags[*met],
             Entity::Trial => self.flags[F_END],
             Entity::Starter(_) => !self.flags[F_START],
             Entity::Boss => !self.flags[F_END],
             Entity::Later(f, ..) | Entity::Stall(_, _, f) => self.flags[*f],
-            Entity::If(w, _, e) => w.holds(&self.flags) && self.present(e),
-            Entity::Mist(w, _) => !w.holds(&self.flags),
-            Entity::Thing(t) => t.solid,
+            Entity::If(when, _, entity) => when.holds(&self.flags) && self.present(entity),
+            Entity::Mist(when, _) => !when.holds(&self.flags),
+            Entity::Thing(thing) => thing.solid,
             Entity::Warp(..) | Entity::Piece(_) => false,
             _ => true,
         }
     }
 
-    pub fn blocked(&self, m: usize, x: i32, y: i32) -> bool {
-        solid(self.tile(m, x, y))
-            || self.here(m, x, y).is_some_and(|e| self.present(e))
-            || hooks::fixed(self, m, x, y)
-            || (m == self.map && hooks::blocks(self, x, y))
+    pub fn blocked(&self, map: usize, x: i32, y: i32) -> bool {
+        solid(self.tile(map, x, y))
+            || self.here(map, x, y).is_some_and(|entity| self.present(entity))
+            || hooks::fixed(self, map, x, y)
+            || (map == self.map && hooks::blocks(self, x, y))
     }
 
     /// This spot if someone can stand there, or else the nearest one that isn't walled in. None if the whole map is.
-    pub(super) fn open_spot(&self, m: usize, x: i32, y: i32) -> Option<(i32, i32)> {
-        let live = Live::new(m, &self.flags);
+    pub(super) fn open_spot(&self, map: usize, x: i32, y: i32) -> Option<(i32, i32)> {
+        let live = Live::new(map, &self.flags);
         let open = |x: i32, y: i32| {
-            !solid(self.tile(m, x, y))
+            !solid(self.tile(map, x, y))
                 && !live.solid(x, y)
-                && !self.here(m, x, y).is_some_and(|e| self.present(e))
-                && !hooks::fixed(self, m, x, y)
+                && !self.here(map, x, y).is_some_and(|entity| self.present(entity))
+                && !hooks::fixed(self, map, x, y)
         };
         // In an unsolved puzzle room, `settle_pos` goes to the bell from wherever this is.
-        if open(x, y) || live.safe(x, y).is_some() || skills::swimmable(m, x, y) {
+        if open(x, y) || live.safe(x, y).is_some() || skills::swimmable(map, x, y) {
             return Some((x, y));
         }
-        let (w, h) = (MAPS[m].w(), MAPS[m].h());
+        let (w, h) = (MAPS[map].w(), MAPS[map].h());
         let (x, y) = (x.clamp(0, w - 1), y.clamp(0, h - 1));
         // Everywhere that someone coming in through a door could walk to.
-        let mut q: Vec<(i32, i32)> = (0..w * h)
+        let mut queue: Vec<(i32, i32)> = (0..w * h)
             .map(|i| (i % w, i / w))
-            .filter(|p| open(p.0, p.1) && matches!(self.here(m, p.0, p.1), Some(Entity::Warp(..))))
+            .filter(|spot| open(spot.0, spot.1) && matches!(self.here(map, spot.0, spot.1), Some(Entity::Warp(..))))
             .collect();
-        let mut seen = q.clone();
+        let mut seen = queue.clone();
         let mut new = vec![true; (w * h) as usize];
-        for p in &q {
-            new[(p.1 * w + p.0) as usize] = false;
+        for spot in &queue {
+            new[(spot.1 * w + spot.0) as usize] = false;
         }
-        while let Some(p) = q.pop() {
+        while let Some(spot) = queue.pop() {
             for d in 0..4 {
-                let n = (p.0 + delta(d).0, p.1 + delta(d).1);
-                if open(n.0, n.1) && std::mem::take(&mut new[(n.1 * w + n.0) as usize]) {
-                    seen.push(n);
-                    q.push(n);
+                let (dx, dy) = delta(d);
+                let next = (spot.0 + dx, spot.1 + dy);
+                if open(next.0, next.1) && std::mem::take(&mut new[(next.1 * w + next.0) as usize]) {
+                    seen.push(next);
+                    queue.push(next);
                 }
             }
         }
         seen.into_iter()
-            .filter(|p| !matches!(self.here(m, p.0, p.1), Some(Entity::Warp(..))))
-            .min_by_key(|p| ((p.0 - x).pow(2) + (p.1 - y).pow(2), p.1, p.0))
+            .filter(|spot| !matches!(self.here(map, spot.0, spot.1), Some(Entity::Warp(..))))
+            .min_by_key(|spot| ((spot.0 - x).pow(2) + (spot.1 - y).pow(2), spot.1, spot.0))
     }
 
+    /// The player is suddenly here, on their own feet: pieces go back, and off a puzzle nobody could leave.
     pub(crate) fn settle_pos(&mut self) {
         self.been[self.map] = true;
         self.story.rested.clear();
         self.puzzle = Live::new(self.map, &self.flags);
-        if let Some(p) = self.puzzle.safe(self.x, self.y) {
-            (self.x, self.y) = p;
+        if let Some(spot) = self.puzzle.safe(self.x, self.y) {
+            (self.x, self.y) = spot;
         }
         self.from = (self.x, self.y);
         self.tail = (self.x, self.y, self.dir);

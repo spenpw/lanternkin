@@ -1,3 +1,7 @@
+//! Lanternkin, an original little RPG. `game::Game` is all of it: give it the buttons sixty times a second, and take a
+//! picture, sound and now and then a save from it. It knows no files, keys or windows. Those belong to src/main.rs.
+//!
+//! docs/ARCHITECTURE.md is a map of these modules, and CONTRIBUTING.md shows how to add things.
 pub mod battle;
 pub mod data;
 pub mod engine;

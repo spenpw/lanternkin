@@ -267,7 +267,7 @@ fn note(i: i32) -> f32 {
     392.0 * 2f32.powf(([0, 2, 4, 7, 9][i as usize % 5] + 12 * (i / 5)) as f32 / 12.0)
 }
 
-/// How the bicycle meets the rest of the game. `game.rs` calls these.
+/// How the bicycle meets the rest of the game..
 impl Game {
     /// On the bicycle at this moment.
     pub fn cycling(&self) -> bool {

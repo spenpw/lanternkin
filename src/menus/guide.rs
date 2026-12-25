@@ -24,51 +24,55 @@ const BEACONS: [(usize, &str, &str); 3] = [
 
 /// The Wardens of the isles, for when the story has gone out to sea.
 const ISLES: [(usize, &str); 3] = [(20, "Rimeholm"), (24, "Thunder Flats"), (26, "Ashfall Crater")];
+
 /// The first name of a keeper, without their trade.
-fn short(k: usize) -> &'static str {
-    keeper(k).map_or("", |k| k.name.rsplit(' ').next().unwrap_or(k.name))
+fn short(number: usize) -> &'static str {
+    keeper(number).map_or("", |keeper| keeper.name.rsplit(' ').next().unwrap_or(keeper.name))
 }
 
+/// What to do next in the story, for the main menu.
 pub fn next_step(g: &Game) -> String {
-    let f = |i: usize| g.flags[i];
-    if !f(F_START) {
+    let done = |flag: usize| g.flags[flag];
+    if !done(F_START) {
         return "Nana Tallow is waiting in the lodge with the red roof.".into();
     }
-    for (n, (warden, town, place)) in BEACONS.iter().enumerate() {
-        if f(F_BEACON + n) {
+    for (beacon, (warden, town, place)) in BEACONS.iter().enumerate() {
+        if done(F_BEACON + beacon) {
             continue;
         }
         // Something may still lie across the road from the last beacon.
-        if n > 0 {
-            if let Some(r) = ROADS.iter().find(|r| !g.cleared[r.nook] && r.nook - ROADS[0].nook < [0, 2, 3][n]) {
+        if beacon > 0 {
+            let on_the_way = &ROADS[..[0, 2, 3][beacon]];
+            if let Some(road) = on_the_way.iter().find(|road| !g.cleared[road.nook]) {
                 return format!(
                     "Ask a kin to {} the way out of {}.",
-                    SKILLS[r.skill].name.to_lowercase(),
-                    MAPS[r.map].name
+                    SKILLS[road.skill].name.to_lowercase(),
+                    MAPS[road.map].name
                 );
             }
         }
-        let left: Vec<&str> = story::tapers(*warden).iter().filter(|t| !f(**t)).map(|t| short(*t)).collect();
+        let tapers = story::tapers(*warden);
+        let left: Vec<&str> = tapers.iter().filter(|taper| !done(**taper)).map(|taper| short(*taper)).collect();
         return match left.as_slice() {
             [] => format!("Face {} in {town}.", KEEPERS[*warden].name),
-            all if all.len() == story::tapers(*warden).len() => {
+            all if all.len() == tapers.len() => {
                 format!("Win a taper from each apprentice {place} in {town}.")
             }
             [one] => format!("One taper to go: {one}, {place}."),
             some => format!("Tapers to win: {}, {place}.", some.join(" and ")),
         };
     }
-    if f(F_GAP) {
+    if done(F_GAP) {
         return "Swim the gap in the causeway north of Saltspire.".into();
     }
-    if !f(F_END) {
+    if !done(F_END) {
         return "Climb the old Tallow Light, at the end of the causeway.".into();
     }
-    match ISLES.iter().find(|i| !f(i.0)) {
-        Some((k, isle)) => format!("Take the ferry from Saltspire. {} waits at {isle}.", KEEPERS[*k].name),
-        None if !f(FARWICK_LIT) => bushel::lead(g).into(),
-        None if !f(WATCH_WON) => "Climb the Tallow Light again, by the new stairs, and keep the Long Watch.".into(),
-        None if !f(REPLY) => "Take Nana's letter to Ada, under the lamp in Farwick.".into(),
+    match ISLES.iter().find(|(warden, _)| !done(*warden)) {
+        Some((warden, isle)) => format!("Take the ferry from Saltspire. {} waits at {isle}.", KEEPERS[*warden].name),
+        None if !done(FARWICK_LIT) => bushel::lead(g).into(),
+        None if !done(WATCH_WON) => "Climb the Tallow Light again, by the new stairs, and keep the Long Watch.".into(),
+        None if !done(REPLY) => "Take Nana's letter to Ada, under the lamp in Farwick.".into(),
         None => "Fill your journal, and see what the isles still hide.".into(),
     }
 }

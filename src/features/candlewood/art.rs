@@ -1,4 +1,4 @@
-//! Draws Candlewood: the glades by candlelight, the meetings, and the keeper's book. The rules are in `candlewood.rs`.
+//! Draws Candlewood: the glades by candlelight, the meetings, and the keeper's book.
 //!
 //! Each kin is painted afresh for every mood, by bending the shapes it is made of and changing its eyes, so what it
 //! feels can be read from the kin itself. Nothing here decides anything.

@@ -5,7 +5,7 @@
 //! and creeping close while it isn't looking, and showing it the light again once you are beside it.
 //!
 //! `Wood` is everything that is saved, `Visit` a walk among the glades, `Meeting` the few minutes with one shy kin. All
-//! three are plain rules with no drawing in them; `candle_art.rs` draws them. The world outside stands still meanwhile
+//! three are plain rules with no drawing in them; `art` draws them. The world outside stands still meanwhile
 //! and the team never leaves `Game::party`, so nothing in here can lose anything.
 //!
 //! Nothing is decided by a hidden roll. Which glades wake and how long each kin looks away follow from the visit's

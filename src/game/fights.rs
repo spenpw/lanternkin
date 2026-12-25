@@ -13,7 +13,7 @@ use crate::world::maps::{Biome, F_BEACON, F_END};
 pub(crate) const PARTY: usize = 6;
 /// The stag at the top of the tower, and what becomes of it.
 const GLOAM: u16 = 24;
-const DAWN: u16 = 25;
+pub(super) const DAWN: u16 = 25;
 
 /// A keeper who only wants to practise, if that's who this is.
 fn friendly(foe: Foe) -> Option<&'static Duel> {

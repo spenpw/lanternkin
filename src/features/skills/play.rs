@@ -21,7 +21,7 @@ const DEMO: i32 = 84;
 
 pub(crate) const FLIGHT: i32 = 190;
 
-/// How skills meet the rest of the game. `game.rs` calls these.
+/// How skills meet the rest of the game..
 impl Game {
     pub fn knows(&self, skill: usize) -> bool {
         self.flags[F_SKILL + skill]
