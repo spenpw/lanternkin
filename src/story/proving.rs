@@ -279,7 +279,7 @@ mod tests {
         b.turn(Action::Brace, &mut rng);
         assert_eq!(b.over, Some(Outcome::Caught));
         // Every other battle is left alone.
-        let b = Battle::under(Weather::Rain, Foe::Rare(92), vec![Kin::new(3, 20)], vec![Kin::new(6, 20)]);
+        let b = Battle::under(Weather::Rain, Foe::Wild, vec![Kin::new(3, 20)], vec![Kin::new(6, 20)]);
         assert!(b.trick.is_none() && b.sky == Weather::Rain && b.bond_chance(BRIGHT) < 100);
     }
 
