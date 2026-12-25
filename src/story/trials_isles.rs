@@ -73,7 +73,7 @@ const QUIET_MAP: Map = Map { name: "The Quiet Hall", biome: Biome::Snow, tune: T
 const YARD_MAP: Map = Map { name: "The Rod Yard", biome: Biome::Flats, tune: Tune::Flats, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[], lvls: (0, 0), rows: &[
     "##########################",
     "##########################",
-    "#####.e.##################",
+    "######e###################",
     "######.###################",
     "######d###################",
     "##.......qqqqqqqq#......##",
