@@ -220,116 +220,107 @@ impl Meeting {
         }
         self.t += 1;
         self.glint = (self.glint + 1).min(999);
-        // Hands first: the flame, the pouch, the food.
         if pad.hit(Pad::A) {
-            *shaded = !*shaded;
-            synth.sfx(if *shaded { Sfx::Puff } else { Sfx::Flicker });
-            if !*shaded && self.gap() < POOL {
-                if self.gap() <= REACH && self.mind == Mind::Look {
-                    if self.sparks >= self.shy().need && self.fright < AFRAID {
-                        self.done = Some(End::Won);
-                        return;
-                    }
-                    if self.sparks < self.shy().need {
-                        self.scare(42.0, Blame::TooSoon);
-                    } else {
-                        self.scare(30.0, Blame::Flash);
-                    }
-                } else if self.gap() <= REACH + 20.0 {
-                    self.scare(38.0, Blame::Flash);
-                } else {
-                    self.scare(12.0, Blame::Glare);
-                }
+            self.shade(shaded, synth);
+        }
+        if self.done.is_none() {
+            self.reach_for_food(pad, food, synth);
+            let moved = self.tread(pad, *shaded);
+            if self.done.is_none() {
+                self.stir(moved, *shaded, synth);
             }
         }
-        let d = pad.hit(Pad::DOWN) as usize + 2 * pad.hit(Pad::UP) as usize;
-        if d > 0 {
-            self.pick = (self.pick + d) % 3;
+    }
+
+    /// A covers the flame or bares it. Bared at the right moment, it wins the kin over. At any other it frightens it.
+    fn shade(&mut self, shaded: &mut bool, synth: &mut Synth) {
+        *shaded = !*shaded;
+        synth.sfx(if *shaded { Sfx::Puff } else { Sfx::Flicker });
+        if *shaded || self.gap() >= POOL {
+            return;
+        }
+        let ready = self.sparks >= self.shy().need;
+        if self.gap() <= REACH && self.mind == Mind::Look {
+            if ready && self.fright < AFRAID {
+                self.done = Some(End::Won);
+            } else if ready {
+                self.scare(30.0, Blame::Flash);
+            } else {
+                self.scare(42.0, Blame::TooSoon);
+            }
+        } else if self.gap() <= REACH + 20.0 {
+            self.scare(38.0, Blame::Flash);
+        } else {
+            self.scare(12.0, Blame::Glare);
+        }
+    }
+
+    /// Up and down turn the pouch over, and B sets something down.
+    fn reach_for_food(&mut self, pad: &Pad, food: &mut [i32; 3], synth: &mut Synth) {
+        let turn = pad.hit(Pad::DOWN) as usize + 2 * pad.hit(Pad::UP) as usize;
+        if turn > 0 {
+            self.pick = (self.pick + turn) % 3;
             synth.sfx(Sfx::Blip);
         }
-        if pad.hit(Pad::B) {
-            // One helping at a time, set down where it won't have to come right up to you.
-            if food[self.pick] > 0
-                && self.morsel.as_ref().is_none_or(|m| m.refused)
-                && self.gap() > 96.0
-                && self.mind != Mind::Come
-            {
-                food[self.pick] -= 1;
-                self.morsel = Some(Morsel { kind: self.pick, x: self.me + 34.0, refused: false });
-                synth.sfx(Sfx::Thud);
-                if self.mind == Mind::Look {
-                    self.scare(22.0, Blame::Moved);
-                    self.spoiled = true;
-                }
-            } else {
-                synth.sfx(Sfx::Bump);
-            }
+        if !pad.hit(Pad::B) {
+            return;
         }
-        // Then feet. In the dark you have to feel your way.
+        // One helping at a time, set down where it won't have to come right up to you.
+        let room = self.morsel.as_ref().is_none_or(|morsel| morsel.refused) && self.gap() > 96.0;
+        if food[self.pick] == 0 || !room || self.mind == Mind::Come {
+            return synth.sfx(Sfx::Bump);
+        }
+        food[self.pick] -= 1;
+        self.morsel = Some(Morsel { kind: self.pick, x: self.me + 34.0, refused: false });
+        synth.sfx(Sfx::Thud);
+        if self.mind == Mind::Look {
+            self.scare(22.0, Blame::Moved);
+            self.spoiled = true;
+        }
+    }
+
+    /// Left and right walk, slowly in the dark, where you have to feel your way. True if that got anywhere.
+    fn tread(&mut self, pad: &Pad, shaded: bool) -> bool {
         let dir = pad.held(Pad::RIGHT) as i32 - pad.held(Pad::LEFT) as i32;
-        let pace = if *shaded { 0.32 } else { 0.52 };
-        let was = self.me;
+        let pace = if shaded { 0.32 } else { 0.52 };
+        let old = self.me;
         self.me = (self.me + dir as f32 * pace).clamp(22.0, (self.it - 46.0).max(22.0));
-        let moved = self.me != was;
+        let moved = self.me != old;
         self.moving = if moved { self.moving + 1 } else { 0 };
         self.edge = if dir < 0 && !moved { self.edge + 1 } else { 0 };
         if self.edge > 36 {
             self.done = Some(End::Left);
-            return;
         }
+        moved
+    }
 
-        // Then the kin.
+    /// The kin's own moment: what it is doing, and how all this makes it feel.
+    fn stir(&mut self, moved: bool, shaded: bool, synth: &mut Synth) {
         self.left -= 1;
-        let glare = !*shaded && self.gap() < POOL;
+        let glare = !shaded && self.gap() < POOL;
         match self.mind {
-            Mind::Busy => {
-                if self.left <= 0 {
-                    self.turn(Mind::Heed);
-                    synth.sfx(Sfx::Blip);
-                } else {
-                    self.smell(*shaded);
-                }
+            Mind::Busy if self.left <= 0 => {
+                self.turn(Mind::Heed);
+                synth.sfx(Sfx::Blip);
             }
+            Mind::Busy => self.smell(shaded),
             Mind::Heed => {
                 if self.left <= 0 {
                     self.turn(Mind::Look);
                 }
             }
-            Mind::Look => {
-                // A fifth of a second's grace, on top of the warning.
-                if moved && self.span - self.left > 12 {
-                    self.scare(1.5, Blame::Moved);
-                    self.spoiled = true;
-                }
-                if !self.sparked
-                    && !self.spoiled
-                    && !*shaded
-                    && !glare
-                    && self.fright < AFRAID
-                    && self.span - self.left > self.span * 6 / 10
-                {
-                    self.sparked = true;
-                    self.spark(synth);
-                }
-                if self.left <= 0 {
-                    self.again = !self.again && self.rng.pct(self.shy().twice);
-                    self.turn(Mind::Busy);
-                }
-            }
+            Mind::Look => self.look(moved, !shaded && !glare, synth),
             Mind::Come => {
-                let Some(x) = self.morsel.as_ref().map(|m| m.x) else {
+                let Some(food) = self.morsel.as_ref().map(|morsel| morsel.x + 30.0) else {
                     return self.turn(Mind::Busy);
                 };
                 // It won't walk into the light, and it stops if you stir.
-                if !*shaded && x + 30.0 - self.me < POOL {
-                    self.turn(Mind::Heed);
-                    synth.sfx(Sfx::Blip);
-                } else if moved {
+                if moved || !shaded && food - self.me < POOL {
                     self.turn(Mind::Heed);
                     synth.sfx(Sfx::Blip);
                 } else {
-                    self.it = (self.it - 0.7).max(x + 30.0);
-                    if self.it <= x + 30.0 {
+                    self.it = (self.it - 0.7).max(food);
+                    if self.it <= food {
                         self.turn(Mind::Eat);
                     }
                 }
@@ -354,11 +345,30 @@ impl Meeting {
             }
             self.scare(0.5, Blame::Glare);
         } else if !(moved && self.mind == Mind::Look) {
-            self.fright -= if *shaded { 0.16 } else { 0.09 };
+            self.fright -= if shaded { 0.16 } else { 0.09 };
         }
         self.fright = self.fright.max(0.0);
         if self.fright >= 100.0 {
             self.done = Some(End::Bolted);
+        }
+    }
+
+    /// It looks straight at you. A light that keeps still, and its distance, lights a spark in it.
+    fn look(&mut self, moved: bool, gentle_light: bool, synth: &mut Synth) {
+        let passed = self.span - self.left;
+        // A fifth of a second's grace, on top of the warning.
+        if moved && passed > 12 {
+            self.scare(1.5, Blame::Moved);
+            self.spoiled = true;
+        }
+        let calm = !self.spoiled && self.fright < AFRAID;
+        if !self.sparked && calm && gentle_light && passed > self.span * 6 / 10 {
+            self.sparked = true;
+            self.spark(synth);
+        }
+        if self.left <= 0 {
+            self.again = !self.again && self.rng.pct(self.shy().twice);
+            self.turn(Mind::Busy);
         }
     }
 

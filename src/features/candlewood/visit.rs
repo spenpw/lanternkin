@@ -251,40 +251,16 @@ impl Visit {
     fn frame(&mut self, pad: &Pad, wood: &mut Wood, synth: &mut Synth) -> Vec<Gain> {
         self.t += 1;
         self.note.0 = (self.note.0 - 1).max(0);
-        if let Some((t, next)) = self.veil {
-            self.veil = if t < 24 { Some((t + 1, next)) } else { None };
-            if t == 12 {
-                return self.change(next, wood);
-            }
-            return vec![];
+        if let Some((frame, next)) = self.veil {
+            self.veil = if frame < 24 { Some((frame + 1, next)) } else { None };
+            return if frame == 12 { self.change(next, wood) } else { vec![] };
         }
         if self.hush > 0 {
             self.hush -= 1;
             return vec![];
         }
-        if let Some(c) = &mut self.pause {
-            if pad.hit(Pad::UP | Pad::DOWN) {
-                *c = 1 - *c;
-                synth.sfx(Sfx::Blip);
-            }
-            if pad.hit(Pad::B | Pad::START | Pad::SELECT) {
-                self.pause = None;
-                synth.sfx(Sfx::Back);
-                self.hush = 8;
-            } else if pad.hit(Pad::A) {
-                let go = *c == 1;
-                self.pause = None;
-                self.hush = 8;
-                synth.sfx(Sfx::Ok);
-                if go {
-                    if let Stage::Meet(_) = self.stage {
-                        self.veil = Some((0, Next::Back(End::Left)));
-                    } else {
-                        return vec![Gain::Home(Out::Early)];
-                    }
-                }
-            }
-            return vec![];
+        if self.pause.is_some() {
+            return self.pause_keys(pad, synth);
         }
         if let Stage::Friend(..) = self.stage {
             if pad.hit(Pad::A | Pad::B | Pad::START) {
@@ -300,56 +276,86 @@ impl Visit {
         }
         // The candle burns only while you can do something about it.
         let running = matches!(self.stage, Stage::Walk) && self.stride > 0 && pad.held(Pad::B);
-        self.lit.wax -= if running { DRAUGHT } else { 1 };
-        if [WAX / 4, WAX / 10]
-            .iter()
-            .any(|l| (*l - if running { DRAUGHT } else { 1 }..*l).contains(&self.lit.wax))
-        {
+        self.burn(if running { DRAUGHT } else { 1 }, synth);
+        if self.lit.wax == 0 {
+            return vec![Gain::Home(Out::Burnt)];
+        }
+        match self.stage {
+            Stage::Meet(_) => self.meet(pad, wood, synth),
+            _ => self.walk(pad, synth),
+        }
+    }
+
+    /// Going on, or going home.
+    fn pause_keys(&mut self, pad: &Pad, synth: &mut Synth) -> Vec<Gain> {
+        let Some(cursor) = &mut self.pause else { return vec![] };
+        if pad.hit(Pad::UP | Pad::DOWN) {
+            *cursor = 1 - *cursor;
+            synth.sfx(Sfx::Blip);
+        }
+        let leaves = *cursor == 1;
+        if pad.hit(Pad::B | Pad::START | Pad::SELECT) {
+            self.pause = None;
+            synth.sfx(Sfx::Back);
+            self.hush = 8;
+        } else if pad.hit(Pad::A) {
+            self.pause = None;
+            self.hush = 8;
+            synth.sfx(Sfx::Ok);
+            if leaves {
+                if let Stage::Meet(_) = self.stage {
+                    self.veil = Some((0, Next::Back(End::Left)));
+                } else {
+                    return vec![Gain::Home(Out::Early)];
+                }
+            }
+        }
+        vec![]
+    }
+
+    /// The candle gets shorter by this much, and says so twice before it goes out.
+    fn burn(&mut self, wax: i32, synth: &mut Synth) {
+        self.lit.wax -= wax;
+        if [WAX / 4, WAX / 10].iter().any(|mark| (mark - wax..*mark).contains(&self.lit.wax)) {
             synth.sfx(Sfx::Flicker);
             if let Stage::Walk = self.stage {
-                self.say(
-                    if self.lit.wax > WAX / 6 {
-                        "The candle is burning low."
-                    } else {
-                        "The candle is nearly out."
-                    },
-                    150,
-                );
+                let low = self.lit.wax > WAX / 6;
+                self.say(if low { "The candle is burning low." } else { "The candle is nearly out." }, 150);
             }
         }
         if self.lit.wax <= 0 {
             self.lit.wax = 0;
             synth.sfx(Sfx::Puff);
-            return vec![Gain::Home(Out::Burnt)];
         }
-        let Stage::Meet(m) = &mut self.stage else { return self.walk(pad, synth) };
-        m.tick(pad, &mut self.shaded, &mut self.lit.food, synth);
-        if m.ate {
-            wood.fed |= 1 << m.who;
+    }
+
+    fn meet(&mut self, pad: &Pad, wood: &mut Wood, synth: &mut Synth) -> Vec<Gain> {
+        let Stage::Meet(meeting) = &mut self.stage else { return vec![] };
+        meeting.tick(pad, &mut self.shaded, &mut self.lit.food, synth);
+        let who = meeting.who;
+        if meeting.ate {
+            wood.fed |= 1 << who;
         }
-        match m.done {
-            None => vec![],
-            Some(End::Won) => {
-                synth.sfx(Sfx::Catch);
-                let (who, kin) = (m.who, m.kin.clone());
-                self.lit.gone |= 1 << who;
-                self.lit.won |= 1 << who;
-                let first = wood.won >> who & 1 == 0;
-                wood.won |= 1 << who;
-                wood.lit = Some(self.lit);
-                self.veil = Some((-80, Next::Friend(who, first)));
-                vec![Gain::Friend(kin)]
-            }
-            Some(e) => {
-                if e == End::Bolted {
-                    synth.sfx(Sfx::Alert);
-                    self.lit.gone |= 1 << m.who;
-                }
-                wood.lit = Some(self.lit);
-                self.veil = Some((if e == End::Bolted { -70 } else { 0 }, Next::Back(e)));
-                vec![Gain::Save]
-            }
+        let Some(end) = meeting.done else { return vec![] };
+        if end == End::Won {
+            synth.sfx(Sfx::Catch);
+            let kin = meeting.kin.clone();
+            self.lit.gone |= 1 << who;
+            self.lit.won |= 1 << who;
+            let first = wood.won >> who & 1 == 0;
+            wood.won |= 1 << who;
+            wood.lit = Some(self.lit);
+            self.veil = Some((-80, Next::Friend(who, first)));
+            return vec![Gain::Friend(kin)];
         }
+        let bolted = end == End::Bolted;
+        if bolted {
+            synth.sfx(Sfx::Alert);
+            self.lit.gone |= 1 << who;
+        }
+        wood.lit = Some(self.lit);
+        self.veil = Some((if bolted { -70 } else { 0 }, Next::Back(end)));
+        vec![Gain::Save]
     }
 
     fn change(&mut self, next: Next, wood: &mut Wood) -> Vec<Gain> {
