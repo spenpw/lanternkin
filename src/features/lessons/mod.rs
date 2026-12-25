@@ -6,8 +6,9 @@ use crate::battle::Kin;
 use crate::data::*;
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::*;
-use crate::game::{draw_types, Ev, Game, Pad};
+use crate::game::{Ev, Game, Pad};
 use crate::kin;
+use crate::menus::draw_types;
 use crate::world::maps::*;
 pub use pages::*;
 

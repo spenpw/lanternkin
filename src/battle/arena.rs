@@ -3,8 +3,9 @@ use crate::battle::*;
 use crate::data::*;
 use crate::engine::audio::{Sfx, Synth, Tune};
 use crate::engine::gfx::*;
-use crate::game::{draw_party, draw_types, types_w, Pad};
+use crate::game::Pad;
 use crate::kin;
+use crate::menus::{draw_party, draw_types, types_w};
 use crate::world::maps::Biome;
 use std::rc::Rc;
 

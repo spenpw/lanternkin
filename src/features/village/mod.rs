@@ -9,8 +9,9 @@ use crate::battle::{Kin, Rng};
 use crate::data::*;
 use crate::engine::audio::{Sfx, Synth, Tune};
 use crate::engine::gfx::*;
-use crate::game::{draw_types, types_w, Pad};
+use crate::game::Pad;
 use crate::kin;
+use crate::menus::{draw_types, types_w};
 use crate::world::maps::{F_ALWAYS, F_BEACON, F_END, KILN, LOW, MOSS, SALT, WICK};
 pub use {decorations::*, fishing::*, glass::*, race::*};
 

@@ -540,6 +540,7 @@ fn rekindled(map: usize) -> String {
     }
     p.finish()
 }
+
 /// A slice of the species: how each grows, and its portrait.
 fn species(part: usize) -> String {
     let (mut pictures, mut numbers) = (Print::new(), Print::new());
@@ -558,6 +559,7 @@ fn species(part: usize) -> String {
     }
     format!("0 {:016x} {:016x} {:016x}", pictures.0, 0, numbers.0)
 }
+
 const PARTS: usize = 6;
 
 type Scenario = Box<dyn Fn() -> String + Send + Sync>;
