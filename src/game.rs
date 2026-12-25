@@ -217,7 +217,7 @@ fn habitat(sp: usize) -> String {
     if !at.is_empty() { return format!("Found: {}", at.join(", ")); }
     for s in SPECIES.iter() {
         if let Some((l, to)) = s.evo { if to as usize == sp { return format!("From {} at level {l}", s.name); } }
-        if let Some(a) = s.alt.iter().find(|a| a.1 as usize == sp) { return format!("From {} with a {}", s.name, ITEMS[a.0].name); }
+        if let Some(a) = s.alt.iter().find(|a| a.1 as usize == sp) { return format!("From {} with {}", s.name, crate::data::a(ITEMS[a.0].name)); }
     }
     match sp as u16 { WICKERLORN => return "Found: Farwick".into(), STILLWICK => return "Found: Wickhollow".into(), _ => {} }
     if matches!(sp, 0 | 2 | 4) { "Found: Nana Tallow's hearth".into() } else { String::new() }
@@ -981,7 +981,7 @@ impl Game {
             Ent::Shop(_) => { self.say("Lamp oil, honey, lanterns! What'll it be?"); self.ev.push_back(Ev::Shop); }
             Ent::Starter(sp) => {
                 let s = &SPECIES[sp as usize];
-                self.ev.push_back(Ev::Ask(format!("{}, a {} kin. {}\nIt looks up at your lantern. Travel together?", s.name, s.ty.name(), s.note),
+                self.ev.push_back(Ev::Ask(format!("{}, {} kin. {}\nIt looks up at your lantern. Travel together?", s.name, a(s.ty.name()), s.note),
                     vec![Ev::Flag(F_START), Ev::Join(sp, 5), Ev::Say("The other two curl up by Nana's hearth, quite content.".into())]));
             }
             Ent::Boss => {
@@ -1045,7 +1045,7 @@ impl Game {
             Ev::Give(it, n) => {
                 self.bag[it] = (self.bag[it] + n).min(99);
                 self.synth.sfx(Sfx::Level);
-                self.open(&format!("You found {} x{n}!", ITEMS[it].name), None);
+                self.open(&if n == 1 { format!("You found {}!", a(ITEMS[it].name)) } else { format!("You found {n} {}s!", ITEMS[it].name) }, None);
             }
             Ev::Pay(n) => { self.coins += n; self.synth.sfx(Sfx::Coin); self.open(&format!("You received {n} coins."), None); }
             Ev::Join(sp, l) => {
@@ -1091,7 +1091,7 @@ impl Game {
             Ev::Charm(c) => {
                 self.charms[c as usize] = (self.charms[c as usize] + 1).min(99);
                 self.synth.sfx(Sfx::Level);
-                self.open(&format!("You received a {}! {}\nGive it to a kin from the Kin menu.", CHARMS[c as usize].name, CHARMS[c as usize].desc), None);
+                self.open(&format!("You received {}! {}\nGive it to a kin from the Kin menu.", a(CHARMS[c as usize].name), CHARMS[c as usize].desc), None);
             }
             Ev::Evolve(i, t, to, stone) => {
                 if i >= self.party.len() { return; }
@@ -1454,13 +1454,13 @@ impl Game {
         list.push((py, px, py, if self.riding() { D::Afloat } else { D::Person(look::HERO, self.dir, stride, true) }));
         list.sort_by_key(|e| e.0);
         let lit = self.flags[m.lit_by];
-        for (_, x, y, d) in list {
+        for (depth, x, y, d) in list {
             // Everything below is laid out relative to the tile's corner.
             self.cv.org = (x - cx, y - cy);
             let wave = x / RES;
             let (x, y) = (0, 0);
             match d {
-                D::Tree(v) => { self.cv.ellipse(x + 8, y + 14, 11, 4, INK, 0.25); self.cv.blit(&self.props.tree[v], x - 12, y - 30, false); }
+                D::Tree(v) => { self.cv.ellipse(x + 8, y + 14, 11, 4, INK, 0.25); if depth > py { self.cv.blit_thin(&self.props.tree[v], x - 12, y - 30, (px - cx + 16, py - cy + 6)) } else { self.cv.blit(&self.props.tree[v], x - 12, y - 30, false) } }
                 D::Lamp => { let on = lit || self.map == WICK; self.cv.blit(&self.props.lamp[on as usize], x - 6, y - 13, false); if on { self.cv.ellipse(x + 8, y - 5, 11, 11, 0xffe08a, 0.22); } }
                 D::Crystal => self.cv.blit(&self.props.crystal, x - 3, y - 6, false),
                 D::Sign => self.cv.blit(&self.props.sign, x - 2, y - 5, false),

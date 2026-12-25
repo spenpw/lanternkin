@@ -569,3 +569,8 @@ fn everything_beyond_the_story_can_be_reached() {
     eprintln!("trial best {} coins +{} after {} min", b.g.trial, b.g.coins - coins, b.frames / 3600);
     assert!(b.g.trial >= 4 && b.g.map == TALLOW && b.g.coins > coins);
 }
+
+#[test]
+fn a_or_an() {
+    assert_eq!((a("Oak Button"), a("Emberseed"), a("Paper Lantern"), a("Ember")), ("an Oak Button".into(), "an Emberseed".into(), "a Paper Lantern".into(), "an Ember".into()));
+}

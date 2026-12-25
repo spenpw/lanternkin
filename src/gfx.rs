@@ -162,6 +162,25 @@ impl Canvas {
     pub fn blit(&mut self, s: &Sprite, x: i32, y: i32, flip: bool) {
         self.blit_fx(s, x, y, flip, 0, 0.0, s.h)
     }
+    /// Blit something tall that stands in front of whoever is at `who` (in real pixels on the screen), thinning it out around
+    /// them so they can still be made out. The more of them it hides, the more it thins.
+    pub fn blit_thin(&mut self, s: &Sprite, lx: i32, ly: i32, who: (i32, i32)) {
+        let (x, y) = (lx * RES + self.org.0, ly * RES + self.org.1);
+        let solid = |px: i32, py: i32| (0..s.w).contains(&(px - x)) && (0..s.h).contains(&(py - y)) && s.px[((py - y) * s.w + px - x) as usize] != 0;
+        let hidden = (0..12).filter(|i| solid(who.0 + (i % 3 - 1) * 9, who.1 + (i / 3) * 10 - 16)).count() as f32 / 12.0;
+        if hidden == 0.0 { return self.blit(s, lx, ly, false); }
+        let r = 26.0f32;
+        for sy in (-y).max(0)..s.h.min(PH - y) {
+            for sx in (-x).max(0)..s.w.min(PW - x) {
+                let p = s.px[(sy * s.w + sx) as usize];
+                if p == 0 { continue; }
+                let d = (((x + sx - who.0).pow(2) + (y + sy - who.1).pow(2)) as f32).sqrt() / r;
+                let out = ((y + sy) * PW + x + sx) as usize;
+                let k = alpha(((1.0 - d) * 2.5).clamp(0.0, 1.0) * hidden * 0.88);
+                self.px[out] = if k > 0 { lerp(p & 0xffffff, self.px[out] & 0xffffff, k) | 0xff000000 } else { p };
+            }
+        }
+    }
     /// Blit with tint `c` at strength `t`, showing only the first `rows` logical rows.
     #[allow(clippy::too_many_arguments)]
     pub fn blit_fx(&mut self, s: &Sprite, x: i32, y: i32, flip: bool, c: Rgb, t: f32, rows: i32) {
