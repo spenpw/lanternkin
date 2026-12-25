@@ -291,7 +291,8 @@ fn saves_round_trip_and_broken_lines_do_no_harm() {
     h.party[1].teach(mv("Tail Sweep"), None);
     h.lodge[1].teach(mv("Wing Buffet"), Some(1));
     for i in [0, 4, N - 1] { h.lessons[i] = true; }
-    let s = h.to_save();
+    // Loading once settles when beaten keepers may next ask for a rematch.
+    let s = Game::new(1, Some(&h.to_save())).to_save();
     let g = Game::new(1, Some(&s));
     assert_eq!((g.to_save(), &g.party, &g.lodge, g.lessons), (s.clone(), &h.party, &h.lodge, h.lessons));
     // Older saves have none of this, and load as they always did.
