@@ -46,6 +46,8 @@ pub enum Ent {
     Later(usize, Look, u8, &'static [(usize, &'static str)]),
     /// A market cart three tiles wide: which one, who runs it, and the flag that brings it.
     Stall(usize, Look, usize),
+    /// Part of a puzzle room: see puzzle.rs.
+    Piece(crate::puzzle::Piece),
 }
 use Ent::*;
 
@@ -97,8 +99,11 @@ pub const ASH: usize = 27;
 pub const FOUNDRY: usize = 28;
 pub const NIGHT: usize = 29;
 pub const STAR: usize = 30;
-pub const LOFT: usize = 31;
-pub const BAKERY: usize = 32;
+pub const TUMBLE: usize = 31;
+pub const GALLERY: usize = 32;
+pub const HALL: usize = 33;
+pub const LOFT: usize = 34;
+pub const BAKERY: usize = 35;
 
 const HEARTH: &[&str] = &[
     "||||||||||||||",
@@ -225,14 +230,14 @@ pub static MAPS: &[Map] = &[
         "%%~oooo%%%%%%oo%%%%oo%%%",
         "%%%%ooo%%%%%%%%%%%%oo%%%",
         "%%%ooooooo%%%%%%%%%oo%%%",
-        "%oooo%ooooooo^%%oooooo2%",
+        "%oooo%ooooooo^%7oooooo2%",
         "1oooo%%%oooooo4oooooooo2",
         "1ooo^%%%uuuuoo%%oooo^%%%",
         "%ooo%%%uuuuuuo%%%%%%%%%%",
         "%%%%%%%%uuuu%%%6oo%%%%%%",
         "%%%%%%%%8oooooooooo%%%%%",
         "%%%%%%%%%%%%%%%%%%%%%%%%"],
-        ents: &[('8', 'V', Warp(GROTTO, '1', LEFT)), ('1', 'o', Warp(MOSS, '3', LEFT)), ('2', 'o', Warp(KILN, '1', RIGHT)), ('3', 'o', Keeper(3, RIGHT)), ('4', 'o', Keeper(4, LEFT)), ('5', 'o', Item(3, EMBERSEED, 1)), ('6', 'o', Item(4, BRIGHT, 2))] },
+        ents: &[('7', 'V', Warp(TUMBLE, '1', UP)), ('8', 'V', Warp(GROTTO, '1', LEFT)), ('1', 'o', Warp(MOSS, '3', LEFT)), ('2', 'o', Warp(KILN, '1', RIGHT)), ('3', 'o', Keeper(3, RIGHT)), ('4', 'o', Keeper(4, LEFT)), ('5', 'o', Item(3, EMBERSEED, 1)), ('6', 'o', Item(4, BRIGHT, 2))] },
     Map { name: "Kilnrow", biome: Biome::Meadow, tune: Tune::Town, roof: 0xd98a3f, lit_by: F_BEACON + 1, dark: false, wild: &[], lvls: (0, 0), rows: &[
         "############O#############",
         "#####.....,....####.B.####",
@@ -430,6 +435,7 @@ pub static MAPS: &[Map] = &[
         ents: &[('1', 'x', Warp(LOW, '5', DOWN)), ('2', '_', Host(look::MOSS)), ('3', '_', Shop(look::SAILOR)),
             ('4', '_', Npc(look::MINER, UP, &[(F_ALWAYS, "I sell every heartstone there is. Some kin turn into something quite different near the right one.")]))] },
     crate::isles::RIME_MAP, crate::isles::CIDER_MAP, crate::isles::FLATS_MAP, crate::isles::ASH_MAP, crate::isles::FOUNDRY_MAP, crate::isles::NIGHT_MAP, crate::isles::STAR_MAP,
+    crate::puzzle::TUMBLE_MAP, crate::puzzle::GALLERY_MAP, crate::puzzle::HALL_MAP,
     Map { name: "Record Loft", biome: Biome::Indoor, tune: Tune::Town, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[], lvls: (0, 0), rows: &[
         "||||||||||||||",
         "|kkkk_hh_kkkk|",
@@ -477,7 +483,7 @@ impl Map {
         self.rows.iter().enumerate().find_map(|(y, r)| r.find(c).map(|x| (x as i32, y as i32)))
     }
 }
-pub fn solid(c: char) -> bool { !".,:\"_rxosu=nDV".contains(c) }
+pub fn solid(c: char) -> bool { !".,:\"_rxosu=nDVq".contains(c) }
 pub fn wild_tile(c: char) -> bool { "\"un".contains(c) }
 
 #[cfg(test)]
@@ -489,7 +495,7 @@ mod tests {
             for (y, r) in m.rows.iter().enumerate() {
                 assert_eq!(r.len(), m.w() as usize, "{} row {y}", m.name);
                 for c in r.chars() {
-                    let known = m.ents.iter().any(|e| e.0 == c) || "TRWwDLf~#%^=|kphbtc.,:\"_rxosunV".contains(c);
+                    let known = m.ents.iter().any(|e| e.0 == c) || "TRWwDLf~#%^=|kphbtc.,:\"_rxosunVq".contains(c);
                     assert!(known, "{} row {y}: unknown tile {c}", m.name);
                 }
             }

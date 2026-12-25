@@ -5,11 +5,15 @@ use crate::audio::{Sfx, Synth, Tune};
 use crate::battle::*;
 use crate::data::*;
 use crate::gfx::*;
+use crate::host::{Host, Word};
 use crate::kin_art;
 use crate::isles::local_sky;
 use crate::maps::*;
+use crate::puzzle::{self, Live};
+use crate::puzzle_art;
 use crate::tiles::{self, Props, P};
 use crate::village::{self, Gain, Good, Play, Village};
+use crate::worldmap;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
@@ -34,6 +38,8 @@ impl Pad {
         self.now = b;
     }
     pub fn hit(&self, b: u16) -> bool { self.new & b != 0 }
+    /// A direction held down long enough to repeat.
+    pub fn repeating(&self) -> bool { self.rep > 0 }
     pub fn held(&self, b: u16) -> bool { self.now & b != 0 }
 }
 
@@ -55,6 +61,7 @@ pub enum Ev {
     Accept(usize),
     Reward(usize),
     Charm(u8),
+    Puzzle(puzzle::Act),
     Ending,
     /// Start a pastime, or browse a market cart.
     Play(usize),
@@ -63,7 +70,7 @@ pub enum Ev {
 
 struct Dialog { pages: Vec<Vec<String>>, page: usize, typed: usize, yes: Option<Vec<Ev>>, cur: usize }
 
-enum Go { Warp(usize, i32, i32, u8), Fight(Foe, Vec<Kin>), EndFight, Ending, Title, Play(usize), Leave }
+pub(crate) enum Go { Warp(usize, i32, i32, u8), Fight(Foe, Vec<Kin>), EndFight, Ending, Title, Play(usize), Leave }
 
 enum Menu {
     Main(usize),
@@ -73,7 +80,9 @@ enum Menu {
     Teach(usize, usize, usize),
     Bag(usize),
     Journal(usize),
+    Map,
     Options(usize),
+    Controls,
     Craft(usize),
     Quests(usize),
     Train(usize, usize),
@@ -88,8 +97,9 @@ enum Mode { Title(usize), World, Battle(Box<Arena>), Ending(i32), Play(Box<Play>
 pub struct Game {
     pub cv: Canvas,
     pub synth: Synth,
-    /// Set whenever progress should be written to storage.
+    /// Set whenever progress should be written to storage. The shell answers with `save_done`.
     pub save_out: Option<String>,
+    pub host: Host,
     pub quit: bool,
     /// Tests turn this off to run the rules without rendering.
     pub drawing: bool,
@@ -113,11 +123,14 @@ pub struct Game {
     pub coins: i32,
     pub seen: Vec<bool>,
     pub friend: Vec<bool>,
+    /// Maps visited so far, for the map screen.
+    pub been: Vec<bool>,
     pub rng: Rng,
     pub ticks: u64,
+    pub puzzle: Live,
     home: (usize, i32, i32),
     from: (i32, i32),
-    prog: i32,
+    pub(crate) prog: i32,
     step: i32,
     turn_wait: i32,
     tail: (i32, i32, u8),
@@ -127,16 +140,17 @@ pub struct Game {
     pad: Pad,
     mode: Mode,
     menu: Vec<Menu>,
-    ev: VecDeque<Ev>,
+    pub(crate) ev: VecDeque<Ev>,
     dlg: Option<Dialog>,
     fade: Option<(i32, Option<Go>)>,
     banner: i32,
-    toast: (i32, String),
+    pub(crate) toast: (i32, String),
     saved: Option<String>,
     ground: [Sprite; 2],
     ground_map: usize,
     props: Props,
     people: Vec<(Look, [[Sprite; 3]; 3])>,
+    chart: worldmap::Chart,
 }
 
 const N_CHARMS: usize = CHARMS.len();
@@ -169,7 +183,7 @@ pub fn draw_party(c: &mut Canvas, list: &[Kin], cur: usize, title: &str, t: u64)
     }
 }
 
-const MAIN: [&str; 8] = ["Kin", "Bag", "Craft", "Favours", "Journal", "Save", "Options", "Close"];
+const MAIN: [&str; 9] = ["Kin", "Bag", "Craft", "Favours", "Journal", "Map", "Save", "Options", "Close"];
 /// Name, amount made and materials for a row of the crafting list: items first, then charms.
 fn recipe(i: usize) -> (&'static str, i32, [i32; 4]) {
     if i < RECIPES.len() { let r = &RECIPES[i]; (ITEMS[r.0].name, r.1, r.2) } else { let c = &CHARMS[i - RECIPES.len() + 1]; (c.name, 1, c.mats) }
@@ -189,12 +203,12 @@ fn icon(k: &Kin) -> Rc<Sprite> { kin_art::finish(k.sp as usize, 26, k.gild) }
 impl Game {
     pub fn new(seed: u64, save: Option<&str>) -> Self {
         let mut g = Game {
-            cv: Canvas::new(), synth: Synth::new(), save_out: None, quit: false, drawing: true, flags: [false; N_FLAGS], map: WICK, x: 6, y: 9, dir: DOWN,
-            party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, village: Village::new(seed), level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()],
-            rng: Rng(seed | 1), ticks: 0, home: (LODGE, 7, 7), from: (6, 9), prog: 0, step: 0, turn_wait: 0, tail: (6, 9, DOWN), tail_from: (6, 9), grace: 6,
+            cv: Canvas::new(), synth: Synth::new(), save_out: None, host: Host::default(), quit: false, drawing: true, flags: [false; N_FLAGS], map: WICK, x: 6, y: 9, dir: DOWN,
+            party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, village: Village::new(seed), level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()], been: (0..MAPS.len()).map(|m| m == WICK).collect(),
+            rng: Rng(seed | 1), ticks: 0, puzzle: Live::default(), home: (LODGE, 7, 7), from: (6, 9), prog: 0, step: 0, turn_wait: 0, tail: (6, 9, DOWN), tail_from: (6, 9), grace: 6,
             fast_text: false, pad: Pad::default(), mode: Mode::Title(0), menu: vec![], ev: VecDeque::new(), dlg: None, fade: None, banner: 0,
             toast: (0, String::new()), saved: save.map(|s| s.to_string()),
-            ground: [Sprite { w: 0, h: 0, px: vec![] }, Sprite { w: 0, h: 0, px: vec![] }], ground_map: 999, props: Props::new(), people: vec![],
+            ground: [Sprite { w: 0, h: 0, px: vec![] }, Sprite { w: 0, h: 0, px: vec![] }], ground_map: 999, props: Props::new(), people: vec![], chart: Default::default(),
         };
         g.flags[F_ALWAYS] = true;
         if let Some(s) = save { if !g.load(s) { g.saved = None; } }
@@ -214,6 +228,7 @@ impl Game {
         s += &format!("charms {}\nmats {}\nquests {}\nmore {} {}\n", self.charms.map(|b| b.to_string()).join(" "), self.mats.map(|b| b.to_string()).join(" "),
             self.quests.map(|q| format!("{} {}", q.0, q.1)).join(" "), self.trial, self.level);
         s += &self.village.to_save();
+        s += &format!("been {}\n", bits(&self.been));
         for k in &self.party { s += &format!("party {}\n", kin(k)); }
         for k in &self.lodge { s += &format!("lodge {}\n", kin(k)); }
         s
@@ -221,8 +236,9 @@ impl Game {
     /// Loads a save; returns false (possibly partly applied, so the title offers only New Game) if malformed.
     pub fn load(&mut self, s: &str) -> bool {
         let mut lines = s.lines();
-        if lines.next() != Some("lanternkin 1") { return false; }
-        let (mut party, mut lodge) = (vec![], vec![]);
+        // Zero bytes are what a power cut leaves in a half-written file.
+        if lines.next() != Some("lanternkin 1") || s.contains('\0') { return false; }
+        let (mut party, mut lodge, mut counted) = (vec![], vec![], false);
         self.village = Village::new(0); // what a save from before village life gets
         for l in lines {
             let Some((key, val)) = l.split_once(' ') else { continue };
@@ -240,6 +256,7 @@ impl Game {
                 "flags" => bits(&mut self.flags),
                 "seen" => bits(&mut self.seen),
                 "friend" => bits(&mut self.friend),
+                "been" => { bits(&mut self.been); counted = true; }
                 "opts" if n.len() == 3 => { self.synth.music_vol = n[0] as f32 / 10.0; self.synth.sfx_vol = n[1] as f32 / 10.0; self.fast_text = n[2] == 1; }
                 "party" | "lodge" => {
                     let f: Vec<&str> = val.split(',').collect();
@@ -267,8 +284,13 @@ impl Game {
         }
         let ok = |m: usize, x: i32, y: i32| m < MAPS.len() && !solid(MAPS[m].tile(x, y));
         if !ok(self.map, self.x, self.y) || !ok(self.home.0, self.home.1, self.home.2) || party.len() > 6 { return false; }
+        // Nobody travels alone once they have set out, so the rest of this file is missing.
+        if self.flags[F_START] && party.is_empty() { return false; }
         self.flags[F_ALWAYS] = true;
         self.flags[F_NONE] = false;
+        // A win is saved a few seconds before its beacon lights. Closing the game in between left the road fogged for good.
+        for (k, kp) in KEEPERS.iter().enumerate() { if let Some(n) = kp.beacon { if self.flags[k] { self.flags[F_BEACON + n] = true; } } }
+        if !counted { self.been = worldmap::retrace(&self.flags, &self.quests, &[self.map, self.home.0]); }
         self.party = party;
         self.lodge = lodge;
         self.settle_pos();
@@ -285,8 +307,22 @@ impl Game {
             _ => false,
         }
     }
-    fn autosave(&mut self) { self.save_out = Some(self.to_save()); }
+    /// Whether there is a game to continue, which is false if the save given to `new` could not be loaded.
+    pub fn has_save(&self) -> bool { self.saved.is_some() }
+    /// The shell's answer to `save_out`: written, or why not.
+    pub fn save_done(&mut self, r: Result<(), String>) {
+        match self.host.report(r) {
+            Some(Word::Toast(s)) => self.toast = (90, s.into()),
+            // The title screen shows the reason itself.
+            Some(Word::Say(s)) if !matches!(self.mode, Mode::Title(_)) => self.say(&s),
+            _ => {}
+        }
+    }
+    pub(crate) fn autosave(&mut self) { self.save_out = Some(self.to_save()); }
     fn settle_pos(&mut self) {
+        self.been[self.map] = true;
+        self.puzzle = Live::new(self.map, &self.flags);
+        if let Some(p) = self.puzzle.safe(self.x, self.y) { (self.x, self.y) = p; }
         self.from = (self.x, self.y);
         self.tail = (self.x, self.y, self.dir);
         self.tail_from = (self.x, self.y);
@@ -317,12 +353,12 @@ impl Game {
             Ent::Starter(_) => !self.flags[F_START],
             Ent::Boss => !self.flags[F_END],
             Ent::Later(f, ..) | Ent::Stall(_, _, f) => self.flags[*f],
-            Ent::Warp(..) => false,
+            Ent::Warp(..) | Ent::Piece(_) => false,
             _ => true,
         }
     }
     pub fn blocked(&self, m: usize, x: i32, y: i32) -> bool {
-        solid(MAPS[m].tile(x, y)) || MAPS[m].ent(x, y).is_some_and(|e| self.present(e))
+        solid(MAPS[m].tile(x, y)) || MAPS[m].ent(x, y).is_some_and(|e| self.present(e)) || (m == self.puzzle.map && self.puzzle.solid(x, y))
     }
 
     // ------------------------------------------------------------ main loop
@@ -371,15 +407,20 @@ impl Game {
             Gain::Leave => self.fade_to(Go::Leave),
         }
     }
-    fn fade_to(&mut self, g: Go) { if self.fade.is_none() { self.fade = Some((0, Some(g))); } }
+    pub(crate) fn fade_to(&mut self, g: Go) { if self.fade.is_none() { self.fade = Some((0, Some(g))); } }
 
     fn title(&mut self, p: &Pad) {
+        if self.host.open {
+            if p.hit(!0) { self.host.open = false; self.synth.sfx(Sfx::Ok); }
+            return;
+        }
         let Mode::Title(cur) = &mut self.mode else { return };
         let n = if self.saved.is_some() { 2 } else { 1 };
         if n == 2 && (p.hit(Pad::UP) || p.hit(Pad::DOWN)) { *cur = 1 - *cur; self.synth.sfx(Sfx::Blip); }
         if p.hit(Pad::A) || p.hit(Pad::START) {
             let cont = n == 2 && *cur == 0;
             self.synth.sfx(Sfx::Ok);
+            self.host.notice.clear();
             if !cont {
                 let (m, s, f) = (self.synth.music_vol, self.synth.sfx_vol, self.fast_text);
                 let mut g = Game::new(self.rng.0 ^ self.ticks, None);
@@ -387,6 +428,7 @@ impl Game {
                 g.level = self.level;
                 g.drawing = self.drawing;
                 g.pad = p.clone();
+                g.host = std::mem::take(&mut self.host);
                 *self = g;
                 self.say("Long ago, the island of Tarnholm kept three beacons, and the kin of light came gladly to its shores.\nThen the Hush rolled in from the sea. One by one, the beacons went dark.\nThis morning, Nana Tallow has asked for you.");
             }
@@ -470,6 +512,10 @@ impl Game {
             Goal::Friends(n) => ((self.friend.iter().filter(|f| **f).count() as i32).min(n as i32), n as i32),
             Goal::Defeat(_, n) | Goal::Blaze(n) => (self.quests[q].1.min(n), n),
         }
+    }
+    fn chart_view(&self) -> worldmap::View {
+        let favours = (0..N_QUESTS).map(|q| { let (a, b) = self.progress(q); worldmap::Favour { quest: q, state: self.quests[q].0, ready: a >= b, line: format!("{} - {}", QUESTS[q].name, self.goal_line(q)) } }).collect();
+        worldmap::View { flags: self.flags.to_vec(), been: self.been.clone(), map: self.map, favours }
     }
     fn goal_line(&self, q: usize) -> String {
         let (a, b) = self.progress(q);
@@ -590,6 +636,7 @@ impl Game {
     fn world(&mut self, p: &Pad) {
         self.banner = (self.banner - 1).max(0);
         self.toast.0 = (self.toast.0 - 1).max(0);
+        self.puzzle_frame();
         if let Some(d) = &mut self.dlg {
             let total: usize = d.pages[d.page].iter().map(|l| l.len()).sum();
             let last = d.page + 1 == d.pages.len();
@@ -630,8 +677,8 @@ impl Game {
         if self.turn_wait > 0 { return; }
         let (dx, dy) = delta(d);
         let (nx, ny) = (self.x + dx, self.y + dy);
-        if self.blocked(self.map, nx, ny) {
-            if p.hit(Pad::UP | Pad::DOWN | Pad::LEFT | Pad::RIGHT) {
+        if self.blocked(self.map, nx, ny) && !self.lean(nx, ny, d) {
+            if p.hit(Pad::UP | Pad::DOWN | Pad::LEFT | Pad::RIGHT) && !self.puzzle.can_push(nx, ny, d) {
                 self.synth.sfx(Sfx::Bump);
                 if let Some(Ent::Fog(_)) = self.m().ent(nx, ny) { self.interact(); }
             }
@@ -650,7 +697,7 @@ impl Game {
     }
 
     fn walk(&mut self, p: &Pad) {
-        self.prog += if p.held(Pad::B) { 7 } else { 4 };
+        self.prog += if self.puzzle.rolling() { 3 } else if p.held(Pad::B) { 7 } else { 4 };
         if self.prog < 48 { return; }
         self.prog = 0;
         self.village.pass(1);
@@ -707,6 +754,7 @@ impl Game {
     fn interact(&mut self) {
         let (dx, dy) = delta(self.dir);
         let (x, y) = (self.x + dx, self.y + dy);
+        if self.puzzle.solid(x, y) { return self.poke(x, y); }
         let m = self.m();
         let tile = m.tile(x, y);
         let ent = m.ent(x, y).filter(|e| self.present(e));
@@ -736,7 +784,7 @@ impl Game {
             } }),
             Ent::Item(i, it, n) => { self.ev.push_back(Ev::Flag(item_flag(i))); self.ev.push_back(Ev::Give(it, n)); }
             Ent::Keeper(k, _) => if self.flags[k] { self.say(&format!("{}: {}", KEEPERS[k].name, KEEPERS[k].after)) } else if self.party.iter().any(|k| k.alive()) { self.challenge(k) },
-            Ent::Beacon(n) => self.say(if self.flags[F_BEACON + n] { "The beacon burns steadily. Moths and small kin circle the glow." } else { "The great brazier is cold and wet with fog." }),
+            Ent::Beacon(n) => { self.say(if self.flags[F_BEACON + n] { "The beacon burns steadily. Moths and small kin circle the glow." } else { "The great brazier is cold and wet with fog." }); self.say(puzzle::BEACON_STONES[n]) }
             Ent::Host(_) => {
                 self.say("Welcome to the hearth! Come in, sit down, get warm.");
                 self.ev.push_back(Ev::Heal);
@@ -795,7 +843,7 @@ impl Game {
                 if !self.flags[village::F_TOLD + village::MARKET] { self.say(village::TEACH[village::MARKET]); self.ev.push_back(Ev::Flag(village::F_TOLD + village::MARKET)); }
                 self.ev.push_back(Ev::Market(i));
             }
-            Ent::Warp(..) => {}
+            Ent::Warp(..) | Ent::Piece(_) => {}
         }
     }
 
@@ -881,6 +929,7 @@ impl Game {
                 if t > 200 && (p.hit(Pad::A) || t > 420) { self.autosave(); return; }
                 self.ev.push_front(Ev::Evolve(i, t + 1, to, stone));
             }
+            Ev::Puzzle(a) => self.puzzle_act(a),
             Ev::Ending => self.fade_to(Go::Ending),
             Ev::Play(n) => self.fade_to(Go::Play(n)),
             Ev::Market(i) => self.menu.push(Menu::Market(i, 0)),
@@ -913,8 +962,9 @@ impl Game {
                     2 => push = Some(Menu::Craft(0)),
                     3 => push = Some(Menu::Quests(0)),
                     4 => push = Some(Menu::Journal(0)),
-                    5 => { self.autosave(); self.toast = (90, "Game saved.".into()); keep = false; }
-                    6 => push = Some(Menu::Options(0)),
+                    5 => { self.chart.open(self.map); push = Some(Menu::Map); }
+                    6 => { self.host.asked = true; self.autosave(); keep = false; }
+                    7 => push = Some(Menu::Options(0)),
                     _ => keep = false,
                 } }
             }
@@ -1001,8 +1051,14 @@ impl Game {
                 if p.hit(Pad::RIGHT) { *c = (*c + 13).min(SPECIES.len() - 1); moved = true; }
                 if p.hit(Pad::LEFT) { *c = c.saturating_sub(13); moved = true; }
             }
+            Menu::Map => {
+                let v = self.chart_view();
+                moved = self.chart.steer(p, &v);
+                self.chart.tick();
+            }
             Menu::Options(c) => {
-                moved = mv(c, 5);
+                let rows = 5 + !self.host.controls.is_empty() as usize;
+                moved = mv(c, rows);
                 let d = p.hit(Pad::RIGHT) as i32 - p.hit(Pad::LEFT) as i32;
                 let adj = |v: f32| ((v * 10.0).round() + d as f32).clamp(0.0, 10.0) / 10.0;
                 match *c {
@@ -1010,10 +1066,12 @@ impl Game {
                     1 => self.synth.sfx_vol = adj(self.synth.sfx_vol),
                     2 => if d != 0 || a { self.fast_text = !self.fast_text },
                     3 => self.level = (self.level as i32 + d + if a { 1 } else { 0 }).rem_euclid(3) as u8,
+                    4 if rows == 6 => if a { push = Some(Menu::Controls) },
                     _ => if a { self.menu.clear(); self.fade_to(Go::Title); return; }
                 }
                 if d != 0 { self.synth.sfx(Sfx::Blip); }
             }
+            Menu::Controls => keep = !p.hit(!0),
             Menu::Shop(c) => {
                 let stock = self.stock();
                 moved = mv(c, stock.len());
@@ -1099,8 +1157,9 @@ impl Game {
         self.cv.clear(if matches!(m.biome, Biome::Indoor | Biome::Tower | Biome::Cave) { 0x1a1430 } else { 0x3f7a55 });
         self.cv.org = (-cx, -cy);
         self.cv.blit(&self.ground[(t / 32 % 2) as usize], 0, 0, false);
+        self.puzzle.draw_floor(&mut self.cv);
 
-        enum D { Tree(usize), Lamp, Sign, Item, Beacon(bool), Crystal, Person(Look, u8, i32, bool), Kin(u8, u8, i32, bool), Fog, Boss, Great(u8), Mark(bool), Stall(usize, Look), Bunting(i32) }
+        enum D { Tree(usize), Lamp, Sign, Item, Beacon(bool), Crystal, Person(Look, u8, i32, bool), Kin(u8, u8, i32, bool), Fog, Boss, Great(u8), Mark(bool), Stall(usize, Look), Bunting(i32), Puzzle(puzzle_art::Thing) }
         let mut list: Vec<(i32, i32, i32, D)> = vec![]; // depth, x, y in real pixels
         for ty in (cy / P - 2)..=(cy + PH) / P + 2 {
             for tx in (cx / P - 2)..=(cx + PW) / P + 2 {
@@ -1142,6 +1201,7 @@ impl Game {
             }
         }
         for &(at, bx, by, n, f) in village::BUNTING { if at == self.map && self.flags[f] { list.push((by * P, bx * P, by * P, D::Bunting(n))); } }
+        list.extend(self.puzzle.standing(k).into_iter().map(|(depth, x, y, a)| (depth, x, y, D::Puzzle(a))));
         let stride = if self.prog > 0 && self.prog < 34 { 1 + self.step % 2 } else { 0 };
         if let Some(l) = self.party.first() {
             if (self.tail.0, self.tail.1) != (self.x, self.y) || self.prog > 0 {
@@ -1192,6 +1252,7 @@ impl Game {
                 }
                 D::Stall(i, l) => { let p = self.person(l); village::stall(&mut self.cv, &self.people[p].1[1][0], i, t); }
                 D::Bunting(n) => village::bunting(&mut self.cv, n, t),
+                D::Puzzle(a) => self.puzzle.draw(&mut self.cv, a, k, t),
                 D::Great(sp) => {
                     let bob = (t / 28) % 2;
                     self.cv.ellipse(x + 8, y + 13, 26, 9, 0xffe9a0, 0.16 + 0.05 * (t as f32 * 0.06).sin());
@@ -1227,6 +1288,7 @@ impl Game {
         // Unlit regions stay cold and muted; a freshly lit beacon washes them with colour.
         let wash = match self.ev.front() { Some(Ev::Light(_, tt)) => Some(*tt), _ => None };
         if !lit { self.cv.fade(0x5a6490, if m.biome == Biome::Marsh || m.biome == Biome::Tower { 0.42 } else { 0.30 }); }
+        self.puzzle.draw_light(&mut self.cv, (cx, cy), t);
         if m.dark { self.lamplight(px - cx + 16, py - cy + 12, if self.flags[F_END] && m.biome == Biome::Tower { 400.0 } else { 74.0 }); }
         let sky = if m.biome == Biome::Marsh && lit { Weather::Clear } else { local_sky(self.map) };
         weather(&mut self.cv, sky, m.biome == Biome::Snow, t, PH);
@@ -1246,6 +1308,7 @@ impl Game {
             self.cv.panel(6, y, w, 22);
             self.cv.text(20, y + 6, m.name, CREAM);
         }
+        if self.dlg.is_none() && self.menu.is_empty() { self.host.draw_failing(&mut self.cv); }
         if self.toast.0 > 0 {
             let w = text_w(&self.toast.1) + 24;
             self.cv.panel(W - w - 6, 6, w, 22);
@@ -1322,21 +1385,22 @@ impl Game {
         for i in 0..self.menu.len() {
             // Full-screen pages hide whatever is below them.
             let (stock, goals): (Vec<usize>, Vec<_>) = (self.stock(), (0..N_QUESTS).map(|q| (self.progress(q), self.goal_line(q))).collect());
+            let view = matches!(self.menu[i], Menu::Map).then(|| self.chart_view());
             let c = &mut self.cv;
             let page = |c: &mut Canvas, title: &str| { c.clear(0x352c63); for i in 0..15 { c.rect(0, i * 16, W, 8, 0x3a3069); } c.text(12, 8, title, AMBER); };
             match &self.menu[i] {
                 // Pages opened from here replace it rather than piling on top.
                 Menu::Main(_) if i + 1 < self.menu.len() => {}
                 Menu::Main(cur) => {
-                    c.panel(222, 6, 92, 146);
+                    c.panel(222, 6, 92, 163);
                     for (i, s) in MAIN.iter().enumerate() {
                         let y = 13 + i as i32 * 17;
                         if i == *cur { c.select(226, y - 2, 84, 16); }
                         c.text(236, y + 1, s, if i == *cur { AMBER } else { CREAM });
                     }
-                    c.panel(222, 154, 92, 40);
-                    c.text(232, 161, &format!("$ {}", self.coins), AMBER);
-                    c.text(232, 176, &format!("Beacons {}/3", (0..3).filter(|i| self.flags[F_BEACON + i]).count()), CREAM);
+                    c.panel(222, 171, 92, 40);
+                    c.text(232, 178, &format!("$ {}", self.coins), AMBER);
+                    c.text(232, 193, &format!("Beacons {}/3", (0..3).filter(|i| self.flags[F_BEACON + i]).count()), CREAM);
                 }
                 Menu::Party(cur, it) => {
                     draw_party(c, &self.party, *cur, &it.map_or("Your kin".to_string(), |i| format!("Use {} on whom?", ITEMS[i].name)), t);
@@ -1530,10 +1594,13 @@ impl Game {
                         for (j, l) in wrap(&habitat(*cur), 162).iter().take(2).enumerate() { c.text(144, 210 + j as i32 * 12, l, DIM); }
                     } else { c.text_big(223, 88, "?", 4, DIM); }
                 }
+                Menu::Map => if let Some(v) = view { self.chart.draw(c, &v, t as i32) },
+                Menu::Controls => self.host.draw_controls(c),
                 Menu::Options(cur) => {
-                    c.panel(60, 60, 200, 106);
                     let v = |f: f32| format!("< {} >", (f * 10.0).round() as i32);
-                    let rows = [("Music", v(self.synth.music_vol)), ("Sounds", v(self.synth.sfx_vol)), ("Text speed", if self.fast_text { "< Fast >".into() } else { "< Normal >".into() }), ("Challenge", format!("< {} >", ["Gentle", "Standard", "Fierce"][self.level as usize])), ("Return to title", String::new())];
+                    let mut rows = vec![("Music", v(self.synth.music_vol)), ("Sounds", v(self.synth.sfx_vol)), ("Text speed", if self.fast_text { "< Fast >".into() } else { "< Normal >".into() }), ("Challenge", format!("< {} >", ["Gentle", "Standard", "Fierce"][self.level as usize])), ("Return to title", String::new())];
+                    if !self.host.controls.is_empty() { rows.insert(4, ("Controls", String::new())); }
+                    c.panel(60, 60, 200, 16 + rows.len() as i32 * 18);
                     for (j, (n, s)) in rows.iter().enumerate() {
                         let y = 70 + j as i32 * 18;
                         if j == *cur { c.select(64, y - 3, 192, 17); }
@@ -1565,6 +1632,7 @@ impl Game {
     fn draw_title(&mut self, cur: usize) {
         let t = self.ticks as f32;
         let c = &mut self.cv;
+        if self.host.open { return self.host.draw_controls(c); }
         for y in 0..PH { c.fine(0, y, PW, 1, mix(0x1a1440, 0xe07a5a, ((y / 8 * 8) as f32 / 400.0).powf(1.6).min(1.0))); }
         for i in 0..70i32 {
             let (x, y) = ((i * 147 + 23) % PW, (i * 83 + 11) % 230);
@@ -1614,6 +1682,7 @@ impl Game {
         }
         c.text_big(160, 34, "Lanternkin", 4, AMBER);
         c.text_center(160, 82, "A small light goes a long way", CREAM);
+        self.host.draw_notice(c);
         let opts: &[&str] = if self.saved.is_some() { &["Continue", "New game"] } else { &["Begin"] };
         for (i, s) in opts.iter().enumerate() {
             let y = 206 + i as i32 * 15;
