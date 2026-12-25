@@ -427,40 +427,43 @@ impl Fishing {
     }
 
     pub(super) fn draw(&self, c: &mut Canvas, village: &Village, hero: &Sprite, t: i32) {
-        let w = &WATERS[self.place];
         if let Cast::Book = self.state {
-            page(c, w.name);
-            c.text_right(308, 8, &format!("Paid today {}/{}", village.paid(FISH), PAID[FISH]), CREAM);
-            c.panel(8, 24, 304, 176);
-            for k in 0..5 {
-                let (fish, y, mm) = (self.fish(k), 34 + k as i32 * 32, village.fish[self.place * 5 + k]);
-                c.rounded(20 * RES, y * RES, 52 * RES, 26 * RES, 8, mix(w.sea[0], w.sea[1], 0.6));
-                draw_fish(
-                    c,
-                    46,
-                    y + 13,
-                    34,
-                    fish,
-                    false,
-                    t / 16 + k as i32,
-                    if mm > 0 { None } else { Some(0x1c2850) },
-                );
-                c.text(
-                    84,
-                    y + 4,
-                    if mm > 0 { fish.name } else { "Not measured yet" },
-                    if mm > 0 { CREAM } else { DIM },
-                );
-                c.text(84, y + 16, ["Often about", "Often about", "Now and then", "Now and then", "Very rare"][k], DIM);
-                if mm > 0 {
-                    c.text_right(298, y + 9, &size(mm), AMBER);
-                }
-            }
-            c.text(12, 210, "They go back in the water once they're measured.", CREAM);
-            c.text(12, 224, "A: cast   B: home", DIM);
+            self.draw_book(c, village, t);
             return;
         }
-        // Sky, far shore, water in bands, and the bed.
+        self.draw_water(c, t);
+        self.draw_pier(c, hero);
+        let hook = self.hook_at(t);
+        self.draw_line(c, hook, t);
+        self.draw_shoal(c, hook, t);
+        self.draw_bite(c, t);
+        self.draw_words(c);
+        self.draw_card(c, t);
+    }
+
+    /// The book of this water: every fish in it, and the longest measured.
+    fn draw_book(&self, c: &mut Canvas, village: &Village, t: i32) {
+        let w = &WATERS[self.place];
+        page(c, w.name);
+        c.text_right(308, 8, &format!("Paid today {}/{}", village.paid(FISH), PAID[FISH]), CREAM);
+        c.panel(8, 24, 304, 176);
+        for k in 0..5 {
+            let (fish, y, mm) = (self.fish(k), 34 + k as i32 * 32, village.fish[self.place * 5 + k]);
+            c.rounded(20 * RES, y * RES, 52 * RES, 26 * RES, 8, mix(w.sea[0], w.sea[1], 0.6));
+            draw_fish(c, 46, y + 13, 34, fish, false, t / 16 + k as i32, if mm > 0 { None } else { Some(0x1c2850) });
+            c.text(84, y + 4, if mm > 0 { fish.name } else { "Not measured yet" }, if mm > 0 { CREAM } else { DIM });
+            c.text(84, y + 16, ["Often about", "Often about", "Now and then", "Now and then", "Very rare"][k], DIM);
+            if mm > 0 {
+                c.text_right(298, y + 9, &size(mm), AMBER);
+            }
+        }
+        c.text(12, 210, "They go back in the water once they're measured.", CREAM);
+        c.text(12, 224, "A: cast   B: home", DIM);
+    }
+
+    /// Sky, far shore, water in bands, and the bed.
+    fn draw_water(&self, c: &mut Canvas, t: i32) {
+        let w = &WATERS[self.place];
         for i in 0..11 {
             c.rect(0, i * 7, W, 7, mix(0x8fd0ec, 0xfbe8c8, i as f32 / 11.0));
         }
@@ -511,7 +514,10 @@ impl Fishing {
             let y = 190 - (t / 2 + i * 37) % 105;
             c.ellipse(60 + i * 52 + (t / 14 + i) % 3, y, 1, 1, 0xd8f4f8, 0.7);
         }
-        // Pier, angler, rod and line.
+    }
+
+    /// The pier with the angler on it.
+    fn draw_pier(&self, c: &mut Canvas, hero: &Sprite) {
         for x in [18, 64, 100] {
             c.rect(x, 74, 6, 60, 0x5f4030);
             c.rect(x + 1, 74, 2, 60, 0x8a6048);
@@ -524,6 +530,10 @@ impl Fishing {
         }
         c.ellipse(91, 66, 8, 2, INK, 0.3);
         c.blit(hero, 79, 43, false);
+    }
+
+    /// Rod, line, float and hook.
+    fn draw_line(&self, c: &mut Canvas, (hx, hy): (i32, i32), t: i32) {
         let (bend, reeling) = if let Cast::Reel { tense, .. } = self.state {
             (tense as i32 / 8, true)
         } else {
@@ -542,19 +552,6 @@ impl Fishing {
             );
         }
         let hot = matches!(self.state, Cast::Reel { tense, .. } if tense > 72.0);
-        let (hx, hy) = match &self.state {
-            Cast::Reel { far, beat, kind, .. } => {
-                let (_, pull) = tug(*kind, *beat, self.vigour(*kind));
-                let shake = if pull {
-                    ((t as f32) * 0.8).sin() * 4.0
-                } else {
-                    ((t as f32) * 0.1).sin() * 2.0
-                };
-                ((HOOK_X + shake + far * 0.35) as i32, (84.0 + (self.hook - 84.0) * far / 100.0) as i32)
-            }
-            Cast::Card(..) | Cast::Meet(_) | Cast::Slip(_) => (HOOK_X as i32, 72),
-            _ => (HOOK_X as i32, self.hook as i32),
-        };
         for i in 0..=80 {
             let k = i as f32 / 80.0;
             c.fine(
@@ -578,6 +575,28 @@ impl Fishing {
             c.ellipse(hx, hy + 2, 3, 3, INK, 1.0);
             c.ellipse(hx, hy + 2, 2, 2, 0xffd86a, 1.0);
         }
+    }
+
+    /// Where the hook is, or the fish on it.
+    fn hook_at(&self, t: i32) -> (i32, i32) {
+        match &self.state {
+            Cast::Reel { far, beat, kind, .. } => {
+                let (_, pull) = tug(*kind, *beat, self.vigour(*kind));
+                let shake = if pull {
+                    ((t as f32) * 0.8).sin() * 4.0
+                } else {
+                    ((t as f32) * 0.1).sin() * 2.0
+                };
+                ((HOOK_X + shake + far * 0.35) as i32, (84.0 + (self.hook - 84.0) * far / 100.0) as i32)
+            }
+            Cast::Card(..) | Cast::Meet(_) | Cast::Slip(_) => (HOOK_X as i32, 72),
+            _ => (HOOK_X as i32, self.hook as i32),
+        }
+    }
+
+    /// Every fish about, and the one on the hook.
+    fn draw_shoal(&self, c: &mut Canvas, (hx, hy): (i32, i32), t: i32) {
+        let w = &WATERS[self.place];
         for f in &self.shoal {
             if let Cast::Reel { kind, mm, .. } = self.state {
                 if f.kind == kind && f.mm == mm {
@@ -597,6 +616,10 @@ impl Fishing {
             let l = length(&Swim { kind, mm, x: 0.0, y: 0.0, v: 0.0, heed: 0, shy: 0 });
             draw_fish(c, hx, hy + 4, l, self.fish(kind), true, t / 4, Some(mix(w.sea[1], INK, 0.45)));
         }
+    }
+
+    /// The bubble over a fish that is interested.
+    fn draw_bite(&self, c: &mut Canvas, t: i32) {
         if let Cast::Nibble(..) | Cast::Bite(..) = self.state {
             let bite = matches!(self.state, Cast::Bite(..));
             c.panel(HOOK_X as i32 + 12, 78 - if bite { (t / 5) % 3 } else { 0 }, 22, 20);
@@ -607,7 +630,16 @@ impl Fishing {
                 if bite { AMBER } else { CREAM },
             );
         }
+    }
+
+    /// The panel below: how the line holds, or what to do.
+    fn draw_words(&self, c: &mut Canvas) {
         c.panel(2, 200, W - 4, 38);
+    }
+
+    /// What was caught.
+    fn draw_card(&self, c: &mut Canvas, t: i32) {
+        let w = &WATERS[self.place];
         match &self.state {
             Cast::Reel { far, tense, kind, beat, .. } => {
                 let (warn, pull) = tug(*kind, *beat, self.vigour(*kind));

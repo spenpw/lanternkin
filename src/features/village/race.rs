@@ -395,7 +395,21 @@ impl Race {
         }
         let me = &self.run[0];
         let cam = me.x - 84.0;
-        // Lake and lanterns behind the course.
+        self.draw_shore(c, cam);
+        self.draw_course(c, cam, t);
+        self.draw_racers(c, cam, t);
+        self.draw_places(c);
+        self.draw_breath(c);
+        if let Heat::Count(n) = self.state {
+            c.text_big(160, 92, ["Go!", "1", "2", "3"][((n + 30) / 45).clamp(0, 3) as usize], 4, AMBER);
+        }
+        if let Heat::Done(place, new, line) = &self.state {
+            self.draw_result(c, *place, *new, line);
+        }
+    }
+
+    /// Lake and lanterns behind the course.
+    fn draw_shore(&self, c: &mut Canvas, cam: f32) {
         for i in 0..8 {
             c.rect(0, i * 6, W, 6, mix(0x6a78b8, 0xf8c898, i as f32 / 8.0));
         }
@@ -409,6 +423,10 @@ impl Race {
             c.fine(x * RES, (50 + i * 5 % 13) * RES, 26, 2, 0x9ad6ec);
         }
         c.rect(0, 64, W, 4, 0x5a9a58);
+    }
+
+    /// The three lanes, the finish arch and the motes nobody has eaten yet.
+    fn draw_course(&self, c: &mut Canvas, cam: f32, t: i32) {
         for lane in 0..3 {
             for seg in (cam / SEG).floor() as i32..=((cam + 320.0) / SEG) as i32 {
                 let (x, y) = ((seg as f32 * SEG - cam) as i32, 68 + lane * 43);
@@ -443,6 +461,10 @@ impl Race {
             c.ellipse(x, y, 3, 3, 0xffe27a, 1.0);
             c.ellipse(x - 1, y - 1, 1, 1, 0xffffff, 1.0);
         }
+    }
+
+    /// Every racer, the furthest lane first.
+    fn draw_racers(&self, c: &mut Canvas, cam: f32, t: i32) {
         let mut order: Vec<usize> = (0..self.run.len()).collect();
         order.sort_by(|a, b| {
             (self.run[*a].y + (*a == 0) as i32 as f32 * 0.05)
@@ -479,7 +501,11 @@ impl Race {
                 }
             }
         }
-        // Where everyone is, along the top.
+    }
+
+    /// Where everyone is, along the top, and the time.
+    fn draw_places(&self, c: &mut Canvas) {
+        let me = &self.run[0];
         c.panel(2, 2, W - 4, 22);
         c.text(12, 8, COURSES[self.cup].0, AMBER);
         c.rounded(76 * RES, 11 * RES, 172 * RES, 8, 4, 0x4a3f70);
@@ -500,6 +526,11 @@ impl Race {
             }),
             CREAM,
         );
+    }
+
+    /// The panel below: breath, and how the ground suits your kin.
+    fn draw_breath(&self, c: &mut Canvas) {
+        let me = &self.run[0];
         c.panel(2, 199, W - 4, 39);
         c.text(12, 206, "Breath", CREAM);
         c.bar(56, 208, 110, me.tank / me.wind, if me.puff > 0 { RED } else { 0x7fc8f0 });
@@ -537,25 +568,27 @@ impl Race {
             },
             DIM,
         );
-        if let Heat::Count(n) = self.state {
-            c.text_big(160, 92, ["Go!", "1", "2", "3"][((n + 30) / 45).clamp(0, 3) as usize], 4, AMBER);
-        }
-        if let Heat::Done(place, new, s) = &self.state {
+    }
+
+    /// The card at the end of a race.
+    fn draw_result(&self, c: &mut Canvas, place: i32, new: bool, line: &str) {
+        let me = &self.run[0];
+        {
             c.panel(60, 74, 200, 108);
             c.text_big(
                 160,
                 84,
-                ["1st!", "2nd", "3rd", "4th"][(*place - 1).clamp(0, 3) as usize],
+                ["1st!", "2nd", "3rd", "4th"][(place - 1).clamp(0, 3) as usize],
                 3,
-                if *place == 1 { AMBER } else { CREAM },
+                if place == 1 { AMBER } else { CREAM },
             );
             c.text_center(
                 160,
                 124,
-                &format!("{} seconds{}", secs(me.done), if *new { "   New best!" } else { "" }),
+                &format!("{} seconds{}", secs(me.done), if new { "   New best!" } else { "" }),
                 CREAM,
             );
-            c.text_center(160, 140, s, CREAM);
+            c.text_center(160, 140, line, CREAM);
             c.text_center(160, 161, "A: race again   B: home", DIM);
         }
     }

@@ -529,7 +529,7 @@ fn plant(at: usize, th: &mut Things) -> [Sprite; 2] {
 }
 
 fn draw_glade(c: &mut Canvas, visit: &Visit, hero: &[[Sprite; 3]; 3], th: &mut Things, t: i32) {
-    let (at, m) = (visit.lit.at, visit.map());
+    let at = visit.lit.at;
     if th.ground.as_ref().is_none_or(|g| g.0 != at) {
         th.ground = Some((at, plant(at, th)));
     }
@@ -541,64 +541,10 @@ fn draw_glade(c: &mut Canvas, visit: &Visit, hero: &[[Sprite; 3]; 3], th: &mut T
         visit.from.0 * P + (visit.x - visit.from.0) * P * k / 48,
         visit.from.1 * P + (visit.y - visit.from.1) * P * k / 48,
     );
-    enum D {
-        Bush(usize, bool),
-        Ferns,
-        Hero,
-        Stay(usize),
-    }
-    let mut list: Vec<(i32, i32, i32, D)> = vec![];
-    for (ty, r) in m.rows.iter().enumerate() {
-        for (tx, q) in r.char_indices() {
-            let (x, y) = (tx as i32 * P, ty as i32 * P);
-            if let Some((f, ripe)) = visit.bush(q) {
-                list.push((y, x, y, D::Bush(f, ripe)));
-            }
-            if let Some((_, false)) = visit.mouth(q) {
-                list.push((y, x, y, D::Ferns));
-            }
-        }
-    }
-    for (i, s) in visit.stay.iter().enumerate() {
-        list.push((s.y * P, s.x * P, s.y * P, D::Stay(i)));
-    }
-    list.push((hy, hx, hy, D::Hero));
-    list.sort_by_key(|e| e.0);
-    for (_, x, y, d) in list {
+    let list = standing(visit, (hx, hy));
+    for (_, x, y, thing) in list {
         c.org = (x, y);
-        let mut off = 0;
-        match d {
-            D::Bush(f, ripe) => {
-                c.ellipse(8, 13, 9, 3, INK, 0.25);
-                c.blit(&th.bush[f][ripe as usize], -4, -9, false);
-            }
-            D::Ferns => c.blit(&th.ferns, -6, -12, false),
-            D::Stay(i) => {
-                let s = &visit.stay[i];
-                let run = if s.flee > 0 { s.flee * 3 * if s.x * P < hx { -1 } else { 1 } } else { 0 };
-                off = run * RES;
-                let away = s.x * P >= hx; // it has its back to you
-                c.ellipse(8 + run, 13, 8, 2, INK, 0.28);
-                let hop = if s.flee > 0 { (s.flee / 4 % 2) * 4 } else { (t / 28 + i as i32) % 2 };
-                c.blit(&kin::art::sprite(SHY[s.who].kind, 28), -6 + run, -12 - hop, !away);
-                if s.alarm > 0 && s.flee == 0 {
-                    mark(c, 8, -28 - (t / 16) % 2);
-                }
-            }
-            D::Hero => {
-                c.ellipse(8, 13, 6, 2, INK, 0.28);
-                let st = if visit.stride > 0 && visit.stride < 34 { 1 + visit.steps % 2 } else { 0 };
-                c.blit(&hero[[0, 1, 2, 2][visit.dir as usize]][st as usize], -4, -9, visit.dir == LEFT);
-                let (lx, ly) = [(13, 5), (0, 6), (0, 6), (13, 6)][visit.dir as usize];
-                c.fine(lx * RES - 1, ly * RES + 4, 6, 9, INK);
-                c.fine(lx * RES, ly * RES + 4, 4, 8, 0xfff0d0);
-                if visit.shaded {
-                    c.ellipse(lx + 1, ly + 1, 2, 2, 0xe4a080, 1.0);
-                } else {
-                    flame(c, lx * RES + 2, ly * RES + 3, 11, t);
-                }
-            }
-        }
+        let off = draw_one(c, thing, visit, hero, th, hx, t);
         c.org = (0, 0);
         // The glade itself is painted once, so whatever stands in front of this is painted over it again.
         let (x, y) = (x + off, y);
@@ -615,7 +561,89 @@ fn draw_glade(c: &mut Canvas, visit: &Visit, hero: &[[Sprite; 3]; 3], th: &mut T
     }
     c.org = (0, 0);
     gloom(c, hx + 16, hy + 12, visit.glow(), t);
-    // What gives off its own light shows through the dark.
+    eyes_in_the_dark(c, visit, (hx, hy), t);
+    lights(c, visit, (hx, hy), th, t);
+    hud(c, visit, None, th, t);
+    if at != STUMP {
+        let q = GLADES[at];
+        c.text_center(160, 8, q, CREAM);
+    }
+    if visit.note.0 > 0 && visit.pause.is_none() {
+        draw_note(c, &visit.note.1);
+    }
+}
+
+/// A thing in the glade: a bush (which, and whether ripe), ferns over a way out, you, or a kin that lives here.
+enum Thing {
+    Bush(usize, bool),
+    Ferns,
+    Hero,
+    Stay(usize),
+}
+
+/// Everything that stands in the glade, from the back to the front.
+/// How far down it is, then where it is, in real pixels.
+fn standing(visit: &Visit, (hx, hy): (i32, i32)) -> Vec<(i32, i32, i32, Thing)> {
+    let mut list: Vec<(i32, i32, i32, Thing)> = vec![];
+    for (ty, r) in visit.map().rows.iter().enumerate() {
+        for (tx, q) in r.char_indices() {
+            let (x, y) = (tx as i32 * P, ty as i32 * P);
+            if let Some((f, ripe)) = visit.bush(q) {
+                list.push((y, x, y, Thing::Bush(f, ripe)));
+            }
+            if let Some((_, false)) = visit.mouth(q) {
+                list.push((y, x, y, Thing::Ferns));
+            }
+        }
+    }
+    for (i, s) in visit.stay.iter().enumerate() {
+        list.push((s.y * P, s.x * P, s.y * P, Thing::Stay(i)));
+    }
+    list.push((hy, hx, hy, Thing::Hero));
+    list.sort_by_key(|e| e.0);
+    list
+}
+
+/// Draws one of them at the origin. Returns how far it has run from there, in real pixels.
+fn draw_one(c: &mut Canvas, thing: Thing, visit: &Visit, hero: &[[Sprite; 3]; 3], th: &Things, hx: i32, t: i32) -> i32 {
+    let mut off = 0;
+    match thing {
+        Thing::Bush(f, ripe) => {
+            c.ellipse(8, 13, 9, 3, INK, 0.25);
+            c.blit(&th.bush[f][ripe as usize], -4, -9, false);
+        }
+        Thing::Ferns => c.blit(&th.ferns, -6, -12, false),
+        Thing::Stay(i) => {
+            let s = &visit.stay[i];
+            let run = if s.flee > 0 { s.flee * 3 * if s.x * P < hx { -1 } else { 1 } } else { 0 };
+            off = run * RES;
+            let away = s.x * P >= hx; // it has its back to you
+            c.ellipse(8 + run, 13, 8, 2, INK, 0.28);
+            let hop = if s.flee > 0 { (s.flee / 4 % 2) * 4 } else { (t / 28 + i as i32) % 2 };
+            c.blit(&kin::art::sprite(SHY[s.who].kind, 28), -6 + run, -12 - hop, !away);
+            if s.alarm > 0 && s.flee == 0 {
+                mark(c, 8, -28 - (t / 16) % 2);
+            }
+        }
+        Thing::Hero => {
+            c.ellipse(8, 13, 6, 2, INK, 0.28);
+            let st = if visit.stride > 0 && visit.stride < 34 { 1 + visit.steps % 2 } else { 0 };
+            c.blit(&hero[[0, 1, 2, 2][visit.dir as usize]][st as usize], -4, -9, visit.dir == LEFT);
+            let (lx, ly) = [(13, 5), (0, 6), (0, 6), (13, 6)][visit.dir as usize];
+            c.fine(lx * RES - 1, ly * RES + 4, 6, 9, INK);
+            c.fine(lx * RES, ly * RES + 4, 4, 8, 0xfff0d0);
+            if visit.shaded {
+                c.ellipse(lx + 1, ly + 1, 2, 2, 0xe4a080, 1.0);
+            } else {
+                flame(c, lx * RES + 2, ly * RES + 3, 11, t);
+            }
+        }
+    }
+    off
+}
+
+/// What gives off its own light shows through the dark.
+fn eyes_in_the_dark(c: &mut Canvas, visit: &Visit, (hx, hy): (i32, i32), t: i32) {
     let far = |x: i32, y: i32| (((x * P - hx).pow(2) + (y * P - hy).pow(2)) as f32).sqrt() / RES as f32 / visit.glow();
     for s in &visit.stay {
         if s.flee > 0 || far(s.x, s.y) < 0.85 {
@@ -636,6 +664,11 @@ fn draw_glade(c: &mut Canvas, visit: &Visit, hero: &[[Sprite; 3]; 3], th: &mut T
             c.fine(x - 2, y - 1, 5, 3, 0xfff6c0);
         }
     }
+}
+
+/// Fireflies at the ways on, in some glades, and the candles on the old stump.
+fn lights(c: &mut Canvas, visit: &Visit, (hx, hy): (i32, i32), th: &Things, t: i32) {
+    let (at, m) = (visit.lit.at, visit.map());
     for ty in 0..m.h() {
         for tx in 0..m.w() {
             if let Some((_, true)) = visit.mouth(m.raw(tx, ty)) {
@@ -670,18 +703,15 @@ fn draw_glade(c: &mut Canvas, visit: &Visit, hero: &[[Sprite; 3]; 3], th: &mut T
         }
         _ => {}
     }
-    hud(c, visit, None, th, t);
-    if at != STUMP {
-        let q = GLADES[at];
-        c.text_center(160, 8, q, CREAM);
-    }
-    if visit.note.0 > 0 && visit.pause.is_none() {
-        let lines = wrap(&visit.note.1, 282);
-        let h = 14 + lines.len() as i32 * 15;
-        c.panel(8, H - h - 4, W - 16, h);
-        for (i, l) in lines.iter().enumerate() {
-            c.text(19, H - h + 4 + i as i32 * 15, l, CREAM);
-        }
+}
+
+/// A line of story over the bottom of the glade.
+fn draw_note(c: &mut Canvas, note: &str) {
+    let lines = wrap(note, 282);
+    let h = 14 + lines.len() as i32 * 15;
+    c.panel(8, H - h - 4, W - 16, h);
+    for (i, l) in lines.iter().enumerate() {
+        c.text(19, H - h + 4 + i as i32 * 15, l, CREAM);
     }
 }
 
@@ -886,12 +916,29 @@ fn draw_meeting(c: &mut Canvas, visit: &Visit, meeting: &Meeting, hero: &[[Sprit
         c.px.copy_from_slice(&s.px);
     }
     let (me, it, mood) = (meeting.me as i32, meeting.it as i32, meeting.mood(visit.shaded));
-    let hand = me + 13;
-    // Light: warm inside the circle, night outside it. The circle on the ground is exactly as wide as the rules say.
-    let r = if visit.shaded { 20.0 } else { POOL };
+    light_pool(c, me, visit.shaded, t);
+    if meeting.sparks >= meeting.shy().need && meeting.done.is_none() {
+        clover(c, it, meeting.gap() <= REACH);
+    }
+
+    draw_food(c, meeting, th);
+    let top = draw_shy(c, visit, meeting, t);
+    if meeting.done != Some(End::Bolted) && !matches!(mood, Mood::Heed | Mood::Fond) {
+        sparks(c, meeting, top, t);
+    }
+
+    draw_you(c, visit, meeting, th, t);
+    hud(c, visit, Some(meeting.pick), th, t);
+    c.text_center(150, 8, meeting.kin.name(), CREAM);
+    draw_advice(c, visit, meeting);
+}
+
+/// Warm inside the circle of light, night outside it. The circle on the ground is exactly as wide as the rules say.
+fn light_pool(c: &mut Canvas, me: i32, shaded: bool, t: i32) {
+    let r = if shaded { 20.0 } else { POOL };
     let fl = (t as f32 * 0.11).sin() * 1.5;
     let (cx, cy) = (me * RES, FLOOR * RES);
-    let (rr, tall) = (r * RES as f32, if visit.shaded { 40.0 } else { 236.0 });
+    let (rr, tall) = (r * RES as f32, if shaded { 40.0 } else { 236.0 });
     for y in 0..PANEL * RES {
         let up = if y < cy {
             (cy - y) as f32 / (tall + fl)
@@ -905,7 +952,7 @@ fn draw_meeting(c: &mut Canvas, visit: &Visit, meeting: &Meeting, hero: &[[Sprit
             let (w, k) = if d < half {
                 let near = d * 100 / half.max(1);
                 (GLOW, 62 - near as u32 * 34 / 100)
-            } else if !visit.shaded && d < half + 26 && half >= 0 {
+            } else if !shaded && d < half + 26 && half >= 0 {
                 (NIGHT, 44)
             } else {
                 (NIGHT, 104)
@@ -925,26 +972,26 @@ fn draw_meeting(c: &mut Canvas, visit: &Visit, meeting: &Meeting, hero: &[[Sprit
             }
         }
     };
-    if visit.shaded {
+    if shaded {
         ring(c, POOL, GLOW, 90, true);
     } else {
         ring(c, POOL, 0xfff0b0, 210, false);
     }
+}
 
-    // Close enough to touch: a ring of clover round the kin, once it knows you.
-    let ready = meeting.sparks >= meeting.shy().need;
-    if ready && meeting.done.is_none() {
-        let near = meeting.gap() <= REACH;
-        for i in 0..26 {
-            let a = i as f32 * std::f32::consts::TAU / 26.0;
-            let (x, y) = (it as f32 + a.cos() * REACH, FLOOR as f32 + a.sin() * REACH * 0.24);
-            let (x, y) = ((x * 2.0) as i32, (y * 2.0) as i32);
-            c.fine(x - 2, y - 1, 5, 3, if near { 0xffe08a } else { 0x8fd0a0 });
-            c.fine(x - 1, y - 2, 3, 5, if near { 0xffe08a } else { 0x8fd0a0 });
-        }
+/// Close enough to touch: a ring of clover round the kin, once it knows you.
+fn clover(c: &mut Canvas, it: i32, near: bool) {
+    for i in 0..26 {
+        let a = i as f32 * std::f32::consts::TAU / 26.0;
+        let (x, y) = (it as f32 + a.cos() * REACH, FLOOR as f32 + a.sin() * REACH * 0.24);
+        let (x, y) = ((x * 2.0) as i32, (y * 2.0) as i32);
+        c.fine(x - 2, y - 1, 5, 3, if near { 0xffe08a } else { 0x8fd0a0 });
+        c.fine(x - 1, y - 2, 3, 5, if near { 0xffe08a } else { 0x8fd0a0 });
     }
+}
 
-    // What it likes grows where it lives.
+/// What it likes grows where it lives.
+fn draw_food(c: &mut Canvas, meeting: &Meeting, th: &Things) {
     let fav = meeting.shy().food;
     let plant = blow(&th.bush[fav][1]);
     c.blit_fx(&plant, 276, FLOOR - 42, false, NIGHT, 0.30, 48);
@@ -958,8 +1005,11 @@ fn draw_meeting(c: &mut Canvas, visit: &Visit, meeting: &Meeting, hero: &[[Sprit
             c.text_center(x, FLOOR - 18, "...", DIM);
         }
     }
+}
 
-    // The kin. It is painted over the dark, so that its mood can always be read.
+/// The kin. It is painted over the dark, so that its mood can always be read. Returns where its head is.
+fn draw_shy(c: &mut Canvas, visit: &Visit, meeting: &Meeting, t: i32) -> i32 {
+    let (it, mood) = (meeting.it as i32, meeting.mood(visit.shaded));
     let (fx, bob) = match mood {
         Mood::Afraid => ((t / 2 % 2) * 2 - 1, 0),
         Mood::Busy => (0, (t / 14 % 2) * 2 * (t / 60 % 3 != 0) as i32),
@@ -996,6 +1046,12 @@ fn draw_meeting(c: &mut Canvas, visit: &Visit, meeting: &Meeting, hero: &[[Sprit
     );
     c.org = (0, 0);
     let top = (FLOOR + 10 - SIZE + crown(&s)).max(46);
+    moods(c, mood, it, top, t);
+    top
+}
+
+/// The sign over its head that says how it feels.
+fn moods(c: &mut Canvas, mood: Mood, it: i32, top: i32, t: i32) {
     match mood {
         Mood::Heed => {
             mark(c, it + 22, top - 14 - (t / 5) % 2);
@@ -1040,35 +1096,40 @@ fn draw_meeting(c: &mut Canvas, visit: &Visit, meeting: &Meeting, hero: &[[Sprit
             }
         }
     }
+}
 
-    // How well it knows your light.
-    if meeting.done != Some(End::Bolted) && !matches!(mood, Mood::Heed | Mood::Fond) {
-        let n = meeting.shy().need;
-        for i in 0..n {
-            let (x, y) = (it * RES - (n - 1) * 13 + i * 26, (top - 7) * RES);
-            let lit = i < meeting.sparks;
-            if lit && i == meeting.sparks - 1 && meeting.glint < 40 {
-                c.ellipse(
-                    x / RES,
-                    y / RES - 3,
-                    5 + meeting.glint / 5,
-                    5 + meeting.glint / 5,
-                    GLOW,
-                    0.4 * (1.0 - meeting.glint as f32 / 40.0),
-                );
-            }
-            for (g, col) in [(1, INK), (0, if lit { 0xb9793f } else { 0x5a5080 })] {
-                c.fine(x - 5 - g, y - g, 11 + 2 * g, 5 + 2 * g, col);
-            }
-            if lit {
-                flame(c, x, y - 1, 15, t + i * 7);
-            } else {
-                c.fine(x, y - 5, 2, 5, 0x5a5080);
-            }
+/// How well it knows your light.
+fn sparks(c: &mut Canvas, meeting: &Meeting, top: i32, t: i32) {
+    let it = meeting.it as i32;
+    let n = meeting.shy().need;
+    for i in 0..n {
+        let (x, y) = (it * RES - (n - 1) * 13 + i * 26, (top - 7) * RES);
+        let lit = i < meeting.sparks;
+        if lit && i == meeting.sparks - 1 && meeting.glint < 40 {
+            c.ellipse(
+                x / RES,
+                y / RES - 3,
+                5 + meeting.glint / 5,
+                5 + meeting.glint / 5,
+                GLOW,
+                0.4 * (1.0 - meeting.glint as f32 / 40.0),
+            );
+        }
+        for (g, col) in [(1, INK), (0, if lit { 0xb9793f } else { 0x5a5080 })] {
+            c.fine(x - 5 - g, y - g, 11 + 2 * g, 5 + 2 * g, col);
+        }
+        if lit {
+            flame(c, x, y - 1, 15, t + i * 7);
+        } else {
+            c.fine(x, y - 5, 2, 5, 0x5a5080);
         }
     }
+}
 
-    // You, with one candle.
+/// You, with one candle.
+fn draw_you(c: &mut Canvas, visit: &Visit, meeting: &Meeting, th: &Things, t: i32) {
+    let me = meeting.me as i32;
+    let hand = me + 13;
     let step = if meeting.moving > 0 { 1 + (meeting.moving / 11 % 2) as usize } else { 0 };
     c.ellipse(me, FLOOR + 5, 13, 3, INK, 0.4);
     c.blit_fx(&th.hero[step], me - 24, FLOOR - 40, false, NIGHT, if visit.shaded { 0.30 } else { 0.0 }, 48);
@@ -1085,9 +1146,10 @@ fn draw_meeting(c: &mut Canvas, visit: &Visit, meeting: &Meeting, hero: &[[Sprit
         c.ellipse(hand, gy / RES - 6, 13, 13, 0xffe9a0, 0.22);
         flame(c, gx, gy - 1, 23, t);
     }
+}
 
-    hud(c, visit, Some(meeting.pick), th, t);
-    c.text_center(150, 8, meeting.kin.name(), CREAM);
+/// The panel below: what to do, or how it ended.
+fn draw_advice(c: &mut Canvas, visit: &Visit, meeting: &Meeting) {
     c.panel(2, PANEL, W - 4, H - PANEL - 1);
     if meeting.done == Some(End::Bolted) {
         c.text(14, PANEL + 8, &format!("{} bolts!", meeting.kin.name()), CREAM);

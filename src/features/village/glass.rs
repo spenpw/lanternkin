@@ -192,7 +192,37 @@ impl Glass {
     }
 
     pub(super) fn draw(&self, c: &mut Canvas, village: &Village, t: i32) {
-        // Workshop wall, shelf, kiln and bench.
+        self.draw_workshop(c, t);
+        c.panel(2, 164, W - 4, 74);
+        if let Blow::Bench | Blow::Card(..) = self.state {
+            self.draw_offer(c, village);
+            return;
+        }
+        let show = matches!(self.state, Blow::Show(_));
+        let job = self.jobs[if show { self.marks.len() - 1 } else { self.marks.len() }];
+        let (shape, tint) = (&SHAPES[job.0], TINTS[job.1]);
+        let (gx, gy) = if self.fire { (62, 62) } else { (186, 50) };
+        if show {
+            for r in [60, 44] {
+                c.ellipse(gx, gy + 48, r, r, mix(tint.1, 0xfff0a0, 0.5), 0.2);
+            }
+        }
+        if !self.fire {
+            c.rect(gx - 2, 22, 4, 30, INK);
+            c.rect(gx - 1, 20, 2, 32, 0xb8b0c0);
+        }
+        vessel(c, gx, gy, 96, 1.0, &self.r, tint.1, if show { 0.0 } else { self.heat / 100.0 }, show);
+        if !show && !self.fire {
+            self.draw_order(c, gx, gy);
+        }
+        if show {
+            self.draw_mark(c);
+        }
+        self.draw_words(c, show, shape.0, tint.0);
+    }
+
+    /// Workshop wall, shelf, kiln and bench.
+    fn draw_workshop(&self, c: &mut Canvas, t: i32) {
         c.clear(0x4a3444);
         for r in 0..10 {
             for i in 0..9 {
@@ -240,110 +270,104 @@ impl Glass {
         c.rect(110, 150, 206, 12, 0x5f4030);
         c.rect(110, 150, 206, 10, 0xb0825a);
         c.rect(110, 150, 206, 2, 0xd8ae80);
-        c.panel(2, 164, W - 4, 74);
-        if let Blow::Bench | Blow::Card(..) = self.state {
-            c.text(
-                14,
-                172,
-                if let Blow::Card(..) = self.state {
-                    "The lanterns cool on the shelf."
-                } else {
-                    "Three lanterns to order. No hurry at all."
-                },
+    }
+
+    /// Before and after a batch: what there is to do, and how it went.
+    fn draw_offer(&self, c: &mut Canvas, village: &Village) {
+        c.text(
+            14,
+            172,
+            if let Blow::Card(..) = self.state {
+                "The lanterns cool on the shelf."
+            } else {
+                "Three lanterns to order. No hurry at all."
+            },
+            CREAM,
+        );
+        c.text(14, 188, "Hot glass swells fast, cooler glass slowly.", CREAM);
+        c.text(
+            14,
+            204,
+            &format!("Best batch {}/300   Paid today {}/{}", village.glass, village.paid(GLASS), PAID[GLASS]),
+            AMBER,
+        );
+        c.text(14, 220, "A: light the furnace   B: home", DIM);
+        if let Blow::Card(new, s) = &self.state {
+            c.panel(56, 60, 208, 84);
+            c.text_center(160, 70, &format!("{} out of 300", self.marks.iter().sum::<i32>()), AMBER);
+            c.text_center(
+                160,
+                88,
+                &format!(
+                    "{}, {} and {}{}",
+                    self.marks[0],
+                    self.marks[1],
+                    self.marks[2],
+                    if *new { "   New best!" } else { "" }
+                ),
                 CREAM,
             );
-            c.text(14, 188, "Hot glass swells fast, cooler glass slowly.", CREAM);
-            c.text(
-                14,
-                204,
-                &format!("Best batch {}/300   Paid today {}/{}", village.glass, village.paid(GLASS), PAID[GLASS]),
-                AMBER,
-            );
-            c.text(14, 220, "A: light the furnace   B: home", DIM);
-            if let Blow::Card(new, s) = &self.state {
-                c.panel(56, 60, 208, 84);
-                c.text_center(160, 70, &format!("{} out of 300", self.marks.iter().sum::<i32>()), AMBER);
-                c.text_center(
-                    160,
-                    88,
-                    &format!(
-                        "{}, {} and {}{}",
-                        self.marks[0],
-                        self.marks[1],
-                        self.marks[2],
-                        if *new { "   New best!" } else { "" }
-                    ),
-                    CREAM,
-                );
-                c.text_center(160, 104, s, CREAM);
-                c.text_center(160, 124, "A: another batch   B: home", DIM);
-            }
-            return;
+            c.text_center(160, 104, s, CREAM);
+            c.text_center(160, 124, "A: another batch   B: home", DIM);
         }
-        let show = matches!(self.state, Blow::Show(_));
-        let job = self.jobs[if show { self.marks.len() - 1 } else { self.marks.len() }];
-        let (shape, tint) = (&SHAPES[job.0], TINTS[job.1]);
-        let (gx, gy) = if self.fire { (62, 62) } else { (186, 50) };
-        if show {
-            for r in [60, 44] {
-                c.ellipse(gx, gy + 48, r, r, mix(tint.1, 0xfff0a0, 0.5), 0.2);
+    }
+
+    /// The order, as a dotted line, and the three parts to blow.
+    fn draw_order(&self, c: &mut Canvas, gx: i32, gy: i32) {
+        let shape = &SHAPES[self.jobs[self.marks.len()].0];
+        for y in (0..192).step_by(6) {
+            let r = (profile(&shape.1, y as f32 / 192.0) * 2.0) as i32;
+            for x in [gx * RES - r - 1, gx * RES + r - 1] {
+                c.fine(x - 1, gy * RES + y - 1, 5, 5, INK);
+                c.fine(x, gy * RES + y, 3, 3, 0xffffff);
             }
         }
-        if !self.fire {
-            c.rect(gx - 2, 22, 4, 30, INK);
-            c.rect(gx - 1, 20, 2, 32, 0xb8b0c0);
-        }
-        vessel(c, gx, gy, 96, 1.0, &self.r, tint.1, if show { 0.0 } else { self.heat / 100.0 }, show);
-        if !show && !self.fire {
-            // The order, as a dotted line.
-            for y in (0..192).step_by(6) {
-                let r = (profile(&shape.1, y as f32 / 192.0) * 2.0) as i32;
-                for x in [gx * RES - r - 1, gx * RES + r - 1] {
-                    c.fine(x - 1, gy * RES + y - 1, 5, 5, INK);
-                    c.fine(x, gy * RES + y, 3, 3, 0xffffff);
+        for i in 0..3 {
+            let y = gy + 18 + i as i32 * 28;
+            if i == self.part {
+                c.select(244, y - 3, 68, 16);
+                for d in 0..5 {
+                    c.fine(238 * RES - d * 2, (y + 4) * RES - 4 + d, 2, 9 - d * 2, AMBER);
                 }
             }
-            for i in 0..3 {
-                let y = gy + 18 + i as i32 * 28;
-                if i == self.part {
-                    c.select(244, y - 3, 68, 16);
-                    for d in 0..5 {
-                        c.fine(238 * RES - d * 2, (y + 4) * RES - 4 + d, 2, 9 - d * 2, AMBER);
-                    }
-                }
-                c.text(250, y, ["Shoulder", "Middle", "Foot"][i], if i == self.part { AMBER } else { DIM });
-            }
-            if self.part == 3 {
-                c.select(244, 136, 68, 16);
-            }
-            c.text(250, 139, "Finish", if self.part == 3 { AMBER } else { DIM });
+            c.text(250, y, ["Shoulder", "Middle", "Foot"][i], if i == self.part { AMBER } else { DIM });
         }
-        if show {
-            let m = self.marks[self.marks.len() - 1];
-            c.text_center(
-                275,
-                72,
-                if m >= 95 {
-                    "Perfect!"
-                } else if m >= 85 {
-                    "Lovely!"
-                } else if m >= 65 {
-                    "Handsome."
-                } else {
-                    "A bit wonky."
-                },
-                AMBER,
-            );
-            c.text_big(275, 90, &m.to_string(), 3, CREAM);
+        if self.part == 3 {
+            c.select(244, 136, 68, 16);
         }
+        c.text(250, 139, "Finish", if self.part == 3 { AMBER } else { DIM });
+    }
+
+    /// What the finished lantern is worth.
+    fn draw_mark(&self, c: &mut Canvas) {
+        let m = self.marks[self.marks.len() - 1];
+        c.text_center(
+            275,
+            72,
+            if m >= 95 {
+                "Perfect!"
+            } else if m >= 85 {
+                "Lovely!"
+            } else if m >= 65 {
+                "Handsome."
+            } else {
+                "A bit wonky."
+            },
+            AMBER,
+        );
+        c.text_big(275, 90, &m.to_string(), 3, CREAM);
+    }
+
+    /// The panel below: what is being made, how hot it is and what to do.
+    fn draw_words(&self, c: &mut Canvas, show: bool, shape: &str, tint: &str) {
         c.text(
             14,
             172,
             &format!(
                 "Lantern {} of 3: {} in {} glass",
                 if show { self.marks.len() } else { self.marks.len() + 1 },
-                shape.0,
-                tint.0
+                shape,
+                tint
             ),
             AMBER,
         );

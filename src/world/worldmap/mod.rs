@@ -279,24 +279,9 @@ impl View {
     /// The panel's four rows: left text and colour, right text.
     pub fn about(&self, p: usize) -> [(String, Rgb, String); 4] {
         let m = PLACES[p].map;
-        let name = |n: usize| if self.known(n) { MAPS[PLACES[n].map].name } else { "somewhere new" };
         let row = |s: String, c: Rgb| (s, c, String::new());
         if !self.known(p) {
-            let from = next_to(p).find(|&n| self.known(n)).map_or("nowhere", name);
-            let sea = next_to(p).any(|n| self.known(n) && PLACES[n].page != PLACES[p].page);
-            return [
-                row("Unexplored".into(), DIM),
-                row(
-                    if sea {
-                        format!("The ferry from {from} sails this way.")
-                    } else {
-                        format!("There is a way here from {from}.")
-                    },
-                    CREAM,
-                ),
-                row("Nobody has drawn this part of the chart yet.".into(), DIM),
-                row(String::new(), DIM),
-            ];
+            return self.about_unknown(p);
         }
         let lvls = MAPS[m].lvls;
         let right = if place_of(self.map) != p {
@@ -310,9 +295,50 @@ impl View {
         } else {
             format!("In: {}", MAPS[self.map].name)
         };
+        let mut rows = self.news(p);
+        let (b, a) = (rows.remove(1), rows.remove(0));
+        [
+            (MAPS[m].name.into(), AMBER, right),
+            row(self.sky(p), if self.lit(p) { 0xffe9a0 } else { 0x9fb0e0 }),
+            row(a.0, a.1),
+            row(b.0, b.1),
+        ]
+    }
+
+    fn name(&self, p: usize) -> &'static str {
+        if self.known(p) {
+            MAPS[PLACES[p].map].name
+        } else {
+            "somewhere new"
+        }
+    }
+
+    /// What the panel says about a place the player has not been to.
+    fn about_unknown(&self, p: usize) -> [(String, Rgb, String); 4] {
+        let row = |s: String, c: Rgb| (s, c, String::new());
+        let from = next_to(p).find(|&n| self.known(n)).map_or("nowhere", |n| self.name(n));
+        let sea = next_to(p).any(|n| self.known(n) && PLACES[n].page != PLACES[p].page);
+        [
+            row("Unexplored".into(), DIM),
+            row(
+                if sea {
+                    format!("The ferry from {from} sails this way.")
+                } else {
+                    format!("There is a way here from {from}.")
+                },
+                CREAM,
+            ),
+            row("Nobody has drawn this part of the chart yet.".into(), DIM),
+            row(String::new(), DIM),
+        ]
+    }
+
+    /// Whether the lights burn over a place.
+    fn sky(&self, p: usize) -> String {
+        let m = PLACES[p].map;
         let lamp = |n: usize| ["Moss", "Kiln", "Salt"][n];
         let on = self.lit(p);
-        let sky = match (beacon(p), light(p)) {
+        match (beacon(p), light(p)) {
             (Some(n), _) => {
                 if self.flags[F_BEACON + n] {
                     format!("The {} Light is burning.", lamp(n))
@@ -349,7 +375,11 @@ impl View {
                     "The Hush lies thick here.".into()
                 }
             }
-        };
+        }
+    }
+
+    /// The two most pressing lines about a place the player knows.
+    fn news(&self, p: usize) -> Vec<(String, Rgb)> {
         let (mine, ask): (Vec<_>, Vec<_>) = self.favours(p).partition(|f| f.state == 1);
         let mut rows: Vec<(String, Rgb)> = mine
             .iter()
@@ -392,7 +422,7 @@ impl View {
             }
         }
         if rows.len() < 2 {
-            let mut to: Vec<&str> = next_to(p).filter(|&n| self.known(n)).map(name).collect();
+            let mut to: Vec<&str> = next_to(p).filter(|&n| self.known(n)).map(|n| self.name(n)).collect();
             if next_to(p).any(|n| !self.known(n)) {
                 to.push("somewhere new");
             }
@@ -403,13 +433,7 @@ impl View {
             }
             rows.push((s, DIM));
         }
-        let (b, a) = (rows.remove(1), rows.remove(0));
-        [
-            (MAPS[m].name.into(), AMBER, right),
-            row(sky, if on { 0xffe9a0 } else { 0x9fb0e0 }),
-            row(a.0, a.1),
-            row(b.0, b.1),
-        ]
+        rows
     }
 
     /// Everything the painted part of a page depends on.
@@ -429,6 +453,11 @@ pub struct Chart {
     face: Option<Sprite>,
     was: (i32, i32),
     slide: i32,
+}
+
+/// The places on a page, with their numbers.
+fn on_page(page: usize) -> impl Iterator<Item = (usize, &'static Place)> {
+    PLACES.iter().enumerate().filter(move |p| p.1.page == page)
 }
 
 impl Chart {
@@ -502,28 +531,39 @@ impl Chart {
         }
         c.org = (0, oy);
         c.blit(&self.page[page].as_ref().unwrap().1, 0, 0, false);
-        let here = |p: &&(usize, &Place)| p.1.page == page;
-        let all: Vec<(usize, &Place)> = PLACES.iter().enumerate().collect();
-        // Lit beacons sweep the country with light.
-        for (p, q) in all.iter().filter(here) {
-            if !v.known(*p) || !v.lit(*p) || (beacon(*p).is_none() && MAPS[q.map].biome != Biome::Tower) {
+        self.sweep(c, v, page, t);
+        self.drift(c, v, page, t);
+        self.marks(c, v, page, t);
+        self.ways_off(c, v, page, t);
+        self.brackets(c, page, t);
+        self.pin(c, v, page, t);
+        c.org = (0, 0);
+    }
+
+    /// Lit beacons sweep the country with light.
+    fn sweep(&self, c: &mut Canvas, v: &View, page: usize, t: i32) {
+        for (p, q) in on_page(page) {
+            if !v.known(p) || !v.lit(p) || (beacon(p).is_none() && MAPS[q.map].biome != Biome::Tower) {
                 continue;
             }
             let (x, y) = lamp_at(q);
             glow(c, x, y, 26, 26, 0xfff0b0, 150);
-            let a = t as f32 * 0.02 + *p as f32;
+            let a = t as f32 * 0.02 + p as f32;
             for s in [0.0, std::f32::consts::PI] {
                 beam(c, x, y, a + s);
             }
             glow(c, x, y, 6, 6, 0xffffe8, 256);
         }
-        // The Hush drifts wherever no light has reached.
-        for (p, q) in all.iter().filter(here) {
-            if v.lit(*p) || !v.visible(*p) {
+    }
+
+    /// The Hush drifts wherever no light has reached.
+    fn drift(&self, c: &mut Canvas, v: &View, page: usize, t: i32) {
+        for (p, q) in on_page(page) {
+            if v.lit(p) || !v.visible(p) {
                 continue;
             }
             for i in 0..4i32 {
-                let a = t as f32 * 0.006 + i as f32 * 1.7 + *p as f32;
+                let a = t as f32 * 0.006 + i as f32 * 1.7 + p as f32;
                 let (x, y) = (
                     q.x * RES + ((a.sin() * 20.0) as i32) + (i - 1) * 16 - 8,
                     q.y * RES + 14 - i * 13 + (a * 0.7).cos() as i32 * 3,
@@ -531,33 +571,41 @@ impl Chart {
                 glow(c, x, y, 40, 11, 0xa9a2cc, 92);
             }
         }
-        for (p, q) in all.iter().filter(here) {
+        // The Hush drifts wherever no light has reached.
+    }
+
+    /// What waits at each place: a relit lantern, a favour, a gathering, or only a question mark.
+    fn marks(&self, c: &mut Canvas, v: &View, page: usize, t: i32) {
+        for (p, q) in on_page(page) {
             let (x, y) = (q.x * RES, q.y * RES);
-            if v.known(*p) {
-                if v.relit.iter().any(|r| r.0 == *p) && self.cur != *p {
+            if v.known(p) {
+                if v.relit.iter().any(|r| r.0 == p) && self.cur != p {
                     c.rounded(x + 21, y - 6, 18, 24, 6, INK);
                     c.rounded(x + 23, y - 4, 14, 20, 5, 0x4a3f7c);
-                    crate::features::rekindle::flame(c, x + 30, y + 13, 14, t + *p as i32 * 9, 0xf07a3c, 0xffd86a);
+                    crate::features::rekindle::flame(c, x + 30, y + 13, 14, t + p as i32 * 9, 0xf07a3c, 0xffd86a);
                 }
-                if v.favours(*p).next().is_some() && place_of(v.map) != *p && self.cur != *p {
-                    let y = y - 36 - (t / 24 + *p as i32) % 2 * 2;
+                if v.favours(p).next().is_some() && place_of(v.map) != p && self.cur != p {
+                    let y = y - 36 - (t / 24 + p as i32) % 2 * 2;
                     let x = x - 46;
                     c.rounded(x + 14, y - 1, 18, 26, 6, INK);
                     c.rounded(x + 16, y + 1, 14, 22, 5, CREAM);
                     c.fine(x + 21, y + 5, 4, 9, 0xc8453c);
                     c.fine(x + 21, y + 16, 4, 4, 0xc8453c);
                 }
-                if let Some((_, kind)) = v.gathered.filter(|g| g.0 == *p && (self.cur != *p || t / 40 % 2 == 0)) {
+                if let Some((_, kind)) = v.gathered.filter(|g| g.0 == p && (self.cur != p || t / 40 % 2 == 0)) {
                     crate::features::gather::draw_mark(c, x, y - 2, kind, t);
                 }
-            } else if v.visible(*p) {
+            } else if v.visible(p) {
                 for (r, k) in [(13, 0x5a4634), (11, 0xf4e6c0)] {
                     c.rounded(x - r, y - r, r * 2, r * 2, r, k);
                 }
                 c.text_flat(q.x, q.y - 5, "?", 0x7a5a40);
             }
         }
-        // The way to the other page.
+    }
+
+    /// The way to the other page.
+    fn ways_off(&self, c: &mut Canvas, v: &View, page: usize, t: i32) {
         for &(a, b) in roads() {
             let (a, b) = if PLACES[a].page == page { (a, b) } else { (b, a) };
             if PLACES[a].page != page || PLACES[b].page == page || !v.visible(a) || !v.visible(b) {
@@ -578,6 +626,10 @@ impl Chart {
                 c.fine(x * RES + 1 + i, y + i, 13 - i * 2, 1, AMBER);
             }
         }
+    }
+
+    /// Brackets round the chosen place, sliding there from the last one.
+    fn brackets(&self, c: &mut Canvas, page: usize, t: i32) {
         let cur = &PLACES[self.cur];
         if cur.page == page {
             let k = self.slide;
@@ -591,7 +643,10 @@ impl Chart {
                 }
             }
         }
-        // You: a lantern-gold pin with your own face on it.
+    }
+
+    /// You: a lantern-gold pin with your own face on it.
+    fn pin(&mut self, c: &mut Canvas, v: &View, page: usize, t: i32) {
         let me = &PLACES[place_of(v.map)];
         if me.page == page {
             let face = self.face.get_or_insert_with(|| tiles::person(look::HERO, true)[1][0].clone());
@@ -622,7 +677,6 @@ impl Chart {
                 }
             }
         }
-        c.org = (0, 0);
     }
 }
 
