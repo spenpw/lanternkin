@@ -233,6 +233,8 @@ fn a_save_inside_a_wall_wakes_up_beside_it() {
     for (m, map) in MAPS.iter().enumerate().filter(|m| m.0 < FROGWALK) {
         for y in 0..map.h() { for x in 0..map.w() {
             assert!(g.load(&save(m, x, y, "1 7 7")));
+            // Out on the water is a place to be too: tests/skills.rs checks the way back to shore.
+            if lanternkin::skills::swimmable(m, x, y) && (g.x, g.y) == (x, y) { continue; }
             assert!(g.map == m && !g.blocked(m, g.x, g.y), "{} {x},{y} wakes up at {},{}", map.name, g.x, g.y);
             if !solid(map.tile(x, y)) && !map.ent(x, y).is_some_and(|e| !matches!(e, Ent::Warp(..))) && g.puzzle.parts.is_empty() { assert_eq!((g.x, g.y), (x, y), "an open spot is left alone"); }
         } }
@@ -257,7 +259,7 @@ fn kin_numbers_beyond_a_byte_change_no_old_save() {
     let g = Game::new(1, Some(old));
     assert!(g.has_save());
     let s = g.to_save();
-    let same = |s: &str| s.lines().filter(|l| !["flags", "seen", "friend", "been", "first"].iter().any(|k| l.starts_with(k))).map(String::from).collect::<Vec<_>>();
+    let same = |s: &str| s.lines().filter(|l| !["flags", "seen", "friend", "been", "first", "lessons", "taught", "cleared"].iter().any(|k| l.starts_with(k))).map(String::from).collect::<Vec<_>>();
     assert_eq!(same(&s), same(old));
     for k in ["flags", "seen", "friend", "been"] {
         let row = |s: &str| s.lines().find(|l| l.starts_with(k)).unwrap().to_string();

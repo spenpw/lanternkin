@@ -22,6 +22,3 @@ Next up is at the top.
     - More houses to go into, and more people whose lines and favours change as the story moves on.
 11. **More music.** Every village and most places now have their own tune. Still to come: themes for the gang, the rival,
     legendary kin and the final four.
-13. **Skills outside battle.** Kin that help you get about: fly to villages you've visited, swim across water, and others such as
-    lighting dark caves, breaking rocks and clearing growth. They open short cuts and secrets, never skip the Hush or the story,
-    and never leave the player stranded.

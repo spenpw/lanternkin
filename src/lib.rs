@@ -10,6 +10,8 @@ pub mod maps;
 pub mod isles;
 pub mod puzzle;
 pub mod puzzle_art;
+pub mod skill_art;
+pub mod skills;
 pub mod tiles;
 pub mod houses;
 pub mod arena;

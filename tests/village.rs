@@ -316,7 +316,8 @@ fn villages_change_with_their_beacons_and_stay_open() {
             // Fog aside, every open tile, door and person can be reached, even one an old save might be standing on.
             let (mut seen, mut q) = (vec![start], vec![start]);
             while let Some(p) = q.pop() { for d in 0..4 { let n = (p.0 + delta(d).0, p.1 + delta(d).1); let wall = solid(g.tile(m, n.0, n.1)) || map.ent(n.0, n.1).is_some_and(|e| !matches!(e, Ent::Fog(_) | Ent::Warp(..) | Ent::Item(..)) && g.blocked(m, n.0, n.1)); if !wall && !seen.contains(&n) { seen.push(n); q.push(n); } } }
-            for e in map.ents { let (x, y) = map.find(e.0).unwrap(); if matches!(e.2, Ent::Beacon(_)) { continue; } let counter = matches!(e.2, Ent::Shop(_)); assert!(counter || seen.contains(&(x, y)) || (0..4).any(|d| seen.contains(&(x + delta(d).0, y + delta(d).1))), "{} marker {} is cut off at stage {stage}", map.name, e.0); }
+            // Islanders ('i') and whatever skills lead to are for tests/skills.rs.
+            for e in map.ents { let (x, y) = map.find(e.0).unwrap(); if matches!(e.2, Ent::Beacon(_) | Ent::Nook(..)) || e.0 == 'i' { continue; } let counter = matches!(e.2, Ent::Shop(_)); assert!(counter || seen.contains(&(x, y)) || (0..4).any(|d| seen.contains(&(x + delta(d).0, y + delta(d).1))), "{} marker {} is cut off at stage {stage}", map.name, e.0); }
             // A newcomer may stand where somebody saved, but there is always a way out.
             for p in &open { if matches!(map.ent(p.0, p.1), Some(Ent::Later(..) | Ent::Stall(..) | Ent::Pastime(..))) { assert!((0..4).any(|d| seen.contains(&(p.0 + delta(d).0, p.1 + delta(d).1))), "{}: {p:?} is walled in", map.name); } }
             // Whoever turns up later takes the tile they stand on and nothing else, whatever brings them.

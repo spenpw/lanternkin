@@ -236,7 +236,7 @@ mod tests {
         open(&mut g, 2);
         assert!(g.idle() && g.toast.1 == "Not here.");
         // The journal's back pages only exist once there is something on them.
-        open(&mut g, 4);
+        open(&mut g, 5);
         press(&mut g, Pad::A);
         assert!(g.debug().contains("menus 2"), "{}", g.debug());
         g.flags[DAWN] = true;
