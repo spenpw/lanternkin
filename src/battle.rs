@@ -717,7 +717,7 @@ impl Battle {
 
     /// Returns true when the battle ended.
     fn offer(&mut self, item: usize, rng: &mut Rng) -> bool {
-        self.say(format!("You hold out a {}...", ITEMS[item].name));
+        self.say(format!("You hold out {}...", a(ITEMS[item].name)));
         if !self.foe.wild() {
             self.say("That kin already travels with someone!");
             return false;
