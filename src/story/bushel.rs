@@ -1093,6 +1093,21 @@ mod tests {
         for d in DUELS { let t = d.line_up(&g); assert!(t.iter().all(|k| k.1 >= 43 && k.1 <= 46), "{}: {t:?}", d.who.name); }
     }
 
+    /// Somebody who saved on a spot where one of the gang now stands is moved a step aside, and can walk on.
+    #[test]
+    fn saves_made_where_they_stand_still_load() {
+        for flags in [&[F_START, MOSS_LIT][..], &[F_START, MOSS_LIT, KILN_LIT, SALT_LIT, F_END, WILF, TIBB, SKERRY]] {
+            let g = at(WICK, 6, 9, DOWN, ABLE, &[flags]);
+            for p in CHUNK.patches {
+                let Patch::Add(map, spots, ..) = p else { continue };
+                for s in spots.iter().filter(|s| !solid(MAPS[*map].tile(s.0, s.1))) {
+                    let h = resume(&save_at(&g, *map, s.0, s.1, DOWN));
+                    assert!(h.map == *map && !h.blocked(h.map, h.x, h.y) && region(&h).len() > 12, "{} {s:?}: at {},{}", MAPS[*map].name, h.x, h.y);
+                }
+            }
+        }
+    }
+
     /// A loss is a loss like any other, and they are still there afterwards.
     #[test]
     fn losing_takes_nothing_but_a_tenth() {
