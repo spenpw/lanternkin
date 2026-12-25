@@ -2,10 +2,10 @@
 use lanternkin::{
     battle::*,
     data::*,
+    engine::gfx::{has_glyph, text_w, wrap},
+    features::lessons::*,
     game::*,
-    gfx::{has_glyph, text_w, wrap},
-    lessons::*,
-    maps::*,
+    world::maps::*,
 };
 use std::collections::HashSet;
 

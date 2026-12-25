@@ -1,12 +1,12 @@
 //! Candlewood, visited through the buttons by careful people, careless people, and people who close the game halfway.
 use lanternkin::{
-    audio::Synth,
     battle::*,
-    candlewood::*,
     data::*,
+    engine::audio::Synth,
+    engine::gfx::{has_glyph, text_w},
+    features::candlewood::*,
     game::*,
-    gfx::{has_glyph, text_w},
-    maps::*,
+    world::maps::*,
 };
 use std::collections::VecDeque;
 

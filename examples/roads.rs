@@ -1,6 +1,6 @@
 //! Skills in the main story, in pictures: the three Wardens' scenes and what stands across the road after each. Writes
 //! shots/r_*.ppm.
-use lanternkin::{battle::Kin, game::*, gfx::save_ppm, maps::*, skills::*};
+use lanternkin::{battle::Kin, engine::gfx::save_ppm, features::skills::*, game::*, world::maps::*};
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);

@@ -1,6 +1,6 @@
 //! Every puzzle room is searched state by state, then solved in the real game through its buttons.
 //! `PUZZLE_SHOTS=1 cargo test --test puzzles` also saves pictures of the solving into shots/.
-use lanternkin::{battle::*, game::*, gfx::has_glyph, maps::*, puzzle::*};
+use lanternkin::{battle::*, engine::gfx::has_glyph, features::puzzle::*, game::*, world::maps::*};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 type At = (i32, i32);
@@ -208,7 +208,7 @@ fn rooms_are_well_made() {
         }
         assert!(l.parts.len() <= 128);
         assert!(m.wild.is_empty(), "{}: wild kin would wander into the puzzles", m.name);
-        assert!(lanternkin::gfx::text_w(m.name) < 200);
+        assert!(lanternkin::engine::gfx::text_w(m.name) < 200);
         for &(x, y, p) in &l.parts {
             match p {
                 Piece::Chest(f, _) | Piece::Friend(_, _, f) => flags.push(f),
@@ -324,7 +324,7 @@ impl Bot {
         let p = (self.g.x, self.g.y);
         assert!(!self.g.blocked(self.g.map, p.0, p.1), "standing inside something at {p:?} in {}", self.g.m().name);
         if self.shots && self.frames % 11 == 0 {
-            lanternkin::gfx::save_ppm(&self.g.cv, &format!("shots/p{}_{:04}.ppm", self.g.map, self.n));
+            lanternkin::engine::gfx::save_ppm(&self.g.cv, &format!("shots/p{}_{:04}.ppm", self.g.map, self.n));
             self.n += 1;
         }
     }

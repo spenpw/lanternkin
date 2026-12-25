@@ -1,5 +1,5 @@
 //! Draws the pastimes, the market and the lit villages into shots/v_*.ppm.
-use lanternkin::{battle::*, game::*, gfx::*, maps::*};
+use lanternkin::{battle::*, engine::gfx::*, game::*, world::maps::*};
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);

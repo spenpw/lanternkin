@@ -9,14 +9,14 @@
 use super::legends_a::{arch, step, waits, wheel, within, At, Clue, Legend, HOME, STONE};
 use super::trials_isles::{bolt, hero, line, place, tile};
 use super::{Chunk, Patch, Trick};
-use crate::audio::{Sfx, Tune};
 use crate::battle::{Action, Battle, Foe, Kin, Outcome, Rng, Step};
 use crate::data::*;
+use crate::engine::audio::{Sfx, Tune};
+use crate::engine::gfx::*;
+use crate::features::skills::{Thing::*, CRUMBLE, PRUNE};
 use crate::game::{Ev, Game};
-use crate::gfx::*;
-use crate::maps::*;
-use crate::skills::{Thing::*, CRUMBLE, PRUNE};
-use crate::tiles::{cloud, P as TILE};
+use crate::world::maps::*;
+use crate::world::tiles::{cloud, P as TILE};
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
@@ -1832,7 +1832,7 @@ fn sky(c: &mut Canvas, s: &Thread, t: i32) {
                                 }
                             }
                         }
-                        let h = crate::tiles::hash(x * 7, y * 3);
+                        let h = crate::world::tiles::hash(x * 7, y * 3);
                         if h % 3 == 0 {
                             let k = ((t + h as i32 % 200) as f32 * 0.04).sin();
                             c.fine(
@@ -2104,7 +2104,7 @@ fn above(g: &Game, c: &mut Canvas, t: i32) {
 fn breeze(c: &mut Canvas, t: i32, inward: bool) {
     let org = std::mem::replace(&mut c.org, (0, 0));
     for i in 0..16 {
-        let h = crate::tiles::hash(i * 5, 9) as i32;
+        let h = crate::world::tiles::hash(i * 5, 9) as i32;
         let (x, y) = (
             (h % PW + if inward { -t * 3 } else { t * 5 } * (2 + i % 2) / 2).rem_euclid(PW + 80) - 40,
             (h >> 9).rem_euclid(PH - 130) + 10,

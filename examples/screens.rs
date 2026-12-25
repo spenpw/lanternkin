@@ -1,7 +1,7 @@
 //! Draws the controls screen for each device and every save message into shots/.
-use lanternkin::{battle::Kin, game::*, gfx::save_ppm, maps::*};
+use lanternkin::{battle::Kin, engine::gfx::save_ppm, game::*, world::maps::*};
 #[allow(dead_code)]
-#[path = "../src/bindings.rs"]
+#[path = "../src/platform/bindings.rs"]
 mod bindings;
 use bindings::{rows, Pads};
 fn run(g: &mut Game, b: u16, n: usize) {

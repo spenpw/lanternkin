@@ -1,12 +1,12 @@
 //! Always running, the Lamplighter's Bicycle and the places made for it, mostly through the buttons.
 use lanternkin::{
     battle::*,
-    bicycle::*,
     data::*,
+    engine::gfx::{has_glyph, text_w},
+    features::bicycle::*,
+    features::skills,
     game::*,
-    gfx::{has_glyph, text_w},
-    maps::*,
-    skills,
+    world::maps::*,
 };
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -497,7 +497,8 @@ fn folk_and_stones_are_well_placed() {
                 open.contains(&(x, y))
                     && m.ent(x, y).is_none()
                     && !wild_tile(m.tile(x, y))
-                    && lanternkin::lessons::at(map, x, y, &[false; lanternkin::lessons::N]).is_none(),
+                    && lanternkin::features::lessons::at(map, x, y, &[false; lanternkin::features::lessons::N])
+                        .is_none(),
                 "{}: {s:?}",
                 m.name
             );
@@ -739,7 +740,7 @@ fn strings(source: &str) -> Vec<(String, String)> {
 }
 #[test]
 fn words_fit_and_can_be_drawn() {
-    let all = strings(include_str!("../src/bicycle.rs"));
+    let all = strings(include_str!("../src/features/bicycle/mod.rs"));
     let mut short = 0;
     for (before, s) in all.iter().filter(|s| !s.1.starts_with("wheels {}")) {
         assert!(s.replace(['{', '}'], "").chars().all(has_glyph), "the font can't print this: {s}");

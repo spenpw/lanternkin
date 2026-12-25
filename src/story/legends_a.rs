@@ -24,15 +24,15 @@
 //! - A clue comes from anyone who already stands on a map. Leave `say` empty if their usual words tell it.
 use super::trials_isles::{hero, place, tile};
 use super::{Chunk, Page, Patch, Trick};
-use crate::audio::{Sfx, Tune};
 use crate::battle::{Action, Battle, Foe, Kin, Outcome, Rng, Step};
 use crate::data::*;
+use crate::engine::audio::{Sfx, Tune};
+use crate::engine::gfx::*;
+use crate::features::skills::{Thing::*, CRUMBLE, PRUNE};
 use crate::game::{Ev, Game, Pad};
-use crate::gfx::*;
-use crate::kin_art;
-use crate::maps::*;
-use crate::skills::{Thing::*, CRUMBLE, PRUNE};
-use crate::tiles::{cloud, P as TILE};
+use crate::kin;
+use crate::world::maps::*;
+use crate::world::tiles::{cloud, P as TILE};
 use std::collections::{HashMap, VecDeque};
 use std::sync::LazyLock;
 
@@ -679,7 +679,7 @@ fn draw_page(g: &Game, c: &mut Canvas, t: i32) {
     }
     let friend = g.flags[l.flag];
     let s = &SPECIES[l.kin as usize];
-    let art = kin_art::sprite(l.kin as usize, 56);
+    let art = kin::art::sprite(l.kin as usize, 56);
     c.ellipse(148, 82, 24, 4, INK, 0.4);
     // Nobody knows quite what it looks like until it has been met.
     let bob = (t / 30) % 2;
@@ -1715,7 +1715,7 @@ fn art() -> &'static Art {
                     M(17., 20., 3., 1.6, 0., 3),
                 ],
             ),
-            trees: [crate::houses::tree(0), crate::houses::tree(2)],
+            trees: [crate::world::houses::tree(0), crate::world::houses::tree(2)],
         }
     });
     &A
@@ -1768,7 +1768,7 @@ fn great(c: &mut Canvas, kin: u16, t: i32, up: i32, left: bool, pale: bool) {
     c.ellipse(8, 13, 26, 9, if pale { 0xbfe8ff } else { 0xffe9a0 }, if pale { k * 1.6 } else { k });
     c.ellipse(8, 13, 16, 4, INK, 0.35);
     c.blit_fx(
-        &kin_art::sprite(kin as usize, 46),
+        &kin::art::sprite(kin as usize, 46),
         -15,
         -31 - bob - up,
         left,
@@ -2138,7 +2138,7 @@ fn stand(g: &Game, c: &mut Canvas, t: i32, front: bool) {
 }
 /// A tree that may well walk off, at a spot in real pixels. Thinned out around `who`, as the wood's other trees are.
 fn tree(c: &mut Canvas, p: At, who: Option<At>, up: i32) {
-    let a = &art().trees[(crate::tiles::hash(p.0 / TILE * 3, 5) % 3 == 0) as usize];
+    let a = &art().trees[(crate::world::tiles::hash(p.0 / TILE * 3, 5) % 3 == 0) as usize];
     place(c, p.0, p.1, |c| {
         c.ellipse(8, 14, 11, 4, INK, 0.25);
         match who {

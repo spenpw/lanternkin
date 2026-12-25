@@ -1,5 +1,5 @@
 //! The bicycle in pictures, driven through the buttons: writes shots/b_*.ppm.
-use lanternkin::{battle::Kin, bicycle::*, game::*, gfx::save_ppm, maps::*};
+use lanternkin::{battle::Kin, engine::gfx::save_ppm, features::bicycle::*, game::*, world::maps::*};
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);

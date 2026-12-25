@@ -1,5 +1,5 @@
 //! Reading a kin's flame: by the lantern folder first, by the player later, and never changing a thing.
-use lanternkin::{battle::*, data::*, flame, game::*, gfx::*, maps::*};
+use lanternkin::{battle::*, data::*, engine::gfx::*, features::flame, game::*, world::maps::*};
 
 fn press(g: &mut Game, b: u16) {
     g.tick(b);

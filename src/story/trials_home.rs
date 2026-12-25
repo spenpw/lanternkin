@@ -8,17 +8,17 @@
 //! visit, and are already open for anyone who comes in, or wakes up, on the far side.
 //! The rules come first and know nothing of drawing; the tests at the end search every state they can be in.
 use super::{Chunk, Duel, Gate, Page, Patch};
-use crate::audio::{Sfx, Tune};
 use crate::battle::{Battle, Foe};
 use crate::data::{look, Keeper, Prize, Weather, BRIGHT, COALHEART, EMBERSEED, HONEY};
+use crate::engine::audio::{Sfx, Tune};
+use crate::engine::gfx::*;
+use crate::features::puzzle;
+use crate::features::puzzle::Ray;
+use crate::features::skills::{Thing::*, CRUMBLE, SHINE};
 use crate::game::{Ev, Game, Pad};
-use crate::gfx::*;
-use crate::kin_art;
-use crate::maps::*;
-use crate::puzzle::Ray;
-use crate::puzzle_art;
-use crate::skills::{Thing::*, CRUMBLE, SHINE};
-use crate::tiles::{cloud, hash, put, P};
+use crate::kin;
+use crate::world::maps::*;
+use crate::world::tiles::{cloud, hash, put, P};
 use std::sync::OnceLock;
 use Ent::{If, Nook, Sign, Warp};
 
@@ -842,7 +842,7 @@ fn sky_name(w: Weather) -> &'static str {
 }
 /// The bell carries over open country, but not out of a trial, a lair, or the Long Watch.
 fn rings(g: &Game) -> bool {
-    crate::skills::open_sky(g.map) && (g.map < FROGWALK || g.map == FARWICK) && !g.flags[246] && g.in_world()
+    crate::features::skills::open_sky(g.map) && (g.map < FROGWALK || g.map == FARWICK) && !g.flags[246] && g.in_world()
 }
 
 fn page_keys(g: &mut Game, p: &Pad) {
@@ -1318,7 +1318,7 @@ fn draw_ponds(g: &Game, c: &mut Canvas, t: i32) {
                 c.ellipse(8, -30, 15, 6, 0x4f9f54, 1.0);
                 c.ellipse(8, -30, 12, 4, 0x5fae5c, 1.0);
             }
-            c.blit(&kin_art::sprite(61, 40), -12, -25 + dy - up - puff as i32, i == 1);
+            c.blit(&kin::art::sprite(61, 40), -12, -25 + dy - up - puff as i32, i == 1);
         });
     }
 }
@@ -1392,7 +1392,7 @@ fn glow(c: &mut Canvas, x: i32, y: i32, k: f32) {
 }
 /// The colour of each rope and the shape on its tag: the same marks the old gates wear.
 fn rope_colour(r: usize) -> u32 {
-    puzzle_art::MARK[r]
+    puzzle::art::MARK[r]
 }
 fn draw_loft(g: &Game, c: &mut Canvas, t: i32) {
     let m = g.m();
@@ -1541,7 +1541,7 @@ fn paint(g: &Game, c: &mut Canvas, t: i32) {
                 ((g.ticks - s.at) as usize * 2).clamp(1, rays.len())
             };
             for r in &rays[..shown] {
-                at_tile(c, (r.x, r.y), |c| puzzle_art::beam(c, *r, t));
+                at_tile(c, (r.x, r.y), |c| puzzle::art::beam(c, *r, t));
             }
             let e = rays[shown - 1];
             at_tile(c, (e.x, e.y), |c| {
@@ -1613,7 +1613,7 @@ fn oven(c: &mut Canvas, heat: i32, t: i32) {
     mouth(c, 13, mix(0x1c1220, 0x8a2f24, heat as f32 / 32.0));
     if heat > 0 {
         for (dx, k) in [(-7, 0), (7, 5), (0, 9)] {
-            puzzle_art::flame(c, 16 + dx, 22, 3 + heat / 5, mix(0xe8503a, 0xffb040, heat as f32 / 32.0), t + k * 7);
+            puzzle::art::flame(c, 16 + dx, 22, 3 + heat / 5, mix(0xe8503a, 0xffb040, heat as f32 / 32.0), t + k * 7);
         }
     }
 }
@@ -1777,7 +1777,7 @@ static MIRROR: Thing = Thing {
         let Some((r, s)) = mirror(g.m().raw(p.0, p.1)) else { return };
         let e = g.story.trials_home.swing[r];
         shade(c, 8);
-        c.blit(puzzle_art::glass(if s { 8 - e } else { e } as usize), 0, -8, false);
+        c.blit(puzzle::art::glass(if s { 8 - e } else { e } as usize), 0, -8, false);
         tag(c, r, 16, 38);
     },
     act: |g, p| {
@@ -1795,7 +1795,7 @@ fn tag(c: &mut Canvas, r: usize, x: i32, y: i32) {
     let s = &TAGS.get_or_init(|| {
         std::array::from_fn(|r| {
             let mut s = Sprite { w: 14, h: 14, px: vec![0; 196] };
-            puzzle_art::mark(&mut s, 7, 7, r);
+            puzzle::art::mark(&mut s, 7, 7, r);
             s
         })
     })[r];
@@ -1845,7 +1845,7 @@ static LITTLE_LAMP: Thing = Thing {
     solid: true,
     draw: |_, c, _, _| {
         shade(c, 7);
-        c.blit(puzzle_art::lens(RIGHT), -3, -7, false);
+        c.blit(puzzle::art::lens(RIGHT), -3, -7, false);
     },
     act: |g, _| {
         g.say(

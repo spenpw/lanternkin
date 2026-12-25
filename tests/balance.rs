@@ -1,7 +1,7 @@
 //! How often a sensible player beats each keeper, in the weather of the place. Every keeper of the new story is
 //! included as soon as a chunk adds one: see `Duel::target`.
 //! `cargo test balance_report -- --nocapture` prints the table.
-use lanternkin::{battle::*, data::*, game::Game, maps::*, story};
+use lanternkin::{battle::*, data::*, game::Game, story, world::maps::*};
 
 /// Fair win rates in per cent, low and high. Anyone not listed is an ordinary keeper: 75 to 100.
 const FAIR: &[(usize, u32, u32)] = &[

@@ -1,5 +1,5 @@
 //! Field skills in pictures, driven through the buttons: writes shots/k_*.ppm and prints who suits what.
-use lanternkin::{battle::Kin, data::SPECIES, game::*, gfx::save_ppm, maps::*, skills::*};
+use lanternkin::{battle::Kin, data::SPECIES, engine::gfx::save_ppm, features::skills::*, game::*, world::maps::*};
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);

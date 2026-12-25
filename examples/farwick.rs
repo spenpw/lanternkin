@@ -2,10 +2,10 @@
 //! it.
 use lanternkin::{
     battle::{Foe, Kin},
+    engine::gfx::save_ppm,
     game::*,
-    gfx::save_ppm,
-    maps::*,
     story::farwick as f,
+    world::maps::*,
 };
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {

@@ -4,7 +4,10 @@
 //! When a difference is wanted, look at it first (see CONTRIBUTING.md), then record the new fingerprints:
 //!
 //!     GOLDEN=record cargo test --test golden
-use lanternkin::{battle::*, candlewood, data::*, game::*, maps::*, puzzle, skills, story, village};
+use lanternkin::{
+    battle::*, data::*, features::candlewood, features::puzzle, features::skills, features::village, game::*, story,
+    world::maps::*,
+};
 use std::fmt::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -196,7 +199,7 @@ fn rich(stage: Stage) -> Game {
         Stage::Finished => {
             set(&mut (0..KEEPERS.len()).chain([F_BEACON, F_BEACON + 1, F_BEACON + 2, F_END]));
             set(&mut (0..skills::N_SKILLS).map(|k| skills::F_SKILL + k));
-            set(&mut [lanternkin::bicycle::F_BIKE].into_iter());
+            set(&mut [lanternkin::features::bicycle::F_BIKE].into_iter());
             g.been.fill(true);
         }
         Stage::Tangled(seed) => {

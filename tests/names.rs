@@ -1,5 +1,5 @@
 //! Lantern names, through the real buttons.
-use lanternkin::{battle::*, data::*, game::*, gfx::*, maps::*, names};
+use lanternkin::{battle::*, data::*, engine::gfx::*, features::names, game::*, world::maps::*};
 
 fn press(g: &mut Game, b: u16) {
     g.tick(b);

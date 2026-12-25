@@ -1,5 +1,5 @@
 //! Prizes for filling the journal, through the real menus.
-use lanternkin::{battle::*, data::*, game::*, leaf, maps::*};
+use lanternkin::{battle::*, data::*, features::leaf, game::*, world::maps::*};
 
 fn press(g: &mut Game, b: u16) {
     g.tick(b);

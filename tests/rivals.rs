@@ -1,5 +1,5 @@
 //! Beaten keepers who relight their lanterns.
-use lanternkin::{battle::*, data::*, game::*, maps::*, village::DAY};
+use lanternkin::{battle::*, data::*, features::village::DAY, game::*, world::maps::*};
 
 fn load(g: &Game) -> Game {
     let s = Game::new(6, Some(&format!("{}\ncorrie 1\n", g.to_save()))).to_save();
@@ -123,7 +123,7 @@ fn a_rematch_comes_days_later_pays_once_and_touches_nothing_in_the_story() {
     g.tick(Pad::A);
     win(&mut g);
     let mut same = flags;
-    same[lanternkin::rekindle::F_TOLD] = true;
+    same[lanternkin::features::rekindle::F_TOLD] = true;
     assert_eq!(g.flags, same);
     assert_eq!((g.coins, g.relit(0), g.embers.wins(0)), (coins + pay, false, 1));
     // Loading doesn't bring it back, each rest is longer, and the purse is smaller.
@@ -145,9 +145,9 @@ fn wardens_wait_for_the_end_and_their_beacon_is_not_lit_twice() {
             &ALL[..],
             &[
                 2,
-                lanternkin::lessons::F_TOLD_LESSON,
-                lanternkin::skills::F_SKILL,
-                lanternkin::skills::F_SKILL + 1,
+                lanternkin::features::lessons::F_TOLD_LESSON,
+                lanternkin::features::skills::F_SKILL,
+                lanternkin::features::skills::F_SKILL + 1,
                 lanternkin::story::F_KEEPSAKE,
             ],
         ]
@@ -168,7 +168,7 @@ fn wardens_wait_for_the_end_and_their_beacon_is_not_lit_twice() {
             .filter(|(_, (a, b))| a != b)
             .map(|(i, _)| i)
             .collect::<Vec<_>>(),
-        [lanternkin::rekindle::F_TOLD]
+        [lanternkin::features::rekindle::F_TOLD]
     );
 }
 

@@ -1,12 +1,12 @@
 //! A chunk for unit tests only, and one to copy from: a small map with one of everything that mod.rs offers, and the
 //! tests that keep each of those working. It borrows the spare flags, 249 to 254.
 use super::{Chunk, Duel, Gate, Line, Page, Patch, Show, Trick};
-use crate::audio::Tune;
 use crate::battle::{Action, Outcome};
 use crate::data::{look, Keeper, Weather, DEW};
+use crate::engine::audio::Tune;
+use crate::engine::gfx::AMBER;
 use crate::game::{Ev, Pad};
-use crate::gfx::AMBER;
-use crate::maps::*;
+use crate::world::maps::*;
 
 const PROVING: usize = CANDLEWOOD + 1;
 const GUARD: usize = 249;
@@ -220,10 +220,10 @@ pub static CHUNK: Chunk = Chunk {
 
 mod tests {
     use super::*;
-    use crate::arena::Arena;
-    use crate::audio::Synth;
+    use crate::battle::arena::Arena;
     use crate::battle::{Battle, Foe, Kin, Rng, Step};
     use crate::data::{BRIGHT, EMBERSEED, LANTERN, N_ITEMS, WICKERLORN};
+    use crate::engine::audio::Synth;
     use crate::game::Game;
 
     /// A game that has just been continued on the proving ground.
@@ -516,7 +516,7 @@ mod tests {
         ready(&mut a, &mut tap);
         let before = a.b.ration;
         // Bag, Emberseed, the second kin.
-        let mut c = crate::gfx::Canvas::new();
+        let mut c = crate::engine::gfx::Canvas::new();
         for _ in 0..2 {
             for _ in 0..2 {
                 if a.screen() != (1, 2) {

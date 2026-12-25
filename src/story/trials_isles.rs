@@ -6,16 +6,16 @@
 //! twice. The puzzle itself starts afresh on every visit. The rules (`Hall`, `chain`, `Vents`) know nothing about
 //! drawing, so the tests can search them.
 use super::{Chunk, Duel, Gate, Patch};
-use crate::audio::{Sfx, Tune};
 use crate::battle::{Battle, Foe, Outcome};
 use crate::data::{look, Keeper, Look, Prize, Weather, BALM, BRIGHT, EMBERSEED, HONEY};
+use crate::engine::audio::{Sfx, Tune};
+use crate::engine::gfx::*;
+use crate::features::puzzle::art::{ball, rolled};
+use crate::features::skills::{Thing::*, CRUMBLE, PRUNE};
 use crate::game::{Ev, Game};
-use crate::gfx::*;
-use crate::kin_kit;
-use crate::maps::*;
-use crate::puzzle_art::{ball, rolled};
-use crate::skills::{Thing::*, CRUMBLE, PRUNE};
-use crate::tiles::{cloud, P as TILE};
+use crate::kin;
+use crate::world::maps::*;
+use crate::world::tiles::{cloud, P as TILE};
 use std::sync::LazyLock;
 
 type At = (i32, i32);
@@ -948,11 +948,11 @@ fn art() -> &'static Art {
             p.draw(sh);
             p.finish()
         };
-        let r = crate::roster::ROSTER.iter().find(|r| r.name == "Walrustle").expect("she is in the journal");
-        let mut v =
-            kin_kit::build("hulk sleepy ivory whisk belly club flake", 1.0, kin_kit::body_stuff(r)).unwrap_or_default();
+        let r = crate::data::roster::ROSTER.iter().find(|r| r.name == "Walrustle").expect("she is in the journal");
+        let mut v = kin::kit::build("hulk sleepy ivory whisk belly club flake", 1.0, kin::kit::body_stuff(r))
+            .unwrap_or_default();
         Painter::fit(&mut v);
-        let mut p = Painter::new(54 * RES, 80.0, &kin_kit::palette(r.pal));
+        let mut p = Painter::new(54 * RES, 80.0, &kin::kit::palette(r.pal));
         p.whole = true;
         p.draw(&v);
         let iron = [0x5f6684, 0x9aa4c4, 0x8a8098, 0xc87f45, 0x5a4e6c];

@@ -1,5 +1,5 @@
 //! The Bushel's hideouts, scenes and journal page in pictures: writes shots/b_*.ppm.
-use lanternkin::{battle::Kin, game::*, gfx::save_ppm, maps::*, story::bushel as b};
+use lanternkin::{battle::Kin, engine::gfx::save_ppm, game::*, story::bushel as b, world::maps::*};
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);

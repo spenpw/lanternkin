@@ -1,5 +1,5 @@
 //! Draws scrolls, tutors and every page about teaching moves into shots/l_*.ppm.
-use lanternkin::{battle::*, game::*, gfx::save_ppm, lessons::*, maps::*};
+use lanternkin::{battle::*, engine::gfx::save_ppm, features::lessons::*, game::*, world::maps::*};
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);

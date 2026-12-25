@@ -2,10 +2,10 @@
 use lanternkin::{
     battle::*,
     data::*,
+    engine::gfx::{has_glyph, text_w},
+    features::village::*,
     game::*,
-    gfx::{has_glyph, text_w},
-    maps::*,
-    village::*,
+    world::maps::*,
 };
 use std::collections::VecDeque;
 
@@ -449,7 +449,7 @@ fn market_goods_are_sound_and_fairly_priced() {
                     assert!(
                         text_w(&l.good.name()) < 130
                             && l.good.desc().chars().all(has_glyph)
-                            && lanternkin::gfx::wrap(&l.good.desc(), 280).len() <= 3
+                            && lanternkin::engine::gfx::wrap(&l.good.desc(), 280).len() <= 3
                     );
                     match l.good {
                         Good::Item(i) => {
@@ -625,7 +625,7 @@ fn village_words_fit_and_print() {
         assert!(s.chars().all(has_glyph), "{s}");
     }
     for t in TEACH {
-        assert!(lanternkin::gfx::wrap(t, 292).len() <= 3, "{t}");
+        assert!(lanternkin::engine::gfx::wrap(t, 292).len() <= 3, "{t}");
     }
 }
 

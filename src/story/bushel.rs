@@ -16,13 +16,13 @@
 //! - `jar` and `barrel` draw the gang's furniture. `State::did(MAREN)` tells whether Skerry knows that Maren is alive,
 //!   and `State::did(ADA)` whether the player has met Ada on the quay.
 use super::{Chunk, Duel, Gate, Line, Page, Patch};
-use crate::audio::{Sfx, Tune};
 use crate::data::*;
+use crate::engine::audio::{Sfx, Tune};
+use crate::engine::gfx::*;
+use crate::features::skills::{self, CRUMBLE, SHINE};
 use crate::game::{Ev, Game, Pad};
-use crate::gfx::*;
-use crate::maps::*;
-use crate::skills::{self, CRUMBLE, SHINE};
-use crate::tiles::{self, P};
+use crate::world::maps::*;
+use crate::world::tiles::{self, P};
 use std::sync::LazyLock;
 
 // Beaten.

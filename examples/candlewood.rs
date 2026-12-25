@@ -1,5 +1,5 @@
 //! Draws Candlewood into shots/cw_*.ppm: the gate, every glade, every mood, and the other screens.
-use lanternkin::{battle::*, candlewood::*, game::*, gfx::*, maps::*};
+use lanternkin::{battle::*, engine::gfx::*, features::candlewood::*, game::*, world::maps::*};
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);

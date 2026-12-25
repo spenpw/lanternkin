@@ -56,14 +56,14 @@
 //!
 //! Test with `Game::new`, flags set by hand and `tests/` bots. If a bot must get past your gates,
 //! `story::open_gates(&mut flags)`.
-use crate::audio::Tune;
 use crate::battle::{Action, Battle, Rng};
 use crate::data::{keeper, Keeper, Weather, SPECIES};
+use crate::engine::audio::Tune;
+use crate::engine::gfx::Canvas;
+use crate::features::puzzle::Room;
 use crate::game::{Game, Pad};
-use crate::gfx::Canvas;
-use crate::isles::local_sky;
-use crate::maps::*;
-use crate::puzzle::Room;
+use crate::world::isles::local_sky;
+use crate::world::maps::*;
 
 pub mod bushel;
 pub mod corrie;
@@ -87,7 +87,7 @@ static CHUNKS: &[&Chunk] = &[
     &legends_a::CHUNK,
     &legends_b::CHUNK,
     &watch::CHUNK,
-    &crate::candlewood::CHUNK,
+    &crate::features::candlewood::CHUNK,
     #[cfg(test)]
     &proving::CHUNK,
 ];
@@ -614,7 +614,7 @@ mod tests {
                 );
             }
         }
-        assert!(crate::puzzle::ROOMS.len() <= 64, "puzzle rooms are remembered in 64 bits");
+        assert!(crate::features::puzzle::ROOMS.len() <= 64, "puzzle rooms are remembered in 64 bits");
         // The first keepers keep their numbers, and none of those reaches the treasures.
         assert_eq!(KEEPERS.len(), 34);
         assert!(

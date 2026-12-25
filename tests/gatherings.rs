@@ -1,5 +1,5 @@
 //! Gatherings: they follow from the save, stay within reach, and do what the villagers say.
-use lanternkin::{battle::*, data::*, game::*, gfx::*, maps::*, village::DAY};
+use lanternkin::{battle::*, data::*, engine::gfx::*, features::village::DAY, game::*, world::maps::*};
 
 fn go(g: &mut Game) {
     g.drawing = false;

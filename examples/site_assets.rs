@@ -1,5 +1,5 @@
 //! Exports creature art and journal text for the website: site_assets OUT_DIR
-use lanternkin::{data::*, gfx::RES, kin_art};
+use lanternkin::{data::*, engine::gfx::RES, kin};
 fn main() {
     let out = std::env::args().nth(1).expect("output directory");
     // A spread of early friends and late finds. The rarest are left as surprises.
@@ -12,7 +12,7 @@ fn main() {
     let mut px = vec![0u8; (w * h * 4) as usize];
     let mut js = String::from("const KIN=[");
     for i in 0..count {
-        let s = kin_art::render(SHOW[i as usize], n / RES);
+        let s = kin::art::render(SHOW[i as usize], n / RES);
         for y in 0..n {
             for x in 0..n {
                 let p = s.px[(y * n + x) as usize];
@@ -30,11 +30,11 @@ fn main() {
         );
     }
     js += "];\nconst FONT={";
-    for l in include_str!("../src/font.txt").lines().filter(|l| l.len() > 4) {
+    for l in include_str!("../src/engine/font.txt").lines().filter(|l| l.len() > 4) {
         js += &format!("{:?}:{:?},", &l[..1], l[2..].trim());
     }
     js += "};\n";
-    use lanternkin::maps::*;
+    use lanternkin::world::maps::*;
     // Only what a player can find: not the two legends or the maps still waiting for their part of the story.
     let (mut open, mut q) = (vec![WICK], vec![WICK]);
     while let Some(m) = q.pop() {

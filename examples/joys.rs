@@ -1,5 +1,5 @@
 //! The small joys on screen: joys OUT_DIR. Names, rivals, gatherings, the gold leaf and flames.
-use lanternkin::{battle::*, game::*, gfx::*, maps::*};
+use lanternkin::{battle::*, engine::gfx::*, game::*, world::maps::*};
 fn tap(g: &mut Game, b: u16) {
     g.tick(b);
     g.tick(b);
@@ -63,8 +63,8 @@ fn main() {
 }
 fn names(out: &dyn Fn(&str, &Game)) {
     let wide = |g: &mut Game| {
-        g.party[1].nick = lanternkin::names::clean("Miss Ember");
-        g.party[2].nick = lanternkin::names::clean("WWWWWWWWWWWWWWWWW");
+        g.party[1].nick = lanternkin::features::names::clean("Miss Ember");
+        g.party[2].nick = lanternkin::features::names::clean("WWWWWWWWWWWWWWWWW");
         g.lodge[0].nick = g.party[2].nick;
     };
     let mut g = start(HMOSS, 6, 4, &[F_BEACON], "", |_| ());
@@ -214,7 +214,7 @@ fn flame(out: &dyn Fn(&str, &Game)) {
     let mut g = start(COTTAGE, x - 1, y, &[], "", |g| {
         g.party[0].gift = [2, 7, 11, 15];
         g.party[1].gift = [1, 0, 3, 2];
-        g.party[1].nick = lanternkin::names::clean("Miss Ember");
+        g.party[1].nick = lanternkin::features::names::clean("Miss Ember");
     });
     tap(&mut g, Pad::RIGHT);
     tap(&mut g, Pad::A);

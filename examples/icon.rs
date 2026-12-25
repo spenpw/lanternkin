@@ -1,10 +1,10 @@
 //! Writes the app icon as raw RGBA: icon.rs SIZE PATH [round]. See packaging/icons.py.
-use lanternkin::kin_art;
+use lanternkin::kin;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let n = a[1].parse::<i32>().unwrap();
     let round = a.get(3).is_some();
-    let s = kin_art::render(2, 46);
+    let s = kin::art::render(2, 46);
     let at = |x: f32, y: f32| -> Option<u32> {
         let (dx, dy) = (x - 64.0, y - 64.0);
         if round {

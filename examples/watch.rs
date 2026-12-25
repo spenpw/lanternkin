@@ -1,5 +1,5 @@
 //! The Long Watch in pictures: writes shots/w_*.ppm. With an argument, only the scenes whose name starts with it.
-use lanternkin::{battle::Kin, game::*, gfx::save_ppm, maps::*, story::watch as w};
+use lanternkin::{battle::Kin, engine::gfx::save_ppm, game::*, story::watch as w, world::maps::*};
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);

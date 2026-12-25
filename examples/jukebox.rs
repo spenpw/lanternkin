@@ -1,8 +1,8 @@
 //! Writes every tune to a WAV file, twice through: `cargo run --release --example jukebox -- FOLDER`.
 //! Tunes for places that start out under the Hush also get a `-hushed` file.
 use lanternkin::{
-    audio::{Synth, Tune, RATE},
-    maps::{F_ALWAYS, MAPS},
+    engine::audio::{Synth, Tune, RATE},
+    world::maps::{F_ALWAYS, MAPS},
 };
 use std::{fs, path::Path};
 

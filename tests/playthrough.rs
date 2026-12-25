@@ -1,5 +1,5 @@
 //! A bot plays the real game through its buttons only: walking, talking, fighting, to the credits.
-use lanternkin::{battle::*, data::*, game::*, maps::*, skills::*, story};
+use lanternkin::{battle::*, data::*, features::skills::*, game::*, story, world::maps::*};
 use std::collections::{HashMap, VecDeque};
 
 struct Bot {
@@ -16,7 +16,7 @@ const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
 
 /// Pick the next button for the battle screen: steer to the strongest affordable move. Like most people, the bot offers
 /// a lantern to a tired wild kin while there is room beside it.
-fn fight(a: &lanternkin::arena::Arena, lanterns: i32) -> u16 {
+fn fight(a: &lanternkin::battle::arena::Arena, lanterns: i32) -> u16 {
     let steer = |cur: usize, to: usize, cols: usize| {
         if cur == to {
             Pad::A
@@ -685,14 +685,14 @@ fn a_save_inside_a_wall_wakes_up_beside_it() {
             for x in 0..map.w() {
                 assert!(g.load(&save(m, x, y, "1 7 7")));
                 // Out on the water is a place to be too: tests/skills.rs checks the way back to shore.
-                if lanternkin::skills::swimmable(m, x, y) && (g.x, g.y) == (x, y) {
+                if lanternkin::features::skills::swimmable(m, x, y) && (g.x, g.y) == (x, y) {
                     continue;
                 }
                 assert!(g.map == m && !g.blocked(m, g.x, g.y), "{} {x},{y} wakes up at {},{}", map.name, g.x, g.y);
                 if !solid(map.tile(x, y))
                     && !map.ent(x, y).is_some_and(|e| !matches!(e, Ent::Warp(..)))
-                    && lanternkin::lessons::at(m, x, y, &g.lessons).is_none()
-                    && lanternkin::bicycle::at(m, x, y, &g.flags).is_none()
+                    && lanternkin::features::lessons::at(m, x, y, &g.lessons).is_none()
+                    && lanternkin::features::bicycle::at(m, x, y, &g.flags).is_none()
                     && g.puzzle.parts.is_empty()
                 {
                     assert_eq!((g.x, g.y), (x, y), "an open spot is left alone");
@@ -963,38 +963,43 @@ fn all_text_is_printable() {
             match e {
                 Ent::Npc(_, _, t) => {
                     for (_, s) in t.iter() {
-                        assert!(s.chars().all(lanternkin::gfx::has_glyph), "{s}")
+                        assert!(s.chars().all(lanternkin::engine::gfx::has_glyph), "{s}")
                     }
                 }
-                Ent::Sign(s) | Ent::Mist(_, s) => assert!(s.chars().all(lanternkin::gfx::has_glyph), "{s}"),
+                Ent::Sign(s) | Ent::Mist(_, s) => assert!(s.chars().all(lanternkin::engine::gfx::has_glyph), "{s}"),
                 _ => {}
             }
         }
     }
     for s in SPECIES.iter() {
-        assert!(s.name.chars().chain(s.note.chars()).all(lanternkin::gfx::has_glyph), "{} {}", s.name, s.note);
-        assert!(lanternkin::gfx::text_w(s.name) <= 88, "{} is too wide", s.name);
+        assert!(
+            s.name.chars().chain(s.note.chars()).all(lanternkin::engine::gfx::has_glyph),
+            "{} {}",
+            s.name,
+            s.note
+        );
+        assert!(lanternkin::engine::gfx::text_w(s.name) <= 88, "{} is too wide", s.name);
     }
     for q in QUESTS {
         for t in [q.name, q.ask, q.done, q.place] {
-            assert!(t.chars().all(lanternkin::gfx::has_glyph), "{t}");
+            assert!(t.chars().all(lanternkin::engine::gfx::has_glyph), "{t}");
         }
         assert!(MAPS.iter().any(|m| m.name == q.place), "{}", q.place);
     }
     for m in MOVES {
         assert!(
-            lanternkin::gfx::text_w(m.desc) <= 250,
+            lanternkin::engine::gfx::text_w(m.desc) <= 250,
             "{} is too wide: {}",
             m.desc,
-            lanternkin::gfx::text_w(m.desc)
+            lanternkin::engine::gfx::text_w(m.desc)
         );
     }
     for t in CHARMS.iter().map(|c| c.desc).chain(ITEMS.iter().map(|i| i.desc)) {
-        assert!(t.chars().all(lanternkin::gfx::has_glyph), "{t}");
+        assert!(t.chars().all(lanternkin::engine::gfx::has_glyph), "{t}");
     }
     for k in KEEPERS.iter().chain(story::duels().map(|d| &d.who)) {
         for s in [k.name, k.intro, k.beaten, k.after] {
-            assert!(s.chars().all(lanternkin::gfx::has_glyph), "{s}")
+            assert!(s.chars().all(lanternkin::engine::gfx::has_glyph), "{s}")
         }
     }
 }

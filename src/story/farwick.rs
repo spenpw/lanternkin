@@ -12,14 +12,14 @@
 //! the lamp (240). Nana's words at the lodge before and after are in `CHUNK.lines`. A later chunk's line for the same
 //! person wins over these.
 use super::{bushel, late, Chunk, Duel, Gate, Line, Patch, Show, Trick};
-use crate::audio::{Sfx, Tune};
 use crate::battle::{Action, Battle, Foe, Outcome, Step};
 use crate::data::*;
+use crate::engine::audio::{Sfx, Tune};
+use crate::engine::gfx::*;
+use crate::features::skills::{self, PRUNE, SHINE};
 use crate::game::{Ev, Game};
-use crate::gfx::*;
-use crate::maps::*;
-use crate::skills::{self, PRUNE, SHINE};
-use crate::tiles::{hash, P};
+use crate::world::maps::*;
+use crate::world::tiles::{hash, P};
 
 const MAGS: usize = 222;
 const ORRIN: usize = 223;

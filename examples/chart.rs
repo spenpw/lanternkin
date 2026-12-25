@@ -1,5 +1,5 @@
 //! The map screen at several points in the story: chart OUT_DIR
-use lanternkin::{battle::Kin, game::*, gfx::*, maps::*};
+use lanternkin::{battle::Kin, engine::gfx::*, game::*, world::maps::*};
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);

@@ -5,13 +5,13 @@
 //! Corrie waits on a map as an ordinary `Actor`. Running up and running off is done by `Stage`, which this file moves
 //! and draws by itself, so that Corrie can still be seen while saying goodbye after the flag of the bout is set.
 use super::{edge_kin, first_kin, grown, third_kin, Chunk, Duel, Patch};
-use crate::audio::Sfx;
 use crate::data::{look, Keeper, Look, Weather, BRIGHT, DEW, EMBERSEED, HONEY, SPECIES};
+use crate::engine::audio::Sfx;
+use crate::engine::gfx::{Canvas, AMBER, CREAM, INK};
 use crate::game::{Ev, Game};
-use crate::gfx::{Canvas, AMBER, CREAM, INK};
-use crate::kin_art;
-use crate::maps::*;
-use crate::tiles;
+use crate::kin;
+use crate::world::maps::*;
+use crate::world::tiles;
 use std::collections::VecDeque;
 
 /// Bout 1 is this flag, and the others follow.
@@ -565,7 +565,7 @@ static BY_THE_HEARTH: Thing = Thing {
     draw: |g, c, at, t| {
         if let Some(sp) = by_hearth(g, at) {
             c.ellipse(8, 13, 7, 2, INK, 0.28);
-            c.blit(&kin_art::finish(sp as usize, 24, false), -4, -8 - (t / 24 + at.0) % 2, at.0 > 5);
+            c.blit(&kin::art::finish(sp as usize, 24, false), -4, -8 - (t / 24 + at.0) % 2, at.0 > 5);
         }
     },
     act: |g, at| {
@@ -1175,9 +1175,12 @@ mod tests {
                     for bout in BOUT..BOUT + 7 {
                         let (s, a, b) = speech(&g, bout);
                         for t in s.iter().map(|s| s.as_str()).chain([a, b]) {
-                            assert!(t.chars().all(crate::gfx::has_glyph), "{t}");
+                            assert!(t.chars().all(crate::engine::gfx::has_glyph), "{t}");
                             for q in [a, b] {
-                                assert!(crate::gfx::wrap(q, 292).len() <= 3, "a question must fit one page: {q}");
+                                assert!(
+                                    crate::engine::gfx::wrap(q, 292).len() <= 3,
+                                    "a question must fit one page: {q}"
+                                );
                             }
                         }
                     }

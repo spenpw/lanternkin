@@ -1,5 +1,5 @@
 //! Frame cost by scene, in milliseconds.
-use lanternkin::{battle::Kin, game::*, maps::*};
+use lanternkin::{battle::Kin, game::*, world::maps::*};
 use std::time::Instant;
 fn main() {
     for (n, m, x, y, fl) in [
@@ -15,7 +15,7 @@ fn main() {
         h.flags[F_START] = true;
         for i in 0..3 {
             h.flags[F_BEACON + i] = fl;
-            h.flags[lanternkin::puzzle::F_GALLERY + i] = fl;
+            h.flags[lanternkin::features::puzzle::F_GALLERY + i] = fl;
         }
         let s = h
             .to_save()
@@ -64,7 +64,7 @@ fn main() {
     let mut cost: Vec<(&str, f64, f64, i32)> = vec![];
     for i in 0..4000 {
         let (n, b) = match g.in_wood() {
-            Some(lanternkin::candlewood::Inside::Walk(v)) => (v.debug(), v.coach()),
+            Some(lanternkin::features::candlewood::Inside::Walk(v)) => (v.debug(), v.coach()),
             _ => ("gate", if i % 6 < 3 { Pad::A } else { 0 }),
         };
         let t = Instant::now();

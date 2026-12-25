@@ -1,5 +1,5 @@
 //! Drives the real game with button input and captures screens.
-use lanternkin::{battle::Kin, game::*, gfx::save_ppm, maps::*};
+use lanternkin::{battle::Kin, engine::gfx::save_ppm, game::*, world::maps::*};
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);

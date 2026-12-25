@@ -1,5 +1,5 @@
 //! Every scene with Corrie, page by page: corrie OUT_DIR [first kin]. Then .tools/png.py for a sheet.
-use lanternkin::{battle::*, game::*, gfx::*, maps::*};
+use lanternkin::{battle::*, engine::gfx::*, game::*, world::maps::*};
 /// Map, where the player stands, the button that sets it off, and the flags so far.
 type Scene = (&'static str, usize, (i32, i32), u16, &'static [usize]);
 const FAR: &[usize] = &[2, 5, 8, 20, 24, 26, 81, 82, 83, 84, 190, 191, 192, 193, 194, 226, 227, 228];

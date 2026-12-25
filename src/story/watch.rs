@@ -10,16 +10,16 @@
 //!
 //! Nobody is ever sent further than the foot of the stairs, and every result is in the save before anything is said.
 use super::{first_kin, grown, third_kin, Chunk, Duel, Line, Patch, Show};
-use crate::arena::weather;
-use crate::audio::{Sfx, Tune};
+use crate::battle::arena::weather;
 use crate::battle::{Battle, Foe, Outcome};
 use crate::data::*;
+use crate::engine::audio::{Sfx, Tune};
+use crate::engine::gfx::*;
+use crate::features::skills::{self, PRUNE, SHINE};
 use crate::game::{Ev, Game};
-use crate::gfx::*;
-use crate::kin_art;
-use crate::maps::*;
-use crate::skills::{self, PRUNE, SHINE};
-use crate::tiles::{self, hash, P};
+use crate::kin;
+use crate::world::maps::*;
+use crate::world::tiles::{self, hash, P};
 use std::sync::LazyLock;
 
 /// The four masters beaten in this climb: 242 to 245.
@@ -632,7 +632,7 @@ static THIRD: Thing = Thing {
     draw: |g, c, _, t| {
         let sp = grown(third_kin(first_kin(g)), 50) as usize;
         c.ellipse(8, 14, 9, 2, INK, 0.3);
-        c.blit(&kin_art::sprite(sp, 28), -6, -13 - t / 32 % 2, true);
+        c.blit(&kin::art::sprite(sp, 28), -6, -13 - t / 32 % 2, true);
     },
     act: |g, _| {
         let n = SPECIES[grown(third_kin(first_kin(g)), 50) as usize].name;
@@ -1448,14 +1448,14 @@ fn morning(g: &mut Game, t: i32) {
     }
     // The stag that was the Hush, and everybody else.
     c.ellipse(296, 205, 16, 4, INK, 0.3);
-    c.blit(&kin_art::sprite(25, 44), 274, 160, true);
+    c.blit(&kin::art::sprite(25, 44), 274, 160, true);
     for (s, x, y) in &who {
         c.ellipse(x / 2 + 4, y / 2 + 1, 7, 2, INK, 0.3);
         c.blit(s, x / 2 - s.w / 4 + 4, y / 2 + 3 - s.h / 2, false);
     }
     if let Some(sp) = lead {
         c.ellipse(200, 217, 8, 2, INK, 0.3);
-        c.blit(&kin_art::sprite(sp as usize, 26), 188, 194 - t / 24 % 2, false);
+        c.blit(&kin::art::sprite(sp as usize, 26), 188, 194 - t / 24 % 2, false);
     }
     if t < 24 {
         c.fade(0xfff6e0, 1.0 - t as f32 / 24.0);
@@ -2087,7 +2087,7 @@ mod tests {
         // Whoever closed it there sees the tin and the morning once, without a second prize.
         read(&mut h);
         assert!(h.story.watch.tin && h.map == TALLOW && purse(&h) == purse(&g));
-        assert!(crate::guide::next_step(&g).contains("letter"));
+        assert!(crate::menus::guide::next_step(&g).contains("letter"));
         // Corrie is still there, coat and all.
         touch(&mut g, mark(TALLOW, 'a'));
         // The letter goes to Farwick, and Wickerlorn comes along.
@@ -2107,7 +2107,7 @@ mod tests {
             press(&mut g, b);
         }
         assert!(g.flags[240] && g.party.iter().any(|k| k.sp == WICKERLORN));
-        assert!(!crate::guide::next_step(&g).contains("Ada"));
+        assert!(!crate::menus::guide::next_step(&g).contains("Ada"));
         // And another night, any time, for a smaller prize.
         let mut g = resume(&save_at(&g, LONGWATCH, 9, 41, UP));
         touch(&mut g, (9, 40));

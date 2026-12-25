@@ -1,13 +1,13 @@
 //! Field skills: searched over the real maps, and played through the buttons.
-use lanternkin::skills::Thing;
+use lanternkin::features::skills::Thing;
 use lanternkin::{
     battle::{Kin, Rng},
     data::*,
+    engine::gfx::{has_glyph, text_w},
+    features::skills,
+    features::skills::*,
     game::*,
-    gfx::{has_glyph, text_w},
-    maps::*,
-    skill_art,
-    skills::*,
+    world::maps::*,
 };
 use std::collections::{HashSet, VecDeque};
 
@@ -922,7 +922,7 @@ fn words_fit_and_can_be_printed() {
         let row = skills_of(s).iter().map(|&k| SKILLS[k].name).collect::<Vec<_>>().join(", ");
         assert!(text_w(&row) <= 133, "{}: {row}", SPECIES[s].name);
         for g in [&known, &with(&[])] {
-            let (a, b) = skill_art::about(s, &g.flags);
+            let (a, b) = skills::art::about(s, &g.flags);
             ok(a);
             ok(b);
             assert!(text_w(a) <= 284 && text_w(b) <= 284, "{a} / {b}");

@@ -1,5 +1,7 @@
 //! Captures every screen for visual review: gallery OUT_DIR. Each capture is one 640x480 PPM.
-use lanternkin::{arena::Arena, battle::*, data::*, game::*, gfx::*, kin_art, maps::*, tiles};
+use lanternkin::{
+    battle::arena::Arena, battle::*, data::*, engine::gfx::*, game::*, kin, world::maps::*, world::tiles,
+};
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);
@@ -316,8 +318,13 @@ fn fights(o: &Out) {
             bio,
             false,
         );
-        let (mut p, mut bag, mut r, mut s, mut c) =
-            (Pad::default(), [3; N_ITEMS], Rng(5 + i as u64), lanternkin::audio::Synth::new(), Canvas::new());
+        let (mut p, mut bag, mut r, mut s, mut c) = (
+            Pad::default(),
+            [3; N_ITEMS],
+            Rng(5 + i as u64),
+            lanternkin::engine::audio::Synth::new(),
+            Canvas::new(),
+        );
         let mut go = |ar: &mut Arena, b: u16, n: usize| {
             for k in 0..n {
                 p.feed(if k < 2 { b } else { 0 });
@@ -369,7 +376,7 @@ fn fights(o: &Out) {
         for i in 0..6 {
             let k = pg * 6 + i;
             if k < SPECIES.len() {
-                c.blit(&kin_art::render(k, 100), (i % 3) as i32 * 106 + 2, (i / 3) as i32 * 118 + 8, false);
+                c.blit(&kin::art::render(k, 100), (i % 3) as i32 * 106 + 2, (i / 3) as i32 * 118 + 8, false);
             }
         }
         o.s(&format!("kin{pg:02}"), &c);
@@ -396,7 +403,7 @@ fn fights(o: &Out) {
         }
     }
     for i in 0..26 {
-        c.blit(&kin_art::render(i, 24), (i as i32 % 13) * 24 + 2, 122 + (i as i32 / 13) * 28, false);
+        c.blit(&kin::art::render(i, 24), (i as i32 % 13) * 24 + 2, 122 + (i as i32 / 13) * 28, false);
     }
     c.text(8, 184, "ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789", CREAM);
     c.text(8, 200, "abcdefghijklmnopqrstuvwxyz .,!?'\":;-+=/()%&*><^_~$", AMBER);

@@ -5,8 +5,10 @@
 fn main() {}
 
 #[cfg(not(target_arch = "wasm32"))]
+#[path = "platform/bindings.rs"]
 mod bindings;
 #[cfg(not(target_arch = "wasm32"))]
+#[path = "platform/savefile.rs"]
 mod savefile;
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -24,9 +26,9 @@ mod native {
         savefile::SaveFile,
     };
     use lanternkin::{
-        audio::RATE,
+        engine::audio::RATE,
+        engine::gfx::{H, PH, PW, W},
         game::Pad,
-        gfx::{H, PH, PW, W},
     };
     use libloading::Library;
     use std::ffi::{c_char, c_int, c_void, CStr, CString};

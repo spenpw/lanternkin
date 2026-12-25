@@ -1,6 +1,6 @@
 //! What stands across the main road after each beacon, who teaches the way past it, and that nobody is ever stuck
 //! there.
-use lanternkin::{battle::Kin, data::*, game::*, gfx::has_glyph, maps::*, skills::*};
+use lanternkin::{battle::Kin, data::*, engine::gfx::has_glyph, features::skills::*, game::*, world::maps::*};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 type Spot = (usize, i32, i32);
