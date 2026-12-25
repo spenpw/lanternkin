@@ -30,7 +30,7 @@ fn play(foe: Foe, sky: Weather, theirs: &[(u16, u8)], teams: &[Vec<(u16, u8)>], 
     let make = |t: &[(u16, u8)]| t.iter().map(|t| Kin::new(t.0, t.1)).collect::<Vec<_>>();
     let (mut wins, mut turns) = (0, 0);
     for round in 0..ROUNDS {
-        let mut b = Battle::under(sky, foe, make(&teams[round % teams.len()]), make(theirs));
+        let mut b = Battle::under(&lanternkin::story::DELUXE, sky, foe, make(&teams[round % teams.len()]), make(theirs));
         let mut heals = 2;
         while b.over.is_none() {
             turns += 1;

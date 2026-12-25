@@ -99,7 +99,7 @@ fn fights(o: &Out) {
     let sets = [(Biome::Meadow, 3, 8), (Biome::Cave, 11, 19), (Biome::Shore, 5, 20), (Biome::Marsh, 17, 23), (Biome::Tower, 1, 24), (Biome::Snow, 100, 209), (Biome::Ash, 94, 251), (Biome::Flats, 88, 252), (Biome::Orchard, 52, 253), (Biome::Night, 85, 233), (Biome::Foundry, 58, 254), (Biome::Star, 49, 255), (Biome::Forest, 109, 130), (Biome::Fell, 67, 48)];
     for (i, (bio, a, b)) in sets.into_iter().enumerate() {
         let mine = vec![Kin::new(a, 20), Kin::new(12, 9)];
-        let mut ar = Arena::new(Battle::under([Weather::Clear, Weather::Clear, Weather::Rain, Weather::Fog, Weather::Clear, Weather::Clear, Weather::Sun, Weather::Rain, Weather::Sun, Weather::Fog, Weather::Clear, Weather::Clear, Weather::Fog, Weather::Gale][i], if b == 24 { Foe::Boss } else { Foe::Wild }, mine, vec![Kin::new(b, 18)]), bio, false);
+        let mut ar = Arena::new(Battle::under(&lanternkin::story::DELUXE, [Weather::Clear, Weather::Clear, Weather::Rain, Weather::Fog, Weather::Clear, Weather::Clear, Weather::Sun, Weather::Rain, Weather::Sun, Weather::Fog, Weather::Clear, Weather::Clear, Weather::Fog, Weather::Gale][i], if b == 24 { Foe::Boss } else { Foe::Wild }, mine, vec![Kin::new(b, 18)]), bio, false);
         let (mut p, mut bag, mut r, mut s, mut c) = (Pad::default(), [3; N_ITEMS], Rng(5 + i as u64), lanternkin::audio::Synth::new(), Canvas::new());
         let mut go = |ar: &mut Arena, b: u16, n: usize| for k in 0..n { p.feed(if k < 2 { b } else { 0 }); ar.tick(&p, &mut bag, &mut r, &mut s); };
         while ar.screen().0 != 1 { go(&mut ar, 0, 1); }

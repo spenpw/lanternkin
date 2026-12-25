@@ -721,7 +721,7 @@ mod tests {
                 let theirs = team.iter().map(|t| Kin::new(t.0, t.1)).collect();
                 let lead = mine.iter().position(|k| k.alive()).unwrap();
                 mine.swap(0, lead);
-                let mut b = Battle::under(*sky, *foe, std::mem::take(&mut mine), theirs);
+                let mut b = Battle::under(&crate::story::DELUXE, *sky, *foe, std::mem::take(&mut mine), theirs);
                 while b.over.is_none() {
                     if b.need_swap { let i = b.mine.iter().position(|k| k.alive()).unwrap(); b.send_in(i); continue; }
                     let me = b.kin(0);

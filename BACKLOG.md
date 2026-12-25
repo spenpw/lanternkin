@@ -38,3 +38,7 @@ the Hush and kin. The names here are working names.
     It must also be pleasant for a person to read and contribute to: ordinary formatting (`cargo fmt`) and line lengths, names that say
     what they are instead of single letters, small functions, a short note at the top of each module, and a CONTRIBUTING guide that walks
     through adding a kin, a map, a person and a feature. Checks on pull requests should keep it that way.
+
+Agreed on 25 December 2026, after the calculator edition is playable:
+
+31. **Two packages.** The Lite edition on desktop too, and two apt packages: Lanternkin (the full game) and Lanternkin Lite.

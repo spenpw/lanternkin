@@ -1084,7 +1084,7 @@ mod tests {
         tap(&mut g, 0);
         assert!(crate::story::quiet(&g));
         assert_eq!((CHUNK.spare)(&g), 1);
-        let wild = || Battle::under(Weather::Rain, Foe::Wild, vec![Kin::new(3, 20)], vec![Kin::new(6, 20)]);
+        let wild = || Battle::under(&crate::story::DELUXE, Weather::Rain, Foe::Wild, vec![Kin::new(3, 20)], vec![Kin::new(6, 20)]);
         let (mut b, before) = (wild(), wild().warmth);
         ready(&mut g, &mut b);
         assert!(b.reveal && b.warmth == before * 115 / 100 && b.sky == Weather::Rain);

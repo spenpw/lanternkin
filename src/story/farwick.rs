@@ -1002,7 +1002,7 @@ mod tests {
         let (mut won, mut turns) = (0, 0);
         for round in 0..600usize {
             let mine = (0..n).map(|i| { let l = lvl - i as u8 / 2; Kin::new(super::super::grown([50, 59, 65, 68, 71, 56, 62, 98][(round + i * 3) % 8], l), l) }).collect();
-            let mut b = Battle::new(Foe::Rare(LIT), mine, vec![Kin::new(WICKERLORN, 44)]);
+            let mut b = Battle::new(&crate::story::DELUXE, Foe::Rare(LIT), mine, vec![Kin::new(WICKERLORN, 44)]);
             while b.over.is_none() && b.turns < 200 {
                 if b.need_swap { let i = b.mine.iter().position(|k| k.alive()).unwrap(); b.send_in(i); continue; }
                 let a = how(&b, r);
@@ -1027,7 +1027,7 @@ mod tests {
         eprintln!("Wickerlorn: bracing {brace:?}, two at 36 {weak:?}, one alone {one:?}, three kind turns in ten wasted {mixed:?}, two with honey {honey:?}, only hitting {fight:?}");
         assert!(brace.0 >= 90 && mixed.0 >= 50 && fight.0 == 0 && weak.0 >= 15, "{brace:?} {mixed:?} {fight:?} {weak:?}");
         // Mending counts, a lantern does no harm but never catches it, and neither does the dark last.
-        let mut b = Battle::new(Foe::Rare(LIT), vec![Kin::new(5, 50)], vec![Kin::new(WICKERLORN, 44)]);
+        let mut b = Battle::new(&crate::story::DELUXE, Foe::Rare(LIT), vec![Kin::new(5, 50)], vec![Kin::new(WICKERLORN, 44)]);
         b.mine[0].moves = vec![94, 0];
         let r = &mut Rng(3);
         b.turn(Action::Move(0), r);

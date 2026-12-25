@@ -347,7 +347,7 @@ fn lessons_help_but_do_not_win_by_themselves() {
                 if bold { if let Some(m) = ["Stoke", "Inspire"].iter().map(|n| mv(n)).find(|m| knows(q, *m)) { pick.pop(); pick.push(m); } }
                 q.moves = pick;
             } }
-            let mut b = Battle::new(Foe::Keeper(k), mine, KEEPERS[k].team.iter().map(|t| Kin::new(t.0, t.1)).collect());
+            let mut b = Battle::new(&lanternkin::story::DELUXE, Foe::Keeper(k), mine, KEEPERS[k].team.iter().map(|t| Kin::new(t.0, t.1)).collect());
             let mut heals = 2;
             while b.over.is_none() {
                 if b.need_swap { let i = b.mine.iter().position(|k| k.alive()).unwrap(); b.send_in(i); continue; }

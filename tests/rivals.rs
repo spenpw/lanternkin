@@ -175,7 +175,7 @@ fn rematches_are_a_fair_fight() {
             for f in &ALL[..tier] { g.flags[*f] = true; }
             for s in 0..12 {
                 g.party = (0..5).map(|j| { let mut sp = [50usize, 59, 65, 68, 71, 56, 62, 98][(s + j * 3) % 8]; while let Some((l, to)) = SPECIES[sp].evo { if lvl >= l { sp = to as usize } else { break } } Kin::new(sp as _, lvl - j as u8 / 2) }).collect();
-                let mut b = Battle::new(Foe::Keeper(k), g.party.clone(), g.rematch_team(k));
+                let mut b = Battle::new(&lanternkin::story::DELUXE, Foe::Keeper(k), g.party.clone(), g.rematch_team(k));
                 b.edge = 20;
                 let mut heals = 2;
                 while b.over.is_none() {

@@ -1,0 +1,21 @@
+[workspace]
+
+[package]
+name = "ce-check"
+version = "0.1.0"
+edition = "2021"
+description = "Plays the bouts of core::check on the calculator and compares them"
+publish = false
+
+# ce/build.sh links ce/ferrisce to wherever FerrisCE is installed.
+[dependencies]
+ferrisce = { path = "../ferrisce/ferrisce", features = ["heap"] }
+lanternkin-core = { path = "../../core" }
+
+[profile.release]
+opt-level = "z"
+panic = "abort"
+codegen-units = 1
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_arch, values("ez80"))'] }

@@ -616,7 +616,7 @@ impl Game {
                     Weather::Clear if open_air && self.flags[F_BEACON] && self.rng.pct(15) => [Weather::Sun, Weather::Rain, Weather::Gale][self.rng.below(3) as usize],
                     w => w,
                 };
-                let mut b = Battle::under(sky, foe, std::mem::take(&mut self.party), theirs);
+                let mut b = Battle::under(&crate::story::DELUXE, sky, foe, std::mem::take(&mut self.party), theirs);
                 b.edge = self.level as i32 * 15 - 15 + self.rematch_edge(foe);
                 story::ready(self, &mut b);
                 let a = Arena::new(b, self.m().biome, self.fast_text);

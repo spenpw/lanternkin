@@ -9,7 +9,7 @@ publish = false
 
 # ce/build.sh links ce/ferrisce to wherever FerrisCE is installed.
 [dependencies]
-ferrisce = { path = "ferrisce/ferrisce" }
+ferrisce = { path = "ferrisce/ferrisce", features = ["heap"] }
 lanternkin-core = { path = "../core" }
 
 [profile.release]

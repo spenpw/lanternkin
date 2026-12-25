@@ -454,7 +454,7 @@ fn lanterns_befriend_and_types_are_consistent() {
     for _ in 0..300 {
         let mut foe = Kin::new(6, 4);
         foe.hp = 2;
-        let mut b = Battle::new(Foe::Wild, vec![Kin::new(0, 6)], vec![foe]);
+        let mut b = Battle::new(&lanternkin::story::DELUXE, Foe::Wild, vec![Kin::new(0, 6)], vec![foe]);
         b.turn(Action::Item(LANTERN, 0), &mut r);
         hits += (b.over == Some(Outcome::Caught)) as u32;
     }
@@ -508,7 +508,7 @@ fn new_saves_round_trip() {
     assert_eq!(h.to_save(), s);
     assert_eq!(h.party[0], k);
 }
-fn duel(sky: Weather, a: Kin, b: Kin) -> Battle { Battle::under(sky, Foe::Wild, vec![a], vec![b]) }
+fn duel(sky: Weather, a: Kin, b: Kin) -> Battle { Battle::under(&lanternkin::story::DELUXE, sky, Foe::Wild, vec![a], vec![b]) }
 #[test]
 fn weather_types_traits_and_reactions_change_damage() {
     let mv = |n: &str| MOVES.iter().find(|m| m.name == n).unwrap_or_else(|| panic!("{n}"));
@@ -537,7 +537,7 @@ fn random_battles_always_end() {
         let mut team = |c: u32| (0..c).map(|_| { let sp = r.below(SPECIES.len() as u32) as u16; let l = 3 + r.below(48) as u8; let mut k = Kin::wild(sp, l, &mut r); k.charm = r.below(13) as u8; k.hp = k.max_hp(); k }).collect::<Vec<_>>();
         let (a, b) = (team(1 + n % 4), team(1 + n % 3));
         let sky = [Weather::Clear, Weather::Sun, Weather::Rain, Weather::Gale, Weather::Fog][n as usize % 5];
-        let mut b = Battle::under(sky, [Foe::Wild, Foe::Trial(9), Foe::Keeper(8), Foe::Rare(94)][n as usize % 4], a, b);
+        let mut b = Battle::under(&lanternkin::story::DELUXE, sky, [Foe::Wild, Foe::Trial(9), Foe::Keeper(8), Foe::Rare(94)][n as usize % 4], a, b);
         let mut turns = 0;
         while b.over.is_none() {
             turns += 1;

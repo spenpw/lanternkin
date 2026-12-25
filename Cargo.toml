@@ -1,3 +1,8 @@
+# The calculator edition in ce/ needs its own compiler, so it stays outside.
+[workspace]
+members = ["core"]
+exclude = ["ce"]
+
 [package]
 name = "lanternkin"
 version = "0.1.0"

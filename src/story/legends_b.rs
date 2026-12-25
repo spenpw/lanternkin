@@ -1247,7 +1247,7 @@ mod tests {
         let mut k = Kin::new(l.kin, lvl);
         k.train = [20; 4]; // so that nothing ends too soon
         k.hp = k.max_hp();
-        (Battle::under(Weather::Clear, Foe::Rare(f), mine.iter().map(|m| Kin::new(*m, 50)).collect(), vec![k]), Rng(4))
+        (Battle::under(&crate::story::DELUXE, Weather::Clear, Foe::Rare(f), mine.iter().map(|m| Kin::new(*m, 50)).collect(), vec![k]), Rng(4))
     }
     fn using(b: &mut Battle, m: u8) -> Action { let k = b.side[0].at; b.mine[k].moves[0] = m; b.side[0].focus = 6; Action::Move(0) }
 

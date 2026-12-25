@@ -1,7 +1,7 @@
 pub mod gfx;
 pub mod kin_art;
 pub mod kin_kit;
-pub mod roster;
+pub use lanternkin_core::roster;
 pub mod data;
 pub mod battle;
 pub mod audio;

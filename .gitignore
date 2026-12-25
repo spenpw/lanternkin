@@ -1,6 +1,4 @@
 /target
-/core/target
-/core/Cargo.lock
 /dist
 /shots
 /.tools/zig
