@@ -16,11 +16,10 @@ Next up is at the top.
 9. **The final four.** Four masters and then a champion, fought back to back with no going home to heal in between.
    Decide where it sits in the story, next to Umbrahart and the Endless Trial. The rival could be the last to face.
    - Set the difficulty of items 7 to 9 together, using the simulated battles in the tests.
-10. **More to do in the villages.** Today they have hearths, shops, a few cottages and a handful of favours. Give each
-    village its own reasons to stay and to come back, for example:
-    - Something only that village has: a minigame, a workshop, a market whose stock changes, a kin contest, fishing.
-    - More houses to go into, and people whose lines and favours change as the story moves on.
-    - Visible change once a village's beacon is lit: new stalls, new faces, a festival.
+10. **More for the other villages.** Fishing, the Lily Dash, glassblowing, changing markets, two new houses and dressed-up
+    lit villages are in. Still to come:
+    - A pastime for each village without one, such as a kin contest.
+    - More houses to go into, and more people whose lines and favours change as the story moves on.
 11. **More varied music.** Keep the current tunes and their feel; the player likes them. Give places that share a tune today
     their own, such as forest, snow, orchard, storm plains, volcano, foundry, night garden and starfall, and let villages differ
     from one another. Later, themes for the gang, the rival, legendary kin and the final four.
