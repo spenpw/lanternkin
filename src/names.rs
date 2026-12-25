@@ -83,28 +83,34 @@ impl Game {
     }
 }
 
-pub struct Naming { pub who: Who, text: String, row: usize, col: usize, sheet: usize, auto: bool }
+pub struct Naming { pub who: Who, text: String, row: usize, col: usize, sheet: usize, auto: bool, flame: bool,
+    /// Set when the player asks to read this kin's flame; the menu answers and clears it.
+    pub look: bool }
 enum Did { Nothing, Sound(Sfx), Done }
-const KEYS: [&str; 4] = ["", "Space", "Rub out", "Done"];
+const KEYS: [&str; 5] = ["", "Space", "Rub out", "Its flame", "Done"];
 /// First column and width of each wide key, in letters.
-const WIDE: [(usize, usize); 4] = [(0, 2), (2, 2), (4, 3), (7, 3)];
+const WIDE: [(usize, usize); 5] = [(0, 2), (2, 2), (4, 2), (6, 2), (8, 2)];
 
 impl Naming {
     /// For a new friend the cursor waits on Done, so a single press moves on. For a kin with a history it waits on the letters.
-    pub fn new(who: Who, k: &Kin, fresh: bool) -> Self {
+    pub fn new(who: Who, k: &Kin, fresh: bool, flame: bool) -> Self {
         let text = k.nick.unwrap_or("").to_string();
-        Naming { who, sheet: !text.is_empty() as usize, auto: true, text, row: if fresh { 3 } else { 0 }, col: if fresh { 8 } else { 0 } }
+        Naming { who, sheet: !text.is_empty() as usize, auto: true, flame, look: false, text, row: if fresh { 3 } else { 0 }, col: if fresh { 8 } else { 0 } }
     }
     pub fn text(&self) -> &str { &self.text }
     /// What the cursor is on, for tests: a letter, or the name of a wide key.
     pub fn at(&self) -> String { if self.row == 3 { KEYS[self.key()].into() } else { self.letter().to_string() } }
-    fn key(&self) -> usize { WIDE.iter().position(|k| (k.0..k.0 + k.1).contains(&self.col)).unwrap() }
+    fn key(&self) -> usize { match WIDE.iter().position(|k| (k.0..k.0 + k.1).contains(&self.col)) { Some(3) if !self.flame => 4, k => k.unwrap_or(4) } }
     fn letter(&self) -> char { SHEETS[self.sheet][self.row].as_bytes()[self.col] as char }
     fn step(&mut self, d: u8) {
         match d {
             UP => self.row = (self.row + 3) % 4,
             DOWN => self.row = (self.row + 1) % 4,
-            _ if self.row == 3 => { let k = (self.key() + if d == RIGHT { 1 } else { 3 }) % 4; self.col = WIDE[k].0 + 1; }
+            _ if self.row == 3 => {
+                let on = |k: usize| (k + if d == RIGHT { 1 } else { 4 }) % 5;
+                let k = on(self.key());
+                self.col = WIDE[if k == 3 && !self.flame { on(k) } else { k }].0;
+            }
             _ => self.col = (self.col + if d == RIGHT { 1 } else { COLS - 1 }) % COLS,
         }
     }
@@ -118,6 +124,7 @@ impl Naming {
             (3, 0) => { self.sheet = (self.sheet + 1) % 3; self.auto = false; Did::Sound(Sfx::Ok) }
             (3, 1) => self.write(' '),
             (3, 2) => if self.text.is_empty() { Did::Sound(Sfx::Bump) } else { self.rub() },
+            (3, 3) => { self.look = true; Did::Nothing }
             (3, _) => Did::Done,
             _ => self.write(self.letter()),
         }
@@ -158,7 +165,10 @@ impl Naming {
             c.text_center(x + 15, y + 5, &ch.to_string(), if on { AMBER } else { CREAM });
         } }
         for (i, (from, wide)) in WIDE.iter().enumerate() {
-            let (x, w, y) = (15 + *from as i32 * 29, *wide as i32 * 29, 188);
+            if i == 3 && !self.flame { continue; }
+            // Without a flame to read, Done takes that room as well.
+            let (from, wide) = if i == 4 && !self.flame { (6, 4) } else { (*from, *wide) };
+            let (x, w, y) = (15 + from as i32 * 29, wide as i32 * 29, 188);
             let on = self.row == 3 && self.key() == i;
             if on { c.select(x + 1, y, w - 2, 20); } else { c.rounded(x * RES + 4, y * RES + 2, w * RES - 8, 36, 6, 0x4a3f7c); }
             let s = if i == 0 { ["abc", "123", "ABC"][self.sheet] } else { KEYS[i] };

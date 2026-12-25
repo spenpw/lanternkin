@@ -4,6 +4,7 @@ use crate::arena::{weather, Arena};
 use crate::audio::{Sfx, Synth, Tune};
 use crate::battle::*;
 use crate::data::*;
+use crate::flame::{self, Reading};
 use crate::gather;
 use crate::gfx::*;
 use crate::host::{Host, Word};
@@ -78,6 +79,8 @@ pub enum Ev {
     Tutor(usize),
     /// Offer to name a kin that has just joined.
     Name(names::Who),
+    /// Choose a kin whose flame the lantern folder will read.
+    Flame,
 }
 
 struct Dialog { pages: Vec<Vec<String>>, page: usize, typed: usize, yes: Option<Vec<Ev>>, cur: usize }
@@ -105,6 +108,7 @@ enum Menu {
     Lesson(lessons::Page),
     Name(Naming),
     Leaf(usize),
+    Flame(Reading),
 }
 
 enum Mode { Title(usize), World, Battle(Box<Arena>), Ending(i32), Play(Box<Play>) }
@@ -262,6 +266,7 @@ impl Game {
         for k in &self.lodge { s += &format!("lodge {}\n", kin(k)); }
         s += &lessons::to_save(&self.lessons, &self.party, &self.lodge);
         s += &names::to_save(&self.party, &self.lodge);
+        s += &flame::to_save(&self.party, &self.lodge);
         s
     }
     /// Loads a save; returns false (possibly partly applied, so the title offers only New Game) if malformed.
@@ -319,6 +324,7 @@ impl Game {
         }
         lessons::load(s, &mut self.lessons, &mut party, &mut lodge);
         names::load(s, &mut party, &mut lodge);
+        flame::load(s, &mut party, &mut lodge);
         let ok = |m: usize, x: i32, y: i32| m < MAPS.len() && skills::stands(m, x, y);
         if !ok(self.map, self.x, self.y) || !ok(self.home.0, self.home.1, self.home.2) || party.len() > 6 { return false; }
         // Nobody travels alone once they have set out, so the rest of this file is missing.
@@ -837,6 +843,7 @@ impl Game {
                 let s = talk.iter().rev().find(|t| self.flags[t.0]).map_or("...", |t| t.1);
                 self.say(s);
                 if self.hears_gossip(x, y) { if let Some(s) = self.gossip() { self.say(&s); } }
+                self.folder();
             }
             Ent::Sign(s) => self.say(s),
             Ent::Fog(f) => self.say(if f == F_START { "The Hush lies thick on the road. You'd need a kin's light to get through." } else { match f {
@@ -949,6 +956,7 @@ impl Game {
                 if t < 130 { self.ev.push_front(Ev::Light(n, t + 1)); }
                 else if n < 3 {
                     self.open(&format!("The {} Light burns again! Colour floods back, and somewhere nearby the fog lets go.", ["Moss", "Kiln", "Salt"][n]), None);
+                    if F_BEACON + n == flame::F_ABLE { self.ev.push_front(Ev::Say(flame::ABLE.into())); }
                     self.autosave();
                 }
             }
@@ -1004,7 +1012,8 @@ impl Game {
             Ev::Market(i) => self.menu.push(Menu::Market(i, 0)),
             Ev::Lesson(i) => self.lesson_get(i),
             Ev::Tutor(i) => self.menu.push(Menu::Lesson(lessons::Page::Tutor(i, 0))),
-            Ev::Name(w) => if let Some(k) = self.whose(w) { let n = Naming::new(w, k, true); self.menu.push(Menu::Name(n)); },
+            Ev::Flame => self.menu.push(Menu::Flame(Reading::choose())),
+            Ev::Name(w) => if let Some(k) = self.whose(w) { let n = Naming::new(w, k, true, self.reads_flames()); self.menu.push(Menu::Name(n)); },
         }
     }
 
@@ -1066,14 +1075,15 @@ impl Game {
             }
             Menu::PartyAct(i, c) => {
                 moved = mv(c, acts(self.has_brush()).len());
-                if a { keep = false; match *c { 0 => push = Some(Menu::Info(*i, 0)), 1 => push = Some(Menu::Train(*i, 0)), 2 => push = Some(Menu::Charm(*i, 0)), 3 => push = Some(Menu::Lesson(lessons::Page::Book(0, Some(*i)))), 4 => push = Some(Menu::Name(Naming::new((false, *i), &self.party[*i], false))), 5 => { let k = self.party.remove(*i); self.party.insert(0, k); } 6 => self.gild(*i), _ => {} } }
+                if a { keep = false; match *c { 0 => push = Some(Menu::Info(*i, 0)), 1 => push = Some(Menu::Train(*i, 0)), 2 => push = Some(Menu::Charm(*i, 0)), 3 => push = Some(Menu::Lesson(lessons::Page::Book(0, Some(*i)))), 4 => push = Some(Menu::Name(Naming::new((false, *i), &self.party[*i], false, self.reads_flames()))), 5 => { let k = self.party.remove(*i); self.party.insert(0, k); } 6 => self.gild(*i), _ => {} } }
             }
             Menu::Info(i, c) => {
                 let n = self.party[*i].moves.len();
-                moved = mv(c, n + 4);
+                moved = mv(c, n + 5);
                 if p.hit(Pad::RIGHT) { *i = (*i + 1) % n_party; *c = 0; moved = true; }
                 if p.hit(Pad::LEFT) { *i = (*i + n_party - 1) % n_party; *c = 0; moved = true; }
-                if a { if *c < n { push = Some(Menu::Teach(*i, *c, 0)) } else if *c == n + 1 { push = Some(Menu::Charm(*i, 0)) } else if *c == n + 3 { push = Some(Menu::Name(Naming::new((false, *i), &self.party[*i], false))) } }
+                if a { if *c < n { push = Some(Menu::Teach(*i, *c, 0)) } else if *c == n + 1 { push = Some(Menu::Charm(*i, 0)) } else if *c == n + 4 { push = Some(Menu::Name(Naming::new((false, *i), &self.party[*i], false, self.reads_flames()))) }
+                    else if *c == n + 2 { if self.party[*i].read || self.reads_flames() { push = self.read_flame((false, *i)).map(Menu::Flame); } else { self.synth.sfx(Sfx::Bump); } } }
             }
             Menu::Train(i, c) => {
                 moved = mv(c, 4);
@@ -1177,7 +1187,8 @@ impl Game {
                 }
             }
             Menu::Lesson(page) => { let t = self.lesson_page(page, p); (moved, keep, push) = (t.moved, !t.close, t.push.map(Menu::Lesson)); }
-            Menu::Name(n) => keep = !self.naming(n, p),
+            Menu::Name(n) => { keep = !self.naming(n, p); if std::mem::take(&mut n.look) { push = self.read_flame(n.who).map(Menu::Flame); } }
+            Menu::Flame(r) => keep = !self.reading(r, p),
             Menu::Leaf(c) => { let (m, done) = self.leaf_page(c, p); moved = m; if done { return self.menu.clear(); } }
             Menu::Lodge(col, c) => {
                 if (p.hit(Pad::LEFT) || p.hit(Pad::RIGHT)) && (*col == 1 || !self.lodge.is_empty()) { *col = 1 - *col; *c = 0; moved = true; }
@@ -1516,7 +1527,7 @@ impl Game {
                 Menu::Info(i, cur) => {
                     let k = &self.party[*i];
                     page(c, "");
-                    if *cur == k.moves.len() + 3 { c.select(8, 5, text_w(k.name()) + 8, 15); }
+                    if *cur == k.moves.len() + 4 { c.select(8, 5, text_w(k.name()) + 8, 15); }
                     c.text(12, 8, k.name(), AMBER);
                     draw_types(c, 308 - types_w(k.species()), 8, k.species());
                     c.text_right(300 - types_w(k.species()), 8, &format!("Lv{}", k.lvl), CREAM);
@@ -1528,15 +1539,16 @@ impl Game {
                     for (j, (n, v)) in [("HP", format!("{}/{}", k.hp, k.max_hp())), ("Attack", k.stat(0).to_string()), ("Guard", k.stat(1).to_string()), ("Speed", k.stat(2).to_string())].iter().enumerate() {
                         let (x, y) = (134 + j as i32 % 2 * 88, 30 + j as i32 / 2 * 12);
                         c.text(x, y, n, DIM);
+                        if k.read { flame::small(c, x + text_w(n) + 3, y + 10, k.gift[j], t as i32 + j as i32 * 17); }
                         c.text_right(x + 80, y, v, CREAM);
                     }
                     let n = k.moves.len();
                     let blaze = match k.species().evo { Some((l, _)) if k.lvl < l => format!("Level {l}"), Some(_) => "Next level".into(), None if !k.species().alt.is_empty() => "Heartstone".into(), None => "Fully grown".into() };
                     let blaze = if k.species().evo.is_some() && !k.species().alt.is_empty() { format!("{blaze} or heart") } else { blaze };
-                    if *cur == n + 2 { c.select(128, 103, 180, 15); }
+                    if *cur == n + 3 { c.select(128, 103, 180, 15); }
                     for (j, (l, v)) in [("Trait", k.talent().info().0.to_string()), ("Charm", CHARMS[k.charm as usize].name.into()), ("Temper", TEMPERS[k.temper as usize].0.into()), ("Blazes up", blaze)].iter().enumerate() {
                         let y = 57 + j as i32 * 12;
-                        if *cur == n + j && j < 2 { c.select(128, y - 2, 180, 15); }
+                        if *cur == n + j && j < 3 { c.select(128, y - 2, 180, 15); }
                         c.text(134, y, l, DIM);
                         c.text_right(302, y, v, if j == 1 && k.charm == 0 { DIM } else { CREAM });
                     }
@@ -1552,10 +1564,12 @@ impl Game {
                         c.text(206, y + 1, &if m.pow > 0 { format!("Pow {}", m.pow) } else { "-".into() }, DIM);
                         c.text_right(300, y + 1, &format!("Focus {}", m.cost), AMBER);
                     }
+                    let temper = flame::temper(k);
                     let (d, hint) = if *cur < n { (MOVES[k.moves[*cur] as usize].desc, "A: swap move   Left/Right: next kin") }
                         else if *cur == n { (k.talent().info().1, "Every kin is born with one trait") }
-                        else if *cur == n + 3 { (if k.nick.is_some() { "The name painted on its lantern." } else { "Its lantern has no name on it yet." }, "A: paint a name") }
-                        else if *cur == n + 2 { crate::skill_art::about(k.sp as usize, &self.flags) } else { (CHARMS[k.charm as usize].desc, "A: change charm") };
+                        else if *cur == n + 4 { (if k.nick.is_some() { "The name painted on its lantern." } else { "Its lantern has no name on it yet." }, "A: paint a name") }
+                        else if *cur == n + 2 { (temper.as_str(), if k.read { "A: look into its flame again" } else if self.flags[flame::F_ABLE] { "A: read its flame" } else { "Someone at Baker's Cottage in Wickhollow can read flames" }) }
+                        else if *cur == n + 3 { crate::skill_art::about(k.sp as usize, &self.flags) } else { (CHARMS[k.charm as usize].desc, "A: change charm") };
                     c.text(18, 205, d, CREAM);
                     c.text(18, 220, hint, DIM);
                 }
@@ -1707,6 +1721,10 @@ impl Game {
                     if let Some(s) = self.fly_hint(worldmap::PLACES[self.chart.cur].map) { crate::skill_art::hint(&mut self.cv, s); }
                 },
                 Menu::Name(n) => if let Some(k) = if n.who.0 { self.lodge.get(n.who.1) } else { self.party.get(n.who.1) } { n.draw(c, k, t) },
+                Menu::Flame(r) => match r.who {
+                    Some(w) => if let Some(k) = if w.0 { self.lodge.get(w.1) } else { self.party.get(w.1) } { r.draw(c, k, t as i32) },
+                    None => draw_party(c, &self.party, r.cur, "Whose flame shall I read?", t),
+                },
                 Menu::Leaf(cur) => leaf::draw(c, &leaf::View { pages, taken: self.leaf, bag: self.bag }, *cur, t as i32),
                 Menu::Controls => self.host.draw_controls(c),
                 Menu::Options(cur) => {

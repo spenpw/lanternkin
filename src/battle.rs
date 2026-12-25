@@ -41,11 +41,13 @@ pub struct Kin {
     pub taught: Vec<u8>,
     /// The name painted on its lantern, if it has one. Made by names.rs only, so it is always safe to draw and save.
     pub nick: Option<&'static str>,
+    /// Its flame has been read, so its page shows its gifts. See flame.rs.
+    pub read: bool,
 }
 
 impl Kin {
     pub fn new(sp: u8, lvl: u8) -> Self {
-        let mut k = Kin { sp, lvl, xp: 0, hp: 0, status: Status::Fine, moves: vec![], temper: 0, gift: [7; 4], train: [0; 4], charm: 0, gild: false, knack: 0, taught: vec![], nick: None };
+        let mut k = Kin { sp, lvl, xp: 0, hp: 0, status: Status::Fine, moves: vec![], temper: 0, gift: [7; 4], train: [0; 4], charm: 0, gild: false, knack: 0, taught: vec![], nick: None, read: false };
         let known = k.known();
         k.moves = known[known.len().saturating_sub(4)..].to_vec();
         // Always keep a free attack available.

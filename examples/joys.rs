@@ -25,6 +25,7 @@ fn main() {
     if on("rivals") { rivals(&out); }
     if on("gather") { gather(&out); }
     if on("leaf") { leaf(&out); }
+    if on("flame") { flame(&out); }
 }
 fn names(out: &dyn Fn(&str, &Game)) {
     let wide = |g: &mut Game| { g.party[1].nick = lanternkin::names::clean("Miss Ember"); g.party[2].nick = lanternkin::names::clean("WWWWWWWWWWWWWWWWW"); g.lodge[0].nick = g.party[2].nick; };
@@ -108,4 +109,32 @@ fn leaf(out: &dyn Fn(&str, &Game)) {
         taps(&mut g, &[Pad::A, Pad::A, Pad::A]);
         out("leaf6", &g);
     }
+}
+fn flame(out: &dyn Fn(&str, &Game)) {
+    let (x, y) = MAPS[COTTAGE].find('2').unwrap();
+    let mut g = start(COTTAGE, x - 1, y, &[], "", |g| { g.party[0].gift = [2, 7, 11, 15]; g.party[1].gift = [1, 0, 3, 2]; g.party[1].nick = lanternkin::names::clean("Miss Ember"); });
+    tap(&mut g, Pad::RIGHT);
+    tap(&mut g, Pad::A);
+    for i in 0..5000 { if g.debug().starts_with("menus 1") { break; } g.tick(if i % 2 == 0 { Pad::A } else { 0 }); }
+    wait(&mut g, 3);
+    out("flame0", &g);
+    tap(&mut g, Pad::A);
+    wait(&mut g, 70);
+    out("flame1", &g);
+    wait(&mut g, 130);
+    out("flame2", &g);
+    taps(&mut g, &[Pad::A, Pad::START, Pad::A, Pad::A, Pad::A]);
+    out("flame3", &g);
+    taps(&mut g, &[Pad::UP, Pad::UP, Pad::UP]);
+    out("flame4", &g);
+    let mut g = start(HMOSS, 6, 4, &[F_BEACON, F_BEACON + 1], "", |g| { g.party[1].gift = [1, 0, 3, 2]; g.party[0].gift = [9; 4]; });
+    taps(&mut g, &[Pad::START, Pad::A, Pad::DOWN, Pad::A, Pad::A, Pad::UP, Pad::UP, Pad::UP, Pad::A]);
+    wait(&mut g, 200);
+    out("flame5", &g);
+    taps(&mut g, &[Pad::A, Pad::B, Pad::B, Pad::B]);
+    g.party.pop();
+    g.debug_event(Ev::Join(9, 5));
+    for i in 0..200 { if g.naming_at().is_some() { break; } g.tick(if i % 2 == 0 { 0 } else { Pad::A }); }
+    taps(&mut g, &[0, Pad::LEFT]);
+    out("flame6", &g);
 }

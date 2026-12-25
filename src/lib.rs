@@ -19,6 +19,7 @@ pub mod host;
 pub mod worldmap;
 pub mod game;
 pub mod village;
+pub mod flame;
 pub mod gather;
 pub mod leaf;
 pub mod lessons;
