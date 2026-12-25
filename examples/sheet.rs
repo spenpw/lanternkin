@@ -8,7 +8,9 @@ fn main() {
         c.clear(0x7fae8a);
         for i in 0..12 {
             let k = from + page * 12 + i;
-            if k >= data::SPECIES.len() || k >= from + n { break }
+            if k >= data::SPECIES.len() || k >= from + n {
+                break;
+            }
             let (x, y) = ((i % 4) as i32 * 80, (i / 4) as i32 * 80);
             c.blit(&kin_art::finish(k, 72, gild), x + 4, y, false);
             c.text(x + 2, y + 70, &format!("{k} {}", data::SPECIES[k].name), CREAM);

@@ -1,0 +1,8 @@
+# Wide enough for a sentence of dialogue, narrow enough for two files side by side.
+max_width = 120
+fn_call_width = 100
+array_width = 100
+chain_width = 100
+struct_lit_width = 80
+single_line_if_else_max_width = 80
+single_line_let_else_max_width = 80

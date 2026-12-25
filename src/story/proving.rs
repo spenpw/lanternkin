@@ -17,59 +17,204 @@ const DAWN: usize = 253;
 const LATE: usize = 254;
 
 #[derive(Clone, Default, PartialEq, Debug)]
-pub struct State { pub taps: i32, pub steps: i32, pub arrivals: i32, pub used: i32, pub wards: bool }
+pub struct State {
+    pub taps: i32,
+    pub steps: i32,
+    pub arrivals: i32,
+    pub used: i32,
+    pub wards: bool,
+}
 
-static JAR: Thing = Thing { solid: true, draw: |_, c, _, t| c.rect(4, 4 + t / 30 % 2, 8, 10, AMBER), act: |g, _| g.story.proving.taps += 1 };
-static CHALK: Thing = Thing { solid: false, draw: |_, c, _, _| c.rect(6, 6, 4, 4, AMBER), act: |g, _| g.say("A chalk mark.") };
-static SUNRISE: Show = Show { draw: |g, t| g.cv.clear(if t < 20 { 0x101030 } else { 0xffe0a0 }), len: 40, tune: Some(Tune::Dawn) };
-#[rustfmt::skip]
-const GUARD_IS: Keeper = Keeper { name: "Guard Test", look: look::MINER, intro: "Halt!", beaten: "Oh well.", after: "Carry on.", pay: 70, skill: 40, team: &[(6, 12)], beacon: None };
-#[rustfmt::skip]
-const RIVAL_IS: Keeper = Keeper { name: "Rival Test", look: look::CORRIE, intro: "Ready?", beaten: "Nicely done.", after: "Hello again.", pay: 0, skill: 40, team: &[], beacon: None };
+static JAR: Thing = Thing {
+    solid: true,
+    draw: |_, c, _, t| c.rect(4, 4 + t / 30 % 2, 8, 10, AMBER),
+    act: |g, _| g.story.proving.taps += 1,
+};
+static CHALK: Thing = Thing {
+    solid: false,
+    draw: |_, c, _, _| c.rect(6, 6, 4, 4, AMBER),
+    act: |g, _| g.say("A chalk mark."),
+};
+static SUNRISE: Show = Show {
+    draw: |g, t| g.cv.clear(if t < 20 { 0x101030 } else { 0xffe0a0 }),
+    len: 40,
+    tune: Some(Tune::Dawn),
+};
+const GUARD_IS: Keeper = Keeper {
+    name: "Guard Test",
+    look: look::MINER,
+    intro: "Halt!",
+    beaten: "Oh well.",
+    after: "Carry on.",
+    pay: 70,
+    skill: 40,
+    team: &[(6, 12)],
+    beacon: None,
+};
+const RIVAL_IS: Keeper = Keeper {
+    name: "Rival Test",
+    look: look::CORRIE,
+    intro: "Ready?",
+    beaten: "Nicely done.",
+    after: "Hello again.",
+    pay: 0,
+    skill: 40,
+    team: &[],
+    beacon: None,
+};
 
-#[rustfmt::skip]
 pub static CHUNK: Chunk = Chunk {
-    maps: &[Map { name: "Proving Ground", biome: Biome::Indoor, tune: Tune::Town, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[], lvls: (0, 0), rows: &[
-        "||||||||||||||",
-        "|_P__________|",
-        "||||||M|||||||",
-        "|_K________F_|",
-        "|____________|",
-        "|__A__J__C___|",
-        "|____________|",
-        "||||||1|||||||"],
-        ents: &[('1', '_', Ent::Warp(WICK, 'Z', RIGHT)), ('P', '_', Ent::If(When::after(&[DAWN]).until(&[LATE]), '_', &Ent::Npc(look::TIBB, DOWN, &[(F_ALWAYS, "Morning.")]))),
-            ('M', '_', Ent::Mist(When::after(&[DAWN]), "It waits for dawn.")), ('K', '_', Ent::Keeper(GUARD, DOWN)), ('F', '_', Ent::Keeper(RIVAL, DOWN)),
-            ('A', '_', Ent::Actor(look::ADA, DOWN, |g, _| { g.flags[LATE] = true; g.say("Done."); })), ('J', '_', Ent::Thing(&JAR)), ('C', '_', Ent::Thing(&CHALK))] }],
-    patches: &[Patch::Add(WICK, &[(2, 15)], 'Z', 'o', Ent::If(When::after(&[DAWN]), 'T', &Ent::Warp(PROVING, '1', UP)))],
-    duels: &[Duel { then: Some(|g| g.say("And off they go.")), ..Duel::new(GUARD, GUARD_IS, (0, 100)) },
-        Duel { team: Some(|g| vec![(super::edge_kin(super::first_kin(g)), 12)]), friendly: Some("Have some tea."), late: true, sky: Some(Weather::Gale), ..Duel::new(RIVAL, RIVAL_IS, (0, 100)) }],
+    maps: &[Map {
+        name: "Proving Ground",
+        biome: Biome::Indoor,
+        tune: Tune::Town,
+        roof: 0,
+        lit_by: F_ALWAYS,
+        dark: false,
+        wild: &[],
+        lvls: (0, 0),
+        rows: &[
+            "||||||||||||||",
+            "|_P__________|",
+            "||||||M|||||||",
+            "|_K________F_|",
+            "|____________|",
+            "|__A__J__C___|",
+            "|____________|",
+            "||||||1|||||||",
+        ],
+        ents: &[
+            ('1', '_', Ent::Warp(WICK, 'Z', RIGHT)),
+            (
+                'P',
+                '_',
+                Ent::If(
+                    When::after(&[DAWN]).until(&[LATE]),
+                    '_',
+                    &Ent::Npc(look::TIBB, DOWN, &[(F_ALWAYS, "Morning.")]),
+                ),
+            ),
+            ('M', '_', Ent::Mist(When::after(&[DAWN]), "It waits for dawn.")),
+            ('K', '_', Ent::Keeper(GUARD, DOWN)),
+            ('F', '_', Ent::Keeper(RIVAL, DOWN)),
+            (
+                'A',
+                '_',
+                Ent::Actor(look::ADA, DOWN, |g, _| {
+                    g.flags[LATE] = true;
+                    g.say("Done.");
+                }),
+            ),
+            ('J', '_', Ent::Thing(&JAR)),
+            ('C', '_', Ent::Thing(&CHALK)),
+        ],
+    }],
+    patches: &[Patch::Add(
+        WICK,
+        &[(2, 15)],
+        'Z',
+        'o',
+        Ent::If(When::after(&[DAWN]), 'T', &Ent::Warp(PROVING, '1', UP)),
+    )],
+    duels: &[
+        Duel {
+            then: Some(|g| g.say("And off they go.")),
+            ..Duel::new(GUARD, GUARD_IS, (0, 100))
+        },
+        Duel {
+            team: Some(|g| vec![(super::edge_kin(super::first_kin(g)), 12)]),
+            friendly: Some("Have some tea."),
+            late: true,
+            sky: Some(Weather::Gale),
+            ..Duel::new(RIVAL, RIVAL_IS, (0, 100))
+        },
+    ],
     gates: &[Gate { keeper: GUARD, when: When::after(&[OATH]), text: "Not without the oath." }],
     lines: &[Line { map: PROVING, mark: 'K', when: When::after(&[DAWN]), text: "What a morning." }],
     skies: &[(PROVING, Weather::Rain)],
     tricks: &[Trick {
         flag: LEGEND,
-        start: |b| { b.set_sky(Weather::Fog); b.notes[0] = 3; },
+        start: |b| {
+            b.set_sky(Weather::Fog);
+            b.notes[0] = 3;
+        },
         choose: |b, _| (b.turns == 1).then_some(Action::Brace),
-        before: |b, act, _| { if matches!(act, Action::Brace) { b.notes[0] -= 1; } if b.notes[0] == 0 { b.over = Some(Outcome::Caught); } b.notes[0] > 0 },
+        before: |b, act, _| {
+            if matches!(act, Action::Brace) {
+                b.notes[0] -= 1;
+            }
+            if b.notes[0] == 0 {
+                b.over = Some(Outcome::Caught);
+            }
+            b.notes[0] > 0
+        },
         speed: |_, s| if s == 1 { 10000.0 } else { 0.0 },
         allowed: |_, s, i| s == 1 || i == 0,
-        after: |b, _| if b.took[1] > 0 { b.mend(1, 5); },
+        after: |b, _| {
+            if b.took[1] > 0 {
+                b.mend(1, 5);
+            }
+        },
         bond: |_, _, _| 100,
         gauge: |b| Some(("Lid".into(), b.notes[0] as f32 / 3.0)),
     }],
-    pages: &[Page { title: "Tests", open: |g| g.flags[DAWN], draw: |_, c, _| { c.text(20, 40, "All is well.", AMBER); }, keys: |g, p| if p.hit(Pad::A) { g.story.proving.taps += 10 } }],
-    arrive: |g| if g.map == PROVING { g.story.proving.arrivals += 1 },
-    step: |g| { if g.map == PROVING { g.story.proving.steps += 1; } false },
-    poke: |g, x, y| g.map == PROVING && (x, y) == (0, 6) && { g.story.proving.taps += 100; true },
+    pages: &[Page {
+        title: "Tests",
+        open: |g| g.flags[DAWN],
+        draw: |_, c, _| {
+            c.text(20, 40, "All is well.", AMBER);
+        },
+        keys: |g, p| {
+            if p.hit(Pad::A) {
+                g.story.proving.taps += 10
+            }
+        },
+    }],
+    arrive: |g| {
+        if g.map == PROVING {
+            g.story.proving.arrivals += 1
+        }
+    },
+    step: |g| {
+        if g.map == PROVING {
+            g.story.proving.steps += 1;
+        }
+        false
+    },
+    poke: |g, x, y| {
+        g.map == PROVING && (x, y) == (0, 6) && {
+            g.story.proving.taps += 100;
+            true
+        }
+    },
     blocks: |g, x, y| g.map == PROVING && g.story.proving.wards && (x, y) == (5, 6),
-    ready: |g, b| if g.flags[LATE] && g.map == PROVING { b.ration = Some(1); b.reveal = true; b.warmth = 150; },
+    ready: |g, b| {
+        if g.flags[LATE] && g.map == PROVING {
+            b.ration = Some(1);
+            b.reveal = true;
+            b.warmth = 150;
+        }
+    },
     bars: |g, e| (g.story.proving.wards && e == "Craft").then_some("Not here."),
-    used: |g, it| if it == DEW { g.story.proving.used += 1 },
+    used: |g, it| {
+        if it == DEW {
+            g.story.proving.used += 1
+        }
+    },
     quiet: |g| g.story.proving.wards,
     spare: |g| g.story.proving.wards as i32,
-    save: |s| if s.proving.taps > 0 { format!("proving {}\n", s.proving.taps) } else { String::new() },
-    load: |s, k, n| if let ("proving", Some(v)) = (k, n.first()) { s.proving.taps = (*v).clamp(0, 999); },
+    save: |s| {
+        if s.proving.taps > 0 {
+            format!("proving {}\n", s.proving.taps)
+        } else {
+            String::new()
+        }
+    },
+    load: |s, k, n| {
+        if let ("proving", Some(v)) = (k, n.first()) {
+            s.proving.taps = (*v).clamp(0, 999);
+        }
+    },
     ..Chunk::PLAIN
 };
 
@@ -86,7 +231,9 @@ mod tests {
         let mut g = Game::new(9, None);
         g.party = lvls.iter().map(|l| Kin::new(1, *l)).collect();
         g.flags[F_START] = true;
-        for f in flags { g.flags[*f] = true; }
+        for f in flags {
+            g.flags[*f] = true;
+        }
         (g.map, g.x, g.y, g.dir, g.coins) = (PROVING, x, y, dir, 1000);
         resume(&g.to_save())
     }
@@ -98,22 +245,60 @@ mod tests {
         run(&mut g, 0, 40);
         g
     }
-    fn run(g: &mut Game, b: u16, n: i32) { for _ in 0..n { g.tick(b); } }
-    fn press(g: &mut Game, b: u16) { g.tick(b); g.tick(0); }
+    fn run(g: &mut Game, b: u16, n: i32) {
+        for _ in 0..n {
+            g.tick(b);
+        }
+    }
+    fn press(g: &mut Game, b: u16) {
+        g.tick(b);
+        g.tick(0);
+    }
     /// Reads on until nothing is waiting, or a battle begins.
-    fn read(g: &mut Game) -> bool { for _ in 0..4000 { if g.in_battle() { return true; } if g.idle() { return false; } press(g, Pad::A); } panic!("still busy: {}", g.debug()) }
-    fn walk(g: &mut Game, b: u16) { let from = (g.x, g.y); for _ in 0..40 { g.tick(b); if (g.x, g.y) != from { break; } } run(g, 0, 16); }
+    fn read(g: &mut Game) -> bool {
+        for _ in 0..4000 {
+            if g.in_battle() {
+                return true;
+            }
+            if g.idle() {
+                return false;
+            }
+            press(g, Pad::A);
+        }
+        panic!("still busy: {}", g.debug())
+    }
+    fn walk(g: &mut Game, b: u16) {
+        let from = (g.x, g.y);
+        for _ in 0..40 {
+            g.tick(b);
+            if (g.x, g.y) != from {
+                break;
+            }
+        }
+        run(g, 0, 16);
+    }
 
     #[test]
     fn people_doors_and_fog_follow_conditions() {
         let mut g = at(6, 3, UP, &[20], &[]);
-        assert!(g.blocked(PROVING, 6, 2) && g.here(PROVING, 2, 1).is_none() && !g.blocked(PROVING, 2, 1), "fog up, nobody there yet");
-        assert!(g.blocked(WICK, 2, 15) && g.tile(WICK, 2, 15) == 'T' && g.here(WICK, 2, 15).is_none(), "the door is still a tree");
+        assert!(
+            g.blocked(PROVING, 6, 2) && g.here(PROVING, 2, 1).is_none() && !g.blocked(PROVING, 2, 1),
+            "fog up, nobody there yet"
+        );
+        assert!(
+            g.blocked(WICK, 2, 15) && g.tile(WICK, 2, 15) == 'T' && g.here(WICK, 2, 15).is_none(),
+            "the door is still a tree"
+        );
         press(&mut g, Pad::A);
         assert!(g.debug().contains("events 1") || g.debug().contains("dialog true"), "the fog explains itself");
         read(&mut g);
         g.flags[DAWN] = true;
-        assert!(!g.blocked(PROVING, 6, 2) && g.blocked(PROVING, 2, 1) && !g.blocked(WICK, 2, 15) && g.tile(WICK, 2, 15) == 'o');
+        assert!(
+            !g.blocked(PROVING, 6, 2)
+                && g.blocked(PROVING, 2, 1)
+                && !g.blocked(WICK, 2, 15)
+                && g.tile(WICK, 2, 15) == 'o'
+        );
         g.flags[LATE] = true;
         assert!(!g.blocked(PROVING, 2, 1), "and gone again");
         // Out through the door, and back in.
@@ -164,7 +349,11 @@ mod tests {
         walk(&mut g, Pad::RIGHT);
         assert!(read(&mut g));
         let b = &g.arena().unwrap().b;
-        assert_eq!((b.sky, b.theirs[0].sp, b.theirs[0].lvl), (Weather::Gale, 3, 28), "their own sky, the kin with the edge, grown for a late arrival");
+        assert_eq!(
+            (b.sky, b.theirs[0].sp, b.theirs[0].lvl),
+            (Weather::Gale, 3, 28),
+            "their own sky, the kin with the edge, grown for a late arrival"
+        );
         g.finish(Outcome::Lost);
         assert!(!read(&mut g), "no second bout straight away");
         assert_eq!((g.map, g.x, g.y, g.coins, g.flags[RIVAL]), (PROVING, 11, 6, 1000, false));
@@ -217,7 +406,12 @@ mod tests {
     #[test]
     fn scenes_wait_travel_and_play() {
         let mut g = at(6, 6, UP, &[20], &[]);
-        g.ev.extend([Ev::Wait(10), Ev::Do(|g| g.story.proving.taps = 7), Ev::Show(&SUNRISE), Ev::Go(PROVING, 9, 6, LEFT)]);
+        g.ev.extend([
+            Ev::Wait(10),
+            Ev::Do(|g| g.story.proving.taps = 7),
+            Ev::Show(&SUNRISE),
+            Ev::Go(PROVING, 9, 6, LEFT),
+        ]);
         run(&mut g, 0, 9);
         assert_eq!(g.story.proving.taps, 0);
         run(&mut g, 0, 25);
@@ -231,7 +425,13 @@ mod tests {
     fn menus_ask_the_chunks() {
         let mut g = at(6, 6, UP, &[20], &[]);
         g.drawing = true;
-        let open = |g: &mut Game, row: i32| { press(g, Pad::START); for _ in 0..row { press(g, Pad::DOWN); } press(g, Pad::A); };
+        let open = |g: &mut Game, row: i32| {
+            press(g, Pad::START);
+            for _ in 0..row {
+                press(g, Pad::DOWN);
+            }
+            press(g, Pad::A);
+        };
         g.story.proving.wards = true;
         open(&mut g, 2);
         assert!(g.idle() && g.toast.1 == "Not here.");
@@ -247,7 +447,9 @@ mod tests {
         press(&mut g, Pad::A);
         press(&mut g, Pad::RIGHT);
         assert_eq!(g.story.proving.taps, 10);
-        for _ in 0..3 { press(&mut g, Pad::B); }
+        for _ in 0..3 {
+            press(&mut g, Pad::B);
+        }
         assert!(g.idle());
         // Things used from the bag are noticed.
         g.party[0].hp = 1;
@@ -266,7 +468,9 @@ mod tests {
         assert_eq!((b.sky, b.notes[0]), (Weather::Fog, 3));
         assert!(b.affordable(0, 0) && !b.affordable(0, 1), "only the first move is allowed");
         assert_eq!(b.bond_chance(LANTERN), 100);
-        for k in b.mine.iter_mut().chain(&mut b.theirs) { k.hp = k.max_hp() - 20; }
+        for k in b.mine.iter_mut().chain(&mut b.theirs) {
+            k.hp = k.max_hp() - 20;
+        }
         b.steps.clear();
         b.turn(Action::Move(0), &mut rng);
         let first = b.steps.iter().find_map(|s| if let Step::Say(s) = s { Some(s.clone()) } else { None }).unwrap();
@@ -275,7 +479,10 @@ mod tests {
         // The second turn it braces, whatever it would rather do.
         b.turn(Action::Move(0), &mut rng);
         assert!(matches!(b.acts[1], Some(Action::Brace)));
-        for left in [2, 1] { b.turn(Action::Brace, &mut rng); assert_eq!((b.notes[0], b.over), (left, None)); }
+        for left in [2, 1] {
+            b.turn(Action::Brace, &mut rng);
+            assert_eq!((b.notes[0], b.over), (left, None));
+        }
         b.turn(Action::Brace, &mut rng);
         assert_eq!(b.over, Some(Outcome::Caught));
         // Every other battle is left alone.
@@ -289,22 +496,49 @@ mod tests {
         let mut b = Battle::new(Foe::Keeper(GUARD), vec![Kin::new(3, 40), Kin::new(1, 40)], vec![Kin::new(6, 5)]);
         b.ration = Some(1);
         b.mine[1].hp = 0;
-        let (mut a, mut bag, mut rng, mut syn) = (Arena::new(b, Biome::Indoor, true), [3; N_ITEMS], Rng(4), Synth::new());
+        let (mut a, mut bag, mut rng, mut syn) =
+            (Arena::new(b, Biome::Indoor, true), [3; N_ITEMS], Rng(4), Synth::new());
         let mut p = Pad::default();
-        let mut tap = |a: &mut Arena, b: u16| for x in [b, 0] { p.feed(x); a.tick(&p, &mut bag, &mut rng, &mut syn); };
-        let ready = |a: &mut Arena, tap: &mut dyn FnMut(&mut Arena, u16)| for _ in 0..900 { if a.screen().0 == 1 { return; } tap(a, Pad::A); };
+        let mut tap = |a: &mut Arena, b: u16| {
+            for x in [b, 0] {
+                p.feed(x);
+                a.tick(&p, &mut bag, &mut rng, &mut syn);
+            }
+        };
+        let ready = |a: &mut Arena, tap: &mut dyn FnMut(&mut Arena, u16)| {
+            for _ in 0..900 {
+                if a.screen().0 == 1 {
+                    return;
+                }
+                tap(a, Pad::A);
+            }
+        };
         ready(&mut a, &mut tap);
         let before = a.b.ration;
         // Bag, Emberseed, the second kin.
         let mut c = crate::gfx::Canvas::new();
         for _ in 0..2 {
-            for _ in 0..2 { if a.screen() != (1, 2) { tap(&mut a, Pad::RIGHT); } }
+            for _ in 0..2 {
+                if a.screen() != (1, 2) {
+                    tap(&mut a, Pad::RIGHT);
+                }
+            }
             tap(&mut a, Pad::A);
-            for _ in 0..EMBERSEED { tap(&mut a, Pad::DOWN); }
+            for _ in 0..EMBERSEED {
+                tap(&mut a, Pad::DOWN);
+            }
             a.draw(&mut c, &[3; N_ITEMS], 1);
-            tap(&mut a, Pad::A); tap(&mut a, Pad::DOWN); tap(&mut a, Pad::A);
-            for _ in 0..3 { if a.screen().0 == 4 { tap(&mut a, Pad::B); } }
-            if a.b.over.is_some() { break; }
+            tap(&mut a, Pad::A);
+            tap(&mut a, Pad::DOWN);
+            tap(&mut a, Pad::A);
+            for _ in 0..3 {
+                if a.screen().0 == 4 {
+                    tap(&mut a, Pad::B);
+                }
+            }
+            if a.b.over.is_some() {
+                break;
+            }
             ready(&mut a, &mut tap);
             a.b.mine[1].hp = 0;
         }

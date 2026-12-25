@@ -17,24 +17,46 @@ const LONGER: i32 = 2;
 /// For each keeper: rematches won, and the day their lantern is lit again (0 until they are first beaten).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Embers(Vec<(i32, i32)>);
-impl Default for Embers { fn default() -> Self { Embers(vec![(0, 0); KEEPERS.len()]) } }
+impl Default for Embers {
+    fn default() -> Self {
+        Embers(vec![(0, 0); KEEPERS.len()])
+    }
+}
 impl Embers {
-    pub fn to_save(&self) -> String { format!("embers {}\n", self.0.iter().map(|e| format!("{} {}", e.0, e.1)).collect::<Vec<_>>().join(" ")) }
-    pub fn load(&mut self, n: &[i32]) { for (e, v) in self.0.iter_mut().zip(n.chunks_exact(2)) { *e = (v[0].clamp(0, 9999), v[1].clamp(0, 999_999)); } }
+    pub fn to_save(&self) -> String {
+        format!("embers {}\n", self.0.iter().map(|e| format!("{} {}", e.0, e.1)).collect::<Vec<_>>().join(" "))
+    }
+    pub fn load(&mut self, n: &[i32]) {
+        for (e, v) in self.0.iter_mut().zip(n.chunks_exact(2)) {
+            *e = (v[0].clamp(0, 9999), v[1].clamp(0, 999_999));
+        }
+    }
     /// After loading: someone beaten before there were rematches is given a day, not all of them the same one.
     /// Nobody is ever left waiting longer than the longest rest.
     pub fn settle(&mut self, flags: &[bool], today: i32) {
         for (k, e) in self.0.iter_mut().enumerate().filter(|(k, _)| flags[*k]) {
-            if e.1 == 0 { e.1 = today + 1 + k as i32 % 5; }
+            if e.1 == 0 {
+                e.1 = today + 1 + k as i32 % 5;
+            }
             e.1 = e.1.min(today + rest(5));
         }
     }
     /// The first defeat, which the story is about.
-    pub fn beaten(&mut self, k: usize, today: i32) { if let Some(e) = self.0.get_mut(k) { *e = (0, today + REST); } }
-    pub fn wins(&self, k: usize) -> i32 { self.0.get(k).map_or(0, |e| e.0) }
+    pub fn beaten(&mut self, k: usize, today: i32) {
+        if let Some(e) = self.0.get_mut(k) {
+            *e = (0, today + REST);
+        }
+    }
+    pub fn wins(&self, k: usize) -> i32 {
+        self.0.get(k).map_or(0, |e| e.0)
+    }
 }
-fn rest(wins: i32) -> i32 { REST + LONGER * wins.min(5) }
-fn warden(k: usize) -> bool { KEEPERS[k].name.starts_with("Warden") }
+fn rest(wins: i32) -> i32 {
+    REST + LONGER * wins.min(5)
+}
+fn warden(k: usize) -> bool {
+    KEEPERS[k].name.starts_with("Warden")
+}
 
 /// How far a rematch may grow at each step of the story: level, team size and skill, by beacons lit plus the ending.
 const TOP: [i32; 5] = [12, 18, 24, 42, MAX_LVL as i32];
@@ -62,9 +84,15 @@ const BEATEN: [&str; 4] = [
 ];
 
 impl Game {
-    /// Whether this keeper's lantern is lit again. Never before they are beaten, and Wardens keep to their posts until the story is over.
+    /// Whether this keeper's lantern is lit again. Never before they are beaten, and Wardens keep to their posts until
+    /// the story is over.
     pub fn relit(&self, k: usize) -> bool {
-        k < KEEPERS.len() && self.flags[k] && self.flags[F_BEACON] && (!warden(k) || self.flags[F_END]) && self.embers.0[k].1 > 0 && self.village.day() >= self.embers.0[k].1
+        k < KEEPERS.len()
+            && self.flags[k]
+            && self.flags[F_BEACON]
+            && (!warden(k) || self.flags[F_END])
+            && self.embers.0[k].1 > 0
+            && self.village.day() >= self.embers.0[k].1
     }
     /// The team they bring this time: their own kin, grown up, and friends they have made since.
     /// It follows from the save, so asking twice changes nothing.
@@ -81,23 +109,35 @@ impl Game {
         // Newcomers share a type with somebody already on the team and live wild where kin are no stronger than this.
         let size = TEAM[tier].min(self.party.len()).max(own.len());
         let kinds: Vec<Ty> = own.iter().flat_map(|t| SPECIES[t.0 as usize].types()).collect();
-        let mut pool: Vec<usize> = MAPS.iter().filter(|m| (m.lvls.0 as i32) <= top).flat_map(|m| m.wild.iter().map(|w| w.0 as usize)).filter(|&s| SPECIES[s].types().iter().any(|t| kinds.contains(t))).collect();
+        let mut pool: Vec<usize> = MAPS
+            .iter()
+            .filter(|m| (m.lvls.0 as i32) <= top)
+            .flat_map(|m| m.wild.iter().map(|w| w.0 as usize))
+            .filter(|&s| SPECIES[s].types().iter().any(|t| kinds.contains(t)))
+            .collect();
         pool.sort();
         pool.dedup();
         for i in 0..size - own.len() {
             pool.retain(|s| !team.iter().any(|t| grown(t.0, t.1) == grown(*s, top - 1)));
-            if pool.is_empty() { break; }
+            if pool.is_empty() {
+                break;
+            }
             // One of the sturdier few, and somebody else next time.
             pool.sort_by_key(|&s| (-SPECIES[grown(s, top - 1)].base.iter().sum::<i32>(), s));
             let few = pool.len().min(10);
             team.insert(0, (pool[(k * 31 + i * 17 + self.embers.wins(k) as usize * 7) % few], top - 1));
         }
-        team.into_iter().map(|(sp, l)| {
-            let l = (l + self.level as i32 * 2 - 2).clamp(2, MAX_LVL as i32);
-            let mut k = Kin::new(grown(sp, l) as _, l as u8);
-            if self.level == 2 { k.gift = [11; 4]; k.hp = k.max_hp(); }
-            k
-        }).collect()
+        team.into_iter()
+            .map(|(sp, l)| {
+                let l = (l + self.level as i32 * 2 - 2).clamp(2, MAX_LVL as i32);
+                let mut k = Kin::new(grown(sp, l) as _, l as u8);
+                if self.level == 2 {
+                    k.gift = [11; 4];
+                    k.hp = k.max_hp();
+                }
+                k
+            })
+            .collect()
     }
     /// Coins for a rematch: a fair purse the first time, and two thirds of it from then on.
     pub fn rematch_pay(&self, k: usize) -> i32 {
@@ -107,20 +147,41 @@ impl Game {
     }
     /// Extra skill for a keeper met again, on top of what they had the first time.
     pub(crate) fn rematch_edge(&self, foe: Foe) -> i32 {
-        match foe { Foe::Keeper(k) if k < KEEPERS.len() && self.flags[k] => (SKILL[Village::tier(&self.flags) as usize] as i32 - KEEPERS[k].skill as i32).max(0), _ => 0 }
+        match foe {
+            Foe::Keeper(k) if k < KEEPERS.len() && self.flags[k] => {
+                (SKILL[Village::tier(&self.flags) as usize] as i32 - KEEPERS[k].skill as i32).max(0)
+            }
+            _ => 0,
+        }
     }
     /// Talking to a beaten keeper. False if they have nothing to ask.
     pub(crate) fn rematch_ask(&mut self, k: usize) -> bool {
-        if !self.relit(k) { return false; }
+        if !self.relit(k) {
+            return false;
+        }
         let n = k + self.embers.wins(k) as usize;
         self.say(&format!("{}: {}", KEEPERS[k].name, if warden(k) { WARDEN_ASKS[n % 3] } else { ASKS[n % 6] }));
         if !self.flags[F_TOLD] {
-            self.say("Keepers you've beaten relight their lanterns after a few days, and their teams grow along with you. Look for the flame above their heads.");
+            self.say(
+                "Keepers you've beaten relight their lanterns after a few days, and their teams grow along with you. \
+                Look for the flame above their heads.",
+            );
             self.ev.push_back(Ev::Flag(F_TOLD));
         }
-        if !self.party.iter().any(|k| k.alive()) { self.say("Your kin are worn out, though. The flame will keep until you're back."); return true; }
+        if !self.party.iter().any(|k| k.alive()) {
+            self.say("Your kin are worn out, though. The flame will keep until you're back.");
+            return true;
+        }
         let team = self.rematch_team(k);
-        self.ev.push_back(Ev::Ask(format!("{} kin, the strongest at level {}. The purse is {} coins. Battle again?", team.len(), team.iter().map(|k| k.lvl).max().unwrap_or(0), self.rematch_pay(k)), vec![Ev::Fight(Foe::Keeper(k), team)]));
+        self.ev.push_back(Ev::Ask(
+            format!(
+                "{} kin, the strongest at level {}. The purse is {} coins. Battle again?",
+                team.len(),
+                team.iter().map(|k| k.lvl).max().unwrap_or(0),
+                self.rematch_pay(k)
+            ),
+            vec![Ev::Fight(Foe::Keeper(k), team)],
+        ));
         true
     }
     /// Won again. Only the purse and the next rest: no flags, no beacons, no gifts.
@@ -136,23 +197,50 @@ impl Game {
     }
     /// Everyone waiting for a rematch on a map.
     pub fn relit_on(&self, m: usize) -> impl Iterator<Item = &'static str> + '_ {
-        MAPS[m].ents.iter().filter_map(|e| if let Ent::Keeper(k, _) = e.2 { self.relit(k).then(|| KEEPERS[k].name) } else { None })
+        MAPS[m].ents.iter().filter_map(|e| {
+            if let Ent::Keeper(k, _) = e.2 {
+                self.relit(k).then(|| KEEPERS[k].name)
+            } else {
+                None
+            }
+        })
     }
     /// Said on arrival.
     pub(crate) fn relit_news(&mut self) {
         let n = self.relit_on(self.map).count();
-        if n > 0 && self.toast.0 == 0 { self.toast = (150, if n == 1 { "A rival has relit their lantern".into() } else { format!("{n} rivals have relit their lanterns") }); }
+        if n > 0 && self.toast.0 == 0 {
+            self.toast = (
+                150,
+                if n == 1 {
+                    "A rival has relit their lantern".into()
+                } else {
+                    format!("{n} rivals have relit their lanterns")
+                },
+            );
+        }
     }
 }
-fn grown(mut sp: usize, lvl: i32) -> usize { while let Some((at, to)) = SPECIES[sp].evo { if lvl < at as i32 { break; } sp = to as usize; } sp }
+fn grown(mut sp: usize, lvl: i32) -> usize {
+    while let Some((at, to)) = SPECIES[sp].evo {
+        if lvl < at as i32 {
+            break;
+        }
+        sp = to as usize;
+    }
+    sp
+}
 
 /// A small flame in a bubble, above someone who wants a rematch. Laid out from the tile's corner.
 pub fn draw_mark(c: &mut Canvas, t: i32) {
     let (x, y) = (2 * RES, (-25 - (t / 16) % 2) * RES);
     c.rounded(x - 2, y - 2, 28, 28, 9, INK);
-    for i in 0..6 { c.fine(x + 6 + i, y + 25 + i, 12 - i * 2, 2, INK); }
+    for i in 0..6 {
+        c.fine(x + 6 + i, y + 25 + i, 12 - i * 2, 2, INK);
+    }
     c.rounded(x, y, 24, 24, 8, 0x4a3f7c);
-    for i in 0..4 { c.fine(x + 8 + i, y + 23 + i, 8 - i * 2, 2, 0x4a3f7c); }
+    for i in 0..4 {
+        c.fine(x + 8 + i, y + 23 + i, 8 - i * 2, 2, 0x4a3f7c);
+    }
     flame(c, x + 12, y + 21, 18, t, 0xf07a3c, 0xffd86a);
 }
 /// A flickering flame standing on (x, y), in real pixels.
@@ -164,7 +252,11 @@ pub fn flame(c: &mut Canvas, x: i32, y: i32, h: i32, t: i32, edge: Rgb, heart: R
         for i in 0..hh {
             // Round at the foot, widest a third of the way up, then drawn to a point.
             let k = i as f32 / hh as f32;
-            let w = if k < 0.3 { (1.0 - ((0.3 - k) / 0.3).powi(2) * 0.6).sqrt() } else { (1.0 - (k - 0.3) / 0.7).powf(0.85) };
+            let w = if k < 0.3 {
+                (1.0 - ((0.3 - k) / 0.3).powi(2) * 0.6).sqrt()
+            } else {
+                (1.0 - (k - 0.3) / 0.7).powf(0.85)
+            };
             let half = (w * hh as f32 * 0.31).round() as i32;
             c.fine(x - half + sway(i as f32 / h as f32), y - i - 1, half * 2 + 1, 1, col);
         }
@@ -174,6 +266,8 @@ pub fn flame(c: &mut Canvas, x: i32, y: i32, h: i32, t: i32, edge: Rgb, heart: R
 #[cfg(test)]
 #[test]
 fn everything_said_can_be_drawn() {
-    for s in ASKS.iter().chain(&WARDEN_ASKS).chain(&BEATEN) { assert!(s.chars().all(has_glyph) && wrap(&format!("Archivist Nerith: {s}"), 292).len() <= 3, "{s}"); }
+    for s in ASKS.iter().chain(&WARDEN_ASKS).chain(&BEATEN) {
+        assert!(s.chars().all(has_glyph) && wrap(&format!("Archivist Nerith: {s}"), 292).len() <= 3, "{s}");
+    }
     assert!(KEEPERS.iter().enumerate().filter(|(k, _)| warden(*k)).count() == 6);
 }

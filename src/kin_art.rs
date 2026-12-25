@@ -1,7 +1,10 @@
 //! Paints and caches every kin. The first fifty carry palettes chosen slot by slot; the rest come from the roster.
 //! House rule: each kin carries a small light somewhere on its body.
 use crate::gfx::{mix, Painter, Rgb, Sprite, Stuff, RES, S};
-use crate::{kin_kit::{body_stuff, build, palette, rosy}, roster::ROSTER};
+use crate::{
+    kin_kit::{body_stuff, build, palette, rosy},
+    roster::ROSTER,
+};
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 /// Palette (main, second, pale, light, dark, cream, extra), size, kit recipe.
@@ -22,7 +25,8 @@ pub const ART: &[Art] = &[
     // 5 Galemantle: storm bird cloaked in cloud
     ([0x4a6fa8, 0x2f4778, 0xeef4fa, 0xf5a43c, 0x263a66, 0xf6f0e0, 0xeef4fa], 1.00, "flyer beak belly ruff crest fan"),
     // 6 Thistlepip: mouse wearing a thistle bloom
-    ([0xc7a27c, 0x6fa85a, 0xf6e3c4, 0xffd86b, 0x5d4a4a, 0xf6efe0, 0xb566c9], 0.80, "imp mouse muz thistle belly blush thin"),
+    ([0xc7a27c, 0x6fa85a, 0xf6e3c4, 0xffd86b, 0x5d4a4a, 0xf6efe0, 0xb566c9], 0.80,
+        "imp mouse muz thistle belly blush thin"),
     // 7 Brambadger: badger with a bramble mane
     ([0x7a6a78, 0x4f8a4a, 0xf4ead8, 0xffd86b, 0x3c3448, 0xf4ead8, 0xc84a9a], 0.98, "hulk bear badger snoot bramble"),
     // 8 Loamling: garden snail with a planter shell
@@ -58,9 +62,11 @@ pub const ART: &[Art] = &[
     // 23 Hushling: scrap of living fog
     ([0xa4adcc, 0x727aa6, 0xe8ecfa, 0x8ff0e0, 0x34386a, 0xf6efe0, 0xf0f0f0], 0.92, "fog"),
     // 24 Umbrahart: the Hush, a stag of night fog with dead lamps for antlers
-    ([0x4b4a7a, 0x34325e, 0x9aa3d8, 0x7ff0e0, 0x1f1c3e, 0xc8d0f0, 0x8a92c8], 1.00, "stag snoot ember lamptler ruff mist bush"),
+    ([0x4b4a7a, 0x34325e, 0x9aa3d8, 0x7ff0e0, 0x1f1c3e, 0xc8d0f0, 0x8a92c8], 1.00,
+        "stag snoot ember lamptler ruff mist bush"),
     // 25 Dawnhart: the same stag, woken
-    ([0xfbe3b0, 0xf4b088, 0xffffff, 0xffb83d, 0xb06a5a, 0xffffff, 0xfff6e4], 1.00, "stag snoot flametler ruff mist bush spot"),
+    ([0xfbe3b0, 0xf4b088, 0xffffff, 0xffb83d, 0xb06a5a, 0xffffff, 0xfff6e4], 1.00,
+        "stag snoot flametler ruff mist bush spot"),
     // 26 Truffin: piglet with a truffle cap
     ([0xefb49c, 0x7a5a6a, 0xf9dccc, 0xb9f27a, 0x8a4a4a, 0xf6efe0, 0xf0f0f0], 0.80, "quad pig cap flop pigtail blush"),
     // 27 Mycoboar: boar with a ridge of lantern mushrooms
@@ -80,13 +86,15 @@ pub const ART: &[Art] = &[
     // 34 Pewterpup: tin puppy with a coal-lamp collar
     ([0xa8b0c0, 0x6f7a94, 0xe4eaf2, 0xffb347, 0x454c64, 0xf6efe0, 0xf0f0f0], 0.82, "quad flop snoot rivet collar orb"),
     // 35 Forgehound: iron hound with a furnace heart
-    ([0x6f7890, 0x4a5068, 0xc8d0de, 0xff9f3a, 0x2c3044, 0xf6efe0, 0xf0f0f0], 1.00, "prowl cat snoot fang furnace burn spike"),
+    ([0x6f7890, 0x4a5068, 0xc8d0de, 0xff9f3a, 0x2c3044, 0xf6efe0, 0xf0f0f0], 1.00,
+        "prowl cat snoot fang furnace burn spike"),
     // 36 Blotlet: baby octopus made of ink
     ([0x56569a, 0xf09ab0, 0xb8c4f0, 0x7fd8f0, 0x2a2854, 0xf6efe0, 0xf0f0f0], 0.80, "octo blush drip grin"),
     // 37 Quillpus: scholarly octopus in an inkwell
     ([0x4a4a8c, 0x8a3a5c, 0xb8c4f0, 0xe8b85c, 0x1f1d44, 0xf4ecd8, 0x7fc0d8], 1.00, "octo well quill scholar"),
     // 38 Wickub: lion cub with a candle tuft
-    ([0xf4cf86, 0xe8a060, 0xfff2c8, 0xffa83a, 0x8a5230, 0xf6efe0, 0xf0f0f0], 0.80, "quad bear muz belly wick burn blush"),
+    ([0xf4cf86, 0xe8a060, 0xfff2c8, 0xffa83a, 0x8a5230, 0xf6efe0, 0xf0f0f0], 0.80,
+        "quad bear muz belly wick burn blush"),
     // 39 Chandelion: lion maned in branching candles
     ([0xe8b45a, 0xc07a34, 0xfff2c8, 0xff9f3a, 0x6d3f28, 0xfff2d8, 0xf0f0f0], 1.00, "prowl mane muz belly candles burn"),
     // 40 Sedgeling: heron chick in a nest of rushes
@@ -112,22 +120,44 @@ pub const ART: &[Art] = &[
 ];
 
 /// A kin's kit recipe, body plan first, and its size.
-pub fn build_of(sp: usize) -> (&'static str, f32) { if sp < ART.len() { (ART[sp].2, ART[sp].1) } else { let r = &ROSTER[sp - ART.len()]; (r.art, r.size) } }
+pub fn build_of(sp: usize) -> (&'static str, f32) {
+    if sp < ART.len() {
+        (ART[sp].2, ART[sp].1)
+    } else {
+        let r = &ROSTER[sp - ART.len()];
+        (r.art, r.size)
+    }
+}
 
 /// Render a kin into a square of `size` logical units.
-pub fn render(sp: usize, size: i32) -> Sprite { paint(sp, size, false) }
+pub fn render(sp: usize, size: i32) -> Sprite {
+    paint(sp, size, false)
+}
 
 /// What each hand-drawn kin is made of.
 const STUFF: &[u8; 50] = b"uussffuussscffusssssssssuuuuuuuuffmmssuuffuufsurus";
 fn stuff(sp: usize) -> Stuff {
-    match STUFF.get(sp) { Some(b'u') => Stuff::Fur, Some(b'f') => Stuff::Feather, Some(b'r') => Stuff::Rock, Some(b'l') => Stuff::Wool, Some(b'm') => Stuff::Metal, Some(b'c') => Stuff::Scale, _ => Stuff::Smooth }
+    match STUFF.get(sp) {
+        Some(b'u') => Stuff::Fur,
+        Some(b'f') => Stuff::Feather,
+        Some(b'r') => Stuff::Rock,
+        Some(b'l') => Stuff::Wool,
+        Some(b'm') => Stuff::Metal,
+        Some(b'c') => Stuff::Scale,
+        _ => Stuff::Smooth,
+    }
 }
 
-fn paint(sp: usize, size: i32, gilded: bool) -> Sprite { posed(sp, size, gilded, |_| {}) }
+fn paint(sp: usize, size: i32, gilded: bool) -> Sprite {
+    posed(sp, size, gilded, |_| {})
+}
 /// The same kin in another pose: `pose` may bend its shapes or change its eyes before it is painted.
 pub fn posed(sp: usize, size: i32, gilded: bool, pose: impl FnOnce(&mut Vec<S>)) -> Sprite {
     let (pal, shapes): (Vec<Rgb>, Vec<S>) = if sp < ART.len() {
-        (ART[sp].0.iter().copied().chain([rosy(ART[sp].0[0])]).collect(), build(ART[sp].2, ART[sp].1, stuff(sp)).unwrap_or_default())
+        (
+            ART[sp].0.iter().copied().chain([rosy(ART[sp].0[0])]).collect(),
+            build(ART[sp].2, ART[sp].1, stuff(sp)).unwrap_or_default(),
+        )
     } else {
         let r = &ROSTER[sp - ART.len()];
         (palette(r.pal), build(r.art, r.size, body_stuff(r)).unwrap_or_default())
@@ -136,10 +166,17 @@ pub fn posed(sp: usize, size: i32, gilded: bool, pose: impl FnOnce(&mut Vec<S>))
     pose(&mut shapes);
     Painter::fit(&mut shapes);
     // Gilded kin keep their light and dark tones but take on a rose-gold sheen.
-    let pal: Vec<Rgb> = pal.iter().map(|&c| if gilded {
-        let l = ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) as f32 / 2550.0;
-        mix(mix(0x8a3f5a, 0xffe9a0, l), c, 0.18)
-    } else { c }).collect();
+    let pal: Vec<Rgb> = pal
+        .iter()
+        .map(|&c| {
+            if gilded {
+                let l = ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) as f32 / 2550.0;
+                mix(mix(0x8a3f5a, 0xffe9a0, l), c, 0.18)
+            } else {
+                c
+            }
+        })
+        .collect();
     let mut p = Painter::new(size * RES, 80.0, &pal);
     p.whole = true;
     p.draw(&shapes);
@@ -147,7 +184,9 @@ pub fn posed(sp: usize, size: i32, gilded: bool, pose: impl FnOnce(&mut Vec<S>))
 }
 
 /// Same, but each kin, size and finish is only ever painted once.
-pub fn sprite(sp: usize, size: i32) -> Rc<Sprite> { finish(sp, size, false) }
+pub fn sprite(sp: usize, size: i32) -> Rc<Sprite> {
+    finish(sp, size, false)
+}
 pub fn finish(sp: usize, size: i32, gilded: bool) -> Rc<Sprite> {
     thread_local!(static C: RefCell<HashMap<(usize, i32, bool), Rc<Sprite>>> = RefCell::new(HashMap::new()));
     C.with(|c| c.borrow_mut().entry((sp, size, gilded)).or_insert_with(|| Rc::new(paint(sp, size, gilded))).clone())

@@ -1,5 +1,5 @@
-//! The safety net: plays fixed button sequences through the whole game and compares what comes out (pictures, sound, saves)
-//! with the fingerprints in tests/golden.txt. Use it when a change should make no difference to the player.
+//! The safety net: plays fixed button sequences through the whole game and compares what comes out (pictures, sound,
+//! saves) with the fingerprints in tests/golden.txt. Use it when a change should make no difference to the player.
 //!
 //! When a difference is wanted, look at it first (see CONTRIBUTING.md), then record the new fingerprints:
 //!
@@ -57,7 +57,15 @@ struct Player {
 impl Player {
     fn new(game: Game, seed: u64) -> Self {
         let dice = Rng(seed.wrapping_mul(0x9e3779b97f4a7c15) | 1);
-        Player { game, dice, every: 12, frames: 0, pictures: Print::new(), sound: Print::new(), saves: Print::new() }
+        Player {
+            game,
+            dice,
+            every: 12,
+            frames: 0,
+            pictures: Print::new(),
+            sound: Print::new(),
+            saves: Print::new(),
+        }
     }
     /// Continues a save from the title screen.
     fn load(save: &str, seed: u64) -> Self {
@@ -202,7 +210,13 @@ fn rich(stage: Stage) -> Game {
 }
 /// The same save, standing somewhere else.
 fn placed(save: &str, map: usize, (x, y): (i32, i32), facing: u8) -> String {
-    let line = |l: &str| if l.starts_with("pos ") { format!("pos {map} {x} {y} {facing}\n") } else { format!("{l}\n") };
+    let line = |l: &str| {
+        if l.starts_with("pos ") {
+            format!("pos {map} {x} {y} {facing}\n")
+        } else {
+            format!("{l}\n")
+        }
+    };
     save.lines().map(line).collect::<String>() + "corrie 1\n"
 }
 /// A free tile beside this one, and which way to face from there.
@@ -218,7 +232,11 @@ fn walkable(map: usize) -> (i32, i32) {
     let (w, h) = (m.w(), m.h());
     let open = |&(x, y): &(i32, i32)| !solid(m.tile(x, y)) && m.ent(x, y).is_none();
     let far = |&(x, y): &(i32, i32)| (x - w / 2).pow(2) + (y - h / 2).pow(2);
-    (0..w * h).map(|i| (i % w, i / w)).filter(open).min_by_key(far).expect("every map has room to stand")
+    (0..w * h)
+        .map(|i| (i % w, i / w))
+        .filter(open)
+        .min_by_key(far)
+        .expect("every map has room to stand")
 }
 
 // ---------------------------------------------------------------- scenarios
@@ -233,7 +251,8 @@ fn touch(map: usize, stage: Stage) -> String {
             p.saves.text(&p.game.to_save());
             let (pictures, sound, saves, frames) = (p.pictures, p.sound, p.saves, p.frames);
             p = Player::at(stage, map, start, DOWN);
-            (p.pictures.0, p.sound.0, p.saves.0) = (p.pictures.0 ^ pictures.0, p.sound.0 ^ sound.0, p.saves.0 ^ saves.0);
+            (p.pictures.0, p.sound.0, p.saves.0) =
+                (p.pictures.0 ^ pictures.0, p.sound.0 ^ sound.0, p.saves.0 ^ saves.0);
             p.frames += frames;
         }
         p.jump(map, spot, facing);
@@ -374,7 +393,16 @@ fn pastime(which: usize) -> String {
 fn wood(line: &str, clumsy: bool) -> String {
     let (x, y) = MAPS[CANDLEWOOD].find('K').expect("the keeper waits at the gate");
     let save = placed(&rich(Stage::HalfWay).to_save(), CANDLEWOOD, (x - 1, y), RIGHT);
-    let save: String = save.lines().map(|l| if l.starts_with("candlewood ") { format!("{line}\n") } else { format!("{l}\n") }).collect();
+    let save: String = save
+        .lines()
+        .map(|l| {
+            if l.starts_with("candlewood ") {
+                format!("{line}\n")
+            } else {
+                format!("{l}\n")
+            }
+        })
+        .collect();
     let mut p = Player::load(&save, 5);
     for i in 0..5200 {
         let coach = match p.game.in_wood() {
@@ -383,7 +411,11 @@ fn wood(line: &str, clumsy: bool) -> String {
             _ => 0,
         };
         let astray = clumsy && i % 400 > 330;
-        let button = if astray { [Pad::RIGHT, Pad::A, Pad::START, Pad::LEFT][i / 20 % 4] } else { coach };
+        let button = if astray {
+            [Pad::RIGHT, Pad::A, Pad::START, Pad::LEFT][i / 20 % 4]
+        } else {
+            coach
+        };
         p.frame(button);
     }
     p.finish()
@@ -391,8 +423,16 @@ fn wood(line: &str, clumsy: bool) -> String {
 fn candlewood_book() -> String {
     let (x, y) = MAPS[CANDLEWOOD].find('B').expect("the book lies at the gate");
     let save = placed(&rich(Stage::HalfWay).to_save(), CANDLEWOOD, (x - 1, y), RIGHT);
-    let save: String =
-        save.lines().map(|l| if l.starts_with("candlewood ") { "candlewood 9 7 2047 1365 1911\n".into() } else { format!("{l}\n") }).collect();
+    let save: String = save
+        .lines()
+        .map(|l| {
+            if l.starts_with("candlewood ") {
+                "candlewood 9 7 2047 1365 1911\n".into()
+            } else {
+                format!("{l}\n")
+            }
+        })
+        .collect();
     let mut p = Player::load(&save, 5);
     p.taps(Pad::A, 20);
     for _ in 0..60 {
@@ -451,10 +491,16 @@ fn scenarios() -> Vec<(String, Scenario)> {
         add(format!("touch/{map:02}-{name}/tangled"), Box::new(move || touch(map, Stage::Tangled(map as u64))));
         add(format!("walk/{map:02}-{name}/start"), Box::new(move || explore(map, Stage::SettingOut, 500)));
         add(format!("walk/{map:02}-{name}/finished"), Box::new(move || explore(map, Stage::Finished, 900)));
-        add(format!("walk/{map:02}-{name}/tangled"), Box::new(move || explore(map, Stage::Tangled(map as u64 + 100), 900)));
+        add(
+            format!("walk/{map:02}-{name}/tangled"),
+            Box::new(move || explore(map, Stage::Tangled(map as u64 + 100), 900)),
+        );
     }
     for map in [puzzle::ROOMS.iter().map(|r| r.map).collect::<Vec<_>>(), vec![LONGWATCH, LAMPROOM]].concat() {
-        add(format!("long-walk/{map:02}-{}", MAPS[map].name), Box::new(move || explore(map, Stage::HalfWay, 3000)));
+        add(
+            format!("long-walk/{map:02}-{}", MAPS[map].name),
+            Box::new(move || explore(map, Stage::HalfWay, 3000)),
+        );
     }
     for seed in 0..3 {
         add(format!("begin/{seed}"), Box::new(move || begin(seed)));
@@ -496,7 +542,10 @@ fn scenarios() -> Vec<(String, Scenario)> {
         add(format!("duel/{flag:03}-{}", keeper(flag).expect("a keeper").name), Box::new(move || duel(flag)));
     }
     for flag in (0..N_FLAGS).filter(|f| story::trick(*f).is_some() && keeper(*f).is_none()) {
-        add(format!("legend/{flag:03}"), Box::new(move || foe(Foe::Rare(flag), (SPECIES.len() - 1 - flag % 3) as u16, RIME)));
+        add(
+            format!("legend/{flag:03}"),
+            Box::new(move || foe(Foe::Rare(flag), (SPECIES.len() - 1 - flag % 3) as u16, RIME)),
+        );
     }
     add("battle/boss".into(), Box::new(|| foe(Foe::Boss, 24, TALLOW)));
     add("battle/trial".into(), Box::new(|| foe(Foe::Trial(4), 40, TALLOW)));
@@ -537,7 +586,8 @@ fn play_all() -> Vec<String> {
     });
     lines.into_inner().unwrap()
 }
-/// How this computer's maths library rounds. Pictures and sound use sines and powers, whose last digit differs between systems.
+/// How this computer's maths library rounds. Pictures and sound use sines and powers, whose last digit differs between
+/// systems.
 fn maths() -> String {
     let mut print = Print::new();
     for i in 0..20_000 {
@@ -561,9 +611,13 @@ fn the_game_looks_sounds_and_saves_as_recorded() {
     let then: Vec<&str> = record.lines().collect();
     let same_maths = then.first() == Some(&now[0].as_str());
     if !same_maths {
-        println!("This computer rounds sines and powers differently from the one that made the recording, so only saves are compared.");
+        println!(
+            "This computer rounds sines and powers differently from the one that made the recording, so only saves \
+            are compared."
+        );
     }
-    let names = |lines: &[&str]| lines.iter().skip(1).filter_map(|l| l.split(' ').next()).map(String::from).collect::<Vec<_>>();
+    let names =
+        |lines: &[&str]| lines.iter().skip(1).filter_map(|l| l.split(' ').next()).map(String::from).collect::<Vec<_>>();
     let now: Vec<&str> = now.iter().map(|l| l.as_str()).collect();
     assert_eq!(names(&then), names(&now), "the list of scenarios has changed: {HOW}");
     let mut report = String::new();

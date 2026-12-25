@@ -19,8 +19,15 @@ fn main() {
 
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
-    use crate::{bindings::{find, rows, Pads, FULLSCREEN, JOY, KEYS, PAD, QUIT}, savefile::SaveFile};
-    use lanternkin::{audio::RATE, game::Pad, gfx::{H, PH, PW, W}};
+    use crate::{
+        bindings::{find, rows, Pads, FULLSCREEN, JOY, KEYS, PAD, QUIT},
+        savefile::SaveFile,
+    };
+    use lanternkin::{
+        audio::RATE,
+        game::Pad,
+        gfx::{H, PH, PW, W},
+    };
     use libloading::Library;
     use std::ffi::{c_char, c_int, c_void, CStr, CString};
     use std::path::PathBuf;
@@ -65,29 +72,61 @@ mod native {
     #[repr(C, align(8))]
     struct Event([u8; 128]);
     #[repr(C)]
-    struct Spec { freq: c_int, format: u16, channels: u8, silence: u8, samples: u16, pad: u16, size: u32, callback: P, user: P }
+    struct Spec {
+        freq: c_int,
+        format: u16,
+        channels: u8,
+        silence: u8,
+        samples: u16,
+        pad: u16,
+        size: u32,
+        callback: P,
+        user: P,
+    }
 
     fn load() -> Result<Sdl, String> {
         let mut names: Vec<PathBuf> = vec![];
-        let file = if cfg!(windows) { "SDL2.dll" } else if cfg!(target_os = "macos") { "libSDL2-2.0.0.dylib" } else { "libSDL2-2.0.so.0" };
+        let file = if cfg!(windows) {
+            "SDL2.dll"
+        } else if cfg!(target_os = "macos") {
+            "libSDL2-2.0.0.dylib"
+        } else {
+            "libSDL2-2.0.so.0"
+        };
         if cfg!(any(windows, target_os = "macos")) {
-            if let Some(d) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) { names.push(d.join(file)); }
+            if let Some(d) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
+                names.push(d.join(file));
+            }
         }
         names.push(file.into());
-        if cfg!(target_os = "macos") { for d in ["/opt/homebrew/lib", "/usr/local/lib"] { names.push(PathBuf::from(d).join(file)); } }
+        if cfg!(target_os = "macos") {
+            for d in ["/opt/homebrew/lib", "/usr/local/lib"] {
+                names.push(PathBuf::from(d).join(file));
+            }
+        }
         for n in &names {
             // SAFETY: SDL2's initialisers have no preconditions, and the signatures above match its C API.
-            if let Ok(l) = unsafe { Library::new(n) } { return unsafe { Sdl::bind(l) }; }
+            if let Ok(l) = unsafe { Library::new(n) } {
+                return unsafe { Sdl::bind(l) };
+            }
         }
-        Err(format!("could not find SDL2 ({file}). Install it with your package manager, or put it next to the game."))
+        Err(format!(
+            "could not find SDL2 ({file}). Install it with your package manager, or put it next to the game."
+        ))
     }
 
     fn save_path() -> PathBuf {
         let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
         let dir = env("LANTERNKIN_HOME").or_else(|| {
-            if cfg!(windows) { env("APPDATA").map(|d| d.join("Lanternkin")) }
-            else if cfg!(target_os = "macos") { env("HOME").map(|d| d.join("Library/Application Support/Lanternkin")) }
-            else { env("XDG_DATA_HOME").or_else(|| env("HOME").map(|d| d.join(".local/share"))).map(|d| d.join("lanternkin")) }
+            if cfg!(windows) {
+                env("APPDATA").map(|d| d.join("Lanternkin"))
+            } else if cfg!(target_os = "macos") {
+                env("HOME").map(|d| d.join("Library/Application Support/Lanternkin"))
+            } else {
+                env("XDG_DATA_HOME")
+                    .or_else(|| env("HOME").map(|d| d.join(".local/share")))
+                    .map(|d| d.join("lanternkin"))
+            }
         });
         dir.unwrap_or_else(|| PathBuf::from(".")).join("lanternkin.sav")
     }
@@ -97,24 +136,41 @@ mod native {
         let args: Vec<String> = std::env::args().collect();
         let mut full = args.iter().any(|a| a == "--fullscreen");
         // `--frames N` exits after N frames; used for smoke tests.
-        let limit = args.iter().position(|a| a == "--frames").and_then(|i| args.get(i + 1)).and_then(|n| n.parse::<u64>().ok());
+        let limit = args
+            .iter()
+            .position(|a| a == "--frames")
+            .and_then(|i| args.get(i + 1))
+            .and_then(|n| n.parse::<u64>().ok());
         // SAFETY: plain SDL2 calls on the main thread, with valid pointers that outlive each call.
         unsafe {
             let err = || CStr::from_ptr((s.error)()).to_string_lossy().into_owned();
             let c = |t: &str| CString::new(t).unwrap();
             (s.hint)(c("SDL_RENDER_SCALE_QUALITY").as_ptr(), c("linear").as_ptr());
-            if (s.init)(0x20) != 0 { return Err(format!("video: {}", err())); }
+            if (s.init)(0x20) != 0 {
+                return Err(format!("video: {}", err()));
+            }
             let sound = (s.init)(0x10) == 0;
             (s.init)(0x2000);
             let mut flags = 0x20 | if full { 0x1001 } else { 0 };
             let title = c("Lanternkin");
             let mut win = (s.window)(title.as_ptr(), 0x2FFF0000, 0x2FFF0000, W * 3, H * 3, flags);
-            if win.is_null() { flags = 0; win = (s.window)(title.as_ptr(), 0, 0, W * 2, H * 2, flags); }
-            if win.is_null() { return Err(format!("window: {}", err())); }
-            if full { (s.cursor)(0); }
+            if win.is_null() {
+                flags = 0;
+                win = (s.window)(title.as_ptr(), 0, 0, W * 2, H * 2, flags);
+            }
+            if win.is_null() {
+                return Err(format!("window: {}", err()));
+            }
+            if full {
+                (s.cursor)(0);
+            }
             let mut ren = (s.renderer)(win, -1, 0x2 | 0x4);
-            if ren.is_null() { ren = (s.renderer)(win, -1, 0); }
-            if ren.is_null() { return Err(format!("renderer: {}", err())); }
+            if ren.is_null() {
+                ren = (s.renderer)(win, -1, 0);
+            }
+            if ren.is_null() {
+                return Err(format!("renderer: {}", err()));
+            }
             (s.logical)(ren, W, H);
             // On a 640x480 handheld the picture maps 1:1. On other sizes it is doubled first and then
             // scaled smoothly, which keeps pixels crisp and evenly sized.
@@ -123,14 +179,32 @@ mod native {
             let up = if (ow, oh) == (PW, PH) { 1usize } else { 2 };
             let mut big = vec![0u32; if up == 2 { (PW * PH * 4) as usize } else { 0 }];
             let tex = (s.texture)(ren, 0x16362004, 1, PW * up as c_int, PH * up as c_int);
-            if tex.is_null() { return Err(format!("texture: {}", err())); }
+            if tex.is_null() {
+                return Err(format!("texture: {}", err()));
+            }
             let dev = if sound {
-                let want = Spec { freq: RATE as c_int, format: 0x8010, channels: 1, silence: 0, samples: 512, pad: 0, size: 0, callback: std::ptr::null_mut(), user: std::ptr::null_mut() };
+                let want = Spec {
+                    freq: RATE as c_int,
+                    format: 0x8010,
+                    channels: 1,
+                    silence: 0,
+                    samples: 512,
+                    pad: 0,
+                    size: 0,
+                    callback: std::ptr::null_mut(),
+                    user: std::ptr::null_mut(),
+                };
                 (s.open_audio)(std::ptr::null(), 0, &want, std::ptr::null_mut(), 0)
-            } else { 0 };
-            if dev != 0 { (s.pause)(dev, 0); }
+            } else {
+                0
+            };
+            if dev != 0 {
+                (s.pause)(dev, 0);
+            }
 
-            let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+            let seed = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(1, |d| d.as_nanos() as u64);
             let (mut file, mut g) = SaveFile::start(save_path(), seed);
             // A full-screen start on a small screen is a handheld: no keyboard, and the pad is built in.
             let handheld = full && ow <= 1024 && oh <= 768;
@@ -153,15 +227,44 @@ mod native {
                         0x100 => break 'main,
                         t @ (0x300 | 0x301) => {
                             let scan = i32_at(16);
-                            if t == 0x300 && scan == FULLSCREEN.0 && e[13] == 0 { full = !full; (s.fullscreen)(win, if full { 0x1001 } else { 0 }); (s.cursor)(!full as c_int); }
+                            if t == 0x300 && scan == FULLSCREEN.0 && e[13] == 0 {
+                                full = !full;
+                                (s.fullscreen)(win, if full { 0x1001 } else { 0 });
+                                (s.cursor)(!full as c_int);
+                            }
                             put(&mut keys, find(KEYS, scan), t == 0x300);
                         }
                         // Focus lost: drop held keys so nobody walks into the sea.
-                        0x200 if e[12] == 13 => { keys = 0; btn = 0; axis = 0; hat = 0; }
-                        0x605 => { let i = i32_at(8); if (s.is_pad)(i) != 0 { (s.open_pad)(i); mapped = true; pads = Pads::Mapped; } else { (s.open_joy)(i); } }
+                        0x200 if e[12] == 13 => {
+                            keys = 0;
+                            btn = 0;
+                            axis = 0;
+                            hat = 0;
+                        }
+                        0x605 => {
+                            let i = i32_at(8);
+                            if (s.is_pad)(i) != 0 {
+                                (s.open_pad)(i);
+                                mapped = true;
+                                pads = Pads::Mapped;
+                            } else {
+                                (s.open_joy)(i);
+                            }
+                        }
                         t @ (0x651 | 0x652) => put(&mut btn, find(PAD, e[12] as i32), t == 0x651),
-                        t @ (0x603 | 0x604) if !mapped => { pads = Pads::Raw; put(&mut btn, find(JOY, e[12] as i32), t == 0x603); }
-                        0x602 if !mapped => { let v = e[13]; hat = 0; for (m, b) in [(1, Pad::UP), (2, Pad::RIGHT), (4, Pad::DOWN), (8, Pad::LEFT)] { if v & m != 0 { hat |= b; } } }
+                        t @ (0x603 | 0x604) if !mapped => {
+                            pads = Pads::Raw;
+                            put(&mut btn, find(JOY, e[12] as i32), t == 0x603);
+                        }
+                        0x602 if !mapped => {
+                            let v = e[13];
+                            hat = 0;
+                            for (m, b) in [(1, Pad::UP), (2, Pad::RIGHT), (4, Pad::DOWN), (8, Pad::LEFT)] {
+                                if v & m != 0 {
+                                    hat |= b;
+                                }
+                            }
+                        }
                         t @ (0x650 | 0x600) if (t == 0x650) == mapped && e[12] < 2 => {
                             let v = i16::from_ne_bytes([e[16], e[17]]);
                             let (neg, pos) = if e[12] == 0 { (Pad::LEFT, Pad::RIGHT) } else { (Pad::UP, Pad::DOWN) };
@@ -171,8 +274,12 @@ mod native {
                         _ => {}
                     }
                 }
-                if btn & QUIT == QUIT { break; }
-                if pads != had { g.host.controls = rows(handheld, pads); }
+                if btn & QUIT == QUIT {
+                    break;
+                }
+                if pads != had {
+                    g.host.controls = rows(handheld, pads);
+                }
                 let now = Instant::now();
                 acc += (now - last).min(Duration::from_millis(100));
                 last = now;
@@ -183,11 +290,16 @@ mod native {
                     frames += 1;
                     ran = true;
                 }
-                if let Some(t) = g.save_out.take() { let r = file.write(&t); g.save_done(r); }
+                if let Some(t) = g.save_out.take() {
+                    let r = file.write(&t);
+                    g.save_done(r);
+                }
                 if dev != 0 {
                     while (s.queued)(dev) < RATE / 1000 * 2 * 70 {
                         g.synth.fill(&mut pcm);
-                        if (s.queue)(dev, pcm.as_ptr().cast(), 1024) != 0 { break; }
+                        if (s.queue)(dev, pcm.as_ptr().cast(), 1024) != 0 {
+                            break;
+                        }
                     }
                 }
                 if ran {
@@ -195,7 +307,9 @@ mod native {
                     if up == 2 {
                         for (src, dst) in g.cv.px.chunks_exact(pw).zip(big.chunks_exact_mut(pw * 4)) {
                             let (a, b) = dst.split_at_mut(pw * 2);
-                            for (p, q) in src.iter().zip(a.chunks_exact_mut(2)) { q.fill(*p); }
+                            for (p, q) in src.iter().zip(a.chunks_exact_mut(2)) {
+                                q.fill(*p);
+                            }
                             b.copy_from_slice(a);
                         }
                     }
@@ -204,8 +318,13 @@ mod native {
                     (s.clear)(ren);
                     (s.copy)(ren, tex, std::ptr::null(), std::ptr::null());
                     (s.present)(ren);
-                } else { std::thread::sleep(Duration::from_millis(1)); }
-                if limit.is_some_and(|l| frames >= l) { println!("ok: {frames} frames, audio {}", dev != 0); break; }
+                } else {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                if limit.is_some_and(|l| frames >= l) {
+                    println!("ok: {frames} frames, audio {}", dev != 0);
+                    break;
+                }
             }
             (s.quit)();
         }

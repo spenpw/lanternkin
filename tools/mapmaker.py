@@ -1,6 +1,6 @@
 """Grows the wild areas and the outer isles, writing src/isles.rs. Run: python3 -I tools/mapmaker.py
 Each layout is retried until every keeper, treasure and exit can be reached on foot."""
-import random, re, math, os
+import random, re, math, os, subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 rd = lambda p: open(os.path.join(ROOT, p)).read()
 NAMES = re.findall(r'^    s\("([^"]+)"', rd('src/data.rs'), re.M) + re.findall(r'^    r\("([^"]+)"', rd('src/roster.rs'), re.M)
@@ -171,6 +171,12 @@ PATCHES = {
     'NIGHT': ([(7, 13, 'g'), (30, 10, 'd'), (29, 9, 'e.'), (29, 10, 'f')], "('g', '.', Nook(38, Find(&[Prize::Item(HONEY, 4)]))), ('d', '.', Nook(39, Snag(PRUNE))), ('e', '.', Nook(40, Find(&[Prize::Item(NIGHTHEART, 1)])))"),
     'STAR': ([(29, 5, 'g')], "('g', '.', Nook(41, Find(&[Prize::Item(DAYHEART, 1), Prize::Item(BRIGHT, 3)])))"),
 }
+def broken(line, width=76):
+    """Breaks long strings with a backslash at the end of the line. rustfmt gives up on code around a string that is too wide."""
+    def split(m):
+        parts = [''.join(p) for p in re.findall(r'(.{1,%d})( |$)' % width, m.group(1))]
+        return '"' + '\\\n'.join(parts) + '"'
+    return line if line.startswith('    "') else re.sub(r'"((?:[^"\\]|\\.)*)"', lambda m: split(m) if len(m.group(1)) > width else m.group(0), line)
 item_no = 14
 skies = []
 for a in A:
@@ -217,11 +223,12 @@ for a in A:
     if more: e.append(more)
     names = a['wild'].split()
     wild = ', '.join(f'({ID[n]}, {max(3, 14 - i)})' for i, n in enumerate(names))
-    out.append('#[rustfmt::skip]')
     out.append(f"pub const {a['const'].strip('_')}_MAP: Map = Map {{ name: \"{a['name']}\", biome: Biome::{a['biome']}, tune: Tune::{a['tune']}, roof: 0, lit_by: {a['lit']}, dark: {str(a['dark']).lower()}, wild: &[{wild}], lvls: {a['lv']}, rows: &[")
     out += ['    "' + r.replace('"', '\\"') + '",' for r in rows]
     out.append('    ], ents: &[' + ', '.join(e) + '] };')
     if a['sky'] != 'Clear': skies.append((a['const'].strip('_'), a['sky']))
     print(a['name'], 'seed', seed); print('\n'.join(rows))
 out.append('/// Weather that hangs over a place.\npub fn local_sky(map: usize) -> Weather {\n    match map { MARSH | ' + ' | '.join(c for c, s in skies if s == 'Fog') + ' => Weather::Fog, ' + ', '.join(' | '.join(c for c, q in skies if q == s) + f' => Weather::{s}' for s in ('Gale', 'Sun', 'Rain')) + ', _ => Weather::Clear }\n}')
-open(os.path.join(ROOT, 'src/isles.rs'), 'w').write('\n'.join(out) + '\n')
+path = os.path.join(ROOT, 'src/isles.rs')
+open(path, 'w').write('\n'.join(broken(l) for l in out) + '\n')
+subprocess.run(['rustfmt', '--edition', '2021', path], check=True)
