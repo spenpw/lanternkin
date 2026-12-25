@@ -12,7 +12,7 @@ pub(crate) enum Thing { Part(usize), Ball(usize), Rolling }
 
 const BRONZE: u32 = 0xb87f45;
 const STONE: u32 = 0xa79cb4;
-const MARK: [u32; 4] = [0xffc14d, 0xe8584f, 0x5fb0f0, 0x7fd070];
+pub(crate) const MARK: [u32; 4] = [0xffc14d, 0xe8584f, 0x5fb0f0, 0x7fd070];
 
 struct Art { plate: [Sprite; 2], hole: Sprite, plug: Sprite, slot: Sprite, gate: [[Sprite; 2]; 4], mirror: Vec<Sprite>, lever: Vec<Sprite>, wheel: Sprite, lens: [Sprite; 4], prism: Sprite, crystal: [Sprite; 2], bowl: Vec<Sprite>, bell: Sprite, tablet: Sprite, chest: [Sprite; 2] }
 
@@ -55,6 +55,9 @@ fn art() -> &'static Art {
         }
     })
 }
+/// A mirror in one of its nine positions, and a lens-lamp shining one way, for puzzles built elsewhere.
+pub(crate) fn glass(f: usize) -> &'static Sprite { &art().mirror[f] }
+pub(crate) fn lens(d: u8) -> &'static Sprite { &art().lens[d as usize] }
 fn blank(w: i32, h: i32) -> Sprite { Sprite { w, h, px: vec![0; (w * h) as usize] } }
 
 /// A round bronze plate set in the flags; it sinks and glows under a boulder.
@@ -126,7 +129,7 @@ fn gate(m: usize, side: bool) -> Sprite {
     s
 }
 /// The four gate marks differ in shape as well as colour.
-fn mark(s: &mut Sprite, cx: i32, cy: i32, m: usize) {
+pub(crate) fn mark(s: &mut Sprite, cx: i32, cy: i32, m: usize) {
     let c = MARK[m];
     for y in -6i32..=6 { for x in -6i32..=6 {
         let on = match m {
@@ -234,7 +237,7 @@ fn ball(cv: &mut Canvas, cx: i32, cy: i32, size: f32, dim: f32, m: &[[f32; 3]; 3
     } }
 }
 
-fn flame(cv: &mut Canvas, x: i32, y: i32, size: i32, c: u32, t: i32) {
+pub(crate) fn flame(cv: &mut Canvas, x: i32, y: i32, size: i32, c: u32, t: i32) {
     for i in -size..=size {
         let k = 1.0 - (i as f32 / size as f32).powi(2);
         let h = (k * size as f32 * 2.3 * (0.75 + 0.35 * cloud(i * 5 + 90, t * 3, 14))) as i32 + 1;
@@ -382,7 +385,7 @@ impl Live {
     }
 }
 /// Half a tile of light, brightest down the middle, a little above the floor.
-fn beam(cv: &mut Canvas, r: Ray, t: i32) {
+pub(crate) fn beam(cv: &mut Canvas, r: Ray, t: i32) {
     const GLOW: [u32; 15] = [14, 26, 40, 58, 84, 130, 190, 226, 190, 130, 84, 58, 40, 26, 14];
     let (dx, dy) = delta(r.d);
     for a in 0..16 {

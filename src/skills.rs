@@ -227,7 +227,7 @@ impl Game {
     /// A step on the water: now and then somebody swims up to say hello.
     pub(crate) fn bob(&mut self) {
         let kin = WATERS.iter().find(|w| w.0 == self.map).map_or(&[][..], |w| w.1);
-        if self.grace >= 0 || kin.is_empty() || !self.party.iter().any(|k| k.alive()) || !self.rng.pct(7) { return; }
+        if self.grace >= 0 || crate::story::quiet(self) || kin.is_empty() || !self.party.iter().any(|k| k.alive()) || !self.rng.pct(7) { return; }
         let mut r = self.rng.below(kin.iter().map(|k| k.1).sum());
         let sp = kin.iter().find(|k| if r < k.1 { true } else { r -= k.1; false }).expect("within the total").0;
         let (lo, hi) = self.m().lvls;

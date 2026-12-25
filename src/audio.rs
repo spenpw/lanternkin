@@ -200,6 +200,11 @@ impl Synth {
             if !t.is_empty() && t[self.step % t.len()].1 { self.env[i] = 0.0; }
         }
     }
+    /// A single soft note, such as a frog's.
+    pub fn note(&mut self, hz: f32) {
+        if self.sfx.len() > 24 { self.sfx.clear(); }
+        for (f, dur) in [(hz, 0.34), (hz * 2.0, 0.12)] { self.sfx.push(Voice { f0: f * 0.94, f1: f, t: 0.0, dur, noise: 0.0, ph: 0.0 }); }
+    }
     pub fn sfx(&mut self, s: Sfx) {
         // (delay, start Hz, end Hz, duration, noise mix)
         let v: &[(f32, f32, f32, f32, f32)] = match s {
