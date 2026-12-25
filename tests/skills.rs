@@ -296,8 +296,8 @@ fn obstacles_explain_themselves() {
     for _ in 0..200 { tap(&mut g, Pad::B); if g.idle() { break; } }
     assert!(g.idle() && !g.cleared.iter().any(|c| *c));
     // Water says nothing until somebody has taught you, and never while the Hush lies on it.
-    let mut g = at((SHORE, 17, 14), DOWN, &ABLE, &[F_BEACON, F_BEACON + 1, F_SKILL + SWIM]);
-    assert!(swimmable(SHORE, 17, 15) || !g.blocked(SHORE, 17, 15));
+    let mut g = at((SHORE, 16, 14), DOWN, &ABLE, &[F_BEACON, F_BEACON + 1, F_SKILL + SWIM]);
+    assert!(swimmable(SHORE, 16, 15) || !g.blocked(SHORE, 16, 15));
     while !swimmable(g.map, g.x, g.y + 1) { let y = g.y; run(&mut g, Pad::DOWN, 10); run(&mut g, 0, 60); assert!(g.y > y); }
     tap(&mut g, Pad::A);
     say_nothing_happens(&mut g);
