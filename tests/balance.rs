@@ -77,8 +77,9 @@ fn balance_report() {
             g.story.first = Some(first);
             let team = d.line_up(&g);
             let lvl = top(&team);
-            let mut teams = peers(lvl, match lvl { 0..=6 => 2, 7..=13 => 3, _ => 4 });
-            if d.team.is_some() { for t in &mut teams { t[0] = (story::grown(first, lvl), lvl); } }
+            let mut teams = peers(lvl, match lvl { 0..=6 => 2, 7..=13 => 3, _ if team.len() > 5 => 6, _ => 4 });
+            // The first bout with Corrie comes minutes into the game, when there is only the one kin.
+            if d.flag == 190 { teams = vec![vec![(first, 5)]]; } else if d.team.is_some() { for t in &mut teams { t[0] = (story::grown(first, lvl), lvl); } }
             let w = d.sky.unwrap_or(sky(d.flag));
             let id = if firsts.len() > 1 { format!("{}{}", d.flag, ['a', 'b', 'c'][first as usize / 2]) } else { d.flag.to_string() };
             tell(id, d.who.name, w, lvl, play(Foe::Keeper(d.flag), w, &team, &teams, if lvl > 18 { HONEY } else { DEW }), d.target);

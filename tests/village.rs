@@ -8,8 +8,9 @@ const HOSTS: [(usize, char, usize); 5] = [(WICK, '5', FISH), (SALT, 'G', FISH), 
 
 fn run(g: &mut Game, b: u16, n: usize) { for _ in 0..n { g.tick(b); } }
 fn tap(g: &mut Game, b: u16) { run(g, b, 2); run(g, 0, 3); }
+/// Corrie has been met, so no letter interrupts: see src/story/corrie.rs for that.
 fn boot(save: &str, seed: u64) -> Game {
-    let mut g = Game::new(seed, Some(save));
+    let mut g = Game::new(seed, Some(&format!("{save}\ncorrie 1\n")));
     g.drawing = false;
     run(&mut g, 0, 5); tap(&mut g, Pad::A); run(&mut g, 0, 60);
     assert!(g.idle(), "{}", g.debug());
