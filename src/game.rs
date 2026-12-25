@@ -1135,7 +1135,7 @@ impl Game {
     // ------------------------------------------------------------ menus
     fn menus(&mut self, p: &Pad) {
         // Something agreed to on a page, such as a flight, closes it.
-        if let Some(Ev::Skill(_)) = self.ev.front() { return self.menu.clear(); }
+        if let Some(Ev::Skill(_) | Ev::Go(..) | Ev::Do(_)) = self.ev.front() { return self.menu.clear(); }
         let n_party = self.party.len();
         let Some(mut top) = self.menu.pop() else { return };
         let mv = |cur: &mut usize, n: usize| -> bool {
