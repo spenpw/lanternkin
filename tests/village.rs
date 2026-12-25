@@ -314,9 +314,9 @@ fn villages_change_with_their_beacons_and_stay_open() {
             let map = &MAPS[m];
             let open: Vec<_> = (0..map.h()).flat_map(|y| (0..map.w()).map(move |x| (x, y))).filter(|p| !solid(g.tile(m, p.0, p.1))).collect();
             let start = *open.iter().find(|p| matches!(map.ent(p.0, p.1), Some(Ent::Warp(..)))).unwrap();
-            // Fog aside, every open tile, door and person can be reached, even one an old save might be standing on.
+            // Fog and what stands across the main road (tests/roads.rs) aside, every open tile, door and person can be reached, even one an old save might be standing on.
             let (mut seen, mut q) = (vec![start], vec![start]);
-            while let Some(p) = q.pop() { for d in 0..4 { let n = (p.0 + delta(d).0, p.1 + delta(d).1); let wall = solid(g.tile(m, n.0, n.1)) || map.ent(n.0, n.1).is_some_and(|e| !matches!(e, Ent::Fog(_) | Ent::Warp(..) | Ent::Item(..)) && g.blocked(m, n.0, n.1)); if !wall && !seen.contains(&n) { seen.push(n); q.push(n); } } }
+            while let Some(p) = q.pop() { for d in 0..4 { let n = (p.0 + delta(d).0, p.1 + delta(d).1); let wall = solid(g.tile(m, n.0, n.1)) || map.ent(n.0, n.1).is_some_and(|e| !matches!(e, Ent::Fog(_) | Ent::Warp(..) | Ent::Item(..) | Ent::Nook(48..=50, _)) && g.blocked(m, n.0, n.1)); if !wall && !seen.contains(&n) { seen.push(n); q.push(n); } } }
             // Islanders ('i') and whatever skills lead to are for tests/skills.rs.
             for e in map.ents { let (x, y) = map.find(e.0).unwrap(); if matches!(e.2, Ent::Beacon(_) | Ent::Nook(..)) || e.0 == 'i' { continue; } let counter = matches!(e.2, Ent::Shop(_)); assert!(counter || seen.contains(&(x, y)) || (0..4).any(|d| seen.contains(&(x + delta(d).0, y + delta(d).1))), "{} marker {} is cut off at stage {stage}", map.name, e.0); }
             // A newcomer may stand where somebody saved, but there is always a way out.

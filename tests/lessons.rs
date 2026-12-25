@@ -19,6 +19,7 @@ fn finished(party: Vec<Kin>) -> Game {
     h.party = party;
     for f in (0..100).filter(|f| *f != F_NONE) { h.flags[f] = true; }
     (h.trial, h.coins, h.mats) = (6, 50_000, [99; 4]);
+    for i in 48..=50 { h.cleared[i] = true; } // long since past what stands across the road
     h
 }
 fn old(g: &Game) -> String { g.to_save().lines().filter(|l| !l.starts_with("lessons") && !l.starts_with("taught")).map(|l| format!("{l}\n")).collect() }
@@ -66,7 +67,7 @@ fn nothing_stands_in_the_way() {
             let mut q: Vec<(i32, i32)> = (0..m.h()).flat_map(|y| (0..m.w()).map(move |x| (x, y))).filter(|&(x, y)| matches!(m.ent(x, y), Some(Ent::Warp(..)))).collect();
             q.truncate(1);
             let mut seen: HashSet<(i32, i32)> = q.iter().copied().collect();
-            while let Some((x, y)) = q.pop() { for d in 0..4 { let n = (x + delta(d).0, y + delta(d).1); if !solid(m.tile(n.0, n.1)) && !m.ent(n.0, n.1).is_some_and(|e| !matches!(e, Ent::Warp(..) | Ent::Fog(_))) && !stop(n.0, n.1) && seen.insert(n) { q.push(n); } } }
+            while let Some((x, y)) = q.pop() { for d in 0..4 { let n = (x + delta(d).0, y + delta(d).1); if !solid(m.tile(n.0, n.1)) && !m.ent(n.0, n.1).is_some_and(|e| !matches!(e, Ent::Warp(..) | Ent::Fog(_) | Ent::Nook(48..=50, _) | Ent::If(_, _, Ent::Thing(_)))) && !stop(n.0, n.1) && seen.insert(n) { q.push(n); } } }
             seen
         };
         let (open, now) = (flood(&|_, _| false), flood(&|x, y| spots.iter().any(|s| (s.0, s.1) == (x, y))));

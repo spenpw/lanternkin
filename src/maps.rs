@@ -4,7 +4,7 @@ use crate::data::{look, Look, Prize, BRIGHT, DEW, EMBERSEED, HONEY, LANTERN, NIG
 use crate::game::Game;
 use crate::gfx::Canvas;
 use std::sync::LazyLock;
-use crate::skills::{Thing::*, CRUMBLE, PRUNE, SHINE};
+use crate::skills::{Thing::*, CRUMBLE, F_GAP, PLANKS, PRUNE, SHINE, STUMPS, WINCH};
 
 pub const F_ITEM: usize = 40;
 pub const F_START: usize = 80;
@@ -265,10 +265,10 @@ static DRAWN: &[Map] = &[
         "T.~~~~~~..,.::.$$$.WwWwW.T",
         "T..~~~~..G..::.....WW2WW.T",
         "T....=......::..L....:...T",
-        "T..5.=..::::::::::::::...T",
-        "T.......:...::....K..:::&3",
-        "T..,....:...::..6....:::&3",
-        "T.RRRRR.:...::......,....T",
+        "T..5.=..::::::::::::::..XT",
+        "T.......:...::....K..::X&3",
+        "T..,....:...::..6....::X&3",
+        "T.RRRRR.:...::......,...XT",
         "T.RRRRR.:...::...~~~~~...T",
         "T.WwWwW.:...::..~~~g~~~..T",
         "T.WW8WW.:.7.::..~~~~~~~..T",
@@ -276,18 +276,18 @@ static DRAWN: &[Map] = &[
         "TT........L.::..........TT",
         "TTTT..,.....::....TTTTTTTT",
         "TTTTTTTTTTTT11TTTTTTTTTTTT"],
-        ents: &[('g', '.', Nook(6, Find(&[Prize::Item(EMBERSEED, 1)]))), ('d', '.', Nook(7, Snag(PRUNE))), ('e', '.', Nook(8, Find(&[Prize::Item(DEW, 2), Prize::Item(LANTERN, 2)]))),
+        ents: &[('X', ':', Nook(48, Snag(PRUNE))), ('g', '.', Nook(6, Find(&[Prize::Item(EMBERSEED, 1)]))), ('d', '.', Nook(7, Snag(PRUNE))), ('e', '.', Nook(8, Find(&[Prize::Item(DEW, 2), Prize::Item(LANTERN, 2)]))),
             ('i', '.', Npc(look::SAILOR, RIGHT, &[(F_ALWAYS, "I rowed out here for a quiet nap, and the boat went home without me. Best nap of my life.")])), ('Q', '.', Asker(1, look::ROSE, DOWN)), ('1', ':', Warp(FERN, '2', DOWN)), ('2', 'D', Warp(HMOSS, '1', UP)), ('3', ':', Warp(CAVE, '1', RIGHT)), ('&', ':', Fog(F_BEACON)),
             ('$', '.', Stall(0, look::INDIGO, F_BEACON)), ('K', '.', Later(F_BEACON, look::KEEPER, DOWN, &[(F_BEACON, "I came to see the light and stayed for the frogs. That cart by the hill has a bit of everything."), (F_BEACON + 2, "They say the ferry runs again. I may go. The frogs say I won't."), (F_END, "Best summer Mossmere ever had. The frogs agree, at length.")])),
             ('G', '.', Pastime(1, look::SAILOR, DOWN, &[(F_ALWAYS, "The Lily Dash! Once round the lake, any kin, any size. The fog won't stop us racing."), (F_BEACON, "Now we can see the course, the Lily Dash is twice the fun! There's a purse for every finisher."), (F_BEACON + 2, "Runners are coming from right across Tarnholm. It's the best Lily Dash in years!")])),
             ('8', 'D', Warp(CMOSS, '1', UP)), ('B', '.', Beacon(0)), ('4', '.', Keeper(2, DOWN)), ('7', '.', Sign("MOSSMERE\nHearthhouse to the north-east. Beacon hill straight up. Mind the frogs.")),
-            ('5', '.', Npc(look::ELDER, RIGHT, &[(F_ALWAYS, "The lake used to glow green at night. Then the Moss Light went out, and Brindle stopped smiling."), (F_BEACON, "Look at it shimmer! I'd forgotten the colour of my own lake."), (F_BEACON + 2, "They hold the Lily Dash by moonlight now. I shout for whoever is last."), (F_END, "My grandchildren asked me what fog was. I had to think about it.")])),
-            ('6', '.', Npc(look::INDIGO, LEFT, &[(F_ALWAYS, "Fog blocks the east road. They say it only parts for a lit beacon."), (F_BEACON, "The fog's gone! Cinder Hollow is just through there. Bring something that likes the wet.")]))] },
+            ('5', '.', Npc(look::ELDER, RIGHT, &[(F_ALWAYS, "The lake used to glow green at night. Then the Moss Light went out, and Brindle stopped smiling."), (F_BEACON, "Look at it shimmer! I'd forgotten the colour of my own lake.\nBrambles in your way? A Moss kin talks them round, and claws or antlers give them a trim. Fernway's full of Thistlepip."), (F_BEACON + 2, "They hold the Lily Dash by moonlight now. I shout for whoever is last."), (F_END, "My grandchildren asked me what fog was. I had to think about it.")])),
+            ('6', '.', Npc(look::INDIGO, LEFT, &[(F_ALWAYS, "Fog and brambles, right across the east road. The fog waits for a lit beacon. The brambles only ever listened to Warden Brindle."), (F_BEACON, "The fog's gone! Cinder Hollow is just past the brambles. Bring something that likes the wet.\nHalfway in, the dark gets stubborn. Ask something bright to shine, like an Ashlet or a Waxipede.")]))] },
     Map { name: "Cinder Hollow", biome: Biome::Cave, tune: Tune::Cave, roof: 0, lit_by: F_ALWAYS, dark: true, wild: &[(19, 35), (21, 30), (14, 20), (12, 15), (101, 14), (165, 10), (34, 10), (161, 16)], lvls: (7, 10), rows: &[
         "%%%%%%%%%%%%%%%%%%%%%%%%",
         "%%%uuuu%%%%oooooo%%%%%%%",
         "%%uuuuuuo%%ooooooo%%o5%%",
-        "%%uuuuuuooooo^oooooooo%%",
+        "%%uuuuuuooXoo^oooooooo%%",
         "%%%uuuuoo%%%oooooo%%%%%%",
         "%%%%oooo%%%%%%oo%%%%%%%%",
         "%%%%%oo%%%%%%%oo%%uuuu%%",
@@ -304,7 +304,7 @@ static DRAWN: &[Map] = &[
         "%%%%%%%%uuuu%%%6oo%%oi%%",
         "%%%%%%%%8ooooooooooeooo%",
         "%%%%%%%%%%%%%%%%%%%%%%%%"],
-        ents: &[('g', 'o', Nook(12, Find(&[Prize::Item(HONEY, 2)]))), ('d', 'o', Nook(9, Snag(CRUMBLE))), ('e', 'o', Nook(10, Snag(SHINE))), ('i', 'o', Nook(11, Find(&[Prize::Item(BRIGHT, 1), Prize::Item(EMBERSEED, 1)]))), ('7', 'V', Warp(TUMBLE, '1', UP)), ('8', 'V', Warp(GROTTO, '1', LEFT)), ('1', 'o', Warp(MOSS, '3', LEFT)), ('2', 'o', Warp(KILN, '1', RIGHT)), ('3', 'o', Keeper(3, RIGHT)), ('4', 'o', Keeper(4, LEFT)), ('5', 'o', Item(3, EMBERSEED, 1)), ('6', 'o', Item(4, BRIGHT, 2))] },
+        ents: &[('X', 'o', Nook(49, Snag(SHINE))), ('g', 'o', Nook(12, Find(&[Prize::Item(HONEY, 2)]))), ('d', 'o', Nook(9, Snag(CRUMBLE))), ('e', 'o', Nook(10, Snag(SHINE))), ('i', 'o', Nook(11, Find(&[Prize::Item(BRIGHT, 1), Prize::Item(EMBERSEED, 1)]))), ('7', 'V', Warp(TUMBLE, '1', UP)), ('8', 'V', Warp(GROTTO, '1', LEFT)), ('1', 'o', Warp(MOSS, '3', LEFT)), ('2', 'o', Warp(KILN, '1', RIGHT)), ('3', 'o', Keeper(3, RIGHT)), ('4', 'o', Keeper(4, LEFT)), ('5', 'o', Item(3, EMBERSEED, 1)), ('6', 'o', Item(4, BRIGHT, 2))] },
     Map { name: "Kilnrow", biome: Biome::Meadow, tune: Tune::Kilnrow, roof: 0xd98a3f, lit_by: F_BEACON + 1, dark: false, wild: &[], lvls: (0, 0), rows: &[
         "############O#############",
         "#####.....,....####.B.####",
@@ -322,14 +322,14 @@ static DRAWN: &[Map] = &[
         "##..fff....::..WW8WW..:..#",
         "##..f,f..7.::....::::::..#",
         "##.........::.L..........#",
-        "####....,..::........#d###",
-        "##########.&&.########.e##",
+        "####....,..XX........#d###",
+        "##########X&&X########.e##",
         "##########T33T############"],
-        ents: &[('d', '.', Nook(13, Snag(CRUMBLE))), ('e', '.', Nook(14, Find(&[Prize::Item(EMBERSEED, 2)]))), ('9', ':', Warp(FELL, '1', RIGHT)), ('Q', '.', Asker(2, look::MINER, DOWN)), ('P', '.', Asker(3, look::KEEPER, DOWN)), ('1', ':', Warp(CAVE, '2', LEFT)), ('2', 'D', Warp(HKILN, '1', UP)), ('3', ':', Warp(SHORE, '1', DOWN)), ('&', ':', Fog(F_BEACON + 1)), ('8', 'D', Warp(CKILN, '1', UP)), ('B', '.', Beacon(1)), ('4', '.', Keeper(5, DOWN)),
+        ents: &[('X', ':', Nook(50, Snag(CRUMBLE))), ('d', '.', Nook(13, Snag(CRUMBLE))), ('e', '.', Nook(14, Find(&[Prize::Item(EMBERSEED, 2)]))), ('9', ':', Warp(FELL, '1', RIGHT)), ('Q', '.', Asker(2, look::MINER, DOWN)), ('P', '.', Asker(3, look::KEEPER, DOWN)), ('1', ':', Warp(CAVE, '2', LEFT)), ('2', 'D', Warp(HKILN, '1', UP)), ('3', ':', Warp(SHORE, '1', DOWN)), ('&', ':', Fog(F_BEACON + 1)), ('8', 'D', Warp(CKILN, '1', UP)), ('B', '.', Beacon(1)), ('4', '.', Keeper(5, DOWN)),
             ('O', 'V', Warp(BAKERY, '1', UP)), ('$', '.', Stall(1, look::MOSS, F_BEACON + 1)), ('K', '.', Later(F_BEACON + 1, look::SAILOR, DOWN, &[(F_BEACON + 1, "I followed the smell of bread up from the shore. Fourth loaf. No regrets."), (F_BEACON + 2, "I ought to go home, now the Salt Light's burning. After this loaf."), (F_END, "I live here now. They gave me an apron.")])),
             ('7', '.', Sign("KILNROW\nBread, bricks and beacons since forever.")),
-            ('5', '.', Npc(look::MINER, DOWN, &[(F_ALWAYS, "Warden Sable fights with ember and stone. If you've a Tide friend, now's their moment."), (F_BEACON + 1, "The Kiln Light! My loaves are rising just looking at it."), (F_END, "Baked a loaf in the shape of a stag. Nobody will let me cut it.")])),
-            ('6', '.', Npc(look::ROSE, LEFT, &[(F_ALWAYS, "Kin blaze up into bigger shapes when they grow. My Ashlet did it at level 15 and sat on my hat."), (F_BEACON + 1, "South road's open! You can smell the sea from here if you ignore the bread.")]))] },
+            ('5', '.', Npc(look::MINER, DOWN, &[(F_ALWAYS, "Warden Sable fights with ember and stone. If you've a Tide friend, now's their moment."), (F_BEACON + 1, "The Kiln Light! My loaves are rising just looking at it.\nStone kin crumble a cracked rock, and so can anything big and heavy. Cinder Hollow's full of Druzel."), (F_END, "Baked a loaf in the shape of a stag. Nobody will let me cut it.")])),
+            ('6', '.', Npc(look::ROSE, LEFT, &[(F_ALWAYS, "Kin blaze up into bigger shapes when they grow. My Ashlet did it at level 15 and sat on my hat.\nThe south road? Half the cliff is sitting on that. If anyone can shift it, it's Warden Sable."), (F_BEACON + 1, "Been home to see your Nana? Open the map, pick a village you know, and something with wings will take you there. Skyreach Fell is full of them.\nThe sea's down the south road, once you've crumbled those rocks. You can smell it if you ignore the bread.")]))] },
     Map { name: "Gullstep Shore", biome: Biome::Shore, tune: Tune::Shore, roof: 0, lit_by: F_BEACON + 2, dark: false, wild: &[(20, 28), (18, 24), (22, 22), (10, 14), (16, 12), (149, 14), (126, 10), (144, 12), (146, 8), (147, 8), (153, 10), (148, 7), (163, 10), (156, 8)], lvls: (12, 15), rows: &[
         "TTTT11TTTTTTTTTTTT8TTTTTTTTTTTTTTTTT",
         "TT..::...,...TTT..&..TTTT......TTTTT",
@@ -387,7 +387,7 @@ static DRAWN: &[Map] = &[
             ('G', '=', Pastime(0, look::ELDER, RIGHT, &[(F_ALWAYS, "Fog or no fog, the fish still need measuring. The harbour pays for every one in the book."), (F_BEACON + 2, "Salt Light's burning! The deep ones are coming in to look at it. Grand day for a line."), (F_END, "There's a cod under this pier older than me. We have an understanding.")])),
             ('7', '.', Sign("SALTSPIRE\nHarbour, beacon, and the best soup in Tarnholm.")), ('8', '=', Item(7, EMBERSEED, 2)),
             ('5', '.', Npc(look::SAILOR, DOWN, &[(F_ALWAYS, "Three years since Marlo's sister sailed out. Marlo stands by that beacon every night and never lights it."), (F_BEACON + 2, "There's a sail on the horizon! It might be... No. I'll let Marlo see first.\nAnd the ferry is running again! It goes from the end of the pier, out to the far isles.")])),
-            ('6', 's', Npc(look::ELDER, RIGHT, &[(F_ALWAYS, "The Hush was a guardian once. When folk stopped tending the Tallow Light, it stayed in the dark by itself."), (F_END, "A golden stag walked the beach at dawn. I bowed. It bowed back!")]))] },
+            ('6', 's', Npc(look::ELDER, RIGHT, &[(F_ALWAYS, "The Hush was a guardian once. When folk stopped tending the Tallow Light, it stayed in the dark by itself.\nThe middle of the causeway fell in years ago. You'd have to swim it, and nobody swims with the Hush on the water."), (F_BEACON + 2, "Any Tide kin will carry you, and so will a fish or a frog. Barnabub like the shore, west of here.\nThe causeway's north, past the fog. If the sea has the middle of it, swim across and look for the winch."), (F_END, "A golden stag walked the beach at dawn. I bowed. It bowed back!")]))] },
     Map { name: "Hush Causeway", biome: Biome::Marsh, tune: Tune::Marsh, roof: 0, lit_by: F_END, dark: false, wild: &[(23, 45), (14, 15), (16, 20), (22, 20), (40, 16), (190, 14), (191, 12), (194, 12), (195, 9)], lvls: (17, 20), rows: &[
         "~~~~~~~~TTT22TTT~~~~~~",
         "~~~~~TTT...::...TT~~~~",
@@ -397,10 +397,10 @@ static DRAWN: &[Map] = &[
         "~T....\"\"\"\".::.\"\"\"\"..T~",
         "~T.4...\"\"..::...\"...T~",
         "~~TT....,..3:.....TT~~",
-        "~~~~~~~~~~~::~~~~~~~~~",
-        "~~~~g.~~~~~==~~~~~~~~~",
-        "~~~~~~~~~~~==~~~~~~~~~",
-        "~~TTT~~....::....TTT~~",
+        "~~~~~~~~~~~YYM~~~~~~~~",
+        "~~~~g.~~~~~XX~~~~~~~~~",
+        "~~~~~~~~~~~XX~~~~~~~~~",
+        "~~TTT~~....YY....TTT~~",
         "~T...\"\"\"\"..::..,...5T~",
         "~T..\"\"\"\"\"\".::.\"\"\"\"..T~",
         "~T..\"\"\"\"\"\".::\"\"\"\"\"\".T~",
@@ -408,7 +408,7 @@ static DRAWN: &[Map] = &[
         "~~~TT....,.::.....T~~~",
         "~~~~~~TT.6.::..TTT~~~~",
         "~~~~~~~~TTT11TTT~~~~~~"],
-        ents: &[('g', '.', Nook(47, Find(&[Prize::Item(NIGHTHEART, 1)]))), ('1', ':', Warp(SALT, '3', DOWN)), ('2', ':', Warp(TALLOW, '1', UP)), ('3', ':', Keeper(9, DOWN)), ('4', '.', Item(8, HONEY, 3)), ('5', '.', Item(9, EMBERSEED, 1)), ('6', '.', Sign("The paint has worn away. Someone has scratched below:\n'It only wants company.'"))] },
+        ents: &[('X', '=', If(When::before(&[F_GAP]), '~', &Ent::Thing(&PLANKS))), ('Y', ':', If(When::after(&[F_GAP]), ':', &Ent::Thing(&STUMPS))), ('M', '.', Ent::Thing(&WINCH)), ('g', '.', Nook(47, Find(&[Prize::Item(NIGHTHEART, 1)]))), ('1', ':', Warp(SALT, '3', DOWN)), ('2', ':', Warp(TALLOW, '1', UP)), ('3', ':', Keeper(9, DOWN)), ('4', '.', Item(8, HONEY, 3)), ('5', '.', Item(9, EMBERSEED, 1)), ('6', '.', Sign("The paint has worn away. Someone has scratched below:\n'It only wants company.'"))] },
     Map { name: "The Tallow Light", biome: Biome::Tower, tune: Tune::Tallow, roof: 0, lit_by: F_END, dark: true, wild: &[], lvls: (0, 0), rows: &[
         "||||||||||||||||",
         "||||||_33_||||||",
