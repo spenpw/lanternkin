@@ -2,16 +2,12 @@
 
 Next up is at the top.
 
-4. **Legendary kin.** Auroryx, Fathomaw, Borealisk and Eldergrove have their lairs, puzzles and legends. Still to come: Thundraught,
-   Calderon, Chronocog, Starwarden and Stillwick, following `docs/STORY.md`.
-9. **The final four.** Four masters and then a champion, fought back to back with no going home to heal in between.
-   Decide where it sits in the story, next to Umbrahart and the Endless Trial. Corrie is there too. See `docs/STORY.md`.
 10. **More for the other villages.** Fishing, the Lily Dash, glassblowing, changing markets, two new houses and dressed-up
     lit villages are in. Still to come:
     - A pastime for each village without one, such as a kin contest.
     - More houses to go into, and more people whose lines and favours change as the story moves on.
 11. **More music.** Every village and most places now have their own tune. Still to come: themes for the gang, the rival,
-    legendary kin and the final four.
+    legendary kin and the Long Watch.
 
 Agreed on 24 December 2026. Every one of these must belong to Tarnholm: lanterns, light,
 the Hush and kin. The names here are working names.
