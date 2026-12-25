@@ -911,7 +911,7 @@ mod tests {
         resume(&g.to_save())
     }
     fn resume(s: &str) -> Game {
-        let mut g = Game::new(9, Some(s));
+        let mut g = Game::new(9, Some(&format!("{s}\ncorrie 1\n")));
         assert!(g.has_save(), "refused: {s}");
         g.drawing = false;
         press(&mut g, Pad::A);

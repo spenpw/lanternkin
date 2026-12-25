@@ -224,6 +224,8 @@ impl Game {
         let Some(Ent::Keeper(k, _)) = self.here(self.map, x, y) else { return None };
         WARDENS.iter().enumerate().position(|(n, w)| w.keeper == *k && self.flags[F_BEACON + n] && !self.cleared[N_TAUGHT + n] && w.shows.iter().flatten().any(|s| !self.knows(s.2)))
     }
+    /// A villager with a skill to teach or a kin to give, right now.
+    pub(crate) fn offers(&self, x: i32, y: i32) -> bool { self.lesson(x, y).is_some() || self.spare(x, y).is_some() }
     /// Whether whoever stands here has something new to do with skills.
     pub(crate) fn beckons(&self, x: i32, y: i32) -> bool { self.lesson(x, y).is_some_and(|l| !self.cleared[N_TAUGHT + taught_by(l.skill)]) || self.spare(x, y).is_some() || self.owing(x, y).is_some() }
     /// A Warden has just been beaten, and their beacon is about to burn. Whatever this decides is decided at once: the skills

@@ -12,7 +12,7 @@ const STOPS: [(usize, Spot, u8, usize); 4] = [(PRUNE, (MOSS, 22, 9), RIGHT, CAVE
 fn run(g: &mut Game, b: u16, n: usize) { for _ in 0..n { g.tick(b); } }
 fn tap(g: &mut Game, b: u16) { run(g, b, 2); run(g, 0, 3); }
 fn boot(save: &str) -> Game {
-    let mut g = Game::new(5, Some(save));
+    let mut g = Game::new(5, Some(&format!("{save}\ncorrie 1\n")));
     assert!(g.has_save(), "refused: {save}");
     g.drawing = false;
     run(&mut g, 0, 5); tap(&mut g, Pad::A); run(&mut g, 0, 200);
@@ -32,6 +32,7 @@ fn taught(n: usize) -> Game {
     g.flags[F_START] = true;
     for b in 0..n { (g.flags[BEACONS[b]], g.cleared[N_TAUGHT + b], g.flags[[2, 5, 8][b]]) = (true, true, true); for k in 0..N_SKILLS { if taught_by(k) == b { g.flags[F_SKILL + k] = true; } } }
     g.flags[F_GAP] = n == 3;
+    lanternkin::story::open_gates(&mut g.flags);
     g
 }
 /// A save from before any of this: no marks, no gap, and perhaps none of the newer lines.

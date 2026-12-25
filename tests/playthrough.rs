@@ -27,6 +27,21 @@ fn fight(a: &lanternkin::arena::Arena, lanterns: i32) -> u16 {
 }
 
 impl Bot {
+    /// The apprentices of the trial in this village, one after another. The puzzles between them have tests of their own.
+    /// False if one of them won, or the team wants a rest first.
+    fn tapers(&mut self) -> bool {
+        let Some(&Ent::Keeper(warden, _)) = MAPS[self.g.map].ents.iter().map(|e| &e.2).find(|e| matches!(e, Ent::Keeper(2 | 5 | 8, _))) else { return true };
+        let m = self.g.map;
+        for &f in story::tapers(warden) {
+            if self.g.flags[f] { continue; }
+            if self.g.party.iter().any(|k| k.hp * 5 < k.max_hp() * 3) { return false; }
+            self.g.duel(f);
+            self.settle();
+            if !self.g.flags[f] || self.g.map != m { return false; }
+            self.log.push(format!("taper {f} lvl {} t={}m", self.g.party[0].lvl, self.frames / 3600));
+        }
+        true
+    }
     fn t(&mut self, b: u16) {
         self.g.tick(b);
         self.frames += 1;
@@ -169,7 +184,6 @@ fn play(starter: char, seed: u64) -> Bot {
     for _ in 0..30 { b.t(0); }
     b.t(Pad::A);
     b.settle();
-    story::open_gates(&mut b.g.flags);
     // World route: (map, marker to use next). The bot replans from wherever it wakes up.
     let route: &[(usize, &[char], char)] = &[(WICK, &[], '2'), (LODGE, &[], starter)];
     for (m, _, c) in route { assert_eq!(b.g.map, *m); assert!(b.visit(*c)); }
@@ -225,6 +239,10 @@ fn play(starter: char, seed: u64) -> Bot {
         if b.g.map != m && !MAPS[b.g.map].ents.iter().any(|e| e.0 == go) { continue; }
         let fetching = go != wanted;
         let (had, on) = (b.g.party.len(), b.g.map);
+        if go == '4' && !b.tapers() {
+            if b.g.map == on { b.visit('2'); if b.g.map != on { b.settle(); } } else { b.losses += 1; target = target.saturating_add(1); b.log.push(format!("lost to an apprentice at {}", MAPS[on].name)); }
+            continue;
+        }
         b.visit(go);
         if LESSONS.iter().any(|l| l.map == on && l.who == go) { b.lent += b.g.party.len() - had; }
         if fetching || b.used.len() > used { b.detour += b.frames - since; }

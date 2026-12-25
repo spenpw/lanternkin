@@ -8,7 +8,7 @@ use super::{Chunk, Duel, Gate, Patch};
 use crate::audio::{Sfx, Tune};
 use crate::battle::{Battle, Foe, Outcome};
 use crate::data::{look, Keeper, Look, Prize, Weather, BALM, BRIGHT, EMBERSEED, HONEY};
-use crate::game::{Ev, Game, Pad};
+use crate::game::{Ev, Game};
 use crate::gfx::*;
 use crate::kin_kit;
 use crate::maps::*;
@@ -713,12 +713,13 @@ fn above(g: &Game, c: &mut Canvas, t: i32) {
 mod tests {
     use super::*;
     use crate::battle::Kin;
+    use crate::game::Pad;
     use crate::data::keeper;
     use std::collections::{HashMap, HashSet, VecDeque};
 
     const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
     fn resume(s: &str) -> Game {
-        let mut g = Game::new(9, Some(s));
+        let mut g = Game::new(9, Some(&format!("{s}\ncorrie 1\n")));
         assert!(g.has_save(), "refused: {s}");
         g.drawing = false;
         g.tick(Pad::A);

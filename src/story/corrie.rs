@@ -618,7 +618,8 @@ mod tests {
                 seen
             };
             let with = reach(&g);
-            let here: Vec<_> = ['a', 'd'].into_iter().filter(|c| MAPS[map].find(*c).is_some()).collect();
+            // Ada, of the Bushel's story, stands on the quay until Corrie has moved on.
+            let here: Vec<_> = ['a', 'd', '('].into_iter().filter(|c| MAPS[map].find(*c).is_some()).collect();
             for f in BOUT..BOUT + 7 { g.flags[f] = true; }
             g.flags[FARWICK_LIT] = true;
             let without = reach(&g);

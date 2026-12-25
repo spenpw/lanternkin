@@ -253,6 +253,8 @@ pub fn tune(k: usize) -> Tune { duel(k).and_then(|d| d.tune).unwrap_or(if keeper
 pub fn waits(k: usize, flags: &[bool]) -> Option<&'static str> { CHUNKS.iter().flat_map(|c| c.gates).find(|g| g.keeper == k && !g.when.holds(flags)).map(|g| g.text) }
 /// New words for someone on an old map.
 pub fn line(map: usize, mark: char, flags: &[bool]) -> Option<&'static str> { CHUNKS.iter().flat_map(|c| c.lines).filter(|l| l.map == map && l.mark == mark && l.when.holds(flags)).last().map(|l| l.text) }
+/// The apprentices a Warden waits for.
+pub fn tapers(keeper: usize) -> &'static [usize] { CHUNKS.iter().flat_map(|c| c.gates).find(|g| g.keeper == keeper).map_or(&[], |g| g.when.on) }
 /// Sets whatever every waiting keeper waits for. For tests that only want to walk through.
 pub fn open_gates(flags: &mut [bool]) { for f in CHUNKS.iter().flat_map(|c| c.gates).flat_map(|g| g.when.on) { flags[*f] = true; } }
 

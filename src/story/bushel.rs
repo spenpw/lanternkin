@@ -42,7 +42,8 @@ const KILN_LIT: usize = F_BEACON + 1;
 const SALT_LIT: usize = F_BEACON + 2;
 const MARLO: usize = 8;
 const MET_MAREN: usize = 33;
-const CORRIE4: usize = 193;
+/// Corrie's bout on the Flats. The one on the pier is a few steps from Ada, and must not send her away.
+const CORRIE5: usize = 194;
 const FARWICK_LIT: usize = 232;
 
 // Small things done, one bit each, on the `bushel` line of the save.
@@ -758,7 +759,7 @@ pub static CHUNK: Chunk = Chunk {
         Patch::Add(WHISPER, &[(12, 12)], '(', ':', If(When::before(&[SKERRY]), ':', &K(WILF, RIGHT))),
         Patch::Add(KILN, &[(7, 0)], '(', 'V', If(When::after(&[WILF]), '#', &Warp(COOPERAGE, '1', UP))),
         Patch::Add(SHORE, &[(27, 0)], '(', 'V', If(When::after(&[TIBB, KILN_LIT]), 'T', &Warp(CELLAR, '1', UP))),
-        Patch::Add(SALT, &[(15, 12)], '(', 's', If(When::after(&[SALT_LIT, SKERRY]).until(&[CORRIE4]), 's', &Actor(look::ADA, RIGHT, old_woman))),
+        Patch::Add(SALT, &[(15, 12)], '(', 's', If(When::after(&[SALT_LIT, SKERRY]).until(&[CORRIE5]), 's', &Actor(look::ADA, RIGHT, old_woman))),
         // Act 5: the isles.
         Patch::Add(LOW, &[(10, 8)], '(', '.', If(ABROAD.until(&[FARWICK_LIT]), '.', &Actor(look::pint(0xb07a58), DOWN, recruit))),
         Patch::Add(LOW, &[(9, 8)], '[', '.', If(ABROAD.until(&[FARWICK_LIT]), '.', &It(&DESK))),
@@ -803,7 +804,7 @@ mod tests {
     const LIT: &[usize] = &[F_START, MOSS_LIT, KILN_LIT, SALT_LIT];
 
     fn resume(s: &str) -> Game {
-        let mut g = Game::new(9, Some(s));
+        let mut g = Game::new(9, Some(&format!("{s}\ncorrie 1\n")));
         assert!(g.has_save(), "refused: {s}");
         g.drawing = false;
         press(&mut g, Pad::A);
@@ -1060,7 +1061,7 @@ mod tests {
         let mut g = new(SALT, 14, 11);
         touch(&mut g, (15, 12)); touch(&mut g, (15, 12)); touch(&mut g, (9, 4)); touch(&mut g, (21, 12));
         assert!(g.story.bushel.did(ADA));
-        g.flags[CORRIE4] = true;
+        g.flags[CORRIE5] = true;
         assert!(!g.blocked(SALT, 15, 12));
     }
 

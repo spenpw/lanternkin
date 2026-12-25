@@ -919,7 +919,7 @@ impl Game {
         false
     }
     /// A keeper's words and then their battle, wherever they are and whether or not they stand on the map.
-    pub(crate) fn duel(&mut self, k: usize) {
+    pub fn duel(&mut self, k: usize) {
         let Some(kp) = keeper(k) else { return };
         if !kp.intro.is_empty() { self.say(&format!("{}: {}", kp.name, kp.intro)); }
         let team = match story::duel(k) { Some(d) => d.line_up(self), None => kp.team.to_vec() };
@@ -930,6 +930,8 @@ impl Game {
     fn interact(&mut self) {
         let (dx, dy) = delta(self.dir);
         let (x, y) = (self.x + dx, self.y + dy);
+        // What the road needs comes before any scene: a skill still to learn, or a kin to lend.
+        if self.offers(x, y) && self.field_skill(x, y) { return; }
         if story::poke(self, x, y) { return; }
         if self.puzzle.solid(x, y) { return self.poke(x, y); }
         if let Some(s) = lessons::at(self.map, x, y, &self.lessons) { return self.lesson_meet(s); }
