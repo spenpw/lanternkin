@@ -10,6 +10,7 @@ use crate::kin_art;
 use crate::isles::local_sky;
 use crate::maps::*;
 use crate::tiles::{self, Props, P};
+use crate::worldmap;
 use std::collections::VecDeque;
 use std::rc::Rc;
 
@@ -34,6 +35,8 @@ impl Pad {
         self.now = b;
     }
     pub fn hit(&self, b: u16) -> bool { self.new & b != 0 }
+    /// A direction held down long enough to repeat.
+    pub fn repeating(&self) -> bool { self.rep > 0 }
     pub fn held(&self, b: u16) -> bool { self.now & b != 0 }
 }
 
@@ -70,6 +73,7 @@ enum Menu {
     Teach(usize, usize, usize),
     Bag(usize),
     Journal(usize),
+    Map,
     Options(usize),
     Controls,
     Craft(usize),
@@ -110,6 +114,8 @@ pub struct Game {
     pub coins: i32,
     pub seen: Vec<bool>,
     pub friend: Vec<bool>,
+    /// Maps visited so far, for the map screen.
+    pub been: Vec<bool>,
     pub rng: Rng,
     pub ticks: u64,
     home: (usize, i32, i32),
@@ -134,6 +140,7 @@ pub struct Game {
     ground_map: usize,
     props: Props,
     people: Vec<(Look, [[Sprite; 3]; 3])>,
+    chart: worldmap::Chart,
 }
 
 const N_CHARMS: usize = CHARMS.len();
@@ -166,7 +173,7 @@ pub fn draw_party(c: &mut Canvas, list: &[Kin], cur: usize, title: &str, t: u64)
     }
 }
 
-const MAIN: [&str; 8] = ["Kin", "Bag", "Craft", "Favours", "Journal", "Save", "Options", "Close"];
+const MAIN: [&str; 9] = ["Kin", "Bag", "Craft", "Favours", "Journal", "Map", "Save", "Options", "Close"];
 /// Name, amount made and materials for a row of the crafting list: items first, then charms.
 fn recipe(i: usize) -> (&'static str, i32, [i32; 4]) {
     if i < RECIPES.len() { let r = &RECIPES[i]; (ITEMS[r.0].name, r.1, r.2) } else { let c = &CHARMS[i - RECIPES.len() + 1]; (c.name, 1, c.mats) }
@@ -187,11 +194,11 @@ impl Game {
     pub fn new(seed: u64, save: Option<&str>) -> Self {
         let mut g = Game {
             cv: Canvas::new(), synth: Synth::new(), save_out: None, host: Host::default(), quit: false, drawing: true, flags: [false; N_FLAGS], map: WICK, x: 6, y: 9, dir: DOWN,
-            party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()],
+            party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()], been: (0..MAPS.len()).map(|m| m == WICK).collect(),
             rng: Rng(seed | 1), ticks: 0, home: (LODGE, 7, 7), from: (6, 9), prog: 0, step: 0, turn_wait: 0, tail: (6, 9, DOWN), tail_from: (6, 9), grace: 6,
             fast_text: false, pad: Pad::default(), mode: Mode::Title(0), menu: vec![], ev: VecDeque::new(), dlg: None, fade: None, banner: 0,
             toast: (0, String::new()), saved: save.map(|s| s.to_string()),
-            ground: [Sprite { w: 0, h: 0, px: vec![] }, Sprite { w: 0, h: 0, px: vec![] }], ground_map: 999, props: Props::new(), people: vec![],
+            ground: [Sprite { w: 0, h: 0, px: vec![] }, Sprite { w: 0, h: 0, px: vec![] }], ground_map: 999, props: Props::new(), people: vec![], chart: Default::default(),
         };
         g.flags[F_ALWAYS] = true;
         if let Some(s) = save { if !g.load(s) { g.saved = None; } }
@@ -210,6 +217,7 @@ impl Game {
             (self.synth.music_vol * 10.0).round() as i32, (self.synth.sfx_vol * 10.0).round() as i32, self.fast_text as i32);
         s += &format!("charms {}\nmats {}\nquests {}\nmore {} {}\n", self.charms.map(|b| b.to_string()).join(" "), self.mats.map(|b| b.to_string()).join(" "),
             self.quests.map(|q| format!("{} {}", q.0, q.1)).join(" "), self.trial, self.level);
+        s += &format!("been {}\n", bits(&self.been));
         for k in &self.party { s += &format!("party {}\n", kin(k)); }
         for k in &self.lodge { s += &format!("lodge {}\n", kin(k)); }
         s
@@ -219,7 +227,7 @@ impl Game {
         let mut lines = s.lines();
         // Zero bytes are what a power cut leaves in a half-written file.
         if lines.next() != Some("lanternkin 1") || s.contains('\0') { return false; }
-        let (mut party, mut lodge) = (vec![], vec![]);
+        let (mut party, mut lodge, mut counted) = (vec![], vec![], false);
         for l in lines {
             let Some((key, val)) = l.split_once(' ') else { continue };
             let n: Vec<i32> = val.split(' ').filter_map(|v| v.parse().ok()).collect();
@@ -236,6 +244,7 @@ impl Game {
                 "flags" => bits(&mut self.flags),
                 "seen" => bits(&mut self.seen),
                 "friend" => bits(&mut self.friend),
+                "been" => { bits(&mut self.been); counted = true; }
                 "opts" if n.len() == 3 => { self.synth.music_vol = n[0] as f32 / 10.0; self.synth.sfx_vol = n[1] as f32 / 10.0; self.fast_text = n[2] == 1; }
                 "party" | "lodge" => {
                     let f: Vec<&str> = val.split(',').collect();
@@ -267,6 +276,9 @@ impl Game {
         if self.flags[F_START] && party.is_empty() { return false; }
         self.flags[F_ALWAYS] = true;
         self.flags[F_NONE] = false;
+        // A win is saved a few seconds before its beacon lights. Closing the game in between left the road fogged for good.
+        for (k, kp) in KEEPERS.iter().enumerate() { if let Some(n) = kp.beacon { if self.flags[k] { self.flags[F_BEACON + n] = true; } } }
+        if !counted { self.been = worldmap::retrace(&self.flags, &self.quests, &[self.map, self.home.0]); }
         self.party = party;
         self.lodge = lodge;
         self.settle_pos();
@@ -294,6 +306,7 @@ impl Game {
     }
     fn autosave(&mut self) { self.save_out = Some(self.to_save()); }
     fn settle_pos(&mut self) {
+        self.been[self.map] = true;
         self.from = (self.x, self.y);
         self.tail = (self.x, self.y, self.dir);
         self.tail_from = (self.x, self.y);
@@ -461,6 +474,10 @@ impl Game {
             Goal::Friends(n) => ((self.friend.iter().filter(|f| **f).count() as i32).min(n as i32), n as i32),
             Goal::Defeat(_, n) | Goal::Blaze(n) => (self.quests[q].1.min(n), n),
         }
+    }
+    fn chart_view(&self) -> worldmap::View {
+        let favours = (0..N_QUESTS).map(|q| { let (a, b) = self.progress(q); worldmap::Favour { quest: q, state: self.quests[q].0, ready: a >= b, line: format!("{} - {}", QUESTS[q].name, self.goal_line(q)) } }).collect();
+        worldmap::View { flags: self.flags.to_vec(), been: self.been.clone(), map: self.map, favours }
     }
     fn goal_line(&self, q: usize) -> String {
         let (a, b) = self.progress(q);
@@ -881,8 +898,9 @@ impl Game {
                     2 => push = Some(Menu::Craft(0)),
                     3 => push = Some(Menu::Quests(0)),
                     4 => push = Some(Menu::Journal(0)),
-                    5 => { self.host.asked = true; self.autosave(); keep = false; }
-                    6 => push = Some(Menu::Options(0)),
+                    5 => { self.chart.open(self.map); push = Some(Menu::Map); }
+                    6 => { self.host.asked = true; self.autosave(); keep = false; }
+                    7 => push = Some(Menu::Options(0)),
                     _ => keep = false,
                 } }
             }
@@ -968,6 +986,11 @@ impl Game {
                 moved = mv(c, SPECIES.len());
                 if p.hit(Pad::RIGHT) { *c = (*c + 13).min(SPECIES.len() - 1); moved = true; }
                 if p.hit(Pad::LEFT) { *c = c.saturating_sub(13); moved = true; }
+            }
+            Menu::Map => {
+                let v = self.chart_view();
+                moved = self.chart.steer(p, &v);
+                self.chart.tick();
             }
             Menu::Options(c) => {
                 let rows = 5 + !self.host.controls.is_empty() as usize;
@@ -1273,21 +1296,22 @@ impl Game {
         for i in 0..self.menu.len() {
             // Full-screen pages hide whatever is below them.
             let (stock, goals): (Vec<usize>, Vec<_>) = (self.stock(), (0..N_QUESTS).map(|q| (self.progress(q), self.goal_line(q))).collect());
+            let view = matches!(self.menu[i], Menu::Map).then(|| self.chart_view());
             let c = &mut self.cv;
             let page = |c: &mut Canvas, title: &str| { c.clear(0x352c63); for i in 0..15 { c.rect(0, i * 16, W, 8, 0x3a3069); } c.text(12, 8, title, AMBER); };
             match &self.menu[i] {
                 // Pages opened from here replace it rather than piling on top.
                 Menu::Main(_) if i + 1 < self.menu.len() => {}
                 Menu::Main(cur) => {
-                    c.panel(222, 6, 92, 146);
+                    c.panel(222, 6, 92, 163);
                     for (i, s) in MAIN.iter().enumerate() {
                         let y = 13 + i as i32 * 17;
                         if i == *cur { c.select(226, y - 2, 84, 16); }
                         c.text(236, y + 1, s, if i == *cur { AMBER } else { CREAM });
                     }
-                    c.panel(222, 154, 92, 40);
-                    c.text(232, 161, &format!("$ {}", self.coins), AMBER);
-                    c.text(232, 176, &format!("Beacons {}/3", (0..3).filter(|i| self.flags[F_BEACON + i]).count()), CREAM);
+                    c.panel(222, 171, 92, 40);
+                    c.text(232, 178, &format!("$ {}", self.coins), AMBER);
+                    c.text(232, 193, &format!("Beacons {}/3", (0..3).filter(|i| self.flags[F_BEACON + i]).count()), CREAM);
                 }
                 Menu::Party(cur, it) => {
                     draw_party(c, &self.party, *cur, &it.map_or("Your kin".to_string(), |i| format!("Use {} on whom?", ITEMS[i].name)), t);
@@ -1480,6 +1504,7 @@ impl Game {
                         for (j, l) in wrap(&habitat(*cur), 162).iter().take(2).enumerate() { c.text(144, 210 + j as i32 * 12, l, DIM); }
                     } else { c.text_big(223, 88, "?", 4, DIM); }
                 }
+                Menu::Map => if let Some(v) = view { self.chart.draw(c, &v, t as i32) },
                 Menu::Controls => self.host.draw_controls(c),
                 Menu::Options(cur) => {
                     let v = |f: f32| format!("< {} >", (f * 10.0).round() as i32);
