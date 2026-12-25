@@ -27,7 +27,7 @@ fn load(m: usize, x: i32, y: i32, d: u8, flags: &[usize]) -> Game {
     h.bag = [4, 2, 0, 1, 6, 2, 1, 0, 1, 0, 0, 0, 0, 1]; h.coins = 2640; h.mats = [9, 4, 6, 2]; h.charms[1] = 1; h.charms[8] = 2; h.quests[0] = (1, 0); h.quests[2] = (1, 6); h.quests[4] = (2, 0);
     h.party[0].charm = 3; h.party[0].temper = 3; h.party[1].gild = true; h.party[0].train = [4, 0, 9, 1];
     for f in flags { h.flags[*f] = true; }
-    for i in 0..256 { h.seen[i] = i != 16; h.friend[i] = i % 3 != 1; }
+    for i in 0..N_COMMON { h.seen[i] = i != 16; h.friend[i] = i % 3 != 1; }
     let s = h.to_save().lines().map(|l| if l.starts_with("pos") { format!("pos {m} {x} {y} {d}") } else { l.into() }).collect::<Vec<_>>().join("\n");
     let mut g = Game::new(77, Some(&s));
     run(&mut g, 0, 5); tap(&mut g, Pad::A); run(&mut g, 0, 200);
@@ -118,7 +118,7 @@ fn fights(o: &Out) {
     }
     // Contact sheets at true size
     let mut c = Canvas::new();
-    for pg in 0..43 { c.clear(0x7fae8a); for i in 0..6 { let k = pg * 6 + i; if k < 256 { c.blit(&kin_art::render(k, 100), (i % 3) as i32 * 106 + 2, (i / 3) as i32 * 118 + 8, false); } } o.s(&format!("kin{pg:02}"), &c); }
+    for pg in 0..43 { c.clear(0x7fae8a); for i in 0..6 { let k = pg * 6 + i; if k < SPECIES.len() { c.blit(&kin_art::render(k, 100), (i % 3) as i32 * 106 + 2, (i / 3) as i32 * 118 + 8, false); } } o.s(&format!("kin{pg:02}"), &c); }
     c.clear(0x72b26c);
     for (i, l) in [look::HERO, look::ELDER, look::MOSS, look::MINER, look::SAILOR, look::ROSE, look::INDIGO, look::KEEPER].into_iter().enumerate() {
         let f = tiles::person(l, i == 0);

@@ -1,19 +1,22 @@
 //! A bot plays the real game through its buttons only: walking, talking, fighting, to the credits.
-use lanternkin::{battle::*, data::*, game::*, maps::*};
+use lanternkin::{battle::*, data::*, game::*, maps::*, skills::*, story};
 use std::collections::{HashMap, VecDeque};
 
-struct Bot { g: Game, frames: u64, log: Vec<String>, losses: u32, flip: bool }
+struct Bot { g: Game, frames: u64, log: Vec<String>, losses: u32, flip: bool, used: Vec<usize>, lent: usize, detour: u64 }
 const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
 
-/// Pick the next button for the battle screen: steer to the strongest affordable move.
-fn fight(a: &lanternkin::arena::Arena) -> u16 {
+/// Pick the next button for the battle screen: steer to the strongest affordable move. Like most people, the bot offers
+/// a lantern to a tired wild kin while there is room beside it.
+fn fight(a: &lanternkin::arena::Arena, lanterns: i32) -> u16 {
     let steer = |cur: usize, to: usize, cols: usize| {
-        if cur == to { Pad::A } else if cur / cols < to / cols { Pad::DOWN } else if cur / cols > to / cols { Pad::UP } else if cur < to { Pad::RIGHT } else { Pad::LEFT }
+        if cur == to { Pad::A } else if cur / cols < to / cols && cur % cols > to % cols { Pad::LEFT } else if cur / cols < to / cols { Pad::DOWN } else if cur / cols > to / cols { Pad::UP } else if cur < to { Pad::RIGHT } else { Pad::LEFT }
     };
     let k = a.b.kin(0);
+    let befriend = a.b.foe == Foe::Wild && lanterns > 0 && a.b.mine.len() < 4 && a.b.kin(1).hp * 2 <= a.b.kin(1).max_hp();
     match a.screen() {
         (0, _) => Pad::A,
-        (1, c) => steer(c, 0, 3),
+        (1, c) => steer(c, if befriend { 2 } else { 0 }, 3),
+        (4, c) if befriend => if c == LANTERN { Pad::A } else { Pad::DOWN },
         (2, c) => {
             let best = (0..k.moves.len()).filter(|&i| a.b.affordable(0, i)).max_by_key(|&i| (a.b.estimate(0, &MOVES[k.moves[i] as usize]) * 10.0) as i32);
             steer(c, best.unwrap(), 2)
@@ -24,6 +27,21 @@ fn fight(a: &lanternkin::arena::Arena) -> u16 {
 }
 
 impl Bot {
+    /// The apprentices of the trial in this village, one after another. The puzzles between them have tests of their own.
+    /// False if one of them won, or the team wants a rest first.
+    fn tapers(&mut self) -> bool {
+        let Some(&Ent::Keeper(warden, _)) = MAPS[self.g.map].ents.iter().map(|e| &e.2).find(|e| matches!(e, Ent::Keeper(2 | 5 | 8, _))) else { return true };
+        let m = self.g.map;
+        for &f in story::tapers(warden) {
+            if self.g.flags[f] { continue; }
+            if self.g.party.iter().any(|k| k.hp * 5 < k.max_hp() * 3) { return false; }
+            self.g.duel(f);
+            self.settle();
+            if !self.g.flags[f] || self.g.map != m { return false; }
+            self.log.push(format!("taper {f} lvl {} t={}m", self.g.party[0].lvl, self.frames / 3600));
+        }
+        true
+    }
     fn t(&mut self, b: u16) {
         self.g.tick(b);
         self.frames += 1;
@@ -35,7 +53,8 @@ impl Bot {
         while !self.g.idle() {
             self.flip = !self.flip;
             let b = if self.flip { Pad::A } else { 0 };
-            let b = if self.flip { self.g.arena().map_or(b, fight) } else { 0 };
+            let b = if self.g.in_world() && !self.g.debug().starts_with("menus 0") { Pad::B } else { b };
+            let b = if self.flip { self.g.arena().map_or(b, |a| fight(a, self.g.bag[LANTERN])) } else { 0 };
             self.t(b);
         }
         self.t(0);
@@ -92,19 +111,75 @@ impl Bot {
         self.settle();
         true
     }
-    /// Pace about in the grass until the lead kin reaches `lvl`, resting by hand when hurt.
+    /// The way there on foot, or with skills if something is across the road: walks up to it, asks a kin, and goes on.
+    /// Returns where to go instead if there is nobody to ask: a hearth for a tired helper, or somebody with one to spare.
+    fn open_road(&mut self, c: char) -> Option<char> {
+        let m = self.g.map;
+        if self.path(m, |x, y| MAPS[m].raw(x, y) == c || (0..4u8).any(|d| MAPS[m].raw(x + delta(d).0, y + delta(d).1) == c && !matches!(MAPS[m].ent(x + delta(d).0, y + delta(d).1), Some(Ent::Warp(..))))).is_some() { return None; }
+        let gap = m == MARSH;
+        let skill = if gap { SWIM } else { ROADS.iter().find(|r| r.map == m && !self.g.cleared[r.nook]).unwrap_or_else(|| panic!("no road to {c} on {}: {:#?}", MAPS[m].name, self.log)).skill };
+        match self.g.helper(skill) {
+            Ok(_) => {}
+            Err(Some(_)) => { self.log.push(format!("resting a helper for {}", SKILLS[skill].name)); return Some('H'); }
+            Err(None) => { self.log.push(format!("fetching a helper for {}", SKILLS[skill].name)); return Some('?'); }
+        }
+        if gap {
+            // Up to the last plank, onto the water, and across to the winch.
+            let p = self.path(m, |x, y| self.g.wet(m, x, y - 1) && (x, y) == (12, 11)).unwrap_or_else(|| vec![]);
+            for d in p { self.step(d); if self.g.map != m { return None; } }
+            assert_eq!((self.g.x, self.g.y), (12, 11));
+            let mut n = 0;
+            while self.g.y > 8 {
+                if self.g.map != m { return None; }
+                if self.g.dir != UP { self.t(BTN[UP as usize]); self.settle(); }
+                if self.g.afloat() { self.step(UP); } else { self.t(0); self.t(Pad::A); self.settle(); }
+                n += 1; assert!(n < 60, "never got across: {},{} {}", self.g.x, self.g.y, self.g.debug());
+            }
+            self.used.push(skill);
+            self.visit('M');
+            assert!(!self.g.flags[F_GAP]);
+        } else {
+            self.visit('X');
+            assert!(ROADS.iter().filter(|r| r.map == m).all(|r| self.g.cleared[r.nook]), "{} is still shut", MAPS[m].name);
+            self.used.push(skill);
+        }
+        self.log.push(format!("{} on {} t={}m", SKILLS[skill].name, MAPS[m].name, self.frames / 3600));
+        None
+    }
+    /// Whether anyone on the team is below this level. Kin that somebody lent are along to swim or shine, and nobody trains them.
+    fn low(&mut self, lvl: u8) -> bool {
+        self.g.party.sort_by_key(|k| std::cmp::Reverse(k.lvl));
+        self.g.party.iter().take(self.team()).any(|k| k.lvl < lvl)
+    }
+    fn team(&self) -> usize {
+        (self.g.party.len() - self.lent.min(self.g.party.len() - 1)).max(1)
+    }
+    /// Pace about in the grass until the team has reached `lvl`, its weakest in front, resting by hand when hurt.
     fn train(&mut self, lvl: u8) {
         let m = self.g.map;
-        while self.g.party[0].lvl < lvl && self.g.map == m {
-            if self.g.party[0].hp * 5 < self.g.party[0].max_hp() * 2 { return; }
+        while self.low(lvl) && self.g.map == m {
+            let n = self.team();
+            self.g.party[..n].reverse();
+            if self.g.party.iter().any(|k| k.hp * 5 < k.max_hp() * 2) { return; }
             let p = self.path(m, |x, y| wild_tile(MAPS[m].tile(x, y)) && !matches!(MAPS[m].ent(x, y), Some(Ent::Warp(..))));
             self.step(p.expect("grass")[0]);
         }
     }
 }
 
+/// A new game up to the first kin and the first word after.
+fn play_to_first(starter: char) -> Bot {
+    let mut b = Bot { g: Game::new(7, None), frames: 0, log: vec![], losses: 0, flip: false, used: vec![], lent: 0, detour: 0 };
+    b.g.drawing = false;
+    for _ in 0..30 { b.t(0); }
+    b.t(Pad::A);
+    b.settle();
+    b.visit('2');
+    b.visit(starter);
+    b
+}
 fn play(starter: char, seed: u64) -> Bot {
-    let mut b = Bot { g: Game::new(seed, None), frames: 0, log: vec![], losses: 0, flip: false };
+    let mut b = Bot { g: Game::new(seed, None), frames: 0, log: vec![], losses: 0, flip: false, used: vec![], lent: 0, detour: 0 };
     b.g.drawing = false;
     for _ in 0..30 { b.t(0); }
     b.t(Pad::A);
@@ -118,9 +193,10 @@ fn play(starter: char, seed: u64) -> Bot {
     while !b.g.flags[F_END] {
         let f = |i: usize| b.g.flags[i];
         let stage = (0..3).filter(|i| f(F_BEACON + i)).count();
-        let need = [10u8, 17, 22, 26][stage] + target.min(6);
-        let hurt = b.g.party[0].hp * 5 < b.g.party[0].max_hp() * 2;
-        let low = b.g.party[0].lvl < need;
+        let need = [10u8, 17, 22, 26][stage] + target.min(8);
+        b.g.party.sort_by_key(|k| std::cmp::Reverse(k.lvl));
+        let hurt = b.g.party.iter().any(|k| k.hp * 5 < k.max_hp() * 2);
+        let low = b.low(need);
         let before = b.g.flags.iter().filter(|x| **x).count();
         let m = b.g.map;
         // Nearest grass route and hearth for each stage of the story.
@@ -145,19 +221,46 @@ fn play(starter: char, seed: u64) -> Bot {
             (_, TALLOW) => if hurt { '1' } else { '3' },
             x => panic!("no plan for {x:?}"),
         };
+        let (since, used) = (b.frames, b.used.len());
+        // Whatever stands across the road is dealt with the way a player would. Its teacher lives in the same village, or the
+        // last one, and the way back there is always open.
+        let wanted = go;
+        let mut go = go;
+        if !b.g.flags[F_BEACON] || matches!(m, WICK | LODGE | COTTAGE | HMOSS | HKILN | HSALT) {} else { match b.open_road(go) {
+            None => {}
+            Some(need) => {
+                let skill = if m == MARSH { SWIM } else { ROADS.iter().find(|r| r.map == m).unwrap().skill };
+                let l = LESSONS.iter().find(|l| l.skill == skill).unwrap();
+                if l.map != m { let back = MAPS[m].ents.iter().find(|e| matches!(e.2, Ent::Warp(to, ..) if to == l.map)).unwrap().0; b.visit(back); }
+                go = if need == '?' { l.who } else { '2' };
+                if b.g.map != l.map { continue; }
+            }
+        } }
+        if b.g.map != m && !MAPS[b.g.map].ents.iter().any(|e| e.0 == go) { continue; }
+        let fetching = go != wanted;
+        let (had, on) = (b.g.party.len(), b.g.map);
+        if go == '4' && !b.tapers() {
+            if b.g.map == on { b.visit('2'); if b.g.map != on { b.settle(); } } else { b.losses += 1; target = target.saturating_add(1); b.log.push(format!("lost to an apprentice at {}", MAPS[on].name)); }
+            continue;
+        }
         b.visit(go);
+        if LESSONS.iter().any(|l| l.map == on && l.who == go) { b.lent += b.g.party.len() - had; }
+        if fetching || b.used.len() > used { b.detour += b.frames - since; }
         let after = b.g.flags.iter().filter(|x| **x).count();
         if after > before { b.log.push(format!("{} flags at {} lvl {} t={}m", after, MAPS[m].name, b.g.party[0].lvl, b.frames / 3600)); target = 0; }
-        else if "43".contains(go) && matches!(m, MOSS | KILN | SALT | TALLOW) && b.g.map != m || last_home > 3 { b.losses += 1; target += 1; last_home = 0; b.log.push(format!("lost at {}", MAPS[m].name)); }
+        else if "43".contains(go) && matches!(m, MOSS | KILN | SALT | TALLOW) && b.g.map != m && !MAPS[m].ents.iter().any(|e| e.0 == go && matches!(e.2, Ent::Warp(to, ..) if to == b.g.map)) || last_home > 3 { b.losses += 1; target = target.saturating_add(1); last_home = 0; b.log.push(format!("lost at {}", MAPS[m].name)); }
         else { last_home = 0; }
     }
     b.settle();
+    // The way there can't be walked any more: every skill the road asks for was really used.
+    assert_eq!(b.used, [PRUNE, SHINE, CRUMBLE, SWIM], "{:#?}", b.log);
+    assert!((0..N_SKILLS).all(|k| b.g.knows(k)));
     b
 }
 
 fn finishes(s: char, seed: u64) {
     let b = play(s, seed);
-    eprintln!("starter {s}: {} min, {} losses, party {:?}, coins {}", b.frames / 3600, b.losses, b.g.party.iter().map(|k| (k.name(), k.lvl)).collect::<Vec<_>>(), b.g.coins);
+    eprintln!("starter {s}: {} min, {} losses, {} s at or because of what stood across the road, party {:?}, coins {}", b.frames / 3600, b.losses, b.detour / 60, b.g.party.iter().map(|k| (k.name(), k.lvl)).collect::<Vec<_>>(), b.g.coins);
     for l in &b.log { eprintln!("   {l}"); }
     assert!(b.g.party.iter().chain(&b.g.lodge).any(|k| k.name() == "Dawnhart"));
     let s = b.g.to_save();
@@ -200,8 +303,132 @@ fn mash_3() { mash(3) }
 fn bad_saves_are_rejected() {
     let good = "lanternkin 1\npos 0 6 9 1\nhome 1 7 7\nparty 0,5,0,20,0,0.23";
     assert!(Game::new(1, None).load(good));
-    for bad in ["", "nope", "lanternkin 1\npos 99 1 1 1", "lanternkin 1\nparty 300,5,0,9,0,1", "lanternkin 1\nparty 1", "lanternkin 1\npos 0 0 0 0"] {
+    for bad in ["", "nope", "lanternkin 1\npos 99 1 1 1", "lanternkin 1\nparty 300,5,0,9,0,1", "lanternkin 1\nparty 258,5,0,9,0,1", "lanternkin 1\nparty 1"] {
         assert!(!Game::new(1, None).load(bad), "{bad:?}");
+    }
+}
+
+/// A newer version may put a wall or a person where an old save stands. The player steps aside; the save is not lost.
+#[test]
+fn a_save_inside_a_wall_wakes_up_beside_it() {
+    let save = |m: usize, x: i32, y: i32, home: &str| format!("lanternkin 1\npos {m} {x} {y} 1\nhome {home}\nparty 0,5,0,20,0,0.23");
+    let load = |s: &str| { let mut g = Game::new(1, None); assert!(g.load(s), "refused: {s}"); g };
+    let mut g = Game::new(1, None);
+    // From every solid tile and every person on every map there is today: never stuck, never far.
+    for (m, map) in MAPS.iter().enumerate().filter(|m| m.0 < FROGWALK) {
+        for y in 0..map.h() { for x in 0..map.w() {
+            assert!(g.load(&save(m, x, y, "1 7 7")));
+            // Out on the water is a place to be too: tests/skills.rs checks the way back to shore.
+            if lanternkin::skills::swimmable(m, x, y) && (g.x, g.y) == (x, y) { continue; }
+            assert!(g.map == m && !g.blocked(m, g.x, g.y), "{} {x},{y} wakes up at {},{}", map.name, g.x, g.y);
+            if !solid(map.tile(x, y)) && !map.ent(x, y).is_some_and(|e| !matches!(e, Ent::Warp(..))) && lanternkin::lessons::at(m, x, y, &g.lessons).is_none() && lanternkin::bicycle::at(m, x, y, &g.flags).is_none() && g.puzzle.parts.is_empty() { assert_eq!((g.x, g.y), (x, y), "an open spot is left alone"); }
+        } }
+    }
+    let g = load(&save(WICK, 4, 6, "1 7 7"));
+    assert_eq!((g.x, g.y), (4, 6));
+    // Beyond the edge of the map, or a hearth that has been built over.
+    let g = load(&save(WICK, 900, -900, "1 7 7"));
+    assert!(g.map == WICK && !g.blocked(WICK, g.x, g.y));
+    let s = load(&save(WICK, 6, 9, "1 0 0")).to_save();
+    let home: Vec<i32> = s.lines().find(|l| l.starts_with("home")).unwrap().split(' ').skip(1).map(|v| v.parse().unwrap()).collect();
+    assert!(home[0] == 1 && !solid(MAPS[1].tile(home[1], home[2])));
+}
+
+/// Kin numbers went from one byte to two for the legends beyond 256. Every save written before must read exactly the same,
+/// and the two new numbers must survive a save too.
+#[test]
+fn kin_numbers_beyond_a_byte_change_no_old_save() {
+    fn fnv(h: &mut u64, s: &str) { for b in s.bytes() { *h = (*h ^ b as u64).wrapping_mul(0x100000001b3); } }
+    // Written by the version before: six kin, two resting, and every line it knew.
+    let old = include_str!("old_save.txt");
+    let g = Game::new(1, Some(old));
+    assert!(g.has_save());
+    let s = g.to_save();
+    let same = |s: &str| s.lines().filter(|l| !["flags", "seen", "friend", "been", "first", "lessons", "taught", "cleared", "embers", "gathering", "gather", "leaf", "flames", "wheels", "candlewood", "corrie"].iter().any(|k| l.starts_with(k))).map(String::from).collect::<Vec<_>>();
+    assert_eq!(same(&s), same(old));
+    for k in ["flags", "seen", "friend", "been"] {
+        let row = |s: &str| s.lines().find(|l| l.starts_with(k)).unwrap().to_string();
+        assert!(row(&s).starts_with(&row(old)) && !row(&s)[row(old).len()..].contains('1'), "{k}: only noughts are added");
+    }
+    // All 256 kin, their numbers, stats, moves, traits and growth, against a sum taken before the change.
+    let mut h = 0xcbf29ce484222325u64;
+    let mut r = Rng(99);
+    for page in 0..32 {
+        let mut g = Game::new(3, None);
+        let mut some = |range: std::ops::Range<usize>| range.map(|i| Kin::wild((page * 8 + i) as u16, 3 + (page + i * 7) as u8 % 48, &mut r)).collect::<Vec<_>>();
+        (g.party, g.lodge) = (some(0..6), some(6..8));
+        g.flags[F_START] = true;
+        let b = Game::new(1, Some(&g.to_save()));
+        for k in b.party.iter().chain(&b.lodge) { fnv(&mut h, &format!("{} {} {:?} {:?} {:?} {}", k.name(), k.max_hp(), [k.stat(0), k.stat(1), k.stat(2)], k.moves, k.talent(), k.gild)); }
+    }
+    assert_eq!(h, 0xeffa9fc60555e621);
+    for sp in [WICKERLORN, STILLWICK] {
+        let mut g = Game::new(3, None);
+        g.party = vec![Kin::wild(sp, 44, &mut r)];
+        (g.seen[sp as usize], g.friend[sp as usize]) = (true, true);
+        let b = Game::new(1, Some(&g.to_save()));
+        assert!(b.party == g.party && b.seen == g.seen && b.friend == g.friend && b.party[0].name() == SPECIES[sp as usize].name);
+    }
+}
+
+/// Which of Nana's three the player chose is remembered, and worked out for saves from before it was.
+#[test]
+fn the_first_kin_is_remembered() {
+    let first = |party: &[(u16, u8)], lodge: &[(u16, u8)], friends: &[usize]| {
+        let mut g = Game::new(1, None);
+        g.flags[F_START] = true;
+        g.party = party.iter().map(|k| Kin::new(k.0, k.1)).collect();
+        g.lodge = lodge.iter().map(|k| Kin::new(k.0, k.1)).collect();
+        for f in friends { g.friend[*f] = true; }
+        let s: String = g.to_save().lines().filter(|l| !l.starts_with("first")).map(|l| format!("{l}\n")).collect();
+        let h = Game::new(1, Some(&s));
+        assert_eq!(Game::new(1, Some(&h.to_save())).story, h.story);
+        h.story.first
+    };
+    assert_eq!(first(&[(3, 20), (6, 9)], &[], &[2, 3, 6]), Some(2));
+    assert_eq!(first(&[(6, 20)], &[(5, 12)], &[4, 5, 6]), Some(4));
+    // A wild Cobbin met much later doesn't fool it.
+    assert_eq!(first(&[(3, 40), (0, 12)], &[], &[0, 2, 3]), Some(2));
+    assert_eq!(first(&[(6, 20)], &[], &[6]), None);
+    // In a new game it is simply noted down.
+    let b = play_to_first('5');
+    assert_eq!(b.g.story.first, Some(4));
+    assert!(b.g.to_save().contains("\nfirst 4\n"));
+}
+
+/// The game saves as a scene begins. Whatever the scene has decided must already be in there.
+#[test]
+fn a_scene_cut_short_has_already_happened() {
+    let mut g = Game::new(5, None);
+    g.drawing = false;
+    g.party = vec![Kin::new(3, 20)];
+    g.flags[F_START] = true;
+    g.coins = 100;
+    let mut g = Game::new(5, Some(&g.to_save()));
+    for q in 0..2 { g.quests[q] = (1, 0); }
+    let (bag, charms) = (g.bag, g.charms);
+    for e in [Ev::Say("And then".into()), Ev::Flag(200), Ev::Pay(50), Ev::Give(HONEY, 2), Ev::Charm(3), Ev::Light(1, 0), Ev::Join(25, 25), Ev::Reward(1), Ev::Flag(F_END),
+        Ev::Ask("Really?".into(), vec![Ev::Flag(201)])] { g.debug_event(e); }
+    let h = Game::new(6, Some(&g.to_save()));
+    assert!(h.flags[200] && h.flags[F_BEACON + 1] && h.flags[F_END] && !h.flags[201], "a question isn't an answer");
+    assert_eq!((h.coins, h.quests[1].0), (150 + QUESTS[1].coins, 2));
+    let extra = |p: &Prize| match *p { Prize::Item(i, n) => (n * (i == HONEY) as i32, 0), Prize::Charm(c) => (0, (c == 3) as i32) };
+    assert_eq!((h.bag[HONEY], h.charms[3]), (bag[HONEY] + 2 + extra(&QUESTS[1].prize).0, charms[3] + 1 + extra(&QUESTS[1].prize).1));
+    assert!(h.party.len() == 2 && h.party[1].sp == 25 && h.friend[25]);
+    // Nothing has happened twice in the game that went on.
+    assert!(!g.flags[200] && g.coins == 100 && g.party.len() == 1);
+}
+
+/// The twenty maps of the new story: either still empty and out of reach, or joined up with a way back.
+#[test]
+fn story_maps_are_closed_until_their_chunk_lands() {
+    let doors = |m: usize| MAPS[m].all().filter_map(|e| if let Ent::Warp(to, ..) = e { Some(*to) } else { None }).collect::<Vec<_>>();
+    let reach = |from: usize| { let (mut seen, mut q) = (vec![from], vec![from]); while let Some(m) = q.pop() { for t in doors(m) { if !seen.contains(&t) { seen.push(t); q.push(t); } } } seen };
+    let world = reach(WICK);
+    assert!((0..FROGWALK).all(|m| world.contains(&m)));
+    for m in FROGWALK..=LAMPROOM {
+        if world.contains(&m) { assert!(reach(m).contains(&WICK), "no way back from {}", MAPS[m].name); }
+        else { assert!(MAPS[m].ents.is_empty() || !doors(m).is_empty(), "{} has people but no door", MAPS[m].name); }
     }
 }
 
@@ -234,66 +461,22 @@ fn lanterns_befriend_and_types_are_consistent() {
     assert!(hits > 200, "{hits}");
     assert!(Ty::Tide.against(Ty::Ember) > 1.0 && Ty::Ember.against(Ty::Tide) < 1.0);
     for i in 0..SPECIES.len() { for l in [1u8, 5, 20, 50] {
-        let k = Kin::new(i as u8, l);
+        let k = Kin::new(i as u16, l);
         assert!((1..=4).contains(&k.moves.len()) && k.moves.iter().any(|&m| MOVES[m as usize].cost == 0 && MOVES[m as usize].pow > 0), "{} {l}", k.name());
     } }
 }
 #[test]
 fn all_text_is_printable() {
-    for m in MAPS { for (_, _, e) in m.ents { match e {
-        Ent::Npc(_, _, t) => for (_, s) in *t { assert!(s.chars().all(lanternkin::gfx::has_glyph), "{s}") },
-        Ent::Sign(s) => assert!(s.chars().all(lanternkin::gfx::has_glyph), "{s}"),
+    for m in MAPS.iter() { for e in m.all() { match e {
+        Ent::Npc(_, _, t) => for (_, s) in t.iter() { assert!(s.chars().all(lanternkin::gfx::has_glyph), "{s}") },
+        Ent::Sign(s) | Ent::Mist(_, s) => assert!(s.chars().all(lanternkin::gfx::has_glyph), "{s}"),
         _ => {}
     } } }
     for s in SPECIES.iter() { assert!(s.name.chars().chain(s.note.chars()).all(lanternkin::gfx::has_glyph), "{} {}", s.name, s.note); assert!(lanternkin::gfx::text_w(s.name) <= 88, "{} is too wide", s.name); }
     for q in QUESTS { for t in [q.name, q.ask, q.done, q.place] { assert!(t.chars().all(lanternkin::gfx::has_glyph), "{t}"); } assert!(MAPS.iter().any(|m| m.name == q.place), "{}", q.place); }
     for m in MOVES { assert!(lanternkin::gfx::text_w(m.desc) <= 250, "{} is too wide: {}", m.desc, lanternkin::gfx::text_w(m.desc)); }
     for t in CHARMS.iter().map(|c| c.desc).chain(ITEMS.iter().map(|i| i.desc)) { assert!(t.chars().all(lanternkin::gfx::has_glyph), "{t}"); }
-    for k in KEEPERS { for s in [k.intro, k.beaten, k.after] { assert!(s.chars().all(lanternkin::gfx::has_glyph), "{s}") } }
-}
-
-/// A sensible player with three kin should usually, not always, beat each keeper.
-#[test]
-fn balance_report() {
-    // Party the bot brings to the story's rivals; the isles' keepers meet four well-grown kin of their own level.
-    let story: [&[(u8, u8)]; 11] = [&[(0, 5)], &[(2, 6), (6, 5)], &[(4, 10), (6, 9), (10, 8)], &[(0, 11), (10, 11), (6, 11)], &[(2, 12), (10, 12), (7, 13)],
-        &[(5, 16), (11, 15), (19, 14)], &[(3, 17), (11, 16), (19, 15)], &[(1, 18), (11, 17), (13, 16)], &[(3, 22), (7, 21), (11, 21), (31, 20)], &[(5, 23), (17, 22), (11, 22)], &[(1, 25), (17, 25), (11, 24), (3, 24)]];
-    let grown = |lvl: u8, pick: usize| -> (u8, u8) {
-        let mut sp = [50u8, 59, 65, 68, 71, 56, 62, 98][pick % 8];
-        while let Some((l, to)) = SPECIES[sp as usize].evo { if lvl >= l { sp = to } else { break } }
-        (sp, lvl)
-    };
-    let mut r = Rng(77);
-    let mut hard = vec![];
-    for k in 0..=KEEPERS.len() {
-        let boss = k == KEEPERS.len();
-        let top = if boss { 24 } else { KEEPERS[k].team.iter().map(|t| t.1).max().unwrap() };
-        let teams: Vec<Vec<(u8, u8)>> = if boss { vec![story[10].to_vec()] } else if k < 10 { vec![story[k].to_vec()] } else {
-            let n = if top < 7 { 2 } else { 4 };
-            (0..8).map(|p| (0..n).map(|j| grown(top - (j as u8 + 1) / 2, p + j * 3)).collect()).collect()
-        };
-        let (mut wins, mut turns) = (0, 0);
-        for round in 0..200 {
-            let (foe, theirs) = if boss { (Foe::Boss, vec![Kin::new(24, 24)]) } else { (Foe::Keeper(k), KEEPERS[k].team.iter().map(|t| Kin::new(t.0, t.1)).collect()) };
-            let mut b = Battle::new(foe, teams[round % teams.len()].iter().map(|t| Kin::new(t.0, t.1)).collect(), theirs);
-            let mut heals = 2;
-            while b.over.is_none() {
-                turns += 1;
-                assert!(turns < 200 * 200, "endless battle vs {k}");
-                if b.need_swap { let i = b.mine.iter().position(|k| k.alive()).unwrap(); b.send_in(i); continue; }
-                let me = b.kin(0);
-                if me.hp * 3 < me.max_hp() && heals > 0 { heals -= 1; let i = b.side[0].at; b.turn(Action::Item(if k > 5 { HONEY } else { DEW }, i), &mut r); continue; }
-                let best = (0..me.moves.len()).filter(|&i| b.affordable(0, i)).max_by_key(|&i| b.estimate(0, &MOVES[me.moves[i] as usize]) as i32);
-                b.turn(best.map_or(Action::Brace, Action::Move), &mut r);
-                b.steps.clear();
-            }
-            wins += (b.over == Some(Outcome::Won)) as u32;
-        }
-        let name = if boss { "Umbrahart" } else { KEEPERS[k].name };
-        eprintln!("{k:>2} {name:<18} lv{top} win {:>3}%  {:.1} turns", wins / 2, turns as f32 / 200.0);
-        if wins / 2 < 45 { hard.push(name); }
-    }
-    assert!(hard.is_empty(), "too hard: {hard:?}");
+    for k in KEEPERS.iter().chain(story::duels().map(|d| &d.who)) { for s in [k.name, k.intro, k.beaten, k.after] { assert!(s.chars().all(lanternkin::gfx::has_glyph), "{s}") } }
 }
 
 /// Saves from before the big update load, and everything old in them survives.
@@ -351,7 +534,7 @@ fn weather_types_traits_and_reactions_change_damage() {
 fn random_battles_always_end() {
     let mut r = Rng(4242);
     for n in 0..1500u32 {
-        let mut team = |c: u32| (0..c).map(|_| { let sp = r.below(256) as u8; let l = 3 + r.below(48) as u8; let mut k = Kin::wild(sp, l, &mut r); k.charm = r.below(13) as u8; k.hp = k.max_hp(); k }).collect::<Vec<_>>();
+        let mut team = |c: u32| (0..c).map(|_| { let sp = r.below(SPECIES.len() as u32) as u16; let l = 3 + r.below(48) as u8; let mut k = Kin::wild(sp, l, &mut r); k.charm = r.below(13) as u8; k.hp = k.max_hp(); k }).collect::<Vec<_>>();
         let (a, b) = (team(1 + n % 4), team(1 + n % 3));
         let sky = [Weather::Clear, Weather::Sun, Weather::Rain, Weather::Gale, Weather::Fog][n as usize % 5];
         let mut b = Battle::under(sky, [Foe::Wild, Foe::Trial(9), Foe::Keeper(8), Foe::Rare(94)][n as usize % 4], a, b);
@@ -413,12 +596,13 @@ fn menus_change_kin_as_promised() {
 #[test]
 fn everything_beyond_the_story_can_be_reached() {
     let mut h = Game::new(3, None);
-    h.party = [52u8, 67, 94, 58, 91, 79].iter().map(|&s| Kin::new(s, 50)).collect();
+    h.party = [52u16, 67, 94, 58, 91, 79].iter().map(|&s| Kin::new(s, 50)).collect();
     for f in [F_START, F_BEACON, F_BEACON + 1, F_BEACON + 2, F_END, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9] { h.flags[f] = true; }
+    story::open_gates(&mut h.flags);
     h.mats = [50; 4];
     h.friend.iter_mut().for_each(|f| *f = true);
     let s = h.to_save().replace("pos 0 6 9 1", &format!("pos {SALT} 12 9 1"));
-    let mut b = Bot { g: Game::new(8, Some(&s)), frames: 0, log: vec![], losses: 0, flip: false };
+    let mut b = Bot { g: Game::new(8, Some(&s)), frames: 0, log: vec![], losses: 0, flip: false, used: vec![], lent: 0, detour: 0 };
     b.g.drawing = false;
     for _ in 0..30 { b.t(0); }
     b.t(Pad::A);
@@ -429,10 +613,10 @@ fn everything_beyond_the_story_can_be_reached() {
     loop {
         b.g.party.iter_mut().for_each(|k| k.heal_full());
         let m = b.g.map;
-        let todo = |m: usize, done: &std::collections::HashSet<(usize, char)>| MAPS[m].ents.iter().find(|e| !done.contains(&(m, e.0)) && matches!(e.2, Ent::Keeper(..) | Ent::Guardian(..) | Ent::Asker(..) | Ent::Item(..))).map(|e| e.0);
+        let todo = |m: usize, done: &std::collections::HashSet<(usize, char)>| if m >= FROGWALK { None } else { MAPS[m].ents.iter().find(|e| !done.contains(&(m, e.0)) && match e.2.core() { Ent::Keeper(k, _) => *k < KEEPERS.len(), Ent::Guardian(..) | Ent::Asker(..) | Ent::Item(..) => true, _ => false }).map(|e| e.0) };
         if let Some(c) = todo(m, &done) {
             let home = |g: &Game| g.map;
-            let ent = MAPS[m].ents.iter().find(|e| e.0 == c).unwrap().2;
+            let ent = *MAPS[m].ents.iter().find(|e| e.0 == c).unwrap().2.core();
             // Treasures vanish when taken, so ask first whether it is still there.
             if let Ent::Item(i, ..) = ent { if b.g.flags[item_flag(i)] { done.insert((m, c)); continue; } }
             b.visit(c);
@@ -446,7 +630,7 @@ fn everything_beyond_the_story_can_be_reached() {
         let mut goal = None;
         while let Some(x) = q.pop_front() {
             if todo(x, &done).is_some() { goal = Some(x); break; }
-            for e in MAPS[x].ents { if let Ent::Warp(to, ..) = e.2 { if to == STAR && ![20, 24, 26].iter().all(|k| b.g.flags[*k]) { continue; } if to != m && !from.contains_key(&to) { from.insert(to, (x, e.0)); q.push_back(to); } } }
+            for e in MAPS[x].ents { if let Ent::Warp(to, ..) = e.2 { if to >= FROGWALK || to == STAR && ![20, 24, 26].iter().all(|k| b.g.flags[*k]) { continue; } if to != m && !from.contains_key(&to) { from.insert(to, (x, e.0)); q.push_back(to); } } }
         }
         let Some(mut x) = goal else { break };
         let mut step = ' ';

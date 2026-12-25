@@ -5,8 +5,9 @@ use std::collections::HashSet;
 fn run(g: &mut Game, b: u16, n: usize) { for _ in 0..n { g.tick(b); } }
 fn tap(g: &mut Game, b: u16) { run(g, b, 2); run(g, 0, 2); }
 fn taps(g: &mut Game, b: u16, n: usize) { for _ in 0..n { tap(g, b); } }
+/// Corrie has been met, so no letter interrupts: see src/story/corrie.rs for that.
 fn boot(save: &str) -> Game {
-    let mut g = Game::new(7, Some(save));
+    let mut g = Game::new(7, Some(&format!("{save}\ncorrie 1\n")));
     g.drawing = false;
     run(&mut g, 0, 5); tap(&mut g, Pad::A); run(&mut g, 0, 60);
     assert!(g.idle(), "{}", g.debug());
@@ -18,6 +19,7 @@ fn finished(party: Vec<Kin>) -> Game {
     h.party = party;
     for f in (0..100).filter(|f| *f != F_NONE) { h.flags[f] = true; }
     (h.trial, h.coins, h.mats) = (6, 50_000, [99; 4]);
+    for i in 48..=50 { h.cleared[i] = true; } // long since past what stands across the road
     h
 }
 fn old(g: &Game) -> String { g.to_save().lines().filter(|l| !l.starts_with("lessons") && !l.starts_with("taught")).map(|l| format!("{l}\n")).collect() }
@@ -65,7 +67,7 @@ fn nothing_stands_in_the_way() {
             let mut q: Vec<(i32, i32)> = (0..m.h()).flat_map(|y| (0..m.w()).map(move |x| (x, y))).filter(|&(x, y)| matches!(m.ent(x, y), Some(Ent::Warp(..)))).collect();
             q.truncate(1);
             let mut seen: HashSet<(i32, i32)> = q.iter().copied().collect();
-            while let Some((x, y)) = q.pop() { for d in 0..4 { let n = (x + delta(d).0, y + delta(d).1); if !solid(m.tile(n.0, n.1)) && !m.ent(n.0, n.1).is_some_and(|e| !matches!(e, Ent::Warp(..) | Ent::Fog(_))) && !stop(n.0, n.1) && seen.insert(n) { q.push(n); } } }
+            while let Some((x, y)) = q.pop() { for d in 0..4 { let n = (x + delta(d).0, y + delta(d).1); if !solid(m.tile(n.0, n.1)) && !m.ent(n.0, n.1).is_some_and(|e| !matches!(e, Ent::Warp(..) | Ent::Fog(_) | Ent::Nook(48..=50, _) | Ent::If(_, _, Ent::Thing(_)))) && !stop(n.0, n.1) && seen.insert(n) { q.push(n); } } }
             seen
         };
         let (open, now) = (flood(&|_, _| false), flood(&|x, y| spots.iter().any(|s| (s.0, s.1) == (x, y))));
@@ -291,7 +293,8 @@ fn saves_round_trip_and_broken_lines_do_no_harm() {
     h.party[1].teach(mv("Tail Sweep"), None);
     h.lodge[1].teach(mv("Wing Buffet"), Some(1));
     for i in [0, 4, N - 1] { h.lessons[i] = true; }
-    let s = h.to_save();
+    // Loading once settles when beaten keepers may next ask for a rematch.
+    let s = Game::new(1, Some(&h.to_save())).to_save();
     let g = Game::new(1, Some(&s));
     assert_eq!((g.to_save(), &g.party, &g.lodge, g.lessons), (s.clone(), &h.party, &h.lodge, h.lessons));
     // Older saves have none of this, and load as they always did.
@@ -368,4 +371,16 @@ fn lessons_help_but_do_not_win_by_themselves() {
     }
     eprintln!("keepers that were not already easy: {:+} on average", gain / n);
     assert!((-5..=20).contains(&(gain / n)), "{}", gain / n);
+}
+
+/// A lesson counts from the moment it is picked up, even if the game closes before the message is read.
+#[test]
+fn a_lesson_survives_closing_the_game_mid_message() {
+    let (i, (m, x, y)) = LESSONS.iter().enumerate().find_map(|(i, l)| if let Got::Found(m, x, y) = l.from { Some((i, (m, x, y))) } else { None }).unwrap();
+    let h = finished(vec![Kin::new(0, 20)]);
+    let (sx, sy, d) = beside(&h, m, x, y);
+    let mut g = boot(&placed(&old(&h), m, sx, sy, d));
+    run(&mut g, Pad::A, 1);
+    let g2 = boot(&g.to_save());
+    assert!(g2.lessons[i] && standing(m, &g2.lessons).all(|s| (s.0, s.1) != (x, y)));
 }

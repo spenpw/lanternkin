@@ -13,6 +13,7 @@ use crate::game::{Ev, Game, Go};
 use crate::audio::Sfx;
 use crate::battle::{Foe, Kin};
 use crate::maps::*;
+use std::sync::LazyLock;
 
 #[derive(Clone, Copy)]
 pub enum Piece {
@@ -42,13 +43,15 @@ pub enum Piece {
     /// Flag and contents.
     Chest(usize, &'static [Prize]),
     /// A gilded kin waiting to be met: species, level, and the flag set once it is befriended.
-    Friend(u8, u8, usize),
+    Friend(u16, u8, usize),
 }
 use Piece::*;
 #[derive(Clone, Copy, PartialEq)]
 pub enum Emblem { Sun, Kettle, Moon, Wave, Leaf, Brick, Candle }
 
 /// One puzzle: its map, bounds (left, top, right, bottom, gates included) and the flag set for good once solved.
+/// With `F_NONE` for a flag the room is only solved until the player leaves the map.
+#[derive(Clone, Copy)]
 pub struct Room { pub map: usize, pub area: [i32; 4], pub flag: usize }
 impl Room {
     pub fn holds(&self, x: i32, y: i32) -> bool { let a = self.area; (a[0]..=a[2]).contains(&x) && (a[1]..=a[3]).contains(&y) }
@@ -57,7 +60,9 @@ impl Room {
 pub const F_TUMBLE: usize = 150; // and 151, 152, then the chest
 pub const F_GALLERY: usize = 154; // and 155, 156, then the chest
 pub const F_HALL: usize = 158; // to 161, then the chest and the friend
-pub static ROOMS: &[Room] = &[
+/// Every room: these, then the ones the story chunks add.
+pub static ROOMS: LazyLock<Vec<Room>> = LazyLock::new(|| RUINS.iter().copied().chain(crate::story::rooms()).collect());
+const RUINS: &[Room] = &[
     Room { map: TUMBLE, area: [3, 28, 11, 36], flag: F_TUMBLE },
     Room { map: TUMBLE, area: [3, 17, 11, 27], flag: F_TUMBLE + 1 },
     Room { map: TUMBLE, area: [3, 6, 11, 16], flag: F_TUMBLE + 2 },
@@ -244,7 +249,7 @@ pub struct State {
     /// Bowls burning, in the order they were lit.
     pub lit: Vec<usize>,
     /// Solved rooms, one bit each, numbered as in ROOMS.
-    pub done: u32,
+    pub done: u64,
 }
 
 /// Half a tile of light: which tile, which way it travels, and whether it is leaving the middle or arriving there.
@@ -286,7 +291,7 @@ impl Live {
             if !matches!(p, Boulder) { l.grid[(y * m.w() + x) as usize] = l.parts.len() as u8; }
             l.parts.push((x, y, *p));
         } } }
-        for (i, r) in ROOMS.iter().enumerate() { if r.map == map && flags[r.flag] { l.st.done |= 1 << i; } }
+        for (i, r) in ROOMS.iter().enumerate() { if r.map == map && r.flag != F_NONE && flags[r.flag] { l.st.done |= 1 << i; } }
         for &(x, y, p) in &l.parts {
             let done = l.done_at(x, y);
             match p {
@@ -484,7 +489,7 @@ impl Game {
         l.dirty = false;
         if let Some(r) = l.solve() {
             l.flash = 50;
-            self.flags[ROOMS[r].flag] = true;
+            if ROOMS[r].flag != F_NONE { self.flags[ROOMS[r].flag] = true; }
             self.synth.sfx(Sfx::Solve);
             self.toast = (150, "The way is open!".into());
             self.autosave();

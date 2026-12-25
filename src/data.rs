@@ -207,15 +207,15 @@ pub struct Species {
     pub traits: [Trait; 2],
     /// hp, attack, guard, speed
     pub base: [i32; 4],
-    pub evo: Option<(u8, u8)>,
+    pub evo: Option<(u8, u16)>,
     /// Other forms a heartstone can bring out: (item, species).
-    pub alt: Vec<(usize, u8)>,
+    pub alt: Vec<(usize, u16)>,
     pub learn: Vec<(u8, u8)>,
     pub catch: u32,
     pub note: &'static str,
 }
-type Hand = (&'static str, Ty, [i32; 4], Option<(u8, u8)>, &'static [(u8, u8)], u32, &'static str);
-const fn s(name: &'static str, ty: Ty, base: [i32; 4], evo: Option<(u8, u8)>, learn: &'static [(u8, u8)], catch: u32, note: &'static str) -> Hand {
+type Hand = (&'static str, Ty, [i32; 4], Option<(u8, u16)>, &'static [(u8, u8)], u32, &'static str);
+const fn s(name: &'static str, ty: Ty, base: [i32; 4], evo: Option<(u8, u16)>, learn: &'static [(u8, u8)], catch: u32, note: &'static str) -> Hand {
     (name, ty, base, evo, learn, catch, note)
 }
 
@@ -234,7 +234,7 @@ pub static SPECIES: LazyLock<Vec<Species>> = LazyLock::new(|| {
         let (a, b) = (trait_pool(r.ty), trait_pool(r.ty2.unwrap_or(r.ty)));
         let first = a[id % 4];
         let second = *b.iter().cycle().skip(id / 4 % 4 + 1).find(|t| **t != first).unwrap();
-        v.push(Species { name: r.name, ty: r.ty, ty2: r.ty2, traits: [first, second], base, evo: (r.up > 0).then_some((r.up, (id + 1) as u8)), alt: vec![],
+        v.push(Species { name: r.name, ty: r.ty, ty2: r.ty2, traits: [first, second], base, evo: (r.up > 0).then_some((r.up, (id + 1) as u16)), alt: vec![],
             learn: study(id, r.ty, r.ty2.unwrap_or(r.ty), from), catch: [0, 68, 45, 28, 15, 14][r.tier as usize], note: r.note });
         from = r.up;
     }
@@ -244,7 +244,7 @@ pub static SPECIES: LazyLock<Vec<Species>> = LazyLock::new(|| {
 
 /// Heartstone changes: (from, stone, into).
 #[rustfmt::skip]
-const HEARTS: &[(usize, usize, u8)] = &[
+const HEARTS: &[(usize, usize, u16)] = &[
     (72, COALHEART, 141), (72, DAYHEART, 246), (206, BOLTHEART, 184), (192, GALEHEART, 193), (98, NIGHTHEART, 234), (181, CRAGHEART, 227), (183, NIGHTHEART, 229),
     (110, FERNHEART, 224), (51, CRAGHEART, 173), (51, NIGHTHEART, 196), (164, DAYHEART, 201), (119, COALHEART, 212), (114, COALHEART, 240), (210, NIGHTHEART, 236), (174, BOLTHEART, 242),
     (84, DAYHEART, 249), (169, COALHEART, 218), (42, RILLHEART, 150), (122, FERNHEART, 91), (18, GALEHEART, 157), (59, RILLHEART, 187), (34, BOLTHEART, 238),
@@ -396,7 +396,7 @@ pub fn mat_of(t: Ty) -> usize { match t { Moss | Glow | Plain => 0, Ember | Spar
 /// Item recipes: item, how many it makes, materials.
 pub const RECIPES: &[(usize, i32, [i32; 4])] = &[(DEW, 2, [2, 0, 1, 0]), (HONEY, 1, [3, 0, 1, 0]), (BALM, 2, [2, 0, 2, 0]), (EMBERSEED, 1, [2, 4, 0, 1]), (LANTERN, 3, [2, 2, 0, 0]), (BRIGHT, 1, [0, 2, 0, 3])];
 
-pub enum Goal { Bring(usize, i32), Befriend(u8), Friends(usize), Defeat(Ty, i32), Blaze(i32) }
+pub enum Goal { Bring(usize, i32), Befriend(u16), Friends(usize), Defeat(Ty, i32), Blaze(i32) }
 pub enum Prize { Item(usize, i32), Charm(u8) }
 pub struct Quest { pub name: &'static str, pub place: &'static str, pub ask: &'static str, pub goal: Goal, pub done: &'static str, pub prize: Prize, pub coins: i32 }
 #[rustfmt::skip]
@@ -450,7 +450,7 @@ pub const ITEMS: &[Item] = &[
     it("Day Heart", 1800, "A heartstone that is always warm. Certain kin blaze up into something new near it."),
 ];
 
-/// Overworld costume: hat/hair, coat, skin, trousers.
+/// Overworld costume: hat/hair, coat, skin, trousers. The top byte of the first says how hair and hat are cut.
 pub type Look = [u32; 4];
 #[rustfmt::skip]
 pub mod look {
@@ -463,24 +463,57 @@ pub mod look {
     pub const ROSE: Look = [0xb04a3a, 0xe87f9a, 0xf4cda8, 0x6a4a70];
     pub const INDIGO: Look = [0x2a2448, 0x5f6fc0, 0x7a5038, 0x3a3560];
     pub const KEEPER: Look = [0xd8b060, 0x3f8f8a, 0xe8b890, 0x5a4a40];
+
+    // Cuts for new people: `look::wear(look::BUN, [hair, coat, skin, trousers])`. SHORT is plain short hair.
+    pub const SHORT: u32 = 0;
+    pub const CAP: u32 = 1;
+    pub const HARD: u32 = 2;
+    pub const HOOD: u32 = 3;
+    pub const LONG: u32 = 4;
+    pub const BUN: u32 = 5;
+    pub(crate) const PINT: u32 = 6;
+    const RED: u32 = 7;
+    const SEA: u32 = 8;
+    const MUSTARD: u32 = 9;
+    pub(crate) const ADA_CUT: u32 = 10;
+    pub(crate) const SATCHEL: u32 = 11;
+    pub(crate) const SATCHEL_BASKET: u32 = 12;
+    pub const fn wear(cut: u32, l: Look) -> Look { [l[0] & 0xffffff | cut << 24, l[1], l[2], l[3]] }
+    /// A look's cut and its plain colours.
+    pub(crate) fn cut(l: Look) -> (u32, Look) {
+        let old = match l { SAILOR => CAP, MINER => HARD, INDIGO => HOOD, ROSE => LONG, ELDER => BUN, _ => l[0] >> 24 };
+        (old, [l[0] & 0xffffff, l[1], l[2], l[3]])
+    }
+    /// The coloured band on a Peck's basket.
+    pub(crate) fn band(cut: u32) -> Option<u32> { match cut { RED => Some(0xc8453c), SEA => Some(0x3f86b8), MUSTARD => Some(0xe0b030), _ => None } }
+
+    // The Bushel. A Pint's hair is hidden, so vary skin with `pint`.
+    const SACKING: u32 = 0x8a7a58;
+    pub const fn pint(skin: u32) -> Look { wear(PINT, [0x6a4a34, SACKING, skin, 0x3a3444]) }
+    pub const TIBB: Look = wear(RED, [0x5a5a66, SACKING, 0xf0c8a4, 0x3a3444]);
+    pub const SKERRY: Look = wear(SEA, [0x2f2a3a, SACKING, 0x9a6a4a, 0x2f3f55]);
+    pub const SPRAKE: Look = wear(MUSTARD, [0x9a4a2a, SACKING, 0xe8b890, 0x3a3444]);
+    pub const ADA: Look = wear(ADA_CUT, [0xa6a4b0, 0x6f3f68, 0xe6b894, 0x4a3f56]);
+    pub const CORRIE: Look = wear(SATCHEL, [0xd9b878, 0x4f8f5c, 0xf2c8a0, 0x54463c]);
+    pub const CORRIE_BASKET: Look = wear(SATCHEL_BASKET, [0xd9b878, 0x4f8f5c, 0xf2c8a0, 0x54463c]);
 }
 
 pub struct Keeper {
     pub name: &'static str, pub look: Look, pub intro: &'static str, pub beaten: &'static str, pub after: &'static str,
-    pub pay: i32, pub skill: u32, pub team: &'static [(u8, u8)], pub beacon: Option<usize>,
+    pub pay: i32, pub skill: u32, pub team: &'static [(u16, u8)], pub beacon: Option<usize>,
 }
 #[rustfmt::skip]
 pub const KEEPERS: &[Keeper] = &[
     Keeper { name: "Rambler Odd", look: look::KEEPER, intro: "Hold up! That lantern is brand new. Let's see how it burns!", beaten: "Ha! Bright as a button.", after: "Weaken a wild kin first, then offer a lantern. Tired kin like the company.", pay: 90, skill: 20, team: &[(6,4)], beacon: None },
     Keeper { name: "Picker Wren", look: look::ROSE, intro: "These thistles are mine! Well, theirs. We'll defend them anyway!", beaten: "Pricked my own thumb.", after: "Brace when a big hit is coming. You take half, and gather Focus too.", pay: 110, skill: 25, team: &[(10,5),(6,5)], beacon: None },
-    Keeper { name: "Warden Brindle", look: look::MOSS, intro: "I'm Brindle, Warden of the Moss Light. The Hush took my flame, and I've been too scared to climb back up. Show me your light is stronger than my fear!", beaten: "...Oh. It's warm. I'd forgotten.", after: "The Moss Light is yours to thank. The road to Cinder Hollow is open. Mind the dark!", pay: 400, skill: 60, team: &[(26,9),(8,10),(40,10),(6,11)], beacon: Some(0) },
+    Keeper { name: "Warden Brindle", look: look::MOSS, intro: "I'm Brindle, Warden of the Moss Light. The Hush took my flame, and I've been too scared to climb back up. Show me your light is stronger than my fear!", beaten: "...Oh. It's warm. I'd forgotten.", after: "The Moss Light is yours to thank. Prune clears the brambles, and Shine clears the dark in Cinder Hollow. Mind your toes!", pay: 400, skill: 70, team: &[(26,11),(40,11),(8,11),(6,12)], beacon: Some(0) },
     Keeper { name: "Digger Tam", look: look::MINER, intro: "Who's there? Oh, a lamplighter! I've been fighting my own shadow for an hour.", beaten: "Right. You're definitely not my shadow.", after: "Druzel hate a splash of water. So do I, come to think of it.", pay: 180, skill: 35, team: &[(19,9),(12,9)], beacon: None },
     Keeper { name: "Digger Ossie", look: look::MINER, intro: "Careful! One spark down here and... actually, sparks are great. Have some!", beaten: "Fizzled out.", after: "Kilnrow's just past the ridge. Follow the smell of bread.", pay: 200, skill: 40, team: &[(21,11),(2,10)], beacon: None },
-    Keeper { name: "Warden Sable", look: look::INDIGO, intro: "Sable, Warden of the Kiln Light. A flame without fuel is only a wish. What do YOU burn for, lamplighter?", beaten: "Hah! That's the good stuff. That's oak.", after: "Two beacons lit. The shore road's clear. The sea is louder than you remember.", pay: 700, skill: 75, team: &[(34,16),(19,16),(30,15),(13,18)], beacon: Some(1) },
+    Keeper { name: "Warden Sable", look: look::INDIGO, intro: "Sable, Warden of the Kiln Light. A flame without fuel is only a wish. What do YOU burn for, lamplighter?", beaten: "Hah! That's the good stuff. That's oak.", after: "Two beacons lit. Crumble sees to rocks, Fly sees to Nana Tallow. The sea is south, and louder than you remember.", pay: 700, skill: 78, team: &[(34,17),(19,17),(13,18),(35,18)], beacon: Some(1) },
     Keeper { name: "Netmender Iola", look: look::SAILOR, intro: "Tide's out, so I've time for a bout!", beaten: "Swept clean off my feet.", after: "Barnabub ring before a storm. Mine's been ringing all week.", pay: 260, skill: 50, team: &[(20,15),(10,14)], beacon: None },
     Keeper { name: "Kiteflyer Pim", look: look::ROSE, intro: "My kite says you look strong. My kite is an excellent judge!", beaten: "My kite would like a rematch. Later.", after: "Kytling are fast, but one good spark brings them down.", pay: 280, skill: 50, team: &[(18,16),(4,14),(18,16)], beacon: None },
-    Keeper { name: "Warden Marlo", look: look::SAILOR, intro: "Marlo, Warden of the Salt Light. My sister sailed into the Hush. I kept no light to guide her home. If you can beat me, light it for her.", beaten: "There. She'll see that from anywhere.", after: "The causeway is open. The old Tallow Light stands at the end. That's where the Hush sleeps.", pay: 1000, skill: 90, team: &[(20,21),(37,21),(22,22),(11,24)], beacon: Some(2) },
-    Keeper { name: "Lost Lamplighter", look: look::INDIGO, intro: "I came to end the Hush, years ago. Now I only walk in circles. Turn back, or prove you won't join me!", beaten: "...I remember the way home now.", after: "It isn't wicked, you know. The Hush. It's just very, very lonely.", pay: 400, skill: 70, team: &[(23,20),(44,21),(15,21),(16,21)], beacon: None },
+    Keeper { name: "Warden Marlo", look: look::SAILOR, intro: "Marlo, Warden of the Salt Light. My sister sailed into the Hush. I kept no light to guide her home. If you can beat me, light it for her.", beaten: "There. She'll see that from anywhere.", after: "The causeway runs north, and the old Tallow Light stands at the end. That's where the Hush sleeps. Swim if you must.", pay: 1000, skill: 90, team: &[(20,21),(37,21),(22,22),(11,24)], beacon: Some(2) },
+    Keeper { name: "Lost Lamplighter", look: look::INDIGO, intro: "I came to end the Hush, years ago. Now I only walk in circles. Turn back, or prove you won't join me!", beaten: "...I remember the way home now.", after: "It isn't wicked, you know. The Hush. It's just very, very lonely.", pay: 400, skill: 70, team: &[(23,20),(44,20),(23,20),(16,21)], beacon: None },
     Keeper { name: "Forager Hazel", look: look::MOSS, intro: "Shh! You'll scare the mushrooms. Never mind, now you have to battle me.", beaten: "The mushrooms saw everything.", after: "Watch for reactions. Chill something, then hit it with Stone. Crack!", pay: 200, skill: 45, team: &[(26,11),(40,11),(14,12)], beacon: None },
     Keeper { name: "Woodcarver Finn", look: look::KEEPER, intro: "I whittle kin all day. Let me see how yours is put together!", beaten: "Better joinery than mine.", after: "Every kin is born with one of two traits. It's worth meeting the same sort twice.", pay: 220, skill: 50, team: &[(30,12),(6,13)], beacon: None },
     Keeper { name: "Climber Bram", look: look::MINER, intro: "Air's thin up here! Good. Fewer excuses.", beaten: "I'll blame the altitude anyway.", after: "In high wind, Gale kin fly and Stone kin sulk.", pay: 320, skill: 60, team: &[(34,17),(32,17),(47,18)], beacon: None },
@@ -495,17 +528,27 @@ pub const KEEPERS: &[Keeper] = &[
     Keeper { name: "Presser Bea", look: look::MOSS, intro: "Hungry? Win and I'll give you an apple. Lose and I'll give you a smaller apple.", beaten: "Biggest apple in the basket. Go on.", after: "Applejack roll downhill on purpose. Don't stand at the bottom.", pay: 650, skill: 65, team: &[(220,27),(223,27),(124,28)], beacon: None },
     Keeper { name: "Beekeeper Sorrel", look: look::KEEPER, intro: "The hives hummed you were coming. They never hum for just anyone!", beaten: "They're humming even louder now.", after: "The oldest tree on the isle has eyes. Say good evening to it.", pay: 700, skill: 70, team: &[(222,28),(128,28),(221,30)], beacon: None },
     Keeper { name: "Ranger Cass", look: look::MINER, intro: "Storm's an hour off. Plenty of time to lose a battle in!", beaten: "That was me. I lost it. Fair enough.", after: "Charged up by rain, a Spark kin can flatten nearly anything. Bring Stone.", pay: 750, skill: 70, team: &[(181,29),(182,29),(185,30)], beacon: None },
-    Keeper { name: "Warden Tolla", look: look::ROSE, intro: "I count the seconds between the flash and the boom. With you I got to zero. Come on, then!", beaten: "Zero again! You're right on top of us.", after: "The fog lets go where you've earned it. One bank is yours.", pay: 1500, skill: 74, team: &[(230,28),(227,29),(226,31)], beacon: None },
+    Keeper { name: "Warden Tolla", look: look::ROSE, intro: "I count the seconds between the flash and the boom. With you I got to zero. Come on, then!", beaten: "Zero again! You're right on top of us.", after: "The fog lets go where you've earned it. One bank is yours.", pay: 1500, skill: 70, team: &[(230,29),(181,29),(226,31)], beacon: None },
     Keeper { name: "Ashwalker Dov", look: look::INDIGO, intro: "Every step here was fire once. So was I. Let's see what's left!", beaten: "Embers. That's plenty.", after: "Tide moves land softly in this sun. Try Stone instead.", pay: 800, skill: 72, team: &[(215,31),(219,31),(102,35)], beacon: None },
-    Keeper { name: "Warden Cole", look: look::MINER, intro: "The mountain and I have an agreement. It sleeps, and I don't let anyone boring near it.", beaten: "You are the opposite of boring. Pass.", after: "The last fog knows your name now. Walk on.", pay: 1700, skill: 90, team: &[(217,33),(132,34),(218,34),(216,36)], beacon: None },
+    Keeper { name: "Warden Cole", look: look::MINER, intro: "The mountain and I have an agreement. It sleeps, and I don't let anyone boring near it.", beaten: "You are the opposite of boring. Pass.", after: "The last fog knows your name now. Walk on.", pay: 1700, skill: 94, team: &[(132,34),(218,34),(58,35),(103,35),(216,36)], beacon: None },
     Keeper { name: "Tinker Jory", look: look::MINER, intro: "Nobody's worked this foundry in a century, but something keeps polishing it. Is it you?", beaten: "Not you, then. The mystery deepens.", after: "Heartstones came from places like this. They still turn up in the slag.", pay: 850, skill: 75, team: &[(237,33),(241,33),(172,34)], beacon: None },
     Keeper { name: "Foreman Hetta", look: look::ELDER, intro: "Shift's not over till somebody guts out! Lamp up!", beaten: "That's the whistle. Good shift.", after: "The great clock at the back never stopped. It's only waiting to be asked the time.", pay: 1100, skill: 85, team: &[(238,35),(240,35),(87,35),(239,34)], beacon: None },
     Keeper { name: "Gardener Mirelle", look: look::MOSS, intro: "These flowers only open in the dark. So do some people. Shall we?", beaten: "Oh! You've made the moonbells ring.", after: "Glow moves cut through Gloom, and Gloom cuts right back. Hit first.", pay: 900, skill: 78, team: &[(232,34),(235,34),(231,35)], beacon: None },
-    Keeper { name: "Lullaby Ansel", look: look::INDIGO, intro: "I sing the garden to sleep. You're making it restless. Let's settle it.", beaten: "Now I'm wide awake. Wonderful.", after: "If they nod off, hit them with Gloom. Bad dreams are a reaction too.", pay: 1000, skill: 82, team: &[(206,35),(236,36),(234,36)], beacon: None },
-    Keeper { name: "Stargazer Wyn", look: look::ELDER, intro: "I've charted every star but one, and it's walking up the hill holding a lantern.", beaten: "Charted. You're very bright.", after: "Something keeps watch at the top of the crater. It has been waiting a long time.", pay: 1200, skill: 82, team: &[(245,38),(247,38),(200,39)], beacon: None },
-    Keeper { name: "Dreamer Ilex", look: look::ROSE, intro: "I came here in a dream and never quite woke up. Fight me? It might do the trick.", beaten: "Still dreaming. But a better one.", after: "Voidle aren't scary. They're just very, very far away.", pay: 1300, skill: 84, team: &[(248,39),(246,40),(162,39)], beacon: None },
-    Keeper { name: "Sister Maren", look: look::SAILOR, intro: "I sailed into the Hush and came out here, under these stars. Marlo's sister, yes. Show me the light that found me!", beaten: "So that's the light I saw. Tell Marlo the tea can go on.", after: "I'll take the morning ferry home. Save me a seat by the beacon.", pay: 2500, skill: 94, team: &[(94,41),(204,40),(244,42),(249,41),(209,41)], beacon: None },
+    Keeper { name: "Lullaby Ansel", look: look::INDIGO, intro: "I sing the garden to sleep. You're making it restless. Let's settle it.", beaten: "Now I'm wide awake. Wonderful.", after: "If they nod off, hit them with Gloom. Bad dreams are a reaction too.", pay: 1000, skill: 82, team: &[(162,35),(236,36),(187,36),(73,37)], beacon: None },
+    Keeper { name: "Stargazer Wyn", look: look::ELDER, intro: "I've charted every star but one, and it's walking up the hill holding a lantern.", beaten: "Charted. You're very bright.", after: "Something keeps watch at the top of the crater. It has been waiting a long time.", pay: 1200, skill: 82, team: &[(166,39),(247,38),(198,39),(200,39),(244,40)], beacon: None },
+    Keeper { name: "Dreamer Ilex", look: look::ROSE, intro: "I came here in a dream and never quite woke up. Fight me? It might do the trick.", beaten: "Still dreaming. But a better one.", after: "Voidle aren't scary. They're just very, very far away.", pay: 1300, skill: 84, team: &[(248,39),(246,40),(162,39),(73,40)], beacon: None },
+    Keeper { name: "Sister Maren", look: look::SAILOR, intro: "I sailed into the Hush and came out here, under these stars. Marlo's sister, yes. Show me the light that found me!", beaten: "So that's the light I saw. Tell Marlo the tea can go on.", after: "I'll take the morning ferry home. Save me a seat by the beacon.", pay: 2500, skill: 90, team: &[(94,41),(204,40),(209,40),(249,40),(244,42)], beacon: None },
 ];
+
+/// The first 256 kin live wild, grow from those that do, or are met in the first story. The two after them are legends
+/// of the new one. They stay out of the grass, the trials and the journal's count until the player has seen them.
+pub const N_COMMON: usize = 256;
+pub const WICKERLORN: u16 = 256;
+pub const STILLWICK: u16 = 257;
+
+/// A keeper's number is also the flag that says they are beaten. Below 40 they are listed here; the rest belong to the
+/// new story, in the files under src/story/.
+pub fn keeper(k: usize) -> Option<&'static Keeper> { KEEPERS.get(k).or_else(|| crate::story::duel(k).map(|d| &d.who)) }
 
 impl Species {
     pub fn types(&self) -> [Ty; 2] { [self.ty, self.ty2.unwrap_or(self.ty)] }

@@ -18,14 +18,16 @@ const fn at(page: usize, map: usize, x: i32, y: i32, r: i32) -> Place { Place { 
 /// Keep x within 24..296 and y within 34..142, at least 30 from the next place, and put places where their exits
 /// point: up and down a road is one press of that direction.
 pub const PLACES: &[Place] = &[
-    at(0, WICK, 92, 138, 23), at(0, DOWNS, 42, 134, 22), at(0, FERN, 96, 100, 24), at(0, WHISPER, 44, 88, 24), at(0, MOSS, 88, 58, 26),
+    at(0, WICK, 92, 138, 23), at(0, DOWNS, 42, 134, 22), at(0, FERN, 96, 100, 24), at(0, WHISPER, 44, 88, 24), at(0, MOSS, 88, 58, 26), at(0, CANDLEWOOD, 36, 50, 18),
     at(0, CAVE, 134, 62, 24), at(0, GROTTO, 138, 99, 20), at(0, KILN, 178, 58, 25), at(0, FELL, 224, 46, 24), at(0, SHORE, 178, 108, 22),
     at(0, VAULT, 210, 84, 19), at(0, SALT, 238, 122, 22), at(0, MARSH, 264, 86, 15), at(0, TALLOW, 284, 48, 14),
     at(1, LOW, 150, 138, 18), at(1, RIME, 72, 126, 25), at(1, ASH, 58, 72, 24), at(1, CIDER, 134, 100, 17), at(1, NIGHT, 170, 66, 18),
     at(1, STAR, 138, 36, 15), at(1, FLATS, 226, 124, 26), at(1, FOUNDRY, 278, 92, 21),
 ];
 /// Maps that are not rooms but still share the spot of the place around them, as (map, place's map): a cellar, a hideout.
-const INSIDE: &[(usize, usize)] = &[(TUMBLE, CAVE), (GALLERY, GROTTO), (HALL, VAULT)];
+const INSIDE: &[(usize, usize)] = &[(TUMBLE, CAVE), (GALLERY, GROTTO), (HALL, VAULT),
+    (FROGWALK, MOSS), (KILNWAY, KILN), (ROPELOFT, SALT), (QUIET, RIME), (RODYARD, FLATS), (STAIR, ASH), (COOPERAGE, KILN), (CELLAR, SHORE), (FARWICK, STAR), (GRANARY, STAR),
+    (FROSTLIGHT, FELL), (LAMPBELOW, VAULT), (WINTER, RIME), (WALKWOOD, CIDER), (BREATHROCK, FLATS), (TEMPER, ASH), (ELEVEN, FOUNDRY), (FIRSTSTAR, STAR), (LONGWATCH, TALLOW), (LAMPROOM, TALLOW)];
 /// Hills and headlands with nothing to visit on them: (page, x, y, r).
 const LAND: &[(usize, i32, i32, i32)] = &[(0, 62, 66, 16), (0, 112, 78, 22), (0, 68, 112, 18), (0, 156, 80, 26), (0, 196, 66, 18), (0, 200, 104, 20), (0, 70, 86, 21), (0, 186, 86, 13), (0, 66, 140, 16), (1, 90, 118, 12), (1, 246, 116, 14)];
 /// Height of the chart in logical pixels; the text panel covers the rest.
@@ -33,11 +35,15 @@ const DEEP: i32 = 178;
 const TURN: i32 = 22;
 
 /// What the chart needs to know about the game.
-pub struct View { pub flags: Vec<bool>, pub been: Vec<bool>, pub map: usize, pub favours: Vec<Favour> }
+pub struct View { pub flags: Vec<bool>, pub been: Vec<bool>, pub map: usize, pub favours: Vec<Favour>,
+    /// Keepers who want a rematch: the place, and who.
+    pub relit: Vec<(usize, &'static str)>,
+    /// Where kin are gathering, and which.
+    pub gathered: Option<(usize, usize)> }
 /// `state` is 0 unasked, 1 under way, 2 done.
 pub struct Favour { pub quest: usize, pub state: u8, pub ready: bool, pub line: String }
 
-fn doors(m: usize) -> impl Iterator<Item = usize> { MAPS[m].ents.iter().filter_map(|e| if let Ent::Warp(to, ..) = e.2 { Some(to) } else { None }) }
+fn doors(m: usize) -> impl Iterator<Item = usize> { MAPS[m].all().filter_map(|e| if let Ent::Warp(to, ..) = e { Some(*to) } else { None }) }
 /// The first map, nearest first through the doors, for which `f` finds something.
 fn nearest<T>(from: usize, f: impl Fn(usize) -> Option<T>) -> Option<T> {
     let (mut seen, mut q) = (vec![from], VecDeque::from([from]));
@@ -71,14 +77,14 @@ fn light(p: usize) -> usize {
     if MAPS[m].biome != Biome::Cave { return MAPS[m].lit_by; }
     nearest(m, |n| Some(MAPS[n].lit_by).filter(|_| MAPS[n].biome != Biome::Cave)).unwrap_or(F_ALWAYS)
 }
-fn beacon(p: usize) -> Option<usize> { MAPS[PLACES[p].map].ents.iter().find_map(|e| if let Ent::Beacon(n) = e.2 { Some(n) } else { None }) }
+fn beacon(p: usize) -> Option<usize> { MAPS[PLACES[p].map].all().find_map(|e| if let Ent::Beacon(n) = e { Some(*n) } else { None }) }
 
 /// Which maps an adventure has surely passed through, for saves from before the game kept count.
 pub fn retrace(flags: &[bool], quests: &[(u8, i32)], at: &[usize]) -> Vec<bool> {
     let mut been = vec![false; MAPS.len()];
     let (mut from, mut q) = (vec![None; MAPS.len()], VecDeque::from([WICK]));
     while let Some(m) = q.pop_front() { for n in doors(m) { if n != WICK && from[n].is_none() { from[n] = Some(m); q.push_back(n); } } }
-    let left_mark = |m: usize| m == WICK || at.contains(&m) || (flags[F_START] && m == LODGE) || MAPS[m].ents.iter().any(|e| match e.2 {
+    let left_mark = |m: usize| m == WICK || at.contains(&m) || (flags[F_START] && m == LODGE) || MAPS[m].all().any(|e| match *e {
         Ent::Item(i, ..) => flags[item_flag(i)],
         Ent::Keeper(k, _) => flags[k],
         Ent::Guardian(_, _, f) => flags[f],
@@ -101,7 +107,7 @@ impl View {
     pub fn visible(&self, p: usize) -> bool { self.known(p) || next_to(p).any(|n| self.known(n)) }
     fn lit(&self, p: usize) -> bool { self.flags[light(p)] }
     fn favours(&self, p: usize) -> impl Iterator<Item = &Favour> {
-        self.favours.iter().filter(move |f| f.state < 2 && self.known(p) && (0..MAPS.len()).any(|m| place_of(m) == p && MAPS[m].ents.iter().any(|e| matches!(e.2, Ent::Asker(q, ..) if q == f.quest))))
+        self.favours.iter().filter(move |f| f.state < 2 && self.known(p) && (0..MAPS.len()).any(|m| place_of(m) == p && MAPS[m].all().any(|e| matches!(e, Ent::Asker(q, ..) if *q == f.quest))))
     }
     /// Where the cursor goes from `p`. Roads win over open country, and a road to the other page lies downwards.
     pub fn step(&self, p: usize, dir: u8) -> Option<usize> {
@@ -141,8 +147,17 @@ impl View {
         let (mine, ask): (Vec<_>, Vec<_>) = self.favours(p).partition(|f| f.state == 1);
         let mut rows: Vec<(String, Rgb)> = mine.iter().map(|f| if f.ready { (format!("Favour ready: {}", crate::data::QUESTS[f.quest].name), AMBER) } else { (format!("Favour: {}", f.line), CREAM) }).collect();
         match ask.len() { 0 => {} 1 => rows.push(("Somebody here has a favour to ask.".into(), CREAM)), n => rows.push((format!("{n} people here have favours to ask."), CREAM)) }
+        if let Some((_, sp)) = self.gathered.filter(|g| g.0 == p) { rows.insert(0, (format!("{} are gathering here, round a strange light.", crate::data::SPECIES[sp].name), AMBER)); }
         if rows.len() > 2 { let n = rows.len() - 1; rows.truncate(1); rows.push((format!("and {n} more favours"), DIM)); }
         if rows.is_empty() { rows.push(("No open favours here.".into(), DIM)); }
+        if rows.len() < 2 {
+            let mut who: Vec<&str> = self.relit.iter().filter(|r| r.0 == p).map(|r| r.1).collect();
+            if !who.is_empty() {
+                let mut s = format!("Lantern relit: {}", who.join(", "));
+                while text_w(&s) > 280 { who.pop(); s = format!("Lantern relit: {}, ...", who.join(", ")); }
+                rows.push((s, AMBER));
+            }
+        }
         if rows.len() < 2 {
             let mut to: Vec<&str> = next_to(p).filter(|&n| self.known(n)).map(name).collect();
             if next_to(p).any(|n| !self.known(n)) { to.push("somewhere new"); }
@@ -235,12 +250,14 @@ impl Chart {
         for (p, q) in all.iter().filter(here) {
             let (x, y) = (q.x * RES, q.y * RES);
             if v.known(*p) {
+                if v.relit.iter().any(|r| r.0 == *p) && self.cur != *p { c.rounded(x + 21, y - 6, 18, 24, 6, INK); c.rounded(x + 23, y - 4, 14, 20, 5, 0x4a3f7c); crate::rekindle::flame(c, x + 30, y + 13, 14, t + *p as i32 * 9, 0xf07a3c, 0xffd86a); }
                 if v.favours(*p).next().is_some() && place_of(v.map) != *p && self.cur != *p {
                     let y = y - 36 - (t / 24 + *p as i32) % 2 * 2;
                     let x = x - 46;
                     c.rounded(x + 14, y - 1, 18, 26, 6, INK); c.rounded(x + 16, y + 1, 14, 22, 5, CREAM);
                     c.fine(x + 21, y + 5, 4, 9, 0xc8453c); c.fine(x + 21, y + 16, 4, 4, 0xc8453c);
                 }
+                if let Some((_, sp)) = v.gathered.filter(|g| g.0 == *p && (self.cur != *p || t / 40 % 2 == 0)) { crate::gather::draw_mark(c, x, y - 2, sp, t); }
             } else if v.visible(*p) {
                 for (r, k) in [(13, 0x5a4634), (11, 0xf4e6c0)] { c.rounded(x - r, y - r, r * 2, r * 2, r, k); }
                 c.text_flat(q.x, q.y - 5, "?", 0x7a5a40);
@@ -641,13 +658,13 @@ impl Art {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::QUESTS;
+    use crate::data::{KEEPERS, QUESTS};
 
     fn view(been: &[usize], map: usize, lit: bool) -> View {
         let mut flags = vec![lit; N_FLAGS];
         flags[F_ALWAYS] = true;
         let favours = QUESTS.iter().enumerate().map(|(quest, q)| Favour { quest, state: (quest % 3) as u8, ready: quest % 2 == 0, line: format!("{} - Kinds befriended: 30/30", q.name) }).collect();
-        View { flags, been: (0..MAPS.len()).map(|m| been.contains(&m)).collect(), map, favours }
+        View { flags, been: (0..MAPS.len()).map(|m| been.contains(&m)).collect(), map, favours, gathered: Some((been.len() * 7 % PLACES.len(), 9)), relit: KEEPERS.iter().enumerate().map(|(k, r)| (k % PLACES.len(), r.name)).chain(KEEPERS.iter().map(|r| (3, r.name))).collect() }
     }
     const HOW: &str = "src/worldmap.rs draws the map screen. Add a line to PLACES there, such as `at(0, NEW_MAP, x, y, 20),` (page 0 is Tarnholm, 1 the outer isles; keep 30 from its neighbours, on the side its exit points to), or, if it is a cellar or hideout that shares a place's spot, add `(NEW_MAP, PLACE_MAP)` to INSIDE.";
 

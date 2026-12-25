@@ -85,6 +85,7 @@ impl Village {
     }
     /// Time passes by doing things, never by standing still.
     pub fn pass(&mut self, steps: i32) { self.steps = (self.steps + steps).min(99_999_999); }
+    pub fn seed(&self) -> i32 { self.seed }
     pub fn day(&self) -> i32 { self.steps / DAY }
     /// How many rounds of a pastime have been paid for today.
     pub fn paid(&self, n: usize) -> i32 { if self.paid[0] == self.day() { self.paid[n + 1] } else { 0 } }
@@ -237,7 +238,7 @@ pub const CATCHES: [Catch; 15] = [
     f("Sailback", (260, 480), 15, 34, 0.15, 0.7, [0x4a88c8, 0xb8e0f8], 0), f("Quilt Ray", (400, 820), 17, 24, 0.9, 0.9, [0xb06a88, 0xf0c0c8], 3), f("Kettle Puffer", (180, 360), 17, 22, 0.5, 0.8, [0xd87848, 0xffe0b0], 1),
     f("Glass Pike", (560, 1080), 22, 14, 0.65, 1.2, [0x78c8b8, 0xe0fff4], 2), f("Old Fathom", (1400, 2300), 45, 5, 0.95, 1.6, [0x3a3f78, 0xa0d8ff], 1),
 ];
-struct Water { name: &'static str, kin: &'static [u8], lvls: (u8, u8), sea: [u32; 3] }
+struct Water { name: &'static str, kin: &'static [u16], lvls: (u8, u8), sea: [u32; 3] }
 const WATERS: [Water; 3] = [
     Water { name: "Wickhollow pond", kin: &[10, 59, 110], lvls: (3, 5), sea: [0x5aa8c8, 0x2f6f90, 0x8a7a50] },
     Water { name: "Saltspire pier", kin: &[20, 149, 144, 153], lvls: (13, 16), sea: [0x4a90c8, 0x20508a, 0xd8b880] },
@@ -593,7 +594,7 @@ impl Race {
     fn start(&mut self, r: &mut Rng) {
         let me = &self.kin[self.cur];
         self.run = vec![Runner::new(me, 1, 0, 1.0)];
-        let field: [&[u8]; 3] = [&[6, 10, 40, 59, 26], &[110, 22, 41, 60, 20, 68], &[149, 146, 60, 18, 31, 41]];
+        let field: [&[u16]; 3] = [&[6, 10, 40, 59, 26], &[110, 22, 41, 60, 20, 68], &[149, 146, 60, 18, 31, 41]];
         let mut pool = field[self.cup].to_vec();
         for i in 0..3 {
             let sp = pool.remove(r.below(pool.len() as u32) as usize);

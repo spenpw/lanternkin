@@ -32,10 +32,10 @@ pub const DOWN_MAP: Map = Map { name: "Buttercup Down", biome: Biome::Meadow, tu
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     ], ents: &[('1', ':', Warp(WICK, '8', RIGHT)), ('A', '.', Keeper(16, UP)), ('B', '.', Item(14, DEW, 2)), ('C', '.', Item(15, LANTERN, 3)), ('E', '.', Item(16, HONEY, 1)), ('F', '.', Npc(look::ELDER, DOWN, &[(F_ALWAYS, "Every kin has a temper. Eager ones are quick, Sturdy ones are tough. Look at their details page."), (F_BEACON, "Points! Each level earns a kin one training point. Spend them from the Kin menu, and change your mind any time.")])), ('g', '.', Nook(3, Find(&[Prize::Item(HONEY, 1)]))), ('d', '.', Nook(4, Snag(PRUNE))), ('e', '.', Nook(5, Find(&[Prize::Item(BALM, 2), Prize::Item(DEW, 2)])))] };
 #[rustfmt::skip]
-pub const WHISPER_MAP: Map = Map { name: "Whisperwood", biome: Biome::Forest, tune: Tune::Whisper, roof: 0, lit_by: F_BEACON, dark: false, wild: &[(26, 14), (107, 13), (28, 12), (30, 11), (71, 10), (122, 9), (129, 8), (186, 7), (44, 6), (36, 5), (133, 4), (188, 3), (119, 3), (128, 3)], lvls: (10, 13), rows: &[
+pub const WHISPER_MAP: Map = Map { name: "Whisperwood", biome: Biome::Forest, tune: Tune::Whisper, roof: 0, lit_by: F_BEACON, dark: false, wild: &[(26, 14), (107, 13), (28, 12), (30, 11), (71, 10), (122, 9), (129, 8), (186, 7), (44, 6), (36, 5), (133, 4), (188, 3), (119, 3), (128, 3), (4, 3)], lvls: (10, 13), rows: &[
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-    "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+    "TTTTTTTTTTTTT2STTTTTTTTTTTTTTTTTTT",
     "TTTTTTTTTTT.....TTTTTTTTTTTTTTTTTT",
     "TTTTTTTTT...~~~..TTTTTTTTTTTTTTTTT",
     "TTTTTTTTT.C~~~~~...TTTTTTTTTTe.TTT",
@@ -61,7 +61,7 @@ pub const WHISPER_MAP: Map = Map { name: "Whisperwood", biome: Biome::Forest, tu
     "TTTTTTTT\"\"\".....TTTTTTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
-    ], ents: &[('1', ':', Warp(FERN, '8', RIGHT)), ('A', '.', Keeper(10, DOWN)), ('B', '.', Keeper(11, DOWN)), ('C', '.', Item(17, HONEY, 2)), ('E', '.', Item(18, FERNHEART, 1)), ('F', '.', Item(19, BRIGHT, 2)), ('G', '.', Asker(7, look::MOSS, DOWN)), ('g', '.', Nook(19, Find(&[Prize::Item(HONEY, 2)]))), ('d', '.', Nook(20, Snag(PRUNE))), ('e', '.', Nook(21, Find(&[Prize::Item(BRIGHT, 2)])))] };
+    ], ents: &[('1', ':', Warp(FERN, '8', RIGHT)), ('2', ':', Warp(CANDLEWOOD, '1', UP)), ('S', '.', Sign("CANDLEWOOD, a few steps north. Mind the kin. They are shy of lanterns.")), ('A', '.', Keeper(10, DOWN)), ('B', '.', Keeper(11, DOWN)), ('C', '.', Item(17, HONEY, 2)), ('E', '.', Item(18, FERNHEART, 1)), ('F', '.', Item(19, BRIGHT, 2)), ('G', '.', Asker(7, look::MOSS, DOWN)), ('g', '.', Nook(19, Find(&[Prize::Item(HONEY, 2)]))), ('d', '.', Nook(20, Snag(PRUNE))), ('e', '.', Nook(21, Find(&[Prize::Item(BRIGHT, 2)])))] };
 #[rustfmt::skip]
 pub const GROTTO_MAP: Map = Map { name: "Glimmer Grotto", biome: Biome::Cave, tune: Tune::Grotto, roof: 0, lit_by: F_ALWAYS, dark: true, wild: &[(45, 14), (16, 13), (167, 12), (95, 11), (176, 10), (172, 9), (174, 8), (197, 7), (142, 6), (92, 5), (86, 4), (140, 3), (199, 3), (0, 3)], lvls: (9, 13), rows: &[
     "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%",

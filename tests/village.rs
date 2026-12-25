@@ -8,8 +8,9 @@ const HOSTS: [(usize, char, usize); 5] = [(WICK, '5', FISH), (SALT, 'G', FISH), 
 
 fn run(g: &mut Game, b: u16, n: usize) { for _ in 0..n { g.tick(b); } }
 fn tap(g: &mut Game, b: u16) { run(g, b, 2); run(g, 0, 3); }
+/// Corrie has been met, so no letter interrupts: see src/story/corrie.rs for that.
 fn boot(save: &str, seed: u64) -> Game {
-    let mut g = Game::new(seed, Some(save));
+    let mut g = Game::new(seed, Some(&format!("{save}\ncorrie 1\n")));
     g.drawing = false;
     run(&mut g, 0, 5); tap(&mut g, Pad::A); run(&mut g, 0, 60);
     assert!(g.idle(), "{}", g.debug());
@@ -124,7 +125,7 @@ fn a_wild_kin_can_be_met_or_left() {
 #[test]
 fn pastimes_pay_less_than_battling() {
     // Battling: the bot's own pace, walking in the grass and always using its best move.
-    let battling = |map: usize, team: &[(u8, u8)]| {
+    let battling = |map: usize, team: &[(u16, u8)]| {
         let mut h = Game::new(4, None);
         h.party = team.iter().map(|t| Kin::new(t.0, t.1)).collect();
         for f in 0..40 { h.flags[f] = true; }
@@ -191,7 +192,7 @@ fn any_kind_of_kin_can_win_a_race() {
         }
     }
     let (mut worst, mut total, mut n) = (100, [0; 3], 0);
-    for sp in [0u8, 2, 6, 8, 10, 12, 14, 16, 18, 24, 47, 77, 43, 255] {
+    for sp in [0u16, 2, 6, 8, 10, 12, 14, 16, 18, 24, 47, 77, 43, 255] {
         let mut won = 0;
         for cup in 0..3 {
             let mut g = beside(MOSS, 'G', &[], 900 + sp as u64);
@@ -311,16 +312,17 @@ fn villages_change_with_their_beacons_and_stay_open() {
         faces.push([WICK, MOSS, KILN, SALT, LOW].map(|m| MAPS[m].ents.iter().filter(|e| matches!(e.2, Ent::Later(f, ..) | Ent::Stall(_, _, f) if g.flags[f])).count()));
         for m in [WICK, MOSS, KILN, SALT, LOW, LOFT, BAKERY, CKILN] {
             let map = &MAPS[m];
-            let open: Vec<_> = (0..map.h()).flat_map(|y| (0..map.w()).map(move |x| (x, y))).filter(|p| !solid(map.tile(p.0, p.1))).collect();
+            let open: Vec<_> = (0..map.h()).flat_map(|y| (0..map.w()).map(move |x| (x, y))).filter(|p| !solid(g.tile(m, p.0, p.1))).collect();
             let start = *open.iter().find(|p| matches!(map.ent(p.0, p.1), Some(Ent::Warp(..)))).unwrap();
-            // Fog aside, every open tile, door and person can be reached, even one an old save might be standing on.
+            // Fog and what stands across the main road (tests/roads.rs) aside, every open tile, door and person can be reached, even one an old save might be standing on.
             let (mut seen, mut q) = (vec![start], vec![start]);
-            while let Some(p) = q.pop() { for d in 0..4 { let n = (p.0 + delta(d).0, p.1 + delta(d).1); let wall = solid(map.tile(n.0, n.1)) || map.ent(n.0, n.1).is_some_and(|e| !matches!(e, Ent::Fog(_) | Ent::Warp(..) | Ent::Item(..)) && g.blocked(m, n.0, n.1)); if !wall && !seen.contains(&n) { seen.push(n); q.push(n); } } }
+            while let Some(p) = q.pop() { for d in 0..4 { let n = (p.0 + delta(d).0, p.1 + delta(d).1); let wall = solid(g.tile(m, n.0, n.1)) || map.ent(n.0, n.1).is_some_and(|e| !matches!(e, Ent::Fog(_) | Ent::Warp(..) | Ent::Item(..) | Ent::Nook(48..=50, _)) && g.blocked(m, n.0, n.1)); if !wall && !seen.contains(&n) { seen.push(n); q.push(n); } } }
             // Islanders ('i') and whatever skills lead to are for tests/skills.rs.
             for e in map.ents { let (x, y) = map.find(e.0).unwrap(); if matches!(e.2, Ent::Beacon(_) | Ent::Nook(..)) || e.0 == 'i' { continue; } let counter = matches!(e.2, Ent::Shop(_)); assert!(counter || seen.contains(&(x, y)) || (0..4).any(|d| seen.contains(&(x + delta(d).0, y + delta(d).1))), "{} marker {} is cut off at stage {stage}", map.name, e.0); }
             // A newcomer may stand where somebody saved, but there is always a way out.
             for p in &open { if matches!(map.ent(p.0, p.1), Some(Ent::Later(..) | Ent::Stall(..) | Ent::Pastime(..))) { assert!((0..4).any(|d| seen.contains(&(p.0 + delta(d).0, p.1 + delta(d).1))), "{}: {p:?} is walled in", map.name); } }
-            let total = seen.len() + map.rows.iter().flat_map(|r| r.chars()).filter(|c| matches!(map.ents.iter().find(|e| e.0 == *c), Some((_, _, Ent::Later(f, ..) | Ent::Stall(_, _, f))) if g.flags[*f])).count();
+            // Whoever turns up later takes the tile they stand on and nothing else, whatever brings them.
+            let total = seen.len() + open.iter().filter(|p| !seen.contains(p) && map.ent(p.0, p.1).is_some_and(|e| !matches!(e, Ent::Fog(_)))).count();
             assert_eq!(total, *sizes.entry(m).or_insert(total), "{} was cut in two", map.name);
         }
         for &(m, x, y, n, _) in BUNTING { for i in 0..n { assert!(x + i < MAPS[m].w() && y < MAPS[m].h()); } }
@@ -333,7 +335,7 @@ fn villages_change_with_their_beacons_and_stay_open() {
 #[test]
 fn village_words_fit_and_print() {
     let mut all: Vec<&str> = TEACH.iter().chain(&ASK).copied().collect();
-    for m in MAPS { for e in m.ents { if let Ent::Pastime(_, _, _, t) | Ent::Later(_, _, _, t) = e.2 { assert!(!t.is_empty()); all.extend(t.iter().map(|s| s.1)); } } }
+    for m in MAPS.iter() { for e in m.all() { if let Ent::Pastime(_, _, _, t) | Ent::Later(_, _, _, t) = e { assert!(!t.is_empty()); all.extend(t.iter().map(|s| s.1)); } } }
     all.extend(CATCHES.iter().map(|c| c.name));
     for s in all { assert!(s.chars().all(has_glyph), "{s}"); }
     for t in TEACH { assert!(lanternkin::gfx::wrap(t, 292).len() <= 3, "{t}"); }

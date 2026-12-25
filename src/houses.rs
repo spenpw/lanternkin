@@ -41,7 +41,7 @@ pub fn all(s: &mut Sprite, m: &Map, phase: i32) {
         let style = match m.roof { 0xc65a45 => Style::Thatch, 0x4f9a68 => Style::Log, 0xd98a3f => Style::Brick, _ => Style::Clap };
         // Hearth-houses get the sign and the awning.
         let door = (0..w).find(|i| m.tile(tx + i, ty + h + walls - 1) == 'D').unwrap_or(w / 2);
-        let inn = matches!(m.ent(tx + door, ty + h + walls - 1), Some(Ent::Warp(to, ..)) if MAPS[*to].ents.iter().any(|e| matches!(e.2, Ent::Host(_) | Ent::Starter(_))));
+        let inn = matches!(m.ent(tx + door, ty + h + walls - 1), Some(Ent::Warp(to, ..)) if MAPS[*to].all().any(|e| matches!(e, Ent::Host(_) | Ent::Starter(_))));
         house(s, tx * P, ty * P, w * P, h * P, walls * P, door * P + P / 2, style, inn, m.roof, phase);
     } }
 }

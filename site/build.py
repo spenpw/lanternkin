@@ -23,7 +23,7 @@ for a in ("arm", "intel"): pack(f"macos-{a}", [(f"macos-{a}/lanternkin", "lanter
 shutil.copy(R / "dist/linux/lanternkin.deb", O / "get/lanternkin.deb")
 pack("r36s", [("r36s/Lanternkin.sh", "Lanternkin.sh"), ("r36s/lanternkin/lanternkin", "lanternkin/lanternkin")])
 # Count non-blank lines; the page's own markup is left out of the game's numbers.
-G = {"Rust": ["src/*.rs", "tests/*.rs", "examples/*.rs"], "JavaScript": ["web/*.js"], "HTML and CSS": ["web/*.html"], "Shell and Python": ["*.sh", "ports/*.sh", "web/*.py"]}
+G = {"Rust": ["src/**/*.rs", "tests/*.rs", "examples/*.rs"], "JavaScript": ["web/*.js"], "HTML and CSS": ["web/*.html"], "Shell and Python": ["*.sh", "ports/*.sh", "web/*.py"]}
 n = {k: sum(sum(1 for l in f.read_text().splitlines() if l.strip()) for g in v for f in R.glob(g)) for k, v in G.items()}
 tot = sum(n.values()); col = dict(zip(n, ["#f07a3c", "#ffd86a", "#7fc8f0", "#9fd08a"]))
 web = sum(f.stat().st_size for f in (R / "dist/web").iterdir() if f.is_file())

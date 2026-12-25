@@ -271,14 +271,14 @@ impl Arena {
             }
             Ui::Bag => {
                 let it = self.cur;
-                if bag[it] == 0 { a.sfx(Sfx::Bump); }
+                if bag[it] == 0 || self.b.ration == Some(0) { a.sfx(Sfx::Bump); }
                 else if it == LANTERN || it == BRIGHT {
                     if self.b.foe.wild() { bag[it] -= 1; }
                     self.commit(Action::Item(it, 0), rng);
                 } else { self.ui = Ui::Target(it); self.cur = self.b.side[0].at; }
             }
             Ui::Target(it) => {
-                if self.b.mine[self.cur].can_use(it) { bag[it] -= 1; self.commit(Action::Item(it, self.cur), rng); } else { a.sfx(Sfx::Bump); }
+                if self.b.mine[self.cur].can_use(it) { bag[it] -= 1; if let Some(n) = &mut self.b.ration { *n -= 1; } self.commit(Action::Item(it, self.cur), rng); } else { a.sfx(Sfx::Bump); }
             }
             Ui::Swap(forced) => {
                 let i = self.cur;
@@ -304,7 +304,7 @@ impl Arena {
         (match self.ui { Ui::Play => 0, Ui::Cmd => 1, Ui::Fight => 2, Ui::Swap(true) => 3, _ => 4 }, self.cur)
     }
     pub fn tune(&self) -> Tune {
-        match self.b.foe { Foe::Wild | Foe::Trial(_) => Tune::Battle, Foe::Rare(_) => Tune::Hush, Foe::Boss => Tune::Hush, Foe::Keeper(k) => if KEEPERS[k].beacon.is_some() { Tune::Warden } else { Tune::Battle } }
+        match self.b.foe { Foe::Wild | Foe::Trial(_) => Tune::Battle, Foe::Rare(_) => Tune::Hush, Foe::Boss => Tune::Hush, Foe::Keeper(k) => crate::story::tune(k) }
     }
 
     pub fn draw(&self, c: &mut Canvas, bag: &[i32; N_ITEMS], t: u64) {
@@ -379,6 +379,13 @@ impl Arena {
             else { draw_types(c, x + w - 8 - types_w(k.species()), y + 25, k.species()); }
             if s == 0 { c.bar(x + 9, y + 37, w - 18, o.xp, 0x7fc8f0); }
         }
+        // Under the foe: what a trick is doing, or what a Quiet Scarf can tell.
+        let note = self.b.trick.and_then(|t| (t.gauge)(&self.b)).or_else(|| (self.b.reveal && self.b.foe.wild()).then(|| { let k = self.b.kin(1); (format!("{}, {}", TEMPERS[k.temper as usize].0, k.talent().info().0), -1.0) }));
+        if let (Some((s, f)), true) = (note, self.sh[1].vis) {
+            c.panel(6, 48, (text_w(&s) + 18).max(70), if f < 0.0 { 20 } else { 28 });
+            c.text(14, 53, &s, CREAM);
+            if f >= 0.0 { c.bar(14, 67, (text_w(&s) + 2).max(54), f.clamp(0.0, 1.0), 0xf0a040); }
+        }
         c.panel(0, 180, W, 60);
         match self.ui {
             Ui::Play => {
@@ -424,6 +431,7 @@ impl Arena {
             }
             Ui::Bag => {
                 c.panel(150, 66, 166, 112);
+                if let Some(n) = self.b.ration { let s = format!("{n} left"); let w = text_w(&s) + 16; c.panel(316 - w, 45, w, 20); c.text(324 - w, 50, &s, if n > 0 { AMBER } else { RED }); }
                 for (i, it) in ITEMS.iter().enumerate().take(N_BATTLE) {
                     let y = 74 + i as i32 * 16;
                     if i == self.cur { c.select(155, y - 2, 156, 15); }

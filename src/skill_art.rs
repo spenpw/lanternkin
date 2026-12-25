@@ -6,6 +6,7 @@ use crate::houses::region;
 use crate::kin_art;
 use crate::maps::*;
 use crate::skills::*;
+use crate::skills::{Act, Thing};
 use crate::tiles::{self, hash, P};
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
@@ -83,7 +84,7 @@ fn seat(s: &Sprite) -> i32 {
 
 impl Game {
     /// Whether the hero is drawn on the water: half-way through a step, whichever tile is nearer.
-    pub(crate) fn riding(&self) -> bool { if self.prog > 0 && self.prog < 24 { swimmable(self.map, self.from.0, self.from.1) } else { self.afloat() } }
+    pub(crate) fn riding(&self) -> bool { if self.prog > 0 && self.prog < 24 { self.wet(self.map, self.from.0, self.from.1) } else { self.afloat() } }
     /// The hero on a kin's back, or on a log if there is nobody to carry them. Origin at the tile.
     pub(crate) fn draw_afloat(&mut self, t: i32) {
         let bob = ((t as f32 * 0.07).sin() * 1.4).round() as i32;
@@ -124,6 +125,7 @@ impl Game {
         let t0 = self.ticks as i32;
         match self.ev.front() {
             Some(&Ev::Skill(Act::Clear(id, at, who, t))) => self.draw_clearing(id, at, who, t, (cx, cy)),
+            Some(&Ev::Skill(Act::Demo(sp, skill, at, t))) if t > 0 => self.draw_demo(sp, skill, at, t, (cx, cy)),
             Some(&Ev::Skill(Act::Fly(to, who, t))) => {
                 let hero = self.person(look::HERO);
                 let k = &self.party[who.min(self.party.len() - 1)];
@@ -137,7 +139,8 @@ impl Game {
     }
     fn draw_clearing(&mut self, id: usize, at: (i32, i32), who: Option<usize>, t: i32, cam: (i32, i32)) {
         let Some(&Ent::Nook(_, Thing::Snag(skill))) = self.m().ent(at.0, at.1) else { return };
-        let (biome, c) = (self.m().biome, &mut self.cv);
+        let biome = self.m().biome;
+        let c = &mut self.cv;
         let (dx, dy) = ((at.0 - self.x) * P, (at.1 - self.y) * P);
         if let Some(k) = who.and_then(|i| self.party.get(i)) {
             // Out in one hop, a push, and back again.
@@ -145,25 +148,86 @@ impl Game {
             c.org = (self.x * P - cam.0 + (dx as f32 * go * 0.62) as i32, self.y * P - cam.1 + (dy as f32 * go * 0.62) as i32 - ((go * std::f32::consts::PI).sin() * 26.0) as i32);
             if t < SMASH + 24 { c.ellipse(8, 14, 8, 2, INK, 0.25); c.blit(&kin_art::finish(k.sp as usize, 30, k.gild), -7, -14, dx < 0); }
         }
-        c.org = (at.0 * P - cam.0, at.1 * P - cam.1);
-        if skill == SHINE && t > SMASH / 2 {
-            let g = t - SMASH / 2;
-            c.ellipse(8, 5, 6 + g, 6 + g, 0xffe9a0, (0.5 - g as f32 * 0.013).max(0.0));
-            for i in 0..10 { let a = i as f32 * 0.628 + 0.2; let r = g as f32 * 1.6; c.rounded(16 + (a.cos() * r) as i32 - 2, 12 + (a.sin() * r) as i32 - 2, 5, 5, 2, if i % 2 == 0 { 0xffffff } else { 0xffe08a }); }
-        } else if t >= SMASH {
-            let u = t - SMASH;
-            let col = if skill == PRUNE { region(biome).tall } else { [0x8a7f98, 0xb0a4b8, 0x6a5f78, 0xd0c4d4] };
-            for i in 0..26i32 {
-                let h = hash(id as i32 * 31 + i, 5) as i32 & 0xffff;
-                let (vx, vy) = ((h % 90 - 45) as f32 / 14.0, -((h >> 6) % 60) as f32 / 13.0 - 1.0);
-                let (x, y) = (16.0 + vx * u as f32, 8.0 + (h % 17) as f32 + vy * u as f32 + 0.16 * (u * u) as f32);
-                let n = 3 + h % 6 - u / 9;
-                if n > 0 && y < 44.0 { c.rounded(x as i32 - 1, y as i32 - 1, n + 2, n + 2, 2, INK); c.rounded(x as i32, y as i32, n, n, 2, col[i as usize % 4]); }
-            }
-            if u < 14 { c.ellipse(8, 8, 8 + u, 5 + u / 2, 0xf4ecd8, 0.4 - u as f32 * 0.028); }
+        // Whatever shares its number goes with it.
+        let all = |y: i32, r: &str| r.chars().enumerate().filter(|q| q.1 == self.m().raw(at.0, at.1)).map(|q| (q.0 as i32, y)).collect::<Vec<_>>();
+        for (x, y) in self.m().rows.iter().enumerate().flat_map(|(y, r)| all(y as i32, r)).collect::<Vec<_>>() {
+            self.cv.org = (x * P - cam.0, y * P - cam.1);
+            burst(&mut self.cv, skill, biome, id as i32 + x * 7 + y * 5 - at.0 * 7 - at.1 * 5, t);
         }
+        self.cv.org = (0, 0);
+    }
+    /// A Warden's kin hops out beside them and shows how it is done.
+    fn draw_demo(&mut self, sp: u16, skill: usize, [from, to]: [(i32, i32); 2], t: i32, cam: (i32, i32)) {
+        let biome = self.m().biome;
+        let c = &mut self.cv;
+        let (dx, dy) = ((to.0 - from.0) * P, (to.1 - from.1) * P);
+        let ease = |a: i32, b: i32| { let u = ((t - a) as f32 / (b - a) as f32).clamp(0.0, 1.0); u * u * (3.0 - 2.0 * u) };
+        let snag_there = skill <= CRUMBLE;
+        c.org = (to.0 * P - cam.0, to.1 * P - cam.1);
+        if snag_there && t < SMASH { snag(c, Thing::Snag(skill), biome, t); }
+        // Snags are pushed from the Warden's side; anything else happens out on the spot itself.
+        let reach = if snag_there { 0.45 } else { 1.0 };
+        let go = if t < SMASH { ease(0, SMASH) } else { 1.0 - ease(62, 82) };
+        let hop = ((go * std::f32::consts::PI).sin() * 24.0) as i32;
+        let up = if skill == FLY { ((ease(SMASH, 42) - ease(46, 66)) * 72.0) as i32 + if t > SMASH && t < 66 { (t / 5 % 2) * 4 } else { 0 } } else { 0 };
+        let (kx, ky) = (from.0 * P - cam.0 + (dx as f32 * go * reach) as i32, from.1 * P - cam.1 + (dy as f32 * go * reach) as i32);
+        let wading = skill == SWIM && t >= SMASH && t < 62;
+        c.org = (kx, ky);
+        if wading { for k in 0..3 { let g = (t + k * 9) % 27; ring(c, 16, 27, 20 + g, 6 + g / 4, 0xd6f2f2, 190 - g * 6); } c.ellipse(8, 13, 13, 4, 0x4a90c8, 0.75); } else { c.ellipse(8, 14, 8 - up / 14, 2, INK, 0.25); }
+        c.org = (kx, ky - hop - up);
+        let s = kin_art::finish(sp as usize, 30, false);
+        let bob = if wading { 3 + (t / 9 % 2) } else { 0 };
+        c.blit_fx(&s, -7, -14 + bob, dx < 0, INK, 0.0, if wading { 27 - bob } else { 30 });
+        c.org = (to.0 * P - cam.0, to.1 * P - cam.1);
+        if snag_there { burst(c, skill, biome, 11, t); }
+        else if skill == SWIM && (SMASH..SMASH + 20).contains(&t) { let u = t - SMASH; for i in 0..9 { let a = i as f32 * 0.7 - 2.8; c.rounded(16 + (a * u as f32 * 0.9) as i32, 24 - u * 3 + u * u / 6, 5, 5, 2, 0xd6f2f2); } }
         c.org = (0, 0);
     }
+}
+/// What is left of a snag as it goes. The origin is at its tile.
+fn burst(c: &mut Canvas, skill: usize, biome: Biome, id: i32, t: i32) {
+    if skill == SHINE && t > SMASH / 2 {
+        let g = t - SMASH / 2;
+        c.ellipse(8, 5, 6 + g, 6 + g, 0xffe9a0, (0.5 - g as f32 * 0.013).max(0.0));
+        for i in 0..10 { let a = i as f32 * 0.628 + 0.2; let r = g as f32 * 1.6; c.rounded(16 + (a.cos() * r) as i32 - 2, 12 + (a.sin() * r) as i32 - 2, 5, 5, 2, if i % 2 == 0 { 0xffffff } else { 0xffe08a }); }
+    } else if t >= SMASH {
+        let u = t - SMASH;
+        let col = if skill == PRUNE { region(biome).tall } else { [0x8a7f98, 0xb0a4b8, 0x6a5f78, 0xd0c4d4] };
+        for i in 0..26i32 {
+            let h = hash(id * 31 + i, 5) as i32 & 0xffff;
+            let (vx, vy) = ((h % 90 - 45) as f32 / 14.0, -((h >> 6) % 60) as f32 / 13.0 - 1.0);
+            let (x, y) = (16.0 + vx * u as f32, 8.0 + (h % 17) as f32 + vy * u as f32 + 0.16 * (u * u) as f32);
+            let n = 3 + h % 6 - u / 9;
+            if n > 0 && y < 44.0 { c.rounded(x as i32 - 1, y as i32 - 1, n + 2, n + 2, 2, INK); c.rounded(x as i32, y as i32, n, n, 2, col[i as usize % 4]); }
+        }
+        if u < 14 { c.ellipse(8, 8, 8 + u, 5 + u / 2, 0xf4ecd8, 0.4 - u as f32 * 0.028); }
+    }
+}
+
+/// The snapped ends of the causeway: splintered planks over the water, and a post either side.
+pub fn stumps(_: &Game, c: &mut Canvas, at: (i32, i32), _: i32) {
+    let north = MAPS[MARSH].tile(at.0, at.1 + 1) == '=';
+    let left = MAPS[MARSH].raw(at.0 + 1, at.1) == MAPS[MARSH].raw(at.0, at.1);
+    for i in 0..4 {
+        let (x, n) = (i * 8, 8 + (hash(at.0 * 4 + i, at.1) % 14) as i32);
+        let y = if north { 30 } else { 2 - n };
+        c.fine(x, y, 7, n, 0x9a6a48); c.fine(x, y, 2, n, 0xc89468); c.fine(x + 7, y, 1, n, 0x6d4a35);
+        let tip = if north { y + n } else { y - 3 };
+        c.fine(x + 1, tip, 3, 3, 0xb98258);
+    }
+    let (px, py) = (if left { -6 } else { 28 }, if north { 26 } else { -14 });
+    c.rounded(px, py, 9, 26, 3, INK); c.rounded(px + 2, py + 2, 5, 22, 2, 0x8a5a40); c.fine(px + 2, py + 2, 2, 20, 0xc89468);
+    c.ellipse((px + 4) / RES, (py + 25) / RES, 6, 2, 0xd6f2f2, 0.5);
+}
+/// The winch: a drum of chain between two posts, and a long handle.
+pub fn winch(g: &Game, c: &mut Canvas, _: (i32, i32), t: i32) {
+    c.ellipse(8, 14, 10, 3, INK, 0.3);
+    for x in [-2, 26] { c.rounded(x, -8, 9, 38, 3, INK); c.rounded(x + 2, -6, 5, 34, 2, 0x8a5a40); c.fine(x + 2, -6, 2, 32, 0xc89468); }
+    c.rounded(3, 4, 27, 15, 5, INK); c.rounded(5, 6, 23, 11, 4, 0x7a8094);
+    for i in 0..4 { c.fine(7 + i * 6, 6, 3, 11, 0xb4bad0); c.fine(8 + i * 6, 8, 1, 7, 0x4a5066); }
+    c.rounded(34, 2, 12, 6, 2, INK); c.fine(36, 4, 8, 2, 0xc89468); c.rounded(42, -10, 6, 16, 2, INK); c.fine(44, -8, 2, 12, 0xffc14d);
+    // It glints until it has been used.
+    if g.flags[F_GAP] && t % 90 < 24 { let k = 6 - (t % 90 - 12).abs() / 2; c.fine(16 - k, 10, k * 2, 1, 0xffffff); c.fine(16, 10 - k, 1, k * 2, 0xffffff); }
 }
 fn ring(c: &mut Canvas, cx: i32, cy: i32, rx: i32, ry: i32, col: Rgb, k: i32) {
     if k <= 0 { return; }
@@ -219,6 +283,6 @@ pub fn about(sp: usize, flags: &[bool]) -> (&'static str, &'static str) {
         Some(&k) if skills_of(sp).iter().filter(|&&k| flags[F_SKILL + k]).count() == 1 => (SKILLS[k].how, "For outdoors. Never takes up a move."),
         Some(_) => ("Things it can do for you between battles.", "Never takes up a move. Dim: not learned yet."),
         None if skills_of(sp).is_empty() => ("This one's talents are all for battle.", "Other kin can fly, swim and clear the way."),
-        None => ("Things it could do for you between battles.", "Someone in a village has to show you how first."),
+        None => ("Things it could do for you between battles.", "A Warden will show you how, once a beacon burns."),
     }
 }

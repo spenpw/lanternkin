@@ -47,13 +47,13 @@ fn kind(c: char) -> K {
 }
 
 /// Prerender the whole map's ground in two frames, for moving water and fire.
-pub fn ground(m: &Map) -> [Sprite; 2] {
+pub fn ground(m: &Map, flags: &[bool]) -> [Sprite; 2] {
     let (w, h) = (m.w() * P, m.h() * P);
     let rg = region(m.biome);
     let kt = |tx: i32, ty: i32| {
         let (tx, ty) = (tx.clamp(0, m.w() - 1), ty.clamp(0, m.h() - 1));
         // Lamps, reeds and the like stand on whatever surrounds them.
-        match m.tile(tx, ty) {
+        match m.tile_in(tx, ty, flags) {
             'L' if m.biome == crate::maps::Biome::Tower => K::Floor,
             c => kind(c),
         }
@@ -141,6 +141,7 @@ pub fn ground(m: &Map) -> [Sprite; 2] {
                         (_, Biome::Ash) => (0x4f4048, 0x7a4a44),
                         (_, Biome::Foundry) => (0x7a6458, 0x8f5a42),
                         (_, Biome::Fell) => (0x8f94a0, 0x6f7288),
+                        (_, Biome::Snow) => (0xb4c6dc, 0x7f98ba),
                         _ => (0xa58f86, 0x7f6a6a),
                     };
                     if kt(tx, ty + 1) != k && ty + 1 < m.h() {
@@ -180,7 +181,7 @@ pub fn ground(m: &Map) -> [Sprite; 2] {
     let mut b = a.clone();
     for y in 0..h { for x in 0..w { if k_at(x, y) == K::Water { b.px[(y * w + x) as usize] = 0xff000000 | water(x, y, 1); } } }
     for (phase, s) in [&mut a, &mut b].into_iter().enumerate() {
-        for ty in 0..m.h() { for tx in 0..m.w() { detail(s, m, tx, ty, phase as i32); } }
+        for ty in 0..m.h() { for tx in 0..m.w() { detail(s, m, flags, tx, ty, phase as i32); } }
         houses::all(s, m, phase as i32);
     }
     [a, b]
@@ -231,13 +232,13 @@ pub fn blades(s: &mut Sprite, x: i32, y: i32, reeds: bool, b: Biome) {
     }
 }
 
-fn detail(s: &mut Sprite, m: &Map, tx: i32, ty: i32, phase: i32) {
+fn detail(s: &mut Sprite, m: &Map, flags: &[bool], tx: i32, ty: i32, phase: i32) {
     let (x, y) = (tx * P, ty * P);
-    let c = m.tile(tx, ty);
-    let n = |dx: i32, dy: i32| m.tile(tx + dx, ty + dy);
+    let c = m.tile_in(tx, ty, flags);
+    let n = |dx: i32, dy: i32| m.tile_in(tx + dx, ty + dy, flags);
     let hs = hash(tx, ty);
     match c {
-        '.' if kind(m.tile(tx, ty)) == K::Grass => for i in 0..2 {
+        '.' if kind(c) == K::Grass => for i in 0..2 {
             // Loose tufts keep open lawns from looking flat.
             let h = hash(tx * 5 + i, ty * 3 + 1);
             if h % 3 != 0 { continue; }
@@ -399,19 +400,28 @@ impl Props {
 }
 impl Default for Props { fn default() -> Self { Self::new() } }
 
+/// The colour of a Bushel hat.
+const WICKER: u32 = 0xcf9f5c;
 /// People are built from the same painter shapes as the kin, on a 24-unit square.
 /// frames[dir][step], dir: up, down, side (facing right); step: standing, left foot, right foot.
 pub fn person(l: Look, hero: bool) -> [[Sprite; 3]; 3] {
     use S::*;
+    let (style, l) = look::cut(l);
     // 0 hair/hat, 1 coat, 2 skin, 3 trousers, 4 boots, 5 trim, 6 dark coat, 7 blush, 8 hair under hats
     let pal = [l[0], l[1], l[2], l[3], 0x5a3a30, 0xffc14d, mix(l[1], INK, 0.24), mix(l[2], 0xe8584f, 0.35), 0x5f4038, 0x241a3a, 0xffffff];
-    let hat = hero || l == look::SAILOR || l == look::MINER;
-    let hood = l == look::INDIGO;
-    let long = l == look::ROSE;
-    let bun = l == look::ELDER;
+    let (cap, hard) = (style == look::CAP, style == look::HARD);
+    let hood = style == look::HOOD;
+    let long = style == look::LONG;
+    let ada = style == look::ADA_CUT;
+    let bun = style == look::BUN || ada;
+    let corrie = matches!(style, look::SATCHEL | look::SATCHEL_BASKET);
+    let basket = matches!(style, look::PINT | look::SATCHEL_BASKET) || look::band(style).is_some();
+    let hat = hero || cap || hard || basket;
+    // The basket's shadow, its weave and band, sacking and the ladle's tin.
+    let pal: Vec<u32> = pal.into_iter().chain([mix(WICKER, INK, 0.42), WICKER, look::band(style).unwrap_or(mix(WICKER, INK, 0.2)), 0x3f3f86, 0xb8bccb, 0x7a5236]).collect();
     let mk = |dir: usize, step: usize| {
         let mut v: Vec<S> = vec![];
-        let hair = if hat { 8 } else { 0 };
+        let hair = if hat && !corrie { 8 } else { 0 };
         let bob = if step == 0 { 0.0 } else { -0.6 };
         // Legs
         if dir < 2 {
@@ -461,13 +471,39 @@ pub fn person(l: Look, hero: bool) -> [[Sprite; 3]; 3] {
                 v.extend([D(14.2, y + 2.8, 0.8, 0.55, 7, 2), D(15.75, y + 1.25, 0.6, 1.1, 9, 2), D(15.75, y + 0.75, 0.3, 0.3, 10, 2)]);
             }
         }
-        if hat {
-            let wide = if hero { 7.6 } else if l == look::SAILOR { 5.2 } else { 6. };
+        // A long coat almost to the ground, over the legs.
+        if ada { let (x, w) = if dir == 2 { (11.8, 3.3) } else { (12., 4.2) }; v.push(L(x, 16. + bob, w - 0.5, x + sw * 0.3, 19.2 + bob, w, 1)); if dir == 1 { v.push(M(12., 18. + bob, 0.35, 4., 0., 6)); } }
+        // The covered basket on Ada's arm, with a thread of light at the lid.
+        if ada && dir > 0 {
+            let x = if dir == 2 { 15. } else { 18.2 };
+            v.extend([L(x - 1.8, 16.2 + bob, 0.45, x, 13.6 + bob, 0.45, 16), L(x, 13.6 + bob, 0.45, x + 1.8, 16.2 + bob, 0.45, 16), E(x, 18.4 + bob, 2.7, 2., 0., 12), M(x, 18.9 + bob, 2.7, 0.35, 0., 11), E(x, 16.8 + bob, 2.9, 0.85, 0., 11), D(x, 16.9 + bob, 2.2, 0.28, 5, 3), E(x, 16.1 + bob, 2.2, 0.8, 0., 1)]);
+        }
+        if ada && dir == 0 { v.push(E(6., 18.2 + bob, 2.4, 2., 0., 12)); v.push(E(6., 16.8 + bob, 2.6, 0.8, 0., 1)); }
+        // Neckerchief, and the ladle every Pint carries.
+        if basket { v.push(M(if dir == 2 { 13. } else { 12. }, 13.2 + bob, 3.2, 1.1, 0., 14)); if dir == 1 { v.push(D(12., 14.7 + bob, 1.1, 0.9, 14, 1)); } }
+        if style == look::PINT && dir > 0 { let x = if dir == 2 { 15.6 + sw * 1.6 } else { 18.2 }; v.extend([L(x, 18. + bob, 0.5, x + 1.2, 12.6 + bob, 0.5, 15), E(x + 1.6, 11.6 + bob, 1.7, 1.4, 0., 11), D(x + 1.6, 11.3 + bob, 1.2, 0.7, 5, 3)]); }
+        // Corrie's satchel of manuals.
+        if corrie {
+            let x = if dir == 2 { 10.4 } else { 7. };
+            v.extend([L(x + 0.6, 16.6 + bob, 0.5, if dir == 2 { 13. } else { 15.4 }, 12.8 + bob, 0.5, 16), E(x, 17.8 + bob, 2.3, 1.9, 0., 16), M(x, 17. + bob, 2.3, 0.6, 0., 12), M(x + 0.3, 18.2 + bob, 0.5, 0.6, 0., 5)]);
+        }
+        if corrie && !basket { for (x, up, w, t) in [(13.4f32, 5.4f32, 2., -28.), (15., 4.4, 1.6, -40.)] { v.push(E(x - if dir == 2 { 1.2 } else { 0. }, y - up, w, 0.9, t, 0)); } }
+        if basket {
+            let x = if dir == 2 { 12.4 } else { 12. };
+            // Upturned wicker, pulled down to the eyebrows: a round top, a woven side and a rolled rim.
+            v.push(L(x, y - 5.2, 4.1, x, y - 2.6, 5.4, 12));
+            for (dy, w) in [(-6.4f32, 4.4f32), (-4.6, 5.6)] { v.push(M(x, y + dy, w, 0.28, 0., 11)); }
+            for d in [-3.4f32, -1.2, 1.2, 3.4] { v.push(M(x + d, y - 5.4, 0.26, 3.2, d * 3., 11)); }
+            if look::band(style).is_some() { v.push(M(x, y - 3.2, 6.4, 1.25, 0., 13)); }
+            v.push(L(x - 5.4, y - 1.5, 0.95, x + 5.4, y - 1.5, 0.95, 12));
+            for i in 0..6 { v.push(M(x - 5. + i as f32 * 2., y - 1.5, 0.3, 0.9, 24., 11)); }
+        } else if hat {
+            let wide = if hero { 7.6 } else if cap { 5.2 } else { 6. };
             let x = if dir == 2 { 12.4 } else { 12. };
             v.push(E(x, y - 2.3, wide, if hero { 1.7 } else { 1.3 }, 0., 0));
-            v.push(E(12., y - 4.1, if hero { 4.3 } else { 5. }, if l == look::SAILOR { 2.1 } else { 2.7 }, 0., 0));
-            v.push(M(12., y - 2.9, if hero { 4.4 } else { 5. }, 0.7, 0., if l == look::SAILOR { 1 } else { 5 }));
-            if l == look::MINER && dir > 0 { v.push(E(if dir == 2 { 16. } else { 12. }, y - 4.6, 1.5, 1.5, 0., 5)); }
+            v.push(E(12., y - 4.1, if hero { 4.3 } else { 5. }, if cap { 2.1 } else { 2.7 }, 0., 0));
+            v.push(M(12., y - 2.9, if hero { 4.4 } else { 5. }, 0.7, 0., if cap { 1 } else { 5 }));
+            if hard && dir > 0 { v.push(E(if dir == 2 { 16. } else { 12. }, y - 4.6, 1.5, 1.5, 0., 5)); }
         }
         let mut p = Painter::new(24 * RES, 24.0, &pal);
         p.draw(&v);

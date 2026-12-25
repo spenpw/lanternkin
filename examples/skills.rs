@@ -2,7 +2,7 @@
 use lanternkin::{battle::Kin, data::SPECIES, game::*, gfx::save_ppm, maps::*, skills::*};
 fn run(g: &mut Game, b: u16, n: usize) { for _ in 0..n { g.tick(b); } }
 fn tap(g: &mut Game, b: u16) { run(g, b, 2); run(g, 0, 4); }
-fn at(map: usize, x: i32, y: i32, d: u8, team: &[u8], flags: &[usize]) -> Game {
+fn at(map: usize, x: i32, y: i32, d: u8, team: &[u16], flags: &[usize]) -> Game {
     let mut h = Game::new(9, None);
     h.party = team.iter().map(|&s| Kin::new(s, 30)).collect();
     for f in [F_START, F_BEACON, F_BEACON + 1, F_BEACON + 2].iter().chain(flags) { h.flags[*f] = true; }
@@ -29,7 +29,7 @@ fn main() {
     let g1 = at(CAVE, 18, 18, RIGHT, &[66], &[]); shot(&g1, "dark");
     let g1 = at(CAVE, 18, 18, RIGHT, &[100], &all); shot(&g1, "shine");
     let g1 = at(KILN, 22, 15, DOWN, &[66], &[]); shot(&g1, "kiln");
-    for (n, team, d) in [("otter", 150u8, RIGHT), ("fish", 143, LEFT), ("frog", 60, DOWN), ("serp", 11, RIGHT), ("log", 68, RIGHT), ("rillet", 10, UP), ("puddlet", 59, RIGHT), ("whale", 49, RIGHT), ("ram", 29, RIGHT)] {
+    for (n, team, d) in [("otter", 150u16, RIGHT), ("fish", 143, LEFT), ("frog", 60, DOWN), ("serp", 11, RIGHT), ("log", 68, RIGHT), ("rillet", 10, UP), ("puddlet", 59, RIGHT), ("whale", 49, RIGHT), ("ram", 29, RIGHT)] {
         let mut g = at(SHORE, 27, 15, d, &[team], &all);
         shot(&g, &format!("swim_{n}"));
         run(&mut g, [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT][d as usize], 4);

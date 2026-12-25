@@ -21,7 +21,7 @@ impl Tune {
     pub fn samples(self) -> usize { score(self).map_or(0, |(s, _)| (parse(s.lead).len() as f32 * step_len(s.bpm)).round() as usize) }
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Sfx { Blip, Ok, Back, Bump, Hit, Strong, Heal, Level, Door, Alert, Catch, Flicker, Faint, Beacon, Coin, Roll, Thud, Clunk, Turn, Chime, Bell, Solve, Splash, Reel, Puff }
+pub enum Sfx { Blip, Ok, Back, Bump, Hit, Strong, Heal, Level, Door, Alert, Catch, Flicker, Faint, Beacon, Coin, Roll, Thud, Clunk, Turn, Chime, Bell, Solve, Splash, Reel, Puff, Ting, Mount, Spoke }
 
 pub(crate) struct Song { pub bpm: u32, pub looped: bool, pub lead: &'static str, pub harm: &'static str, pub bass: &'static str, pub drum: &'static str }
 
@@ -200,6 +200,11 @@ impl Synth {
             if !t.is_empty() && t[self.step % t.len()].1 { self.env[i] = 0.0; }
         }
     }
+    /// A single soft note, such as a frog's or a glintstone's.
+    pub fn note(&mut self, hz: f32) {
+        if self.sfx.len() > 24 { self.sfx.clear(); }
+        for (f, dur) in [(hz, 0.34), (hz * 2.0, 0.12)] { self.sfx.push(Voice { f0: f * 0.94, f1: f, t: 0.0, dur, noise: 0.0, ph: 0.0 }); }
+    }
     pub fn sfx(&mut self, s: Sfx) {
         // (delay, start Hz, end Hz, duration, noise mix)
         let v: &[(f32, f32, f32, f32, f32)] = match s {
@@ -227,6 +232,10 @@ impl Synth {
             Sfx::Chime => &[(0., 1568., 1568., 0.18, 0.), (0.06, 2093., 2093., 0.3, 0.)],
             Sfx::Bell => &[(0., 494., 490., 0.9, 0.), (0., 1245., 1238., 0.5, 0.), (0.35, 494., 490., 0.8, 0.)],
             Sfx::Solve => &[(0., 523., 523., 0.12, 0.), (0.1, 784., 784., 0.12, 0.), (0.2, 1047., 1047., 0.14, 0.), (0.32, 1319., 1319., 0.45, 0.), (0.1, 80., 55., 0.6, 0.6)],
+            // A thumb bell: the hammer strikes twice.
+            Sfx::Ting => &[(0., 2349., 2345., 0.22, 0.), (0., 3729., 3720., 0.12, 0.), (0.13, 2349., 2345., 0.5, 0.), (0.13, 3729., 3720., 0.2, 0.)],
+            Sfx::Mount => &[(0., 240., 420., 0.07, 0.3), (0.08, 1760., 1760., 0.03, 0.2), (0.12, 1760., 1760., 0.03, 0.2), (0.15, 2093., 2093., 0.04, 0.2)],
+            Sfx::Spoke => &[(0., 1500., 900., 0.012, 0.6)],
             Sfx::Coin => &[(0., 1319., 1319., 0.05, 0.), (0.05, 1760., 1760., 0.15, 0.)],
         };
         if self.sfx.len() > 24 { self.sfx.clear(); }
