@@ -167,6 +167,7 @@ pub const ELEVEN: usize = 52;
 pub const FIRSTSTAR: usize = 53;
 pub const LONGWATCH: usize = 54;
 pub const LAMPROOM: usize = 55;
+pub const CANDLEWOOD: usize = 56;
 
 const HEARTH: &[&str] = &[
     "||||||||||||||",
@@ -180,7 +181,11 @@ const HEARTH: &[&str] = &[
 ];
 
 /// Every map, with the story's own people and doors already added: see `story::Patch`.
-pub static MAPS: LazyLock<Vec<Map>> = LazyLock::new(|| crate::story::settle_maps(DRAWN));
+pub static MAPS: LazyLock<Vec<Map>> = LazyLock::new(|| {
+    let mut maps = crate::story::settle_maps(DRAWN);
+    maps.push(crate::candlewood::GATE_MAP);
+    maps
+});
 
 #[rustfmt::skip]
 static DRAWN: &[Map] = &[

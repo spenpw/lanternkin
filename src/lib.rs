@@ -25,6 +25,8 @@ pub mod bicycle_art;
 pub mod flame;
 pub mod gather;
 pub mod leaf;
+pub mod candlewood;
+pub mod candle_art;
 pub mod lessons;
 pub mod names;
 pub mod rekindle;

@@ -18,7 +18,7 @@ const fn at(page: usize, map: usize, x: i32, y: i32, r: i32) -> Place { Place { 
 /// Keep x within 24..296 and y within 34..142, at least 30 from the next place, and put places where their exits
 /// point: up and down a road is one press of that direction.
 pub const PLACES: &[Place] = &[
-    at(0, WICK, 92, 138, 23), at(0, DOWNS, 42, 134, 22), at(0, FERN, 96, 100, 24), at(0, WHISPER, 44, 88, 24), at(0, MOSS, 88, 58, 26),
+    at(0, WICK, 92, 138, 23), at(0, DOWNS, 42, 134, 22), at(0, FERN, 96, 100, 24), at(0, WHISPER, 44, 88, 24), at(0, MOSS, 88, 58, 26), at(0, CANDLEWOOD, 36, 50, 18),
     at(0, CAVE, 134, 62, 24), at(0, GROTTO, 138, 99, 20), at(0, KILN, 178, 58, 25), at(0, FELL, 224, 46, 24), at(0, SHORE, 178, 108, 22),
     at(0, VAULT, 210, 84, 19), at(0, SALT, 238, 122, 22), at(0, MARSH, 264, 86, 15), at(0, TALLOW, 284, 48, 14),
     at(1, LOW, 150, 138, 18), at(1, RIME, 72, 126, 25), at(1, ASH, 58, 72, 24), at(1, CIDER, 134, 100, 17), at(1, NIGHT, 170, 66, 18),

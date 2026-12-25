@@ -123,7 +123,9 @@ fn stuff(sp: usize) -> Stuff {
     match STUFF.get(sp) { Some(b'u') => Stuff::Fur, Some(b'f') => Stuff::Feather, Some(b'r') => Stuff::Rock, Some(b'l') => Stuff::Wool, Some(b'm') => Stuff::Metal, Some(b'c') => Stuff::Scale, _ => Stuff::Smooth }
 }
 
-fn paint(sp: usize, size: i32, gilded: bool) -> Sprite {
+fn paint(sp: usize, size: i32, gilded: bool) -> Sprite { posed(sp, size, gilded, |_| {}) }
+/// The same kin in another pose: `pose` may bend its shapes or change its eyes before it is painted.
+pub fn posed(sp: usize, size: i32, gilded: bool, pose: impl FnOnce(&mut Vec<S>)) -> Sprite {
     let (pal, shapes): (Vec<Rgb>, Vec<S>) = if sp < ART.len() {
         (ART[sp].0.iter().copied().chain([rosy(ART[sp].0[0])]).collect(), build(ART[sp].2, ART[sp].1, stuff(sp)).unwrap_or_default())
     } else {
@@ -131,6 +133,7 @@ fn paint(sp: usize, size: i32, gilded: bool) -> Sprite {
         (palette(r.pal), build(r.art, r.size, body_stuff(r)).unwrap_or_default())
     };
     let mut shapes = shapes;
+    pose(&mut shapes);
     Painter::fit(&mut shapes);
     // Gilded kin keep their light and dark tones but take on a rose-gold sheen.
     let pal: Vec<Rgb> = pal.iter().map(|&c| if gilded {
