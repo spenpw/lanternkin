@@ -216,7 +216,7 @@ pub(crate) fn rolled(m: [[f32; 3]; 3], d: u8, part: f32) -> [[f32; 3]; 3] {
 }
 const BALL: f32 = 14.5;
 /// A boulder is a real little globe, so its cracks and its moss turn as it rolls.
-fn ball(cv: &mut Canvas, cx: i32, cy: i32, size: f32, dim: f32, m: &[[f32; 3]; 3]) {
+pub(crate) fn ball(cv: &mut Canvas, cx: i32, cy: i32, size: f32, dim: f32, m: &[[f32; 3]; 3]) {
     let b = BALL * size;
     for y in -(b as i32) - 1..=b as i32 + 1 { for x in -(b as i32) - 1..=b as i32 + 1 {
         let (u, v) = (x as f32 / b, y as f32 / b);

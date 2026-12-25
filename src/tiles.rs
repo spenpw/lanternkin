@@ -141,6 +141,7 @@ pub fn ground(m: &Map, flags: &[bool]) -> [Sprite; 2] {
                         (_, Biome::Ash) => (0x4f4048, 0x7a4a44),
                         (_, Biome::Foundry) => (0x7a6458, 0x8f5a42),
                         (_, Biome::Fell) => (0x8f94a0, 0x6f7288),
+                        (_, Biome::Snow) => (0xb4c6dc, 0x7f98ba),
                         _ => (0xa58f86, 0x7f6a6a),
                     };
                     if kt(tx, ty + 1) != k && ty + 1 < m.h() {
