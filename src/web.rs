@@ -23,6 +23,19 @@ pub extern "C" fn check_save() -> u32 {
     let s = with(|h| String::from_utf8(std::mem::take(&mut h.text)).unwrap_or_default());
     Game::new(1, None).load(&s) as u32
 }
+/// The page's answer to a pending save. `text_buf` holds why it failed, or nothing if it was stored.
+#[no_mangle]
+pub extern "C" fn save_done() {
+    with(|h| {
+        let why = String::from_utf8(std::mem::take(&mut h.text)).unwrap_or_default();
+        if let Some(g) = &mut h.game { g.save_done(if why.is_empty() { Ok(()) } else { Err(why) }); }
+    })
+}
+/// Show the text in `text_buf` on the title screen.
+#[no_mangle]
+pub extern "C" fn notice() {
+    with(|h| { let s = String::from_utf8(std::mem::take(&mut h.text)).unwrap_or_default(); if let Some(g) = &mut h.game { g.host.set_notice(&s); } })
+}
 /// Advance one 60 Hz frame.
 #[no_mangle]
 pub extern "C" fn tick(buttons: u32) { with(|h| if let Some(g) = &mut h.game { g.tick(buttons as u16) }) }
