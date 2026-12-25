@@ -45,6 +45,9 @@ fn reach(g: &mut Game, skills: &[usize], wary: bool) -> HashSet<Spot> {
     seen
 }
 const ALL: [usize; N_SKILLS] = [PRUNE, SHINE, CRUMBLE, FLY, SWIM];
+/// The stairs above the rope are only for those who are climbing them: all four masters beaten, and the climb itself.
+fn up_the_watch(m: usize) -> bool { matches!(m, LONGWATCH | LAMPROOM) }
+const NIGHT: std::ops::RangeInclusive<usize> = 242..=246;
 fn with(flags: &[usize]) -> Game { let mut g = Game::new(1, None); for f in flags { g.flags[*f] = true; } g }
 /// Every point in the story where something new opens, with every way the three isle wardens can be beaten.
 fn stages() -> Vec<Vec<usize>> {
@@ -252,6 +255,8 @@ fn every_nook_can_be_reached_opened_and_kept() {
     for k in 0..KEEPERS.len() { g.flags[k] = true; }
     // Some doors only open once somebody in the story has been beaten.
     for d in lanternkin::story::duels() { g.flags[d.flag] = true; }
+    // Farwick is lit, and a climb of the Long Watch is under way.
+    for f in NIGHT.chain([232]) { g.flags[f] = true; }
     let far = reach(&mut g, &ALL, false);
     let mut ids = HashSet::new();
     let mut used = [0; N_SKILLS];
@@ -266,6 +271,7 @@ fn every_nook_can_be_reached_opened_and_kept() {
         // A treasure can be right behind its snag.
         let mut h = with(&lessons());
         for n in 0..3 { h.cleared[N_TAUGHT + n] = true; }
+        if up_the_watch(m) { for f in NIGHT { h.flags[f] = true; } }
         h.party = ABLE.iter().map(|&s| Kin::new(s, 60)).collect();
         if let Some(Ent::Nook(i, _)) = map.ent(near(&d).1, near(&d).2) { h.cleared[*i] = true; }
         let mut a = boot(&save_at(&h, near(&d), d));
@@ -395,6 +401,7 @@ fn flying_only_goes_where_you_have_been() {
         if m == MOSS { continue; }
         // Look out for keepers: an old one may want a match first.
         let mut flags = all.clone(); flags.extend(0..KEEPERS.len());
+        if up_the_watch(m) { flags.extend(NIGHT); }
         assert_eq!(fly(p, &ABLE, &flags, MOSS, true), !roofed, "taking off from {}", map.name);
     }
     // A worn-out flyer stays put.

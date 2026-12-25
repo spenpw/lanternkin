@@ -8,6 +8,9 @@ use crate::story::{self, bushel};
 
 /// Farwick has its lamp back, and the Bushel's story is over.
 const FARWICK_LIT: usize = 232;
+/// The Long Watch has been won, and Ada has had her answer.
+const WATCH_WON: usize = 247;
+const REPLY: usize = 233;
 /// How wide the line may be in the menu.
 pub const WIDTH: i32 = 190;
 
@@ -42,6 +45,8 @@ pub fn next_step(g: &Game) -> String {
     match ISLES.iter().find(|i| !f(i.0)) {
         Some((k, isle)) => format!("Take the ferry from Saltspire. {} waits at {isle}.", KEEPERS[*k].name),
         None if !f(FARWICK_LIT) => bushel::lead(g).into(),
+        None if !f(WATCH_WON) => "Climb the Tallow Light again, by the new stairs, and keep the Long Watch.".into(),
+        None if !f(REPLY) => "Take Nana's letter to Ada, under the lamp in Farwick.".into(),
         None => "Fill your journal, and see what the isles still hide.".into(),
     }
 }
@@ -70,8 +75,8 @@ mod tests {
         g.flags[F_GAP] = false; look(&g);
         g.flags[F_END] = true; look(&g);
         for i in ISLES { g.flags[i.0] = true; look(&g); }
-        g.flags[FARWICK_LIT] = true; look(&g);
-        assert!(said.len() > 18, "{said:#?}");
+        for f in [FARWICK_LIT, WATCH_WON, REPLY] { g.flags[f] = true; look(&g); }
+        assert!(said.len() > 20, "{said:#?}");
     }
 
     #[test]
