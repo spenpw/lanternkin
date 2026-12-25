@@ -8,7 +8,7 @@ use crate::game::{Ev, Pad};
 use crate::gfx::AMBER;
 use crate::maps::*;
 
-const PROVING: usize = LAMPROOM + 1;
+const PROVING: usize = CANDLEWOOD + 1;
 const GUARD: usize = 249;
 const RIVAL: usize = 250;
 const OATH: usize = 251; // what the guard waits for
@@ -238,9 +238,11 @@ mod tests {
         // The journal's back pages only exist once there is something on them.
         open(&mut g, 5);
         press(&mut g, Pad::A);
-        assert!(g.debug().contains("menus 2"), "{}", g.debug());
+        assert!(g.debug().contains("menus 3"), "the gold leaf is always there: {}", g.debug());
+        press(&mut g, Pad::RIGHT);
+        assert!(g.debug().contains("menus 3"), "and the only page so far: {}", g.debug());
         g.flags[DAWN] = true;
-        press(&mut g, Pad::A);
+        press(&mut g, Pad::RIGHT);
         assert!(g.debug().contains("menus 3"));
         press(&mut g, Pad::A);
         press(&mut g, Pad::RIGHT);

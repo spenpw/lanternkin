@@ -181,11 +181,7 @@ const HEARTH: &[&str] = &[
 ];
 
 /// Every map, with the story's own people and doors already added: see `story::Patch`.
-pub static MAPS: LazyLock<Vec<Map>> = LazyLock::new(|| {
-    let mut maps = crate::story::settle_maps(DRAWN);
-    maps.push(crate::candlewood::GATE_MAP);
-    maps
-});
+pub static MAPS: LazyLock<Vec<Map>> = LazyLock::new(|| crate::story::settle_maps(DRAWN));
 
 #[rustfmt::skip]
 static DRAWN: &[Map] = &[

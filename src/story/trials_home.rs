@@ -1121,6 +1121,7 @@ mod tests {
         for _ in 0..5 { press(&mut g, Pad::DOWN); }
         press(&mut g, Pad::A);
         press(&mut g, Pad::A);
+        press(&mut g, Pad::RIGHT);
         for _ in 0..2 { press(&mut g, Pad::DOWN); }
         press(&mut g, Pad::A);
         for _ in 0..400 { if (g.map, g.x, g.y) == home && g.idle() { break; } press(&mut g, Pad::A); }

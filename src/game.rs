@@ -452,7 +452,7 @@ impl Game {
     /// This spot if someone can stand there, or else the nearest one that isn't walled in. None if the whole map is.
     fn open_spot(&self, m: usize, x: i32, y: i32) -> Option<(i32, i32)> {
         let live = Live::new(m, &self.flags);
-        let open = |x: i32, y: i32| !solid(self.tile(m, x, y)) && !live.solid(x, y) && !self.here(m, x, y).is_some_and(|e| self.present(e)) && lessons::at(m, x, y, &self.lessons).is_none();
+        let open = |x: i32, y: i32| !solid(self.tile(m, x, y)) && !live.solid(x, y) && !self.here(m, x, y).is_some_and(|e| self.present(e)) && lessons::at(m, x, y, &self.lessons).is_none() && bicycle::at(m, x, y, &self.flags).is_none();
         // In an unsolved puzzle room, `settle_pos` goes to the bell from wherever this is.
         if open(x, y) || live.safe(x, y).is_some() || skills::swimmable(m, x, y) { return Some((x, y)); }
         let (w, h) = (MAPS[m].w(), MAPS[m].h());

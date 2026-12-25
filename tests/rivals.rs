@@ -1,8 +1,8 @@
 //! Beaten keepers who relight their lanterns.
-use lanternkin::{battle::*, data::*, game::*, gfx::*, maps::*, village::DAY};
+use lanternkin::{battle::*, data::*, game::*, maps::*, village::DAY};
 
 fn load(g: &Game) -> Game {
-    let s = g.to_save();
+    let s = Game::new(6, Some(&format!("{}\ncorrie 1\n", g.to_save()))).to_save();
     let mut g = Game::new(6, Some(&s));
     assert_eq!(g.to_save(), s);
     g.drawing = false;
@@ -87,7 +87,7 @@ fn wardens_wait_for_the_end_and_their_beacon_is_not_lit_twice() {
     let mut g = beside(2, &[&ALL[..3], &[2]].concat(), 50);
     days(&mut g, 50);
     assert!(!g.relit(2));
-    let mut g = beside(2, &[&ALL[..], &[2, lanternkin::lessons::F_TOLD_LESSON]].concat(), 50);
+    let mut g = beside(2, &[&ALL[..], &[2, lanternkin::lessons::F_TOLD_LESSON, lanternkin::skills::F_SKILL, lanternkin::skills::F_SKILL + 1, lanternkin::story::F_KEEPSAKE]].concat(), 50);
     days(&mut g, 50);
     assert!(g.relit(2));
     let flags = g.flags;

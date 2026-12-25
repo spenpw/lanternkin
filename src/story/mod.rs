@@ -66,12 +66,13 @@ pub mod legends_b;
 #[cfg(test)]
 mod proving;
 pub mod trials_home;
+pub use trials_home::F_KEEPSAKE;
 pub mod trials_isles;
 pub mod watch;
 
 /// Every chunk, in the order their maps are numbered.
 static CHUNKS: &[&Chunk] = &[
-    &corrie::CHUNK, &trials_home::CHUNK, &trials_isles::CHUNK, &bushel::CHUNK, &farwick::CHUNK, &legends_a::CHUNK, &legends_b::CHUNK, &watch::CHUNK,
+    &corrie::CHUNK, &trials_home::CHUNK, &trials_isles::CHUNK, &bushel::CHUNK, &farwick::CHUNK, &legends_a::CHUNK, &legends_b::CHUNK, &watch::CHUNK, &crate::candlewood::CHUNK,
     #[cfg(test)] &proving::CHUNK,
 ];
 

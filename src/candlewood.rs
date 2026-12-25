@@ -803,6 +803,9 @@ pub enum Act { Enter, Resume, Book, Gift }
 const TOLD: &str = "Shh. That's a very loud lantern.\nI'm Dimity, and this is Candlewood. The kin in there are so shy that lantern light sends them running. Nobody battles here. Nobody even raises their voice.\nLeave your lantern and your kin by my stove. You go in with one candle, and you come out when it burns down.\nLet a kin see your flame from far off. When it knows the light, shade it with your hand, creep right up while it isn't looking, and show it the flame again.\nWalk, don't run. Running makes the candle gutter, and they can hear you.";
 const HELLO: &[(usize, &str)] = &[(F_ALWAYS, "Shh. There you are."), (F_BEACON + 1, "Shh. I can see the Kiln Light from my chimney. They like it. It's a long way off."), (F_BEACON + 2, "Shh. Three beacons, and not one of them shines in here. That's just as it should be."), (F_END, "Shh. So the Hush only wanted company. My lot could have told you that, if you'd stood still long enough.")];
 
+/// How Candlewood joins the rest of the world: one map, numbered after the story's own.
+pub static CHUNK: crate::story::Chunk = crate::story::Chunk { maps: &[GATE_MAP], ..crate::story::Chunk::PLAIN };
+
 #[rustfmt::skip]
 pub const GATE_MAP: Map = Map { name: "Candlewood", biome: Biome::Forest, tune: Tune::Whisper, roof: 0x5a6a58, lit_by: F_BEACON, dark: false,
     wild: &[(51, 1), (54, 1), (150, 1), (201, 1), (0, 1), (173, 1), (4, 1), (193, 1), (2, 1), (113, 1), (246, 1), (224, 1)], lvls: LVLS, rows: &[

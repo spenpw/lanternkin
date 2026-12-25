@@ -1128,7 +1128,7 @@ mod tests {
         for m in LEDGER { for (_, s) in m.now { assert!(s.chars().all(has_glyph) && wrap(s, 166).len() <= 4, "{s}"); } assert!(text_w(m.name) < 90 && text_w(m.rank) < 160); }
         let mut g = at(WICK, 6, 9, DOWN, ABLE, &[LIT, &[WILF]]);
         g.drawing = true;
-        press(&mut g, Pad::START); for _ in 0..5 { press(&mut g, Pad::DOWN); } press(&mut g, Pad::A); press(&mut g, Pad::A);
+        press(&mut g, Pad::START); for _ in 0..5 { press(&mut g, Pad::DOWN); } press(&mut g, Pad::A); press(&mut g, Pad::A); press(&mut g, Pad::RIGHT);
         for _ in 0..12 { press(&mut g, Pad::DOWN); }
         assert_eq!(g.story.bushel.cur, 1);
         for _ in 0..3 { press(&mut g, Pad::B); }

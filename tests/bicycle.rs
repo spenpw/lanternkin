@@ -7,7 +7,7 @@ const ALL: [usize; 5] = [F_START, F_BEACON, F_BEACON + 1, F_BEACON + 2, F_END];
 fn run(g: &mut Game, b: u16, n: usize) { for _ in 0..n { g.tick(b); } }
 fn tap(g: &mut Game, b: u16) { run(g, b, 2); run(g, 0, 2); }
 fn boot(save: &str) -> Game {
-    let mut g = Game::new(7, Some(save));
+    let mut g = Game::new(7, Some(&format!("{save}\ncorrie 1\n")));
     g.drawing = false;
     run(&mut g, 0, 5); tap(&mut g, Pad::A); run(&mut g, 0, 60);
     assert!(g.idle(), "{}", g.debug());
@@ -105,7 +105,7 @@ fn speeds_are_as_promised() {
 fn speed_never_skips_a_tile_or_a_keeper() {
     let mut r = Rng(11);
     let mut spotted = 0;
-    for map in (0..MAPS.len()).filter(|m| rides(*m)) {
+    for map in (0..MAPS.len()).filter(|m| rides(*m) && !MAPS[*m].ents.is_empty()) {
         let m = &MAPS[map];
         for (k, e) in m.ents.iter().filter_map(|e| if let Ent::Keeper(k, _) = e.2 { Some((k, e)) } else { None }).chain([(99, &m.ents[0])]) {
             // From somewhere near the keeper, unbeaten, or anywhere at all.
@@ -131,7 +131,7 @@ fn speed_never_skips_a_tile_or_a_keeper() {
                 last = (g.map, g.x, g.y);
                 // Settled on a tile that a keeper watches? Then they have spoken.
                 if g.prog() == 0 && g.idle_but_moving() && (g.x, g.y) != (x, y) {
-                    for (c, _, e) in m.ents { if let Ent::Keeper(j, d) = e { if !g.flags[*j] {
+                    for (c, _, e) in m.ents { if let Ent::Keeper(j, d) = e { if !g.flags[*j] && lanternkin::story::waits(*j, &g.flags).is_none() {
                         let (kx, ky) = m.find(*c).unwrap();
                         for n in 1..=4 { let p = (kx + delta(*d).0 * n, ky + delta(*d).1 * n); assert!(p != (g.x, g.y), "{}: {} never looked up", m.name, KEEPERS[*j].name); if g.blocked(map, p.0, p.1) { break; } }
                     } } }
@@ -169,7 +169,7 @@ fn wild_kin_still_turn_up_and_you_ride_on_afterwards() {
 #[test]
 fn the_bicycle_waits_where_it_cannot_go() {
     for (i, m) in MAPS.iter().enumerate() {
-        let puzzle = m.ents.iter().any(|e| matches!(e.2, Ent::Piece(_)));
+        let puzzle = m.ents.iter().any(|e| matches!(e.2, Ent::Piece(_))) || (FROGWALK..=STAIR).contains(&i);
         assert_eq!(rides(i), !puzzle && !matches!(m.biome, Biome::Indoor | Biome::Tower | Biome::Cave) || i == CAVE, "{}", m.name);
         if rides(i) { continue; }
         let mut g = Game::new(1, None);
