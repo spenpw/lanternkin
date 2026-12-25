@@ -270,6 +270,8 @@ impl Game {
         if !ok(self.map, self.x, self.y) || !ok(self.home.0, self.home.1, self.home.2) || party.len() > 6 { return false; }
         self.flags[F_ALWAYS] = true;
         self.flags[F_NONE] = false;
+        // A win is saved a few seconds before its beacon lights. Closing the game in between left the road fogged for good.
+        for (k, kp) in KEEPERS.iter().enumerate() { if let Some(n) = kp.beacon { if self.flags[k] { self.flags[F_BEACON + n] = true; } } }
         if !counted { self.been = worldmap::retrace(&self.flags, &self.quests, &[self.map, self.home.0]); }
         self.party = party;
         self.lodge = lodge;

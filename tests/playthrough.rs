@@ -205,6 +205,21 @@ fn bad_saves_are_rejected() {
     }
 }
 
+/// Closing the game right after beating a Warden must not leave the beacon dark and the road shut.
+#[test]
+fn a_beaten_warden_always_means_a_lit_beacon() {
+    let wardens: Vec<_> = KEEPERS.iter().enumerate().filter_map(|(k, kp)| kp.beacon.map(|n| (k, n))).collect();
+    assert_eq!(wardens.len(), 3);
+    for (k, n) in wardens {
+        let mut g = Game::new(1, None);
+        g.party = vec![Kin::new(0, 20)];
+        (g.flags[F_START], g.flags[k]) = (true, true);
+        let mut h = Game::new(2, None);
+        assert!(h.load(&g.to_save()));
+        for other in 0..3 { assert_eq!(h.flags[F_BEACON + other], other == n, "{}", KEEPERS[k].name); }
+    }
+}
+
 #[test]
 fn lanterns_befriend_and_types_are_consistent() {
     let mut r = Rng(9);
