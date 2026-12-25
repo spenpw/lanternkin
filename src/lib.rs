@@ -17,4 +17,5 @@ pub mod host;
 pub mod worldmap;
 pub mod game;
 pub mod village;
+pub mod lessons;
 pub mod web;
