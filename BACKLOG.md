@@ -44,4 +44,3 @@ the Hush and kin. The names here are working names.
     It must also be pleasant for a person to read and contribute to: ordinary formatting (`cargo fmt`) and line lengths, names that say
     what they are instead of single letters, small functions, a short note at the top of each module, and a CONTRIBUTING guide that walks
     through adding a kin, a map, a person and a feature. Checks on pull requests should keep it that way.
-31. **A guided first hour.** Walk through the opening as a new player would: does each new thing get introduced when it's useful, one at a time?
