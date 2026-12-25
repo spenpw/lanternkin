@@ -111,6 +111,9 @@ pub const ART: &[Art] = &[
     ([0x3f6096, 0x24386a, 0xa8c8e0, 0x9ff0d8, 0x1a2448, 0xf4f0e0, 0xf0f0f0], 1.00, "whale angler glow stern"),
 ];
 
+/// A kin's kit recipe, body plan first, and its size.
+pub fn build_of(sp: usize) -> (&'static str, f32) { if sp < ART.len() { (ART[sp].2, ART[sp].1) } else { let r = &ROSTER[sp - ART.len()]; (r.art, r.size) } }
+
 /// Render a kin into a square of `size` logical units.
 pub fn render(sp: usize, size: i32) -> Sprite { paint(sp, size, false) }
 
