@@ -37,8 +37,8 @@
 //! To notice someone walking or arriving, use `step` and `arrive`. `arrive` runs again when a saved game continues.
 //!
 //! **A puzzle.** Pieces from puzzle.rs work on your maps: add the bounds to `rooms`, with `F_NONE` as the flag so that leaving
-//! resets it. Pieces can't sit inside an `If`. For your own rules use `Thing`s, `step`, `poke`, `blocks`, `floor` and
-//! `paint`, with the position kept in your `State`. Keep the rules free of drawing so a test can solve them.
+//! resets it. Pieces can't sit inside an `If`. For your own rules use `Thing`s, `step`, `poke`, `shove`, `blocks`, `floor`
+//! and `paint`, with the position kept in your `State`. Keep the rules free of drawing so a test can solve them.
 //!
 //! **A battle trick.** Add a `Trick` with the same flag as the foe. It may change any part of a turn and may keep numbers in
 //! `b.notes`. Don't add rules to battle.rs. For things around a battle, use `ready` and `ended`.
@@ -98,6 +98,9 @@ pub struct Chunk {
     pub tick: fn(&mut Game),
     /// A was pressed facing this tile. True if that was all. Runs before anything else, for plain tiles too. (first)
     pub poke: fn(&mut Game, i32, i32) -> bool,
+    /// The player walks against something solid, facing this way. `None` if it isn't yours or won't move, `Some(false)` while it
+    /// hasn't given way, and `Some(true)` once the tile is free and they may step onto it. Runs every frame. (first)
+    pub shove: fn(&mut Game, i32, i32, u8) -> Option<bool>,
     /// Something of yours stands on this tile of the current map.
     pub blocks: fn(&Game, i32, i32) -> bool,
     /// A battle is about to begin.
@@ -123,7 +126,7 @@ pub struct Chunk {
 impl Chunk {
     pub const PLAIN: Chunk = Chunk {
         maps: &[], patches: &[], duels: &[], gates: &[], lines: &[], rooms: &[], skies: &[], tricks: &[], pages: &[],
-        loaded: |_| {}, arrive: |_| {}, step: |_| false, tick: |_| {}, poke: |_, _, _| false, blocks: |_, _, _| false, ready: |_, _| {}, ended: |_, _| false,
+        loaded: |_| {}, arrive: |_| {}, step: |_| false, tick: |_| {}, poke: |_, _, _| false, shove: |_, _, _, _| None, blocks: |_, _, _| false, ready: |_, _| {}, ended: |_, _| false,
         floor: |_, _, _| {}, paint: |_, _, _| {}, bars: |_, _| None, used: |_, _| {}, quiet: |_| false, spare: |_| 0, save: |_| String::new(), load: |_, _, _| {},
     };
 }
@@ -259,6 +262,7 @@ pub(crate) fn arrive(g: &mut Game) { for c in CHUNKS { (c.arrive)(g); } }
 pub(crate) fn step(g: &mut Game) -> bool { CHUNKS.iter().any(|c| (c.step)(g)) }
 pub(crate) fn tick(g: &mut Game) { for c in CHUNKS { (c.tick)(g); } }
 pub(crate) fn poke(g: &mut Game, x: i32, y: i32) -> bool { CHUNKS.iter().any(|c| (c.poke)(g, x, y)) }
+pub(crate) fn shove(g: &mut Game, x: i32, y: i32, d: u8) -> Option<bool> { CHUNKS.iter().find_map(|c| (c.shove)(g, x, y, d)) }
 pub(crate) fn blocks(g: &Game, x: i32, y: i32) -> bool { CHUNKS.iter().any(|c| (c.blocks)(g, x, y)) }
 pub(crate) fn ready(g: &mut Game, b: &mut Battle) { for c in CHUNKS { (c.ready)(g, b); } }
 pub(crate) fn ended(g: &mut Game, b: &Battle) -> bool { CHUNKS.iter().any(|c| (c.ended)(g, b)) }

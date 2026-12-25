@@ -841,8 +841,10 @@ impl Game {
         if self.turn_wait > 0 { return; }
         let (dx, dy) = delta(d);
         let (nx, ny) = (self.x + dx, self.y + dy);
-        if self.blocked(self.map, nx, ny) && !self.paddles(nx, ny) && !self.lean(nx, ny, d) {
-            if p.hit(Pad::UP | Pad::DOWN | Pad::LEFT | Pad::RIGHT) && !self.puzzle.can_push(nx, ny, d) {
+        // Something solid may give way: `None` if it doesn't, `Some(false)` while it is thinking about it.
+        let gives = if !self.blocked(self.map, nx, ny) || self.paddles(nx, ny) || self.lean(nx, ny, d) { Some(true) } else { story::shove(self, nx, ny, d) };
+        if gives != Some(true) {
+            if gives.is_none() && p.hit(Pad::UP | Pad::DOWN | Pad::LEFT | Pad::RIGHT) && !self.puzzle.can_push(nx, ny, d) {
                 self.synth.sfx(Sfx::Bump);
                 if let Some(Ent::Fog(_) | Ent::Mist(..)) = self.here(self.map, nx, ny) { self.interact(); }
             }
