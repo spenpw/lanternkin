@@ -363,7 +363,7 @@ impl Fishing {
                     if paid { out.push(Gain::Coins(coins)); }
                     if extra { out.push(Gain::Mat(mat)); }
                     out.push(Gain::Save);
-                    self.st = Cast::Card(kind, mm, new, purse(paid, coins, extra.then(|| format!("a {}", MATS[mat])).as_deref()));
+                    self.st = Cast::Card(kind, mm, new, purse(paid, coins, extra.then(|| a(MATS[mat])).as_deref()));
                     return out;
                 }
             }
@@ -662,7 +662,7 @@ impl Race {
                     let mut out = vec![];
                     if paid { out.push(Gain::Coins(coins)); if place == 1 { out.push(Gain::Mat(mat)); } }
                     out.push(Gain::Save);
-                    self.st = Heat::Done(place as i32, new, purse(paid, coins, (place == 1).then(|| format!("a {}", MATS[mat])).as_deref()));
+                    self.st = Heat::Done(place as i32, new, purse(paid, coins, (place == 1).then(|| a(MATS[mat])).as_deref()));
                     return out;
                 }
             }
@@ -862,7 +862,7 @@ impl Glass {
                 if let Some(i) = extra { out.push(Gain::Item(i)); }
                 out.push(Gain::Save);
                 s.sfx(if new { Sfx::Catch } else { Sfx::Coin });
-                self.st = Blow::Card(new, purse(paid, coins, extra.map(|i| format!("a {}", ITEMS[i].name)).as_deref()));
+                self.st = Blow::Card(new, purse(paid, coins, extra.map(|i| a(ITEMS[i].name)).as_deref()));
                 return out;
             }
         }
