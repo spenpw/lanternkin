@@ -2,10 +2,8 @@
 
 Next up is at the top.
 
-4. **Legendary kin.** Rare, one-of-a-kind kin with their own legends, build-up, places and battles, going well beyond
-   today's isle guardians.
-5. **The rest of the story.** Corrie, the six beacon trials, the Bushel's first half and the Wardens' lessons are in. Still to come:
-   Farwick and the Granary, where the gang's part ends, following `docs/STORY.md`.
+4. **Legendary kin.** Auroryx, Fathomaw, Borealisk and Eldergrove have their lairs, puzzles and legends. Still to come: Thundraught,
+   Calderon, Chronocog, Starwarden and Stillwick, following `docs/STORY.md`.
 9. **The final four.** Four masters and then a champion, fought back to back with no going home to heal in between.
    Decide where it sits in the story, next to Umbrahart and the Endless Trial. Corrie is there too. See `docs/STORY.md`.
 10. **More for the other villages.** Fishing, the Lily Dash, glassblowing, changing markets, two new houses and dressed-up
