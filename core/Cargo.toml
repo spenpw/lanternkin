@@ -1,0 +1,6 @@
+[package]
+name = "lanternkin-core"
+version = "0.1.0"
+edition = "2021"
+description = "The parts of Lanternkin that every target shares, the calculator included"
+publish = false

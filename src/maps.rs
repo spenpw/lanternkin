@@ -16,13 +16,7 @@ pub const N_FLAGS: usize = 256;
 /// Story flag for the `i`th treasure. The first forty sit below the story flags, the rest above.
 pub fn item_flag(i: usize) -> usize { if i < 40 { F_ITEM + i } else { 60 + i } }
 
-pub const UP: u8 = 0;
-pub const DOWN: u8 = 1;
-pub const LEFT: u8 = 2;
-pub const RIGHT: u8 = 3;
-pub fn delta(d: u8) -> (i32, i32) {
-    [(0, -1), (0, 1), (-1, 0), (1, 0)][d as usize & 3]
-}
+pub use lanternkin_core::walk::{delta, solid, wild_tile, DOWN, LEFT, RIGHT, UP};
 
 #[derive(Clone, Copy)]
 pub enum Ent {
@@ -573,8 +567,6 @@ impl Map {
         self.rows.iter().enumerate().find_map(|(y, r)| r.find(c).map(|x| (x as i32, y as i32)))
     }
 }
-pub fn solid(c: char) -> bool { !".,:\"_rxosu=nDVq".contains(c) }
-pub fn wild_tile(c: char) -> bool { "\"un".contains(c) }
 
 #[cfg(test)]
 mod tests {

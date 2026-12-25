@@ -1,0 +1,13 @@
+#!/bin/bash
+# Build the calculator edition into ce/dist. FERRISCE is where FerrisCE and its built compiler live.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+SDK=${FERRISCE:-$HOME/.local/opt/ferrisce}
+[ -x "$SDK/.tools/ce-opt" ] || { echo "No built FerrisCE in $SDK. Set FERRISCE to its folder."; exit 1; }
+ln -sfn "$SDK" ce/ferrisce
+rm -rf ce/gen ce/dist; mkdir -p ce/dist
+cargo run -q --release --example ce_assets -- "$@"
+for f in ce/gen/LKMAP*.bin; do n=$(basename "$f" .bin); "$SDK/.tools/CEdev/bin/convbin" -j bin -k 8xv -i "$f" -o "ce/dist/$n.8xv" -n "$n" -r > /dev/null; done
+(cd "$SDK" && source ./env.sh > /dev/null 2>&1; cd "$OLDPWD/ce" && "$SDK/compiler/bin/cargo" ce build)
+cp ce/target/ez80-none-elf/release/ce/LANTERN*.8x? ce/dist/
+ls -l ce/dist
