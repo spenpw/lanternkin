@@ -5,7 +5,7 @@
 use crate::data::SPECIES;
 use crate::engine::gfx::*;
 use crate::features::candlewood::*;
-use crate::world::houses::{region, tree};
+use crate::world::houses::region;
 use crate::world::maps::{Biome, LEFT};
 use crate::{
     kin,
@@ -405,7 +405,7 @@ impl Things {
     /// Draws only the part of something tall that falls within a box, all in real pixels.
     fn over(&mut self, c: &mut Canvas, q: Tall, x: i32, y: i32, [x0, y0, x1, y1]: [i32; 4]) {
         let s = match q {
-            Tall::Tree(k) => self.trees.entry(k).or_insert_with(|| tree(k)),
+            Tall::Tree(k) => self.trees.entry(k).or_insert_with(|| crate::world::trees::tree(k)),
             Tall::Stump => &self.stump,
             Tall::Stone => &self.stone,
             Tall::Oak => &self.oak,

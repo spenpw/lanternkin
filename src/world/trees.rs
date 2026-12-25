@@ -1,0 +1,227 @@
+//! Trees, as sprites of their own.
+use super::tiles::{blob, hash, put, rect};
+use crate::engine::gfx::{mix, ramp, Sprite, INK};
+
+const SIZE: (i32, i32) = (80, 92);
+const BARK: [u32; 8] = [0x7a5040, 0x8a6048, 0x6a4a40, 0xa8805a, 0x5a4a50, 0x7a5040, 0x5f5260, 0x6a5f88];
+
+/// A tree 40 units wide and 46 tall. Kinds: 0 oak, 1 lime, 2 pine, 3 palm, 4 bare, 5 fruit, 6 snowy pine, 7 moon tree.
+pub fn tree(kind: usize) -> Sprite {
+    let (w, h) = SIZE;
+    let mut sprite = Sprite { w, h, px: vec![0; (w * h) as usize] };
+    match kind {
+        2 | 6 => pine(&mut sprite, kind),
+        3 => palm(&mut sprite, BARK[kind]),
+        4 => bare(&mut sprite, BARK[kind]),
+        _ => leafy(&mut sprite, kind),
+    }
+    sprite
+}
+
+/// A round limb from one point up to another, with its radius at both ends.
+fn limb(sprite: &mut Sprite, bark: u32, (x0, y0): (i32, i32), (x1, y1): (i32, i32), (r0, r1): (f32, f32)) {
+    let n = (y0 - y1).abs().max((x1 - x0).abs()).max(1);
+    for i in 0..=n {
+        let t = i as f32 / n as f32;
+        let (cx, r) = (x0 as f32 + (x1 - x0) as f32 * t, r0 + (r1 - r0) * t);
+        let y = y0 + (y1 - y0) * i / n;
+        for xx in (cx - r - 1.0) as i32..=(cx + r + 1.0) as i32 {
+            let u = (xx as f32 - cx) / r;
+            let c = if u.abs() > 1.0 {
+                mix(bark, INK, 0.7)
+            } else if (hash(xx / 2, y / 5) % 5) == 0 {
+                ramp(bark, 0)
+            } else if u < -0.35 {
+                ramp(bark, 3)
+            } else if u > 0.4 {
+                ramp(bark, 1)
+            } else {
+                bark
+            };
+            put(sprite, xx, y, c);
+        }
+    }
+}
+
+/// Drooping boughs in tiers, with snow on them for the snowy kind.
+fn pine(sprite: &mut Sprite, kind: usize) {
+    limb(sprite, BARK[kind], (40, 89), (40, 60), (5.0, 4.0));
+    for (cy, rw, rh) in [(76, 30, 26), (60, 26, 24), (45, 21, 22), (31, 15, 20), (20, 9, 16)] {
+        for y in cy - rh..=cy + 4 {
+            for x in (40 - rw - 3)..=(40 + rw + 3) {
+                let x: i32 = x;
+                let t = (y - (cy - rh)) as f32 / rh as f32;
+                let half = rw as f32 * t.powf(0.8);
+                let d = (x - 40) as f32;
+                let saw = ((x + 200) % 7 - 3).abs() as f32 * 0.9 + (hash(x / 7, cy) % 3) as f32;
+                let low = cy as f32 + 3.5 - saw - (d.abs() / rw as f32) * 3.0;
+                if d.abs() > half + 1.2 || y as f32 > low + 1.4 {
+                    continue;
+                }
+                let base = if kind == 6 { 0x4f7a80 } else { 0x3f7a5a };
+                let edge = d.abs() > half - 0.2 || y as f32 > low;
+                let l = -d / rw as f32 * 0.6 + (0.6 - t) * 0.9 + ((hash(x / 3, y / 4) % 5) as f32 - 2.0) * 0.16;
+                let c = if edge {
+                    mix(base, INK, 0.62)
+                } else if kind == 6 && (t < 0.42 || (l > 0.35 && hash(x / 4, y / 3) % 3 > 0)) {
+                    if d > 3.0 {
+                        0xc8d8ec
+                    } else {
+                        0xf4faff
+                    }
+                } else if l > 0.45 {
+                    ramp(base, 3)
+                } else if l > -0.15 {
+                    base
+                } else if l > -0.6 {
+                    ramp(base, 1)
+                } else {
+                    ramp(base, 0)
+                };
+                put(sprite, x, y, c);
+            }
+        }
+    }
+}
+
+/// A leaning palm with three coconuts.
+fn palm(sprite: &mut Sprite, bark: u32) {
+    limb(sprite, bark, (34, 89), (38, 60), (4.6, 3.6));
+    limb(sprite, bark, (38, 60), (46, 30), (3.6, 3.0));
+    for i in 0..10 {
+        let y = 86 - i * 6;
+        let x = if y > 60 { 34 + (89 - y) * 4 / 29 } else { 38 + (60 - y) * 8 / 30 };
+        rect(sprite, x - 4, y, 9, 1, ramp(bark, 0));
+    }
+    for (i, a) in [200f32, 168., 230., 140., 262., 18., 340., 300., 48.].into_iter().enumerate() {
+        let (sn, cs) = a.to_radians().sin_cos();
+        let base = if i % 2 == 0 { 0x4f9a5c } else { 0x3f8656 };
+        for k in 0..34 {
+            let t = k as f32 / 34.0;
+            let (x, y) = (46.0 + cs * t * 33.0, 28.0 + sn * t * 17.0 + t * t * 19.0);
+            let wd = ((t * 3.14).sin() * 6.0) as i32 + 1;
+            for q in -wd..=wd {
+                if (k + q.abs()) % 4 == 3 && q.abs() > 1 {
+                    continue;
+                }
+                put(
+                    sprite,
+                    x as i32,
+                    y as i32 + q,
+                    if q == 0 {
+                        ramp(base, 3)
+                    } else if q.abs() == wd {
+                        mix(base, INK, 0.55)
+                    } else if q < 0 {
+                        ramp(base, 3)
+                    } else {
+                        ramp(base, 1)
+                    },
+                );
+            }
+        }
+    }
+    for (x, y) in [(43, 32), (49, 33), (46, 36)] {
+        blob(sprite, x, y, 3, 3, 0x8a5a40);
+    }
+}
+
+/// Branches and a few last leaves.
+fn bare(sprite: &mut Sprite, bark: u32) {
+    limb(sprite, bark, (40, 89), (38, 58), (6.0, 4.4));
+    limb(sprite, bark, (38, 58), (44, 34), (4.4, 2.8));
+    limb(sprite, bark, (44, 34), (40, 12), (2.8, 1.0));
+    limb(sprite, bark, (38, 60), (20, 40), (3.2, 2.0));
+    limb(sprite, bark, (20, 40), (16, 22), (2.0, 0.8));
+    limb(sprite, bark, (22, 42), (8, 36), (1.6, 0.7));
+    limb(sprite, bark, (43, 44), (60, 32), (2.8, 1.6));
+    limb(sprite, bark, (60, 32), (66, 16), (1.6, 0.7));
+    limb(sprite, bark, (56, 35), (72, 32), (1.4, 0.7));
+    limb(sprite, bark, (43, 28), (54, 14), (1.8, 0.7));
+    limb(sprite, bark, (30, 50), (28, 32), (1.6, 0.7));
+    for (x, y) in [(16, 22), (8, 36), (66, 16), (72, 32), (54, 14), (40, 12), (28, 32)] {
+        for i in 0..4 {
+            let h = hash(x + i, y);
+            blob(sprite, x + (h % 7) as i32 - 3, y + (h >> 4) as i32 % 6 - 2, 2, 1, 0x8a9a6a);
+        }
+    }
+}
+
+/// A round crown of leaf clumps, for some kinds with fruit or little moons in it.
+fn leafy(sprite: &mut Sprite, kind: usize) {
+    let (w, h) = SIZE;
+    limb(sprite, BARK[kind], (40, 89), (40, 62), (6.4, 4.8));
+    limb(sprite, BARK[kind], (33, 90), (38, 82), (2.4, 3.4));
+    limb(sprite, BARK[kind], (48, 90), (43, 82), (2.4, 3.4));
+    limb(sprite, BARK[kind], (40, 66), (27, 50), (3.0, 2.0));
+    limb(sprite, BARK[kind], (41, 64), (55, 50), (3.0, 2.0));
+    let (dark, lite) = match kind {
+        0 => (0x3f8656, 0x5fa85e),
+        1 => (0x4f9050, 0x7aba5c),
+        5 => (0x4a9050, 0x86c45a),
+        _ => (0x5a5aa0, 0xa898e0),
+    };
+    // Clumps back to front, each a ragged mass of leaves lit from the upper left.
+    let clumps = [
+        (22, 52, 17, 14),
+        (59, 52, 17, 14),
+        (40, 57, 17, 12),
+        (15, 38, 13, 13),
+        (65, 38, 13, 13),
+        (28, 26, 17, 16),
+        (53, 25, 17, 15),
+        (40, 15, 15, 13),
+        (40, 38, 21, 17),
+    ];
+    for (i, &(cx, cy, rx, ry)) in clumps.iter().enumerate() {
+        for y in cy - ry - 4..=cy + ry + 4 {
+            for x in cx - rx - 4..=cx + rx + 4 {
+                if x < 0 || y < 0 || x >= w || y >= h {
+                    continue;
+                }
+                let (u, v) = ((x - cx) as f32 / rx as f32, (y - cy) as f32 / ry as f32);
+                // Leaf-sized cells push the outline in and out.
+                let leaf = hash((x + y / 3) / 4 + i as i32 * 31, (y + x / 5) / 3);
+                let d = (u * u + v * v).sqrt() + ((leaf % 9) as f32 - 4.0) * 0.022;
+                if d > 1.1 {
+                    continue;
+                }
+                let at = (y * w + x) as usize;
+                if d > 1.0 {
+                    if sprite.px[at] == 0 || v > 0.1 {
+                        put(sprite, x, y, mix(dark, INK, 0.58));
+                    }
+                    continue;
+                }
+                let l = -u * 0.55 - v * 0.8 + ((leaf >> 4) % 7) as f32 * 0.11 - 0.33;
+                let vein = (x + y * 2 + leaf as i32 % 3) % 9 == 0;
+                let c = if l > 0.72 {
+                    ramp(lite, 3)
+                } else if l > 0.34 {
+                    lite
+                } else if l > -0.08 {
+                    mix(dark, lite, 0.4)
+                } else if l > -0.5 {
+                    dark
+                } else {
+                    ramp(dark, 1)
+                };
+                put(sprite, x, y, if vein && l > -0.3 { ramp(c, 1) } else { c });
+            }
+        }
+    }
+    let bits: &[u32] = match kind {
+        5 => &[0xe0504a, 0xf0b040],
+        7 => &[0xfff0a0, 0xd8d0ff],
+        _ => &[],
+    };
+    if !bits.is_empty() {
+        for i in 0..13 {
+            let a = hash(i, 77);
+            let (x, y) = (12 + (a % 56) as i32, 10 + (a >> 8) as i32 % 50);
+            if sprite.px[(y * w + x) as usize] != 0 {
+                blob(sprite, x, y, 2, 2, bits[i as usize % bits.len()]);
+            }
+        }
+    }
+}

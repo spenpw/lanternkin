@@ -142,7 +142,23 @@ pub fn all(sprite: &mut Sprite, m: &Map, phase: i32, empty: bool) {
             let door = (0..w).find(|i| m.tile(tx + i, ty + h + walls - 1) == 'D').unwrap_or(w / 2);
             let hearth = |map: &usize| MAPS[*map].all().any(|e| matches!(e, Entity::Host(_) | Entity::Starter(_)));
             let inn = matches!(m.ent(tx + door, ty + h + walls - 1), Some(Entity::Warp(to, ..)) if hearth(to));
-            house(sprite, tx * P, ty * P, w * P, h * P, walls * P, door * P + P / 2, style, inn, m.roof, phase, empty);
+            let (y, wall_top) = (ty * P, (ty + h) * P);
+            House {
+                x: tx * P,
+                y,
+                w: w * P,
+                wall_top,
+                foot: wall_top + walls * P,
+                eave: wall_top + 3,
+                door: door * P + P / 2,
+                style,
+                inn,
+                roof: m.roof,
+                trim: style.trim(),
+                phase,
+                empty,
+            }
+            .draw(sprite);
         }
     }
 }
@@ -334,313 +350,383 @@ fn beam(sprite: &mut Sprite, a: (i32, i32), b: (i32, i32), w: i32, c: u32) {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn house(
-    sprite: &mut Sprite,
+/// One building, measured in pixels of the map's picture.
+struct House {
     x: i32,
     y: i32,
     w: i32,
-    rh: i32,
-    wh: i32,
+    /// Where the front wall starts below the roof tiles, and where it meets the ground.
+    wall_top: i32,
+    foot: i32,
+    /// The lower edge of the roof, a little over the wall.
+    eave: i32,
+    /// The middle of the door, from the left wall.
     door: i32,
     style: Style,
     inn: bool,
     roof: u32,
+    trim: u32,
     phase: i32,
     empty: bool,
-) {
-    let trim = match style {
-        Style::Thatch => 0x7a4e36,
-        Style::Log => 0x6d4630,
-        Style::Brick => 0xe0c8a8,
-        Style::Clap => 0x4a7098,
-    };
-    let (wt, foot) = (y + rh, y + rh + wh);
-    // Shadow on the lawn.
-    for yy in 0..10 {
-        for xx in 0..w + 14 {
-            let (px, py) = (x + xx, foot - 2 + yy);
-            if px < sprite.w && py < sprite.h && px >= 0 && yy < 8 - (xx < 4) as i32 * 3 {
-                let c = sprite.px[(py * sprite.w + px) as usize];
-                put(sprite, px, py, mix(c & 0xffffff, 0x1f2a48, 0.24));
+}
+
+impl Style {
+    /// The colour of its beams and boards.
+    fn trim(self) -> u32 {
+        match self {
+            Style::Thatch => 0x7a4e36,
+            Style::Log => 0x6d4630,
+            Style::Brick => 0xe0c8a8,
+            Style::Clap => 0x4a7098,
+        }
+    }
+}
+
+impl House {
+    /// Paints it from the back to the front.
+    fn draw(&self, sprite: &mut Sprite) {
+        self.shadow(sprite);
+        self.chimney(sprite);
+        self.walls(sprite);
+        self.framing(sprite);
+        self.footing(sprite);
+        self.windows(sprite);
+        self.roof(sprite);
+        self.gable(sprite);
+        self.door(sprite);
+        if self.inn {
+            self.inn_sign(sprite);
+        }
+        if self.empty {
+            self.lights_out(sprite);
+        }
+        self.ivy(sprite);
+        self.leaning(sprite);
+    }
+
+    /// Shadow on the lawn.
+    fn shadow(&self, sprite: &mut Sprite) {
+        let &House { x, w, foot, .. } = self;
+        for yy in 0..10 {
+            for xx in 0..w + 14 {
+                let (px, py) = (x + xx, foot - 2 + yy);
+                if px < sprite.w && py < sprite.h && px >= 0 && yy < 8 - (xx < 4) as i32 * 3 {
+                    let c = sprite.px[(py * sprite.w + px) as usize];
+                    put(sprite, px, py, mix(c & 0xffffff, 0x1f2a48, 0.24));
+                }
             }
         }
     }
 
-    // Chimney behind the ridge.
-    let cx = if door > w / 2 { x + 22 } else { x + w - 40 };
-    let stone = match style {
-        Style::Brick => 0xa85644,
-        Style::Clap => 0xc8d0d8,
-        _ => 0x948a98,
-    };
-    rect(sprite, cx - 1, y - 27, 20, 50, mix(stone, INK, 0.7));
-    for yy in 0..48 {
-        for xx in 0..18 {
-            let row = yy / 6;
-            let q = xx + (row & 1) * 4;
-            let c = [stone, ramp(stone, 1), mix(stone, 0xffffff, 0.12)][(hash(q / 8, row) % 3) as usize];
-            put(
+    /// Chimney behind the ridge, smoking when somebody is home.
+    fn chimney(&self, sprite: &mut Sprite) {
+        let &House { x, y, w, door, style, phase, empty, .. } = self;
+        let cx = if door > w / 2 { x + 22 } else { x + w - 40 };
+        let stone = match style {
+            Style::Brick => 0xa85644,
+            Style::Clap => 0xc8d0d8,
+            _ => 0x948a98,
+        };
+        rect(sprite, cx - 1, y - 27, 20, 50, mix(stone, INK, 0.7));
+        for yy in 0..48 {
+            for xx in 0..18 {
+                let row = yy / 6;
+                let q = xx + (row & 1) * 4;
+                let c = [stone, ramp(stone, 1), mix(stone, 0xffffff, 0.12)][(hash(q / 8, row) % 3) as usize];
+                put(
+                    sprite,
+                    cx + xx,
+                    y - 26 + yy,
+                    if yy % 6 == 5 || q % 8 == 0 {
+                        ramp(stone, 0)
+                    } else if xx > 13 {
+                        ramp(c, 1)
+                    } else {
+                        c
+                    },
+                );
+            }
+        }
+        block(sprite, cx - 3, y - 30, 24, 6, ramp(stone, 1));
+        rect(sprite, cx + 3, y - 32, 12, 3, 0x3a2a30);
+        if !empty {
+            for i in 0..4 {
+                let r = 3 + i;
+                blob(
+                    sprite,
+                    cx + 9 + i * 3 + (phase * 2 - 1) * (i & 1),
+                    y - 38 - i * 8 - phase * 2,
+                    r,
+                    r - 1,
+                    mix(0xf4f0f4, 0xb8b4c8, i as f32 * 0.2),
+                );
+            }
+        }
+    }
+
+    /// The front wall, darker under the eave.
+    fn walls(&self, sprite: &mut Sprite) {
+        let &House { x, w, foot, style, wall_top, .. } = self;
+        for yy in 0..foot - wall_top {
+            for xx in 0..w {
+                let c = wall(style, x + xx, wall_top + yy, yy);
+                let c = if yy < 5 {
+                    mix(c, 0x2f2258, 0.42)
+                } else if yy < 10 {
+                    mix(c, 0x2f2258, 0.2)
+                } else if xx > w - 9 {
+                    mix(c, 0x2f2258, 0.12)
+                } else {
+                    c
+                };
+                put(sprite, x + xx, wall_top + yy, c);
+            }
+        }
+    }
+
+    /// What holds the wall up: half-timbering, corner boards, brick quoins or log ends.
+    fn framing(&self, sprite: &mut Sprite) {
+        let &House { x, w, style, trim, foot, wall_top, .. } = self;
+        if style == Style::Thatch {
+            // Half-timbering.
+            let bays = w / 32;
+            rect(sprite, x, wall_top + 28, w, 1, mix(trim, INK, 0.6));
+            rect(sprite, x, wall_top + 29, w, 4, trim);
+            rect(sprite, x, wall_top + 33, w, 1, mix(trim, INK, 0.6));
+            for i in 0..=bays {
+                let bx = (x + i * 32 - 2).clamp(x, x + w - 5);
+                beam(sprite, (bx, wall_top + 2), (bx, foot - 9), 4, trim);
+            }
+            beam(sprite, (x + 6, foot - 12), (x + 26, wall_top + 36), 3, trim);
+            beam(sprite, (x + w - 9, foot - 12), (x + w - 30, wall_top + 36), 3, trim);
+        } else {
+            for bx in [x, x + w - 7] {
+                block(
+                    sprite,
+                    bx,
+                    wall_top,
+                    7,
+                    foot - wall_top - 4,
+                    if style == Style::Brick { 0xe0c8a8 } else { trim },
+                );
+            }
+            if style == Style::Brick {
+                for k in 0..5 {
+                    for bx in [x, x + w - 11] {
+                        block(sprite, bx, wall_top + 4 + k * 12, 11, 6, 0xe0c8a8);
+                    }
+                }
+            }
+            if style == Style::Log {
+                for k in 0..5 {
+                    for bx in [x - 3, x + w - 4] {
+                        blob(sprite, bx + 3, wall_top + 6 + k * 11, 4, 4, 0xb8875c);
+                        put(sprite, bx + 3, wall_top + 6 + k * 11, 0x6d4630);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Stone footing.
+    fn footing(&self, sprite: &mut Sprite) {
+        let &House { x, w, foot, .. } = self;
+        for i in 0..=w / 11 {
+            let bx = x + i * 11 - (i % 2);
+            let c = [0x9a8f98, 0x8f8490, 0xa89ea6][(hash(i, x) % 3) as usize];
+            let e = (bx + 11).min(x + w);
+            if bx < e {
+                rect(sprite, bx, foot - 9, e - bx, 9, 0x5a5060);
+                rect(sprite, bx, foot - 8, e - bx - 1, 7, c);
+                rect(sprite, bx, foot - 8, e - bx - 1, 1, ramp(c, 3));
+            }
+        }
+    }
+
+    /// Windows either side of the door.
+    fn windows(&self, sprite: &mut Sprite) {
+        let &House { x, w, door, style, trim, wall_top, .. } = self;
+        let shutter = match style {
+            Style::Thatch => Some(0x5f8a6a),
+            Style::Clap => Some(0x4a7fc0),
+            Style::Brick => Some(0x4f6a5a),
+            Style::Log => None,
+        };
+        for wx in [x + 26, x + w - 46] {
+            if (wx + 10 - x - door).abs() < 30 {
+                continue;
+            }
+            window(
                 sprite,
-                cx + xx,
-                y - 26 + yy,
-                if yy % 6 == 5 || q % 8 == 0 {
-                    ramp(stone, 0)
-                } else if xx > 13 {
+                wx,
+                wall_top + 17,
+                20,
+                20,
+                if style == Style::Clap {
+                    0xffffff
+                } else if style == Style::Brick {
+                    0xf0e0c8
+                } else {
+                    trim
+                },
+                shutter,
+            );
+            planter(sprite, wx - 3, wall_top + 41, 26, wx);
+        }
+    }
+
+    /// Roof: overhanging slopes, a lit ridge and a deep eave.
+    fn roof(&self, sprite: &mut Sprite) {
+        let &House { x, y, w, style, roof, trim, eave, .. } = self;
+        let over = 6;
+        let hip = if style == Style::Thatch { 16 } else { 10 };
+        let top = y - 8;
+        for yy in top..eave {
+            let t = (yy - top) as f32 / (eave - top) as f32;
+            let inset = (hip as f32 * (1.0 - t).powf(if style == Style::Thatch { 1.7 } else { 1.0 })) as i32;
+            let (a, b) = (x - over + inset, x + w + over - inset);
+            for xx in a..b {
+                let sag = if style == Style::Thatch { (cloud(xx, 1, 9) * 4.0) as i32 } else { 0 };
+                if yy >= eave - 4 + sag {
+                    continue;
+                }
+                let c = shingle(style, roof, xx, yy);
+                let edge = xx - a < 2 || b - xx < 3 || yy < top + 2;
+                let c = if edge {
+                    mix(c, INK, 0.62)
+                } else if yy < top + 6 {
+                    mix(c, 0xfff0b8, 0.4)
+                } else if xx - a < 6 {
+                    ramp(c, 3)
+                } else if b - xx < 10 {
+                    ramp(c, 1)
+                } else if t > 0.86 {
                     ramp(c, 1)
                 } else {
                     c
-                },
-            );
-        }
-    }
-    block(sprite, cx - 3, y - 30, 24, 6, ramp(stone, 1));
-    rect(sprite, cx + 3, y - 32, 12, 3, 0x3a2a30);
-    if !empty {
-        for i in 0..4 {
-            let r = 3 + i;
-            blob(
-                sprite,
-                cx + 9 + i * 3 + (phase * 2 - 1) * (i & 1),
-                y - 38 - i * 8 - phase * 2,
-                r,
-                r - 1,
-                mix(0xf4f0f4, 0xb8b4c8, i as f32 * 0.2),
-            );
-        }
-    }
-
-    // Walls.
-    for yy in 0..wh {
-        for xx in 0..w {
-            let c = wall(style, x + xx, wt + yy, yy);
-            let c = if yy < 5 {
-                mix(c, 0x2f2258, 0.42)
-            } else if yy < 10 {
-                mix(c, 0x2f2258, 0.2)
-            } else if xx > w - 9 {
-                mix(c, 0x2f2258, 0.12)
-            } else {
-                c
-            };
-            put(sprite, x + xx, wt + yy, c);
-        }
-    }
-    if style == Style::Thatch {
-        // Half-timbering.
-        let bays = w / 32;
-        rect(sprite, x, wt + 28, w, 1, mix(trim, INK, 0.6));
-        rect(sprite, x, wt + 29, w, 4, trim);
-        rect(sprite, x, wt + 33, w, 1, mix(trim, INK, 0.6));
-        for i in 0..=bays {
-            let bx = (x + i * 32 - 2).clamp(x, x + w - 5);
-            beam(sprite, (bx, wt + 2), (bx, foot - 9), 4, trim);
-        }
-        beam(sprite, (x + 6, foot - 12), (x + 26, wt + 36), 3, trim);
-        beam(sprite, (x + w - 9, foot - 12), (x + w - 30, wt + 36), 3, trim);
-    } else {
-        for bx in [x, x + w - 7] {
-            block(sprite, bx, wt, 7, wh - 4, if style == Style::Brick { 0xe0c8a8 } else { trim });
-        }
-        if style == Style::Brick {
-            for k in 0..5 {
-                for bx in [x, x + w - 11] {
-                    block(sprite, bx, wt + 4 + k * 12, 11, 6, 0xe0c8a8);
-                }
-            }
-        }
-        if style == Style::Log {
-            for k in 0..5 {
-                for bx in [x - 3, x + w - 4] {
-                    blob(sprite, bx + 3, wt + 6 + k * 11, 4, 4, 0xb8875c);
-                    put(sprite, bx + 3, wt + 6 + k * 11, 0x6d4630);
-                }
-            }
-        }
-    }
-
-    // Stone footing.
-    for i in 0..=w / 11 {
-        let bx = x + i * 11 - (i % 2);
-        let c = [0x9a8f98, 0x8f8490, 0xa89ea6][(hash(i, x) % 3) as usize];
-        let e = (bx + 11).min(x + w);
-        if bx < e {
-            rect(sprite, bx, foot - 9, e - bx, 9, 0x5a5060);
-            rect(sprite, bx, foot - 8, e - bx - 1, 7, c);
-            rect(sprite, bx, foot - 8, e - bx - 1, 1, ramp(c, 3));
-        }
-    }
-
-    // Windows either side of the door.
-    let shutter = match style {
-        Style::Thatch => Some(0x5f8a6a),
-        Style::Clap => Some(0x4a7fc0),
-        Style::Brick => Some(0x4f6a5a),
-        Style::Log => None,
-    };
-    for wx in [x + 26, x + w - 46] {
-        if (wx + 10 - x - door).abs() < 30 {
-            continue;
-        }
-        window(
-            sprite,
-            wx,
-            wt + 17,
-            20,
-            20,
-            if style == Style::Clap {
-                0xffffff
-            } else if style == Style::Brick {
-                0xf0e0c8
-            } else {
-                trim
-            },
-            shutter,
-        );
-        planter(sprite, wx - 3, wt + 41, 26, wx);
-    }
-
-    // Roof: overhanging slopes, a lit ridge and a deep eave.
-    let over = 6;
-    let hip = if style == Style::Thatch { 16 } else { 10 };
-    let top = y - 8;
-    let drop = wt + 3;
-    for yy in top..drop {
-        let t = (yy - top) as f32 / (drop - top) as f32;
-        let inset = (hip as f32 * (1.0 - t).powf(if style == Style::Thatch { 1.7 } else { 1.0 })) as i32;
-        let (a, b) = (x - over + inset, x + w + over - inset);
-        for xx in a..b {
-            let sag = if style == Style::Thatch { (cloud(xx, 1, 9) * 4.0) as i32 } else { 0 };
-            if yy >= drop - 4 + sag {
-                continue;
-            }
-            let c = shingle(style, roof, xx, yy);
-            let edge = xx - a < 2 || b - xx < 3 || yy < top + 2;
-            let c = if edge {
-                mix(c, INK, 0.62)
-            } else if yy < top + 6 {
-                mix(c, 0xfff0b8, 0.4)
-            } else if xx - a < 6 {
-                ramp(c, 3)
-            } else if b - xx < 10 {
-                ramp(c, 1)
-            } else if t > 0.86 {
-                ramp(c, 1)
-            } else {
-                c
-            };
-            put(sprite, xx, yy, c);
-        }
-    }
-    if style != Style::Thatch {
-        rect(sprite, x - over, drop - 4, w + over * 2, 1, ramp(trim, 3));
-        rect(sprite, x - over, drop - 3, w + over * 2, 4, trim);
-        rect(sprite, x - over, drop + 1, w + over * 2, 2, mix(trim, INK, 0.7));
-    } else {
-        for xx in x - over + 1..x + w + over - 1 {
-            let sag = (cloud(xx, 1, 9) * 4.0) as i32;
-            rect(sprite, xx, drop - 5 + sag, 1, 2, 0x6d4a28);
-        }
-    }
-
-    // A front gable: over the door on hearth-houses, to one side on homes.
-    let gx = if inn {
-        x + door
-    } else if door > w / 2 {
-        x + 40
-    } else {
-        x + w - 42
-    };
-    let (gw, gt) = (if inn { 34 } else { 25 }, y - if inn { 16 } else { 4 });
-    let gb = drop - if inn { 2 } else { 12 };
-    for yy in gt..gb {
-        let half = (yy - gt) * gw / (gb - gt);
-        for xx in -half..=half {
-            let c = wall(style, gx + xx, yy, yy - gt);
-            put(sprite, gx + xx, yy, if (yy - gt) < 14 { mix(c, 0x2f2258, 0.25) } else { c });
-        }
-    }
-    for side in [-1, 1] {
-        for yy in gt - 5..gb + 5 {
-            let e = side * ((yy - gt) * gw / (gb - gt));
-            for k in -3..7 {
-                let c = shingle(style, roof, gx + e + k * side, yy);
-                let c = if k == -3 || k == 6 {
-                    mix(c, INK, 0.65)
-                } else if side < 0 {
-                    mix(c, 0xfff0b8, 0.25)
-                } else {
-                    ramp(c, 1)
                 };
-                if e * side + k >= 0 {
-                    put(sprite, gx + e + k * side, yy, c);
+                put(sprite, xx, yy, c);
+            }
+        }
+        if style != Style::Thatch {
+            rect(sprite, x - over, eave - 4, w + over * 2, 1, ramp(trim, 3));
+            rect(sprite, x - over, eave - 3, w + over * 2, 4, trim);
+            rect(sprite, x - over, eave + 1, w + over * 2, 2, mix(trim, INK, 0.7));
+        } else {
+            for xx in x - over + 1..x + w + over - 1 {
+                let sag = (cloud(xx, 1, 9) * 4.0) as i32;
+                rect(sprite, xx, eave - 5 + sag, 1, 2, 0x6d4a28);
+            }
+        }
+    }
+
+    /// A front gable: over the door on hearth-houses, to one side on homes.
+    fn gable(&self, sprite: &mut Sprite) {
+        let &House { x, y, w, door, style, inn, roof, trim, eave, .. } = self;
+        let gx = if inn {
+            x + door
+        } else if door > w / 2 {
+            x + 40
+        } else {
+            x + w - 42
+        };
+        let (gw, gt) = (if inn { 34 } else { 25 }, y - if inn { 16 } else { 4 });
+        let gb = eave - if inn { 2 } else { 12 };
+        for yy in gt..gb {
+            let half = (yy - gt) * gw / (gb - gt);
+            for xx in -half..=half {
+                let c = wall(style, gx + xx, yy, yy - gt);
+                put(sprite, gx + xx, yy, if (yy - gt) < 14 { mix(c, 0x2f2258, 0.25) } else { c });
+            }
+        }
+        for side in [-1, 1] {
+            for yy in gt - 5..gb + 5 {
+                let e = side * ((yy - gt) * gw / (gb - gt));
+                for k in -3..7 {
+                    let c = shingle(style, roof, gx + e + k * side, yy);
+                    let c = if k == -3 || k == 6 {
+                        mix(c, INK, 0.65)
+                    } else if side < 0 {
+                        mix(c, 0xfff0b8, 0.25)
+                    } else {
+                        ramp(c, 1)
+                    };
+                    if e * side + k >= 0 {
+                        put(sprite, gx + e + k * side, yy, c);
+                    }
                 }
             }
         }
-    }
-    if style == Style::Thatch {
-        beam(sprite, (gx - gw + 12, gb - 4), (gx + gw - 14, gb - 4), 3, trim);
-    }
-    if style == Style::Clap && !inn {
-        for r in (0..8).rev() {
-            blob(
-                sprite,
-                gx,
-                gb - 13,
-                r,
-                r,
-                [0xfff2b8, 0xffdc82, 0xffdc82, 0xffc95e, 0xffc95e, 0x3f5f88, 0x4a7098, 0x4a7098][r as usize],
-            );
+        if style == Style::Thatch {
+            beam(sprite, (gx - gw + 12, gb - 4), (gx + gw - 14, gb - 4), 3, trim);
         }
-    } else {
-        window(sprite, gx - 7, gb - 23, 15, 15, if style == Style::Brick { 0xf0e0c8 } else { trim }, None);
+        if style == Style::Clap && !inn {
+            for r in (0..8).rev() {
+                blob(
+                    sprite,
+                    gx,
+                    gb - 13,
+                    r,
+                    r,
+                    [0xfff2b8, 0xffdc82, 0xffdc82, 0xffc95e, 0xffc95e, 0x3f5f88, 0x4a7098, 0x4a7098][r as usize],
+                );
+            }
+        } else {
+            window(sprite, gx - 7, gb - 23, 15, 15, if style == Style::Brick { 0xf0e0c8 } else { trim }, None);
+        }
     }
 
-    // Door, step and porch lamp.
-    let dx = x + door;
-    for yy in 0..38 {
-        for xx in -13..13i32 {
-            let arch = if yy < 11 {
-                13.0 - ((121 - (11 - yy) * (11 - yy)) as f32).sqrt() * 13.0 / 11.0
-            } else {
-                0.0
-            } as i32;
-            if xx < -13 + arch || xx >= 13 - arch {
-                continue;
-            }
-            let rim = xx < -9 + arch || xx >= 9 - arch || yy < 4;
-            let wood = [0xa8583f, 0x5f8a6a, 0x6a4a3a, 0x3f6f9f][style as usize];
-            put(
-                sprite,
-                dx + xx,
-                foot - 40 + yy,
-                if xx == -13 + arch || xx == 12 - arch || yy == 0 {
-                    mix(trim, INK, 0.75)
-                } else if rim {
-                    ramp(0xb8aeb0, if xx < 0 { 3 } else { 1 })
-                } else if (xx + 9) % 6 == 5 {
-                    ramp(wood, 0)
-                } else if (xx + 9) % 6 == 0 {
-                    ramp(wood, 3)
+    /// Door, step and porch lamp.
+    fn door(&self, sprite: &mut Sprite) {
+        let &House { x, door, style, trim, foot, .. } = self;
+        let dx = x + door;
+        for yy in 0..38 {
+            for xx in -13..13i32 {
+                let arch = if yy < 11 {
+                    13.0 - ((121 - (11 - yy) * (11 - yy)) as f32).sqrt() * 13.0 / 11.0
                 } else {
-                    wood
-                },
-            );
+                    0.0
+                } as i32;
+                if xx < -13 + arch || xx >= 13 - arch {
+                    continue;
+                }
+                let rim = xx < -9 + arch || xx >= 9 - arch || yy < 4;
+                let wood = [0xa8583f, 0x5f8a6a, 0x6a4a3a, 0x3f6f9f][style as usize];
+                put(
+                    sprite,
+                    dx + xx,
+                    foot - 40 + yy,
+                    if xx == -13 + arch || xx == 12 - arch || yy == 0 {
+                        mix(trim, INK, 0.75)
+                    } else if rim {
+                        ramp(0xb8aeb0, if xx < 0 { 3 } else { 1 })
+                    } else if (xx + 9) % 6 == 5 {
+                        ramp(wood, 0)
+                    } else if (xx + 9) % 6 == 0 {
+                        ramp(wood, 3)
+                    } else {
+                        wood
+                    },
+                );
+            }
         }
+        block(sprite, dx - 5, foot - 32, 10, 9, 0x5a3a30);
+        rect(sprite, dx - 4, foot - 31, 8, 7, 0xffd977);
+        rect(sprite, dx - 4, foot - 31, 8, 2, 0xfff2b8);
+        rect(sprite, dx - 1, foot - 31, 1, 7, 0x5a3a30);
+        blob(sprite, dx + 6, foot - 16, 1, 1, 0xffd977);
+        rect(sprite, dx - 16, foot - 3, 32, 6, 0x5a5060);
+        rect(sprite, dx - 15, foot - 3, 30, 2, 0xd0c6cc);
+        rect(sprite, dx - 15, foot - 1, 30, 3, 0xa89ea6);
+        beam(sprite, (dx + 15, foot - 36), (dx + 20, foot - 36), 2, 0x4a3f66);
+        block(sprite, dx + 17, foot - 33, 8, 10, 0x4a3f66);
+        rect(sprite, dx + 19, foot - 31, 4, 6, 0xffe89a);
     }
-    block(sprite, dx - 5, foot - 32, 10, 9, 0x5a3a30);
-    rect(sprite, dx - 4, foot - 31, 8, 7, 0xffd977);
-    rect(sprite, dx - 4, foot - 31, 8, 2, 0xfff2b8);
-    rect(sprite, dx - 1, foot - 31, 1, 7, 0x5a3a30);
-    blob(sprite, dx + 6, foot - 16, 1, 1, 0xffd977);
-    rect(sprite, dx - 16, foot - 3, 32, 6, 0x5a5060);
-    rect(sprite, dx - 15, foot - 3, 30, 2, 0xd0c6cc);
-    rect(sprite, dx - 15, foot - 1, 30, 3, 0xa89ea6);
-    beam(sprite, (dx + 15, foot - 36), (dx + 20, foot - 36), 2, 0x4a3f66);
-    block(sprite, dx + 17, foot - 33, 8, 10, 0x4a3f66);
-    rect(sprite, dx + 19, foot - 31, 4, 6, 0xffe89a);
-    if inn {
-        // Striped awning and a hanging lantern sign.
+
+    /// Striped awning and a hanging lantern sign.
+    fn inn_sign(&self, sprite: &mut Sprite) {
+        let &House { x, w, door, style, roof, foot, wall_top, .. } = self;
+        let dx = x + door;
         let c = if style == Style::Brick { 0x4f8a7a } else { roof };
         for yy in 0..13 {
             for xx in (-23 - yy / 3)..(23 + yy / 3) {
@@ -670,13 +756,16 @@ fn house(
             }
         }
         let sx = x + if door > w / 2 { 4 } else { w - 20 };
-        beam(sprite, (sx, wt + 12), (sx + 16, wt + 12), 2, 0x4a3f66);
-        block(sprite, sx, wt + 17, 18, 20, 0xc89c5a);
-        rect(sprite, sx + 6, wt + 20, 6, 2, 0x5a3a30);
-        blob(sprite, sx + 9, wt + 27, 4, 5, 0xffb347);
-        blob(sprite, sx + 9, wt + 28, 1, 2, 0xfffbe0);
+        beam(sprite, (sx, wall_top + 12), (sx + 16, wall_top + 12), 2, 0x4a3f66);
+        block(sprite, sx, wall_top + 17, 18, 20, 0xc89c5a);
+        rect(sprite, sx + 6, wall_top + 20, 6, 2, 0x5a3a30);
+        blob(sprite, sx + 9, wall_top + 27, 4, 5, 0xffb347);
+        blob(sprite, sx + 9, wall_top + 28, 1, 2, 0xfffbe0);
     }
-    if empty {
+
+    /// Puts every light in the house out.
+    fn lights_out(&self, sprite: &mut Sprite) {
+        let &House { x, y, w, foot, .. } = self;
         for yy in y..foot {
             for xx in x..x + w {
                 if xx >= 0
@@ -692,260 +781,60 @@ fn house(
         }
     }
 
-    // Climbing ivy, and something leaning by the wall.
-    if matches!(style, Style::Thatch | Style::Log) {
-        let left = door > w / 2;
-        for i in 0..46 {
-            let h = hash(i, x + 3);
-            let up = (h % 52) as i32;
-            let sp = 15 - up / 5;
-            let ox = (h >> 8) as i32 % sp.max(3);
-            blob(
-                sprite,
-                if left { x + 1 + ox } else { x + w - 2 - ox },
-                foot - 8 - up,
-                2,
-                2,
-                [0x3f8656, 0x5fa85e, 0x4f9a5c][(h >> 5) as usize % 3],
-            );
-        }
-    }
-    let bx = if door > w / 2 { x + 14 } else { x + w - 24 };
-    match style {
-        Style::Brick => {
-            for (i, j) in [(0, 0), (9, 0), (18, 0), (4, 1), (13, 1)] {
-                blob(sprite, bx - 10 + i, foot - 4 - j * 8, 4, 4, 0xb8875c);
-                put(sprite, bx - 10 + i, foot - 4 - j * 8, 0x7a4e36);
-            }
-        }
-        Style::Clap => {
-            block(sprite, bx - 6, foot - 15, 16, 16, 0xb0825a);
-            beam(sprite, (bx - 4, foot - 13), (bx + 5, foot - 4), 1, 0x7a5040);
-        }
-        _ => {
-            for yy in 0..17 {
-                let bul = if (3..14).contains(&yy) { 1 } else { 0 };
-                rect(
+    /// Climbing ivy.
+    fn ivy(&self, sprite: &mut Sprite) {
+        let &House { x, w, door, style, foot, .. } = self;
+        if matches!(style, Style::Thatch | Style::Log) {
+            let left = door > w / 2;
+            for i in 0..46 {
+                let h = hash(i, x + 3);
+                let up = (h % 52) as i32;
+                let sp = 15 - up / 5;
+                let ox = (h >> 8) as i32 % sp.max(3);
+                blob(
                     sprite,
-                    bx - 6 - bul,
-                    foot - 16 + yy,
-                    13 + bul * 2,
-                    1,
-                    if yy == 3 || yy == 12 { 0x5a5060 } else { 0x9a6a48 },
+                    if left { x + 1 + ox } else { x + w - 2 - ox },
+                    foot - 8 - up,
+                    2,
+                    2,
+                    [0x3f8656, 0x5fa85e, 0x4f9a5c][(h >> 5) as usize % 3],
                 );
-                rect(sprite, bx - 5 - bul, foot - 16 + yy, 3, 1, 0xc8946a);
-                rect(sprite, bx - 7 - bul, foot - 16 + yy, 1, 1, 0x3a2430);
-                rect(sprite, bx + 7 + bul, foot - 16 + yy, 1, 1, 0x3a2430);
             }
-            rect(sprite, bx - 6, foot - 17, 13, 2, 0x5a3a30);
         }
     }
-}
 
-/// A tree 40 units wide and 46 tall. Kinds: 0 oak, 1 lime, 2 pine, 3 palm, 4 bare, 5 fruit, 6 snowy pine, 7 moon tree.
-pub fn tree(kind: usize) -> Sprite {
-    let (w, h) = (80, 92);
-    let mut s = Sprite { w, h, px: vec![0; (w * h) as usize] };
-    let bark = [0x7a5040, 0x8a6048, 0x6a4a40, 0xa8805a, 0x5a4a50, 0x7a5040, 0x5f5260, 0x6a5f88][kind];
-    let mut trunk = |x0: i32, y0: i32, x1: i32, y1: i32, r0: f32, r1: f32| {
-        let n = (y0 - y1).abs().max((x1 - x0).abs()).max(1);
-        for i in 0..=n {
-            let t = i as f32 / n as f32;
-            let (cx, r) = (x0 as f32 + (x1 - x0) as f32 * t, r0 + (r1 - r0) * t);
-            let y = y0 + (y1 - y0) * i / n;
-            for xx in (cx - r - 1.0) as i32..=(cx + r + 1.0) as i32 {
-                let u = (xx as f32 - cx) / r;
-                let c = if u.abs() > 1.0 {
-                    mix(bark, INK, 0.7)
-                } else if (hash(xx / 2, y / 5) % 5) == 0 {
-                    ramp(bark, 0)
-                } else if u < -0.35 {
-                    ramp(bark, 3)
-                } else if u > 0.4 {
-                    ramp(bark, 1)
-                } else {
-                    bark
-                };
-                put(&mut s, xx, y, c);
-            }
-        }
-    };
-    match kind {
-        2 | 6 => {
-            trunk(40, 89, 40, 60, 5.0, 4.0);
-            // Drooping boughs in tiers.
-            for (cy, rw, rh) in [(76, 30, 26), (60, 26, 24), (45, 21, 22), (31, 15, 20), (20, 9, 16)] {
-                for y in cy - rh..=cy + 4 {
-                    for x in (40 - rw - 3)..=(40 + rw + 3) {
-                        let x: i32 = x;
-                        let t = (y - (cy - rh)) as f32 / rh as f32;
-                        let half = rw as f32 * t.powf(0.8);
-                        let d = (x - 40) as f32;
-                        let saw = ((x + 200) % 7 - 3).abs() as f32 * 0.9 + (hash(x / 7, cy) % 3) as f32;
-                        let low = cy as f32 + 3.5 - saw - (d.abs() / rw as f32) * 3.0;
-                        if d.abs() > half + 1.2 || y as f32 > low + 1.4 {
-                            continue;
-                        }
-                        let base = if kind == 6 { 0x4f7a80 } else { 0x3f7a5a };
-                        let edge = d.abs() > half - 0.2 || y as f32 > low;
-                        let l = -d / rw as f32 * 0.6 + (0.6 - t) * 0.9 + ((hash(x / 3, y / 4) % 5) as f32 - 2.0) * 0.16;
-                        let c = if edge {
-                            mix(base, INK, 0.62)
-                        } else if kind == 6 && (t < 0.42 || (l > 0.35 && hash(x / 4, y / 3) % 3 > 0)) {
-                            if d > 3.0 {
-                                0xc8d8ec
-                            } else {
-                                0xf4faff
-                            }
-                        } else if l > 0.45 {
-                            ramp(base, 3)
-                        } else if l > -0.15 {
-                            base
-                        } else if l > -0.6 {
-                            ramp(base, 1)
-                        } else {
-                            ramp(base, 0)
-                        };
-                        put(&mut s, x, y, c);
-                    }
+    /// Something leaning by the wall: logs, a crate or a barrel.
+    fn leaning(&self, sprite: &mut Sprite) {
+        let &House { x, w, door, style, foot, .. } = self;
+        let bx = if door > w / 2 { x + 14 } else { x + w - 24 };
+        match style {
+            Style::Brick => {
+                for (i, j) in [(0, 0), (9, 0), (18, 0), (4, 1), (13, 1)] {
+                    blob(sprite, bx - 10 + i, foot - 4 - j * 8, 4, 4, 0xb8875c);
+                    put(sprite, bx - 10 + i, foot - 4 - j * 8, 0x7a4e36);
                 }
             }
-        }
-        3 => {
-            trunk(34, 89, 38, 60, 4.6, 3.6);
-            trunk(38, 60, 46, 30, 3.6, 3.0);
-            for i in 0..10 {
-                let y = 86 - i * 6;
-                let x = if y > 60 { 34 + (89 - y) * 4 / 29 } else { 38 + (60 - y) * 8 / 30 };
-                rect(&mut s, x - 4, y, 9, 1, ramp(bark, 0));
+            Style::Clap => {
+                block(sprite, bx - 6, foot - 15, 16, 16, 0xb0825a);
+                beam(sprite, (bx - 4, foot - 13), (bx + 5, foot - 4), 1, 0x7a5040);
             }
-            for (i, a) in [200f32, 168., 230., 140., 262., 18., 340., 300., 48.].into_iter().enumerate() {
-                let (sn, cs) = a.to_radians().sin_cos();
-                let base = if i % 2 == 0 { 0x4f9a5c } else { 0x3f8656 };
-                for k in 0..34 {
-                    let t = k as f32 / 34.0;
-                    let (x, y) = (46.0 + cs * t * 33.0, 28.0 + sn * t * 17.0 + t * t * 19.0);
-                    let wd = ((t * 3.14).sin() * 6.0) as i32 + 1;
-                    for q in -wd..=wd {
-                        if (k + q.abs()) % 4 == 3 && q.abs() > 1 {
-                            continue;
-                        }
-                        put(
-                            &mut s,
-                            x as i32,
-                            y as i32 + q,
-                            if q == 0 {
-                                ramp(base, 3)
-                            } else if q.abs() == wd {
-                                mix(base, INK, 0.55)
-                            } else if q < 0 {
-                                ramp(base, 3)
-                            } else {
-                                ramp(base, 1)
-                            },
-                        );
-                    }
+            _ => {
+                for yy in 0..17 {
+                    let bul = if (3..14).contains(&yy) { 1 } else { 0 };
+                    rect(
+                        sprite,
+                        bx - 6 - bul,
+                        foot - 16 + yy,
+                        13 + bul * 2,
+                        1,
+                        if yy == 3 || yy == 12 { 0x5a5060 } else { 0x9a6a48 },
+                    );
+                    rect(sprite, bx - 5 - bul, foot - 16 + yy, 3, 1, 0xc8946a);
+                    rect(sprite, bx - 7 - bul, foot - 16 + yy, 1, 1, 0x3a2430);
+                    rect(sprite, bx + 7 + bul, foot - 16 + yy, 1, 1, 0x3a2430);
                 }
-            }
-            for (x, y) in [(43, 32), (49, 33), (46, 36)] {
-                blob(&mut s, x, y, 3, 3, 0x8a5a40);
-            }
-        }
-        4 => {
-            trunk(40, 89, 38, 58, 6.0, 4.4);
-            trunk(38, 58, 44, 34, 4.4, 2.8);
-            trunk(44, 34, 40, 12, 2.8, 1.0);
-            trunk(38, 60, 20, 40, 3.2, 2.0);
-            trunk(20, 40, 16, 22, 2.0, 0.8);
-            trunk(22, 42, 8, 36, 1.6, 0.7);
-            trunk(43, 44, 60, 32, 2.8, 1.6);
-            trunk(60, 32, 66, 16, 1.6, 0.7);
-            trunk(56, 35, 72, 32, 1.4, 0.7);
-            trunk(43, 28, 54, 14, 1.8, 0.7);
-            trunk(30, 50, 28, 32, 1.6, 0.7);
-            for (x, y) in [(16, 22), (8, 36), (66, 16), (72, 32), (54, 14), (40, 12), (28, 32)] {
-                for i in 0..4 {
-                    let h = hash(x + i, y);
-                    blob(&mut s, x + (h % 7) as i32 - 3, y + (h >> 4) as i32 % 6 - 2, 2, 1, 0x8a9a6a);
-                }
-            }
-        }
-        _ => {
-            trunk(40, 89, 40, 62, 6.4, 4.8);
-            trunk(33, 90, 38, 82, 2.4, 3.4);
-            trunk(48, 90, 43, 82, 2.4, 3.4);
-            trunk(40, 66, 27, 50, 3.0, 2.0);
-            trunk(41, 64, 55, 50, 3.0, 2.0);
-            let (dark, lite) = match kind {
-                0 => (0x3f8656, 0x5fa85e),
-                1 => (0x4f9050, 0x7aba5c),
-                5 => (0x4a9050, 0x86c45a),
-                _ => (0x5a5aa0, 0xa898e0),
-            };
-            // Clumps back to front, each a ragged mass of leaves lit from the upper left.
-            let clumps = [
-                (22, 52, 17, 14),
-                (59, 52, 17, 14),
-                (40, 57, 17, 12),
-                (15, 38, 13, 13),
-                (65, 38, 13, 13),
-                (28, 26, 17, 16),
-                (53, 25, 17, 15),
-                (40, 15, 15, 13),
-                (40, 38, 21, 17),
-            ];
-            for (i, &(cx, cy, rx, ry)) in clumps.iter().enumerate() {
-                for y in cy - ry - 4..=cy + ry + 4 {
-                    for x in cx - rx - 4..=cx + rx + 4 {
-                        if x < 0 || y < 0 || x >= w || y >= h {
-                            continue;
-                        }
-                        let (u, v) = ((x - cx) as f32 / rx as f32, (y - cy) as f32 / ry as f32);
-                        // Leaf-sized cells push the outline in and out.
-                        let leaf = hash((x + y / 3) / 4 + i as i32 * 31, (y + x / 5) / 3);
-                        let d = (u * u + v * v).sqrt() + ((leaf % 9) as f32 - 4.0) * 0.022;
-                        if d > 1.1 {
-                            continue;
-                        }
-                        let at = (y * w + x) as usize;
-                        if d > 1.0 {
-                            if s.px[at] == 0 || v > 0.1 {
-                                put(&mut s, x, y, mix(dark, INK, 0.58));
-                            }
-                            continue;
-                        }
-                        let l = -u * 0.55 - v * 0.8 + ((leaf >> 4) % 7) as f32 * 0.11 - 0.33;
-                        let vein = (x + y * 2 + leaf as i32 % 3) % 9 == 0;
-                        let c = if l > 0.72 {
-                            ramp(lite, 3)
-                        } else if l > 0.34 {
-                            lite
-                        } else if l > -0.08 {
-                            mix(dark, lite, 0.4)
-                        } else if l > -0.5 {
-                            dark
-                        } else {
-                            ramp(dark, 1)
-                        };
-                        put(&mut s, x, y, if vein && l > -0.3 { ramp(c, 1) } else { c });
-                    }
-                }
-            }
-            let bits: &[u32] = match kind {
-                5 => &[0xe0504a, 0xf0b040],
-                7 => &[0xfff0a0, 0xd8d0ff],
-                _ => &[],
-            };
-            if !bits.is_empty() {
-                for i in 0..13 {
-                    let a = hash(i, 77);
-                    let (x, y) = (12 + (a % 56) as i32, 10 + (a >> 8) as i32 % 50);
-                    if s.px[(y * w + x) as usize] != 0 {
-                        blob(&mut s, x, y, 2, 2, bits[i as usize % bits.len()]);
-                    }
-                }
+                rect(sprite, bx - 6, foot - 17, 13, 2, 0x5a3a30);
             }
         }
     }
-    s
 }

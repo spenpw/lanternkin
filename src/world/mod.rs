@@ -6,4 +6,5 @@ pub mod isles;
 pub mod maps;
 pub mod patches;
 pub mod tiles;
+pub mod trees;
 pub mod worldmap;

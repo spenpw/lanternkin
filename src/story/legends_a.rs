@@ -1770,7 +1770,7 @@ fn art() -> &'static Art {
                     M(17., 20., 3., 1.6, 0., 3),
                 ],
             ),
-            trees: [crate::world::houses::tree(0), crate::world::houses::tree(2)],
+            trees: [crate::world::trees::tree(0), crate::world::trees::tree(2)],
         }
     });
     &A

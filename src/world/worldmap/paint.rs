@@ -69,50 +69,108 @@ fn trail(a: &Place, b: &Place) -> Vec<(i32, i32)> {
         .collect()
 }
 
+/// A page of the map while it is being painted. Everything is measured in real pixels.
+struct Chart<'a> {
+    view: &'a View,
+    page: usize,
+    on_page: Vec<(usize, &'static Place)>,
+    w: i32,
+    h: i32,
+    /// Slow-changing fields on a coarse grid, blended between its points:
+    /// how far inland, how far into lit country, how far into known country.
+    grid: Vec<[f32; 3]>,
+    grid_w: i32,
+    /// The nearest place to each point of the grid.
+    owner: Vec<usize>,
+    /// How far inland each pixel is, in logical pixels, with a ragged coast.
+    shore: Vec<f32>,
+}
+
+/// Pixels between two points of the grid.
+const G: i32 = 4;
+
 /// Paints a page: sea, land, roads, scenery, landmarks, then the Hush over whatever is still dark.
 /// Country nobody has walked yet is left as bare paper with a pencilled coast.
-pub(super) fn paint(v: &View, page: usize) -> Sprite {
-    let (w, h) = (PW, DEEP * RES);
-    let mut s = Sprite { w, h, px: vec![0xff000000; (w * h) as usize] };
-    let on_page: Vec<(usize, &Place)> = PLACES.iter().enumerate().filter(|p| p.1.page == page).collect();
-    // Isles nobody has heard of are left off the chart; Tarnholm's own outline is common knowledge.
-    let shown = |p: usize| page == 0 || v.visible(p);
-    let mut land: Vec<(f32, f32, f32)> =
-        on_page.iter().filter(|p| shown(p.0)).map(|p| (p.1.x as f32, p.1.y as f32, p.1.r as f32)).collect();
-    let near = |x: i32, y: i32| on_page.iter().min_by_key(|p| (p.1.x - x).pow(2) + (p.1.y - y).pow(2)).unwrap().0;
-    land.extend(
-        LAND.iter()
-            .filter(|l| l.0 == page && shown(near(l.1, l.2)))
-            .map(|l| (l.1 as f32, l.2 as f32, l.3 as f32)),
-    );
-
-    // Slow-changing fields on a coarse grid, blended between its points.
-    const G: i32 = 4;
-    let (gw, gh) = (w / G + 2, h / G + 2);
-    let mut grid = vec![[0f32; 3]; (gw * gh) as usize];
-    let mut owner = vec![0usize; (gw * gh) as usize];
-    for gy in 0..gh {
-        for gx in 0..gw {
-            let (x, y) = ((gx * G) as f32 / RES as f32, (gy * G) as f32 / RES as f32);
-            let mut l = -99f32;
-            for a in &land {
-                let d = a.2 - (x - a.0).hypot((y - a.1) * 1.12);
-                let k = (10.0 - (l - d).abs()).max(0.0) / 10.0;
-                l = l.max(d) + k * k * 2.5;
-            }
-            let far = |f: &dyn Fn(usize) -> bool| {
-                on_page
-                    .iter()
-                    .filter(|p| f(p.0))
-                    .map(|p| (x - p.1.x as f32).hypot(y - p.1.y as f32))
-                    .fold(200f32, f32::min)
-            };
-            let i = (gy * gw + gx) as usize;
-            grid[i] = [l, far(&|p| v.lit(p)) - far(&|p| !v.lit(p)), far(&|p| v.known(p)) - far(&|p| !v.known(p))];
-            owner[i] = near(x as i32, y as i32);
+pub(super) fn paint(view: &View, page: usize) -> Sprite {
+    let chart = Chart::new(view, page);
+    let (w, h) = (chart.w, chart.h);
+    let mut sprite = Sprite { w, h, px: vec![0xff000000; (w * h) as usize] };
+    for y in 0..h {
+        for x in 0..w {
+            let c = if chart.inland(x, y) <= 0.0 { chart.sea(x, y) } else { chart.land(x, y) };
+            put(&mut sprite, x, y, c);
         }
     }
-    let at = |x: i32, y: i32| {
+    let busy = chart.roads(&mut sprite);
+    let art = Art::get();
+    let mut standing = chart.scenery(art, &busy);
+    standing.extend(chart.landmarks(art));
+    standing.sort_by_key(|l| (l.0, l.1));
+    chart.stand(&mut sprite, &standing);
+    chart.hush(&mut sprite);
+    compass(&mut sprite, 296 * RES, 154 * RES);
+    sprite
+}
+
+/// Something that stands on the map: its foot (y first, so that they sort back to front) and its picture.
+type Standing<'a> = (i32, i32, &'a Sprite);
+
+impl<'a> Chart<'a> {
+    fn new(view: &'a View, page: usize) -> Self {
+        let (w, h) = (PW, DEEP * RES);
+        let on_page: Vec<_> = PLACES.iter().enumerate().filter(|p| p.1.page == page).collect();
+        let near = |x: i32, y: i32| on_page.iter().min_by_key(|p| (p.1.x - x).pow(2) + (p.1.y - y).pow(2)).unwrap().0;
+        // Isles nobody has heard of are left off the chart; Tarnholm's own outline is common knowledge.
+        let shown = |p: usize| page == 0 || view.visible(p);
+        let mut land: Vec<(f32, f32, f32)> =
+            on_page.iter().filter(|p| shown(p.0)).map(|p| (p.1.x as f32, p.1.y as f32, p.1.r as f32)).collect();
+        land.extend(
+            LAND.iter()
+                .filter(|l| l.0 == page && shown(near(l.1, l.2)))
+                .map(|l| (l.1 as f32, l.2 as f32, l.3 as f32)),
+        );
+
+        let (gw, gh) = (w / G + 2, h / G + 2);
+        let mut grid = vec![[0f32; 3]; (gw * gh) as usize];
+        let mut owner = vec![0usize; (gw * gh) as usize];
+        for gy in 0..gh {
+            for gx in 0..gw {
+                let (x, y) = ((gx * G) as f32 / RES as f32, (gy * G) as f32 / RES as f32);
+                let mut l = -99f32;
+                for a in &land {
+                    let d = a.2 - (x - a.0).hypot((y - a.1) * 1.12);
+                    let k = (10.0 - (l - d).abs()).max(0.0) / 10.0;
+                    l = l.max(d) + k * k * 2.5;
+                }
+                let far = |f: &dyn Fn(usize) -> bool| {
+                    on_page
+                        .iter()
+                        .filter(|p| f(p.0))
+                        .map(|p| (x - p.1.x as f32).hypot(y - p.1.y as f32))
+                        .fold(200f32, f32::min)
+                };
+                let i = (gy * gw + gx) as usize;
+                grid[i] = [
+                    l,
+                    far(&|p| view.lit(p)) - far(&|p| !view.lit(p)),
+                    far(&|p| view.known(p)) - far(&|p| !view.known(p)),
+                ];
+                owner[i] = near(x as i32, y as i32);
+            }
+        }
+        let mut chart = Chart { view, page, on_page, w, h, grid, grid_w: gw, owner, shore: vec![] };
+        chart.shore = (0..w * h)
+            .map(|i| {
+                let (x, y) = (i % w, i / w);
+                chart.at(x, y)[0] + (cloud(x, y, 34) - 0.5) * 11.0 + (cloud(x + 90, y, 11) - 0.5) * 5.0
+            })
+            .collect();
+        chart
+    }
+
+    /// The fields of the grid at a pixel.
+    fn at(&self, x: i32, y: i32) -> [f32; 3] {
+        let (w, h, gw, grid) = (self.w, self.h, self.grid_w, &self.grid);
         let (x, y) = (x.clamp(0, w - 1), y.clamp(0, h - 1));
         let (gx, gy, u, t) = (x / G, y / G, (x % G) as f32 / G as f32, (y % G) as f32 / G as f32);
         let i = (gy * gw + gx) as usize;
@@ -121,246 +179,270 @@ pub(super) fn paint(v: &View, page: usize) -> Sprite {
             (grid[i][k] * (1.0 - u) + grid[i + 1][k] * u) * (1.0 - t)
                 + (grid[j][k] * (1.0 - u) + grid[j + 1][k] * u) * t
         })
-    };
-    // How far inland, in logical pixels, with a ragged coast.
-    let shore: Vec<f32> = (0..w * h)
-        .map(|i| {
-            let (x, y) = (i % w, i / w);
-            at(x, y)[0] + (cloud(x, y, 34) - 0.5) * 11.0 + (cloud(x + 90, y, 11) - 0.5) * 5.0
-        })
-        .collect();
-    let inland = |x: i32, y: i32| {
-        if x < 0 || y < 0 || x >= w || y >= h {
+    }
+
+    fn inland(&self, x: i32, y: i32) -> f32 {
+        if x < 0 || y < 0 || x >= self.w || y >= self.h {
             -50.0
         } else {
-            shore[(y * w + x) as usize]
+            self.shore[(y * self.w + x) as usize]
         }
-    };
-    let who = |x: i32, y: i32| {
+    }
+
+    /// The place whose country a pixel lies in.
+    fn who(&self, x: i32, y: i32) -> usize {
         let (x, y) = (x + ((cloud(x, y, 22) - 0.5) * 26.0) as i32, y + ((cloud(x, y + 70, 22) - 0.5) * 26.0) as i32);
-        owner[(y.clamp(0, h - 1) / G * gw + x.clamp(0, w - 1) / G) as usize]
-    };
-    let paper = |x: i32, y: i32| smooth(-5.0, 5.0, at(x, y)[2] + (cloud(x, y, 18) - 0.5) * 16.0);
+        self.owner[(y.clamp(0, self.h - 1) / G * self.grid_w + x.clamp(0, self.w - 1) / G) as usize]
+    }
 
-    for y in 0..h {
-        for x in 0..w {
-            let d = inland(x, y);
-            let n = hash(x, y);
-            let c = if d <= 0.0 {
-                // A little cliff below every south-facing coast, foam, then the old mapmakers' ripple lines.
-                let drop = (1..=7).find(|k| inland(x, y - k) > 0.0);
-                let bare = paper(x, y);
-                let sea = if let Some(k) = drop {
-                    let c = if k <= 1 {
-                        0x6a5040
-                    } else if k > 6 {
-                        0xd6f2f2
-                    } else if (x / 3 + (n % 2) as i32) % 4 == 0 {
-                        0x8a6a4c
-                    } else {
-                        0xa88460
-                    };
-                    mix(c, 0x9a8468, bare)
-                } else if d > -1.1 {
-                    0xd6f2f2
-                } else if d > -2.2 {
-                    0x8accE4
-                } else {
-                    let deep = smooth(-4.0, -34.0, d);
-                    let base = mix(0x5aa2d2, 0x3a72ac, deep);
-                    let ring = [(-5.2f32, 0.62), (-9.2, 0.40), (-14.5, 0.22)]
-                        .iter()
-                        .find(|r| (d - r.0).abs() < 0.42)
-                        .map_or(0.0, |r| r.1);
-                    let gap = cloud(x + 31, y, 15) > 0.3;
-                    let row = y.div_euclid(26);
-                    let along = (x + row * 57 + (hash(row, 5) % 40) as i32).rem_euclid(104);
-                    let crest = y.rem_euclid(26) - 10 - ((along % 12) - 6).abs() / 3;
-                    if ring > 0.0 && gap {
-                        mix(base, 0xb8e4f0, ring)
-                    } else if d < -20.0 && along < 24 && crest == 0 {
-                        mix(base, 0xb8e4f0, 0.5)
-                    } else if cloud(x, y, 44) > 0.6 {
-                        mix(base, 0x2f5f95, 0.14)
-                    } else {
-                        base
-                    }
-                };
-                sea
+    /// How much of the bare paper shows: 0 in country the player knows, 1 far from it.
+    fn paper(&self, x: i32, y: i32) -> f32 {
+        smooth(-5.0, 5.0, self.at(x, y)[2] + (cloud(x, y, 18) - 0.5) * 16.0)
+    }
+
+    /// A little cliff below every south-facing coast, foam, then the old mapmakers' ripple lines.
+    fn sea(&self, x: i32, y: i32) -> u32 {
+        let (d, n) = (self.inland(x, y), hash(x, y));
+        let drop = (1..=7).find(|k| self.inland(x, y - k) > 0.0);
+        let bare = self.paper(x, y);
+        if let Some(k) = drop {
+            let c = if k <= 1 {
+                0x6a5040
+            } else if k > 6 {
+                0xd6f2f2
+            } else if (x / 3 + (n % 2) as i32) % 4 == 0 {
+                0x8a6a4c
             } else {
-                let map = &MAPS[PLACES[who(x, y)].map];
-                let g = region(map.biome).grass;
-                let g = match map.biome {
-                    Biome::Cave | Biome::Tower => [0x9a94a4, 0xa6a0ae, 0xb2acb8],
-                    Biome::Marsh => [0x5f9068, 0x6a9a70, 0x78a67c],
-                    _ => g,
-                };
-                let lie = cloud(x, y, 30) * 0.7 + cloud(x, y, 9) * 0.3;
-                let mut c = if d < 0.8 {
-                    0x6f5a48
-                } else if d < 2.6 && map.biome != Biome::Snow {
-                    if n % 6 == 0 {
-                        0xe0c890
-                    } else {
-                        0xf0dca8
-                    }
-                } else {
-                    let c = g[if lie > 0.56 {
-                        2
-                    } else if lie > 0.42 {
-                        1
-                    } else {
-                        0
-                    }];
-                    if n % 19 == 0 {
-                        mix(c, 0x2a4a48, 0.14)
-                    } else {
-                        c
-                    }
-                };
-                let bare = paper(x, y);
-                if bare > 0.0 {
-                    let grain = (cloud(x, y, 26) * 0.6 + (n & 15) as f32 / 40.0).min(1.0);
-                    let mut q = mix(0xf2e2b8, 0xdcc592, grain);
-                    if d < 0.8 {
-                        q = 0x8a6c50;
-                    } else if d < 5.5 && (x + y) % 6 == 0 {
-                        q = mix(q, 0x8a6c50, 0.45);
-                    }
-                    // Paint dries darkest where a wash ends.
-                    if bare < 0.5 && d >= 0.8 {
-                        c = mix(c, 0x3a4a50, bare * 0.35);
-                    }
-                    c = mix(c, q, bare);
-                }
-                c
+                0xa88460
             };
-            put(&mut s, x, y, c);
-        }
-    }
-
-    // Roads: trodden over land, dashed over water, and only pencilled in towards the unknown.
-    let mut busy: Vec<(i32, i32)> = vec![];
-    for &(a, b) in roads() {
-        let (a, b) = if PLACES[a].page == page { (a, b) } else { (b, a) };
-        if PLACES[a].page != page || !v.visible(a) || !v.visible(b) || !(v.known(a) || v.known(b)) {
-            continue;
-        }
-        let pts = trail(&PLACES[a], &PLACES[b]);
-        let sure = v.known(a) && v.known(b);
-        for pass in 0..2 {
-            for (i, &(x, y)) in pts.iter().enumerate() {
-                let dry = inland(x, y) > 0.5;
-                if dry && sure && paper(x, y) < 0.6 {
-                    let r = if pass == 0 { 4 } else { 2 };
-                    for yy in -r..=r {
-                        for xx in -r..=r {
-                            if xx * xx + yy * yy <= r * r + 1 && inland(x + xx, y + yy) > 0.0 {
-                                put(
-                                    &mut s,
-                                    x + xx,
-                                    y + yy,
-                                    if pass == 0 {
-                                        0x9a7a58
-                                    } else if hash(x + xx, y + yy) % 7 == 0 {
-                                        0xd4aa78
-                                    } else {
-                                        0xe9c896
-                                    },
-                                );
-                            }
-                        }
-                    }
-                } else if i % 13 < if dry { 6 } else { 8 } {
-                    if pass == 1 {
-                        tiles::rect(&mut s, x - 1, y - 1, 3, 3, if dry { 0x8a6c50 } else { 0xf6f0dc });
-                    } else if !dry {
-                        tiles::rect(&mut s, x - 1, y + 1, 4, 2, 0x2f5f95);
-                    }
-                }
-            }
-        }
-        busy.extend(pts.iter().step_by(6));
-    }
-
-    // Scenery, and a landmark for each place, back to front.
-    let art = Art::get();
-    let mut list: Vec<(i32, i32, &Sprite)> = vec![];
-    for gy in 0..h / 15 {
-        for gx in 0..w / 17 {
-            let n = hash(gx * 3 + 1, gy * 5 + page as i32 * 77);
-            let (x, y) = (gx * 17 + (n % 11) as i32 + gy % 2 * 8, gy * 15 + (n >> 5) as i32 % 9);
-            let p = who(x, y);
-            if !v.known(p) || paper(x, y) > 0.35 || inland(x, y) < 6.0 || inland(x, y - 14) < 1.0 {
-                continue;
-            }
-            if on_page
+            mix(c, 0x9a8468, bare)
+        } else if d > -1.1 {
+            0xd6f2f2
+        } else if d > -2.2 {
+            0x8accE4
+        } else {
+            let deep = smooth(-4.0, -34.0, d);
+            let base = mix(0x5aa2d2, 0x3a72ac, deep);
+            let ring = [(-5.2f32, 0.62), (-9.2, 0.40), (-14.5, 0.22)]
                 .iter()
-                .any(|q| ((q.1.x * RES - x) as f32 / 40.0).hypot((q.1.y * RES + 2 - y) as f32 / 30.0) < 1.0)
+                .find(|r| (d - r.0).abs() < 0.42)
+                .map_or(0.0, |r| r.1);
+            let gap = cloud(x + 31, y, 15) > 0.3;
+            let row = y.div_euclid(26);
+            let along = (x + row * 57 + (hash(row, 5) % 40) as i32).rem_euclid(104);
+            let crest = y.rem_euclid(26) - 10 - ((along % 12) - 6).abs() / 3;
+            if ring > 0.0 && gap {
+                mix(base, 0xb8e4f0, ring)
+            } else if d < -20.0 && along < 24 && crest == 0 {
+                mix(base, 0xb8e4f0, 0.5)
+            } else if cloud(x, y, 44) > 0.6 {
+                mix(base, 0x2f5f95, 0.14)
+            } else {
+                base
+            }
+        }
+    }
+
+    /// Beach, then the colours of the country, or paper where nobody has been.
+    fn land(&self, x: i32, y: i32) -> u32 {
+        let (d, n) = (self.inland(x, y), hash(x, y));
+        let map = &MAPS[PLACES[self.who(x, y)].map];
+        let g = region(map.biome).grass;
+        let g = match map.biome {
+            Biome::Cave | Biome::Tower => [0x9a94a4, 0xa6a0ae, 0xb2acb8],
+            Biome::Marsh => [0x5f9068, 0x6a9a70, 0x78a67c],
+            _ => g,
+        };
+        let lie = cloud(x, y, 30) * 0.7 + cloud(x, y, 9) * 0.3;
+        let mut c = if d < 0.8 {
+            0x6f5a48
+        } else if d < 2.6 && map.biome != Biome::Snow {
+            if n % 6 == 0 {
+                0xe0c890
+            } else {
+                0xf0dca8
+            }
+        } else {
+            let c = g[if lie > 0.56 {
+                2
+            } else if lie > 0.42 {
+                1
+            } else {
+                0
+            }];
+            if n % 19 == 0 {
+                mix(c, 0x2a4a48, 0.14)
+            } else {
+                c
+            }
+        };
+        let bare = self.paper(x, y);
+        if bare > 0.0 {
+            let grain = (cloud(x, y, 26) * 0.6 + (n & 15) as f32 / 40.0).min(1.0);
+            let mut q = mix(0xf2e2b8, 0xdcc592, grain);
+            if d < 0.8 {
+                q = 0x8a6c50;
+            } else if d < 5.5 && (x + y) % 6 == 0 {
+                q = mix(q, 0x8a6c50, 0.45);
+            }
+            // Paint dries darkest where a wash ends.
+            if bare < 0.5 && d >= 0.8 {
+                c = mix(c, 0x3a4a50, bare * 0.35);
+            }
+            c = mix(c, q, bare);
+        }
+        c
+    }
+
+    /// Roads: trodden over land, dashed over water, and only pencilled in towards the unknown.
+    /// Returns points along them, for the scenery to keep clear of.
+    fn roads(&self, sprite: &mut Sprite) -> Vec<(i32, i32)> {
+        let mut busy: Vec<(i32, i32)> = vec![];
+        for &(a, b) in roads() {
+            let (a, b) = if PLACES[a].page == self.page { (a, b) } else { (b, a) };
+            if PLACES[a].page != self.page
+                || !self.view.visible(a)
+                || !self.view.visible(b)
+                || !(self.view.known(a) || self.view.known(b))
             {
                 continue;
             }
-            if busy.iter().any(|q| (q.0 - x).pow(2) + (q.1 - y + 5).pow(2) < 190) {
-                continue;
-            }
-            let k = (n >> 9) as usize % 12;
-            if let Some(a) = scenery(MAPS[PLACES[p].map].biome, k) {
-                list.push((y, x, &art.0[a]));
-            }
-        }
-    }
-    for (p, q) in &on_page {
-        if !v.known(*p) {
-            continue;
-        }
-        let (x, y, m) = (q.x * RES, q.y * RES, &MAPS[q.map]);
-        let lit = v.lit(*p);
-        if beacon(*p).is_some() {
-            list.push((y + 2, x + 20, &art.0[if lit { LAMP_ON } else { LAMP_OFF }]));
-        }
-        if m.roof != 0 {
-            let r = &art.0[HOUSE + ROOFS.iter().position(|r| *r == m.roof).unwrap_or(0)];
-            for (dx, dy) in [(-18, -2), (2, -9), (-4, 13)] {
-                list.push((y + dy, x + dx, r));
-            }
-            continue;
-        }
-        for &(dx, dy, a) in landmark(m.biome, lit) {
-            list.push((y + dy, x + dx, &art.0[a]));
-        }
-    }
-    list.sort_by_key(|l| (l.0, l.1));
-    for (y, x, a) in list {
-        for sx in -a.w / 3..=a.w / 3 {
-            for sy in -2..=2 {
-                if sx * sx * 36 + sy * sy * a.w * a.w <= a.w * a.w * 4 {
-                    let (px, py) = (x + sx, y + sy);
-                    if px >= 0 && py >= 0 && px < w && py < h {
-                        let i = (py * w + px) as usize;
-                        s.px[i] = 0xff000000 | mix(s.px[i] & 0xffffff, INK, 0.25);
+            let pts = trail(&PLACES[a], &PLACES[b]);
+            let sure = self.view.known(a) && self.view.known(b);
+            for pass in 0..2 {
+                for (i, &(x, y)) in pts.iter().enumerate() {
+                    let dry = self.inland(x, y) > 0.5;
+                    if dry && sure && self.paper(x, y) < 0.6 {
+                        let r = if pass == 0 { 4 } else { 2 };
+                        for yy in -r..=r {
+                            for xx in -r..=r {
+                                if xx * xx + yy * yy <= r * r + 1 && self.inland(x + xx, y + yy) > 0.0 {
+                                    put(
+                                        sprite,
+                                        x + xx,
+                                        y + yy,
+                                        if pass == 0 {
+                                            0x9a7a58
+                                        } else if hash(x + xx, y + yy) % 7 == 0 {
+                                            0xd4aa78
+                                        } else {
+                                            0xe9c896
+                                        },
+                                    );
+                                }
+                            }
+                        }
+                    } else if i % 13 < if dry { 6 } else { 8 } {
+                        if pass == 1 {
+                            tiles::rect(sprite, x - 1, y - 1, 3, 3, if dry { 0x8a6c50 } else { 0xf6f0dc });
+                        } else if !dry {
+                            tiles::rect(sprite, x - 1, y + 1, 4, 2, 0x2f5f95);
+                        }
                     }
                 }
             }
+            busy.extend(pts.iter().step_by(6));
         }
-        stamp(&mut s, a, x - a.w / 2, y - a.h + 2);
+        busy
     }
 
-    // The Hush: no colour, no warmth.
-    for y in 0..h {
-        for x in 0..w {
-            let k = smooth(-11.0, 11.0, at(x, y)[1] + (cloud(x + 200, y, 26) - 0.5) * 18.0);
-            if k <= 0.0 {
+    /// Trees, rocks and the like over all known country.
+    fn scenery<'s>(&self, art: &'s Art, busy: &[(i32, i32)]) -> Vec<Standing<'s>> {
+        let mut list = vec![];
+        for gy in 0..self.h / 15 {
+            for gx in 0..self.w / 17 {
+                let n = hash(gx * 3 + 1, gy * 5 + self.page as i32 * 77);
+                let (x, y) = (gx * 17 + (n % 11) as i32 + gy % 2 * 8, gy * 15 + (n >> 5) as i32 % 9);
+                let p = self.who(x, y);
+                if !self.view.known(p)
+                    || self.paper(x, y) > 0.35
+                    || self.inland(x, y) < 6.0
+                    || self.inland(x, y - 14) < 1.0
+                {
+                    continue;
+                }
+                if self
+                    .on_page
+                    .iter()
+                    .any(|q| ((q.1.x * RES - x) as f32 / 40.0).hypot((q.1.y * RES + 2 - y) as f32 / 30.0) < 1.0)
+                {
+                    continue;
+                }
+                if busy.iter().any(|q| (q.0 - x).pow(2) + (q.1 - y + 5).pow(2) < 190) {
+                    continue;
+                }
+                let k = (n >> 9) as usize % 12;
+                if let Some(a) = scenery(MAPS[PLACES[p].map].biome, k) {
+                    list.push((y, x, &art.0[a]));
+                }
+            }
+        }
+        list
+    }
+
+    /// A landmark or some houses for each known place.
+    fn landmarks<'s>(&self, art: &'s Art) -> Vec<Standing<'s>> {
+        let mut list = vec![];
+        for (p, q) in &self.on_page {
+            if !self.view.known(*p) {
                 continue;
             }
-            let i = (y * w + x) as usize;
-            let c = s.px[i] & 0xffffff;
-            let grey = ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 5 + (c & 255) * 2) / 10;
-            let dull = mix(mix(c, grey << 16 | grey << 8 | grey, 0.62), 0x3a3560, 0.40);
-            s.px[i] = 0xff000000 | mix(c, dull, if shore[i] > 0.0 { k * (1.0 - 0.3 * paper(x, y)) } else { k });
+            let (x, y, m) = (q.x * RES, q.y * RES, &MAPS[q.map]);
+            let lit = self.view.lit(*p);
+            if beacon(*p).is_some() {
+                list.push((y + 2, x + 20, &art.0[if lit { LAMP_ON } else { LAMP_OFF }]));
+            }
+            if m.roof != 0 {
+                let r = &art.0[HOUSE + ROOFS.iter().position(|r| *r == m.roof).unwrap_or(0)];
+                for (dx, dy) in [(-18, -2), (2, -9), (-4, 13)] {
+                    list.push((y + dy, x + dx, r));
+                }
+                continue;
+            }
+            for &(dx, dy, a) in landmark(m.biome, lit) {
+                list.push((y + dy, x + dx, &art.0[a]));
+            }
+        }
+        list
+    }
+
+    /// Draws what stands on the map, each with its shadow.
+    fn stand(&self, sprite: &mut Sprite, standing: &[Standing]) {
+        let (w, h) = (self.w, self.h);
+        for &(y, x, a) in standing {
+            for sx in -a.w / 3..=a.w / 3 {
+                for sy in -2..=2 {
+                    if sx * sx * 36 + sy * sy * a.w * a.w <= a.w * a.w * 4 {
+                        let (px, py) = (x + sx, y + sy);
+                        if px >= 0 && py >= 0 && px < w && py < h {
+                            let i = (py * w + px) as usize;
+                            sprite.px[i] = 0xff000000 | mix(sprite.px[i] & 0xffffff, INK, 0.25);
+                        }
+                    }
+                }
+            }
+            stamp(sprite, a, x - a.w / 2, y - a.h + 2);
         }
     }
-    compass(&mut s, 296 * RES, 154 * RES);
-    s
+
+    /// The Hush: no colour, no warmth.
+    fn hush(&self, sprite: &mut Sprite) {
+        let (w, h) = (self.w, self.h);
+        for y in 0..h {
+            for x in 0..w {
+                let k = smooth(-11.0, 11.0, self.at(x, y)[1] + (cloud(x + 200, y, 26) - 0.5) * 18.0);
+                if k <= 0.0 {
+                    continue;
+                }
+                let i = (y * w + x) as usize;
+                let c = sprite.px[i] & 0xffffff;
+                let grey = ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 5 + (c & 255) * 2) / 10;
+                let dull = mix(mix(c, grey << 16 | grey << 8 | grey, 0.62), 0x3a3560, 0.40);
+                sprite.px[i] =
+                    0xff000000 | mix(c, dull, if self.shore[i] > 0.0 { k * (1.0 - 0.3 * self.paper(x, y)) } else { k });
+            }
+        }
+    }
 }
 
 fn stamp(sprite: &mut Sprite, a: &Sprite, x: i32, y: i32) {
