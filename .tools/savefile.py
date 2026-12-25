@@ -38,7 +38,7 @@ def run(touch,part,extra={}):
         fits=lambda: js("const r=dlg.getBoundingClientRect();return r.top>=0&&r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&dlg.scrollHeight<=dlg.clientHeight+1&&dlg.scrollWidth<=dlg.clientWidth+1")
         load=lambda: (rq("POST",S+"/refresh",{}),time.sleep(1.2))
         def menu_save():
-            key("\ue006"); [key("\ue015") for _ in range(5)]; key("z"); time.sleep(.3)
+            key("\ue006"); [key("\ue015") for _ in range(6)]; key("z"); time.sleep(.3)
         a="lanternkin 1\npos 0 11 8 1\nhome 1 7 7\ncoins 1234\nbag 2 0 0 0 3 0\nflags "+"0"*80+"1"+"0"*15+"\nfriend 101\nparty 2,6,0,20,0,1.26\n"
         old=lambda n="": js(f"return localStorage.getItem('lanternkin.save.old{n}')")
         if part=="blocked":
