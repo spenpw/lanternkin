@@ -18,7 +18,7 @@ fn main() {
         g.drawing = false;
         run(&mut g, 0, 5); tap(&mut g, Pad::A); run(&mut g, 0, 200);
         tap(&mut g, Pad::START);
-        for _ in 0..5 { tap(&mut g, Pad::DOWN); }
+        for _ in 0..6 { tap(&mut g, Pad::DOWN); }
         tap(&mut g, Pad::A); run(&mut g, 0, 40);
         g.drawing = true;
         g.tick(0);

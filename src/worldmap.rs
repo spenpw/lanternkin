@@ -733,7 +733,7 @@ mod tests {
         assert!([WICK, FERN, MOSS, HMOSS].iter().all(|&m| g.been[m]) && !g.been[CAVE]);
         // One with fewer maps in it, as after an update that adds some.
         assert!(start(&format!("{old}been 101\n")).been[..4] == [true, false, true, false]);
-        for b in [Pad::START, Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::A] { g.tick(b); g.tick(0); }
+        for b in [Pad::START, Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::A] { g.tick(b); g.tick(0); }
         let first = g.cv.px.clone();
         for _ in 0..90 { g.tick(Pad::DOWN); }
         assert!(first != g.cv.px && !g.idle());

@@ -39,11 +39,13 @@ pub struct Kin {
     pub gild: bool,
     /// Which of the species' two traits it was born with.
     pub knack: u8,
+    /// Moves it was taught, on top of those it learns by growing. See lessons.rs.
+    pub taught: Vec<u8>,
 }
 
 impl Kin {
     pub fn new(sp: u16, lvl: u8) -> Self {
-        let mut k = Kin { sp, lvl, xp: 0, hp: 0, status: Status::Fine, moves: vec![], temper: 0, gift: [7; 4], train: [0; 4], charm: 0, gild: false, knack: 0 };
+        let mut k = Kin { sp, lvl, xp: 0, hp: 0, status: Status::Fine, moves: vec![], temper: 0, gift: [7; 4], train: [0; 4], charm: 0, gild: false, knack: 0, taught: vec![] };
         let known = k.known();
         k.moves = known[known.len().saturating_sub(4)..].to_vec();
         // Always keep a free attack available.
@@ -70,7 +72,7 @@ impl Kin {
     pub fn points_left(&self) -> i32 { self.lvl as i32 - self.train.iter().map(|t| *t as i32).sum::<i32>() }
     pub fn species(&self) -> &'static Species { &SPECIES[self.sp as usize] }
     pub fn name(&self) -> &'static str { self.species().name }
-    /// All moves this kin has learned so far, oldest first.
+    /// All moves this kin has learned so far, oldest first, then those it was taught.
     pub fn known(&self) -> Vec<u8> {
         let mut v = vec![];
         for (l, m) in learnset(self.sp as usize) {
@@ -78,6 +80,7 @@ impl Kin {
                 v.push(m);
             }
         }
+        for &m in &self.taught { if !v.contains(&m) { v.push(m); } }
         v
     }
     pub fn max_hp(&self) -> i32 {

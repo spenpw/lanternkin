@@ -72,11 +72,11 @@ fn menus(o: &Out) {
     { let mut g = g0(); tap(&mut g, Pad::START); tap(&mut g, Pad::A); tap(&mut g, Pad::A); tap(&mut g, Pad::DOWN); tap(&mut g, Pad::DOWN); tap(&mut g, Pad::A); tap(&mut g, Pad::DOWN); o.s("ui25_charm", &g.cv); }
     tap(&mut g, Pad::A); o.s("ui03_info", &g.cv); for _ in 0..4 { tap(&mut g, Pad::DOWN); } o.s("ui26_trait", &g.cv); for _ in 0..4 { tap(&mut g, Pad::UP); }
     tap(&mut g, Pad::A); o.s("ui04_teach", &g.cv);
-    for (k, n) in [(1, "ui05_bag"), (4, "ui06_journal"), (5, "ui27_map"), (7, "ui07_options"), (2, "ui20_craft"), (3, "ui21_favours")] {
+    for (k, n) in [(1, "ui05_bag"), (5, "ui06_journal"), (6, "ui27_map"), (8, "ui07_options"), (2, "ui20_craft"), (3, "ui28_lessons"), (4, "ui21_favours")] {
         let mut g = g0(); tap(&mut g, Pad::START); for _ in 0..k { tap(&mut g, Pad::DOWN); } tap(&mut g, Pad::A); tap(&mut g, Pad::DOWN); o.s(n, &g.cv);
         if k == 1 { tap(&mut g, Pad::UP); tap(&mut g, Pad::A); o.s("ui08_use", &g.cv); }
         if k == 2 { for _ in 0..9 { tap(&mut g, Pad::DOWN); } o.s("ui22_craftcharm", &g.cv); }
-        if k == 4 { for _ in 0..9 { tap(&mut g, Pad::RIGHT); } o.s("ui23_page", &g.cv); let mut g = g0(); tap(&mut g, Pad::START); for _ in 0..k { tap(&mut g, Pad::DOWN); } tap(&mut g, Pad::A); for _ in 0..16 { tap(&mut g, Pad::DOWN); } o.s("ui09_unknown", &g.cv); }
+        if k == 5 { for _ in 0..9 { tap(&mut g, Pad::RIGHT); } o.s("ui23_page", &g.cv); let mut g = g0(); tap(&mut g, Pad::START); for _ in 0..k { tap(&mut g, Pad::DOWN); } tap(&mut g, Pad::A); for _ in 0..16 { tap(&mut g, Pad::DOWN); } o.s("ui09_unknown", &g.cv); }
     }
     let mut g = load(HMOSS, 11, 4, UP, &[F_START]); tap(&mut g, Pad::A); run(&mut g, 0, 80); o.s("ui10_talk", &g.cv);
     tap(&mut g, Pad::A); run(&mut g, 0, 20); o.s("ui11_shop", &g.cv);

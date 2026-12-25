@@ -18,4 +18,5 @@ pub mod worldmap;
 pub mod game;
 pub mod story;
 pub mod village;
+pub mod lessons;
 pub mod web;

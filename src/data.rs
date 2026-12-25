@@ -186,6 +186,16 @@ pub const MOVES: &[Move] = &[
     m("Headlong", Plain, 70, 3, 100, Fx::None, "Lowers head. Does not stop."),
     m("Second Wind", Plain, 0, 2, 100, Fx::Mend(35), "A deep breath mends wounds."),
     m("Stampede", Plain, 104, 5, 90, Fx::None, "Sounds like many. Is one."), // 95
+    // Only ever taught, by the tutors in lessons.rs.
+    m("Burr Dart", Moss, 37, 1, 100, Fx::First, "Stuck on before you see it leave."),
+    m("Fresh Air", Gale, 0, 1, 100, Fx::Cleanse, "Cures own status, restores lowered stats."),
+    m("Rattlestone", Stone, 50, 2, 100, Fx::Inflict(Status::Daze, 35), "Clatters about the ears. May daze."),
+    m("Tiptoe", Gloom, 38, 1, 100, Fx::First, "Arrives a step ahead of its shadow."),
+    m("Hearth Nap", Ember, 0, 3, 100, Fx::Mend(45), "Dozes by its own warmth to mend."), // 100
+    m("Wink", Glow, 36, 1, 100, Fx::First, "Gone and back in a twinkle."),
+    m("Trickle Charge", Spark, 0, 3, 100, Fx::Mend(45), "Tops itself up to mend wounds."),
+    m("Kettle Steam", Tide, 52, 2, 95, Fx::Inflict(Status::Scorch, 40), "Whistling steam that often scorches."),
+    m("Bedrock", Stone, 0, 3, 100, Fx::Mend(45), "Sits very still to mend wounds."),
 ];
 
 pub struct Species {

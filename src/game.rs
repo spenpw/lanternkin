@@ -7,6 +7,7 @@ use crate::data::*;
 use crate::gfx::*;
 use crate::host::{Host, Word};
 use crate::kin_art;
+use crate::lessons;
 use crate::maps::*;
 use crate::puzzle::{self, Live};
 use crate::puzzle_art;
@@ -74,6 +75,9 @@ pub enum Ev {
     /// Start a pastime, or browse a market cart.
     Play(usize),
     Market(usize),
+    /// Receive a lesson, or see what a tutor teaches.
+    Lesson(usize),
+    Tutor(usize),
 }
 
 struct Dialog { pages: Vec<Vec<String>>, page: usize, typed: usize, yes: Option<Vec<Ev>>, cur: usize }
@@ -100,6 +104,7 @@ enum Menu {
     Shop(usize),
     Lodge(usize, usize),
     Market(usize, usize),
+    Lesson(lessons::Page),
 }
 
 enum Mode { Title(usize), World, Battle(Box<Arena>), Ending(i32), Play(Box<Play>), Show(&'static Show, i32) }
@@ -128,6 +133,8 @@ pub struct Game {
     /// Best round reached in the endless trial.
     pub trial: u32,
     pub village: Village,
+    /// Lessons owned.
+    pub lessons: [bool; lessons::N],
     /// 0 gentle, 1 standard, 2 fierce.
     pub level: u8,
     pub coins: i32,
@@ -195,7 +202,7 @@ pub fn draw_party(c: &mut Canvas, list: &[Kin], cur: usize, title: &str, t: u64)
     }
 }
 
-const MAIN: [&str; 9] = ["Kin", "Bag", "Craft", "Favours", "Journal", "Map", "Save", "Options", "Close"];
+const MAIN: [&str; 10] = ["Kin", "Bag", "Craft", "Lessons", "Favours", "Journal", "Map", "Save", "Options", "Close"];
 /// Name, amount made and materials for a row of the crafting list: items first, then charms.
 fn recipe(i: usize) -> (&'static str, i32, [i32; 4]) {
     if i < RECIPES.len() { let r = &RECIPES[i]; (ITEMS[r.0].name, r.1, r.2) } else { let c = &CHARMS[i - RECIPES.len() + 1]; (c.name, 1, c.mats) }
@@ -215,7 +222,7 @@ fn icon(k: &Kin) -> Rc<Sprite> { kin_art::finish(k.sp as usize, 26, k.gild) }
 
 /// Everything a scene can still hand out, for `to_save`.
 struct Owed {
-    flags: [bool; N_FLAGS], coins: i32, bag: [i32; N_ITEMS], charms: [i32; N_CHARMS], mats: [i32; 4], quests: [(u8, i32); N_QUESTS],
+    flags: [bool; N_FLAGS], lessons: [bool; lessons::N], coins: i32, bag: [i32; N_ITEMS], charms: [i32; N_CHARMS], mats: [i32; 4], quests: [(u8, i32); N_QUESTS],
     seen: Vec<bool>, friend: Vec<bool>, party: Vec<Kin>, lodge: Vec<Kin>, rng: Rng,
 }
 impl Owed {
@@ -228,6 +235,7 @@ impl Owed {
     fn take(&mut self, e: &Ev) {
         match e {
             Ev::Flag(f) => self.flags[*f] = true,
+            Ev::Lesson(i) => self.lessons[*i] = true,
             Ev::Pay(n) => self.coins += n,
             Ev::Give(i, n) => self.prize(&Prize::Item(*i, *n)),
             Ev::Charm(c) => self.prize(&Prize::Charm(*c)),
@@ -261,7 +269,7 @@ impl Game {
     pub fn new(seed: u64, save: Option<&str>) -> Self {
         let mut g = Game {
             cv: Canvas::new(), synth: Synth::new(), save_out: None, host: Host::default(), quit: false, drawing: true, flags: [false; N_FLAGS], map: WICK, x: 6, y: 9, dir: DOWN,
-            party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, village: Village::new(seed), level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()], been: (0..MAPS.len()).map(|m| m == WICK).collect(),
+            party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, village: Village::new(seed), lessons: [false; lessons::N], level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()], been: (0..MAPS.len()).map(|m| m == WICK).collect(),
             rng: Rng(seed | 1), ticks: 0, puzzle: Live::default(), story: Default::default(), home: (LODGE, 7, 7), from: (6, 9), prog: 0, step: 0, turn_wait: 0, tail: (6, 9, DOWN), tail_from: (6, 9), grace: 6,
             fast_text: false, pad: Pad::default(), mode: Mode::Title(0), menu: vec![], ev: VecDeque::new(), dlg: None, fade: None, banner: 0,
             toast: (0, String::new()), saved: save.map(|s| s.to_string()),
@@ -277,7 +285,7 @@ impl Game {
     /// The game as text. Whatever a scene has already decided but not yet shown is written as if it had been, so closing
     /// the game in the middle of one never takes back a win or its prize.
     pub fn to_save(&self) -> String {
-        let mut o = Owed { flags: self.flags, coins: self.coins, bag: self.bag, charms: self.charms, mats: self.mats, quests: self.quests, seen: self.seen.clone(), friend: self.friend.clone(), party: self.party.clone(), lodge: self.lodge.clone(), rng: self.rng.clone() };
+        let mut o = Owed { flags: self.flags, lessons: self.lessons, coins: self.coins, bag: self.bag, charms: self.charms, mats: self.mats, quests: self.quests, seen: self.seen.clone(), friend: self.friend.clone(), party: self.party.clone(), lodge: self.lodge.clone(), rng: self.rng.clone() };
         for e in &self.ev { o.take(e); }
         let story = story::State { first: self.story.first.or(o.first()), ..self.story.clone() };
         let dots = |v: &[u8]| v.iter().map(|m| m.to_string()).collect::<Vec<_>>().join(".");
@@ -294,6 +302,7 @@ impl Game {
         s += &story.to_save();
         for k in &o.party { s += &format!("party {}\n", kin(k)); }
         for k in &o.lodge { s += &format!("lodge {}\n", kin(k)); }
+        s += &lessons::to_save(&o.lessons, &o.party, &o.lodge);
         s
     }
     /// Loads a save; returns false (possibly partly applied, so the title offers only New Game) if malformed.
@@ -346,6 +355,7 @@ impl Game {
                 _ => { self.village.load(key, &n); self.story.load(key, &n); }
             }
         }
+        lessons::load(s, &mut self.lessons, &mut party, &mut lodge);
         if self.map >= MAPS.len() || self.home.0 >= MAPS.len() || party.len() > 6 { return false; }
         // Nobody travels alone once they have set out, so the rest of this file is missing.
         if self.flags[F_START] && party.is_empty() { return false; }
@@ -458,7 +468,7 @@ impl Game {
         }
     }
     pub fn blocked(&self, m: usize, x: i32, y: i32) -> bool {
-        solid(self.tile(m, x, y)) || self.here(m, x, y).is_some_and(|e| self.present(e)) || (m == self.puzzle.map && self.puzzle.solid(x, y)) || (m == self.map && story::blocks(self, x, y))
+        solid(self.tile(m, x, y)) || self.here(m, x, y).is_some_and(|e| self.present(e)) || (m == self.puzzle.map && self.puzzle.solid(x, y)) || (m == self.map && story::blocks(self, x, y)) || lessons::at(m, x, y, &self.lessons).is_some()
     }
 
     // ------------------------------------------------------------ main loop
@@ -643,10 +653,10 @@ impl Game {
         };
         format!("{what}: {a}/{b}")
     }
-    /// What the shop here sells. Heartstones appear as the journey goes on.
+    /// What the shop here sells: items, then lessons, numbered from N_ITEMS. Heartstones appear as the journey goes on.
     fn stock(&self) -> Vec<usize> {
         let hearts: &[usize] = match self.map { HKILN => &[FERNHEART, COALHEART, CRAGHEART], HSALT => &[RILLHEART, GALEHEART, BOLTHEART], HLOW => &[6, 7, 8, 9, 10, 11, 12, 13], _ => &[] };
-        (0..N_BATTLE).chain(hearts.iter().copied()).collect()
+        (0..N_BATTLE).chain(lessons::on_sale(self.map, &self.lessons).map(|l| N_ITEMS + l)).chain(hearts.iter().copied()).collect()
     }
     /// Materials and favours for every kin bested.
     fn spoils(&mut self, downed: &[u16]) {
@@ -725,6 +735,7 @@ impl Game {
                     self.synth.play(Tune::Win);
                     self.ev.push_back(Ev::Say(format!("{}: {}", kp.name, kp.beaten)));
                     if kp.pay > 0 { self.ev.push_back(Ev::Pay(kp.pay)); }
+                    self.lesson_gift(&Ent::Keeper(k, 0));
                     if let Some(n) = kp.beacon { self.ev.push_back(Ev::Light(n, 0)); }
                     if let Some(f) = story::duel(k).and_then(|d| d.then) { f(self); }
                 }
@@ -769,7 +780,7 @@ impl Game {
     pub(crate) fn debug_kinds(&self) -> usize { self.kinds().len() }
 
     pub fn say(&mut self, s: &str) { self.ev.push_back(Ev::Say(s.to_string())); }
-    fn open(&mut self, s: &str, yes: Option<Vec<Ev>>) {
+    pub(crate) fn open(&mut self, s: &str, yes: Option<Vec<Ev>>) {
         debug_assert!(s.chars().all(|c| c == '\n' || has_glyph(c)), "the font can't print this: {s}");
         let mut pages = vec![];
         for part in s.split('\n') {
@@ -905,6 +916,7 @@ impl Game {
         let (x, y) = (self.x + dx, self.y + dy);
         if story::poke(self, x, y) { return; }
         if self.puzzle.solid(x, y) { return self.poke(x, y); }
+        if let Some(s) = lessons::at(self.map, x, y, &self.lessons) { return self.lesson_meet(s); }
         let m = self.m();
         let tile = self.tile(self.map, x, y);
         // A thing that lies flat can be looked at too.
@@ -922,6 +934,7 @@ impl Game {
             }
             return;
         };
+        if self.lesson_gift(e) { return; }
         // Someone from the old story with something new to say.
         if let (Some(s), Ent::Npc(..) | Ent::Later(..) | Ent::Sign(_)) = (story::line(self.map, m.raw(x, y), &self.flags), e) { return self.say(s); }
         match *e {
@@ -1078,7 +1091,9 @@ impl Game {
                     let k = &mut self.party[i];
                     {
                         let (old, hp) = (k.name(), k.max_hp());
+                        let knew = k.known();
                         k.sp = to;
+                        k.keep(&knew);
                         k.hp += k.max_hp() - hp;
                         let new = k.name();
                         (self.seen[to as usize], self.friend[to as usize]) = (true, true);
@@ -1098,6 +1113,8 @@ impl Game {
             Ev::Show(s) => self.fade_to(Go::Show(s)),
             Ev::Play(n) => self.fade_to(Go::Play(n)),
             Ev::Market(i) => self.menu.push(Menu::Market(i, 0)),
+            Ev::Lesson(i) => self.lesson_get(i),
+            Ev::Tutor(i) => self.menu.push(Menu::Lesson(lessons::Page::Tutor(i, 0))),
         }
     }
 
@@ -1127,11 +1144,12 @@ impl Game {
                     0 => {}
                     1 => push = Some(Menu::Bag(0)),
                     2 => push = Some(Menu::Craft(0)),
-                    3 => push = Some(Menu::Quests(0)),
-                    4 => push = Some(Menu::Journal(0)),
-                    5 => { self.chart.open(self.map); push = Some(Menu::Map); }
-                    6 => { self.host.asked = true; self.autosave(); keep = false; }
-                    7 => push = Some(Menu::Options(0)),
+                    3 => push = Some(Menu::Lesson(lessons::Page::Book(0, None))),
+                    4 => push = Some(Menu::Quests(0)),
+                    5 => push = Some(Menu::Journal(0)),
+                    6 => { self.chart.open(self.map); push = Some(Menu::Map); }
+                    7 => { self.host.asked = true; self.autosave(); keep = false; }
+                    8 => push = Some(Menu::Options(0)),
                     _ => keep = false,
                 } }
             }
@@ -1158,8 +1176,8 @@ impl Game {
                 } }
             }
             Menu::PartyAct(i, c) => {
-                moved = mv(c, 5);
-                if a { keep = false; match *c { 0 => push = Some(Menu::Info(*i, 0)), 1 => push = Some(Menu::Train(*i, 0)), 2 => push = Some(Menu::Charm(*i, 0)), 3 => { let k = self.party.remove(*i); self.party.insert(0, k); } _ => {} } }
+                moved = mv(c, 6);
+                if a { keep = false; match *c { 0 => push = Some(Menu::Info(*i, 0)), 1 => push = Some(Menu::Train(*i, 0)), 2 => push = Some(Menu::Charm(*i, 0)), 3 => push = Some(Menu::Lesson(lessons::Page::Book(0, Some(*i)))), 4 => { let k = self.party.remove(*i); self.party.insert(0, k); } _ => {} } }
             }
             Menu::Info(i, c) => {
                 let n = self.party[*i].moves.len();
@@ -1256,6 +1274,7 @@ impl Game {
                 moved = mv(c, stock.len());
                 if a {
                     let i = stock[*c];
+                    if i >= N_ITEMS { self.lesson_buy(i - N_ITEMS); *c = (*c).min(self.stock().len() - 1); } else
                     if self.coins >= ITEMS[i].price && self.bag[i] < 99 { self.coins -= ITEMS[i].price; self.bag[i] += 1; self.synth.sfx(Sfx::Coin); }
                     else { self.synth.sfx(Sfx::Bump); }
                 }
@@ -1276,6 +1295,7 @@ impl Game {
                     } else { self.synth.sfx(Sfx::Bump); }
                 }
             }
+            Menu::Lesson(page) => { let t = self.lesson_page(page, p); (moved, keep, push) = (t.moved, !t.close, t.push.map(Menu::Lesson)); }
             Menu::Lodge(col, c) => {
                 if (p.hit(Pad::LEFT) || p.hit(Pad::RIGHT)) && (*col == 1 || !self.lodge.is_empty()) { *col = 1 - *col; *c = 0; moved = true; }
                 moved |= mv(c, if *col == 0 { n_party } else { self.lodge.len() });
@@ -1355,7 +1375,7 @@ impl Game {
         self.puzzle.draw_floor(&mut self.cv);
         self.lend(|g, c| story::floor(g, c, t));
 
-        enum D { Tree(usize), Lamp, Sign, Item, Beacon(bool), Crystal, Person(Look, u8, i32, bool), Kin(u16, u8, i32, bool), Fog, Boss, Great(u16), Mark(bool), Stall(usize, Look), Bunting(i32), Puzzle(puzzle_art::Thing), Thing(&'static Thing, (i32, i32)) }
+        enum D { Tree(usize), Lamp, Sign, Item, Beacon(bool), Crystal, Person(Look, u8, i32, bool), Kin(u16, u8, i32, bool), Fog, Boss, Great(u16), Mark(bool), Stall(usize, Look), Bunting(i32), Puzzle(puzzle_art::Thing), Thing(&'static Thing, (i32, i32)), Lesson(usize) }
         let mut list: Vec<(i32, i32, i32, D)> = vec![]; // depth, x, y in real pixels
         for ty in (cy / P - 2)..=(cy + PH) / P + 2 {
             for tx in (cx / P - 2)..=(cx + PW) / P + 2 {
@@ -1400,6 +1420,10 @@ impl Game {
             }
         }
         for &(at, bx, by, n, f) in village::BUNTING { if at == self.map && self.flags[f] { list.push((by * P, bx * P, by * P, D::Bunting(n))); } }
+        for (x, y, s) in lessons::standing(self.map, &self.lessons) {
+            let facing = { let (dx, dy) = delta(self.dir); (self.x + dx, self.y + dy) == (x, y) };
+            list.push((y * P, x * P, y * P, match s { lessons::Spot::Scroll(i) => D::Lesson(i), lessons::Spot::Tutor(i) => { let t = &lessons::TUTORS[i]; D::Person(t.look, if facing && self.dlg.is_some() { self.dir ^ 1 } else { t.dir }, 0, false) } }));
+        }
         list.extend(self.puzzle.standing(k).into_iter().map(|(depth, x, y, a)| (depth, x, y, D::Puzzle(a))));
         let stride = if self.prog > 0 && self.prog < 34 { 1 + self.step % 2 } else { 0 };
         if let Some(l) = self.party.first() {
@@ -1452,6 +1476,7 @@ impl Game {
                 }
                 D::Stall(i, l) => { let p = self.person(l); village::stall(&mut self.cv, &self.people[p].1[1][0], i, t); }
                 D::Bunting(n) => village::bunting(&mut self.cv, n, t),
+                D::Lesson(i) => lessons::draw_scroll(&mut self.cv, i, t),
                 D::Puzzle(a) => self.puzzle.draw(&mut self.cv, a, k, t),
                 D::Thing(a, at) => self.lend(|g, c| (a.draw)(g, c, at, t)),
                 D::Great(sp) => {
@@ -1598,8 +1623,8 @@ impl Game {
                 Menu::Main(cur) => {
                     c.panel(222, 6, 92, 163);
                     for (i, s) in MAIN.iter().enumerate() {
-                        let y = 13 + i as i32 * 17;
-                        if i == *cur { c.select(226, y - 2, 84, 16); }
+                        let y = 12 + i as i32 * 15;
+                        if i == *cur { c.select(226, y - 2, 84, 15); }
                         c.text(236, y + 1, s, if i == *cur { AMBER } else { CREAM });
                     }
                     c.panel(222, 171, 92, 40);
@@ -1613,8 +1638,8 @@ impl Game {
                     }
                 }
                 Menu::PartyAct(_, cur) => {
-                    c.panel(214, 78, 98, 94);
-                    for (i, s) in ["Details", "Train", "Charm", "Lead party", "Cancel"].iter().enumerate() {
+                    c.panel(214, 78, 98, 111);
+                    for (i, s) in ["Details", "Train", "Charm", "Teach", "Lead party", "Cancel"].iter().enumerate() {
                         let y = 85 + i as i32 * 17;
                         if i == *cur { c.select(218, y - 2, 90, 16); }
                         c.text(226, y + 1, s, if i == *cur { AMBER } else { CREAM });
@@ -1764,18 +1789,21 @@ impl Game {
                     let rows: Vec<usize> = if shop { stock.clone() } else { (0..N_ITEMS).collect() };
                     let top = window(*cur, rows.len(), 8);
                     if top > 0 { c.text(306, 27, "^", DIM); }
+                    let goods = |j: usize| if j < N_ITEMS { (ITEMS[j].name.to_string(), self.bag[j], ITEMS[j].price) } else { (lessons::name(j - N_ITEMS), 0, lessons::price(j - N_ITEMS)) };
                     for (r, &j) in rows.iter().enumerate().skip(top).take(8) {
-                        let (it, y) = (&ITEMS[j], 31 + (r - top) as i32 * 16);
+                        let ((name, have, price), y) = (goods(j), 31 + (r - top) as i32 * 16);
                         if r == *cur { c.select(12, y - 3, 296, 16); }
-                        c.text(22, y, it.name, if shop || self.bag[j] > 0 { CREAM } else { 0x7a6f98 });
-                        c.text_right(if shop { 210 } else { 298 }, y, &format!("x{}", self.bag[j]), DIM);
-                        if shop { c.text_right(298, y, &format!("$ {}", it.price), if self.coins >= it.price { AMBER } else { RED }); }
+                        c.text(22, y, &name, if shop || have > 0 { CREAM } else { 0x7a6f98 });
+                        if j < N_ITEMS { c.text_right(if shop { 210 } else { 298 }, y, &format!("x{have}"), DIM); }
+                        if shop { c.text_right(298, y, &format!("$ {price}"), if self.coins >= price { AMBER } else { RED }); }
                     }
                     c.panel(8, 164, 304, 50);
-                    for (j, l) in wrap(ITEMS[rows[*cur]].desc, 280).iter().enumerate() { c.text(18, 174 + j as i32 * 15, l, CREAM); }
+                    let about = if rows[*cur] < N_ITEMS { ITEMS[rows[*cur]].desc.to_string() } else { lessons::about(rows[*cur] - N_ITEMS, &self.party) };
+                    for (j, l) in wrap(&about, 280).iter().enumerate() { c.text(18, 174 + j as i32 * 15, l, CREAM); }
                     c.text(12, 222, if shop { "A: buy one   B: done" } else { "A: use   B: back" }, DIM);
                 }
                 Menu::Market(stall, cur) => village::draw_market(c, &self.village.goods(*stall, Village::tier(&self.flags)), *cur, self.coins),
+                Menu::Lesson(pg) => lessons::draw(c, pg, &lessons::View { party: &self.party, have: &self.lessons, coins: self.coins, mats: &self.mats }),
                 Menu::Journal(cur) => {
                     page(c, "Kin journal");
                     c.text_right(308, 8, &format!("Friends {}/{}", self.friend.iter().filter(|b| **b).count(), rows.len()), CREAM);
