@@ -95,6 +95,9 @@ const NANA_TEAM: [(u16, u8); 4] = [(76, 47), (212, 48), (236, 48), (200, 47)];
 /// Which part of the night this row of the stairs is in: 0 at the foot, then one for each master.
 pub fn watch_at(y: i32) -> usize { if y >= 37 { 0 } else { 4 - (y.max(1) as usize - 1) / 9 } }
 
+/// Whether this row is above the doorway of the master with this number, from 0.
+fn past(map: usize, y: i32, i: usize) -> bool { map == LAMPROOM || y < 31 - 9 * i as i32 }
+
 /// A master stands in the doorway until beaten, and beside it afterwards.
 fn master(g: &mut Game, at: (i32, i32)) {
     let k = MASTER + watch_at(at.1).max(1) - 1;
@@ -209,7 +212,9 @@ fn seen(g: &mut Game) {
 fn unseen(g: &Game) -> bool { g.flags[WON] && !g.flags[CLIMB] && !g.story.watch.tin && g.map == LAMPROOM }
 fn loaded(g: &mut Game) {
     let up = matches!(g.map, LONGWATCH | LAMPROOM);
-    if g.flags[CLIMB] && up || unseen(g) { return; }
+    // Nobody has got past a master who isn't beaten. If a save says so, that climb is over.
+    let sound = up && !(0..4).any(|i| !g.flags[MASTER + i] && past(g.map, g.y, i));
+    if g.flags[CLIMB] && sound || unseen(g) { return; }
     // Nothing is under way, so nobody belongs further up than the rope.
     if g.flags[CLIMB] || (MASTER..CLIMB).any(|f| g.flags[f]) || g.story.watch.left() < RATION { settle(g); }
     if g.map == LAMPROOM || g.map == LONGWATCH && watch_at(g.y) > 0 {
@@ -1025,7 +1030,8 @@ mod tests {
                 let mut h = resume(&save_at(&g, map, x, y, DOWN));
                 read(&mut h);
                 if h.map == TALLOW { assert!(n == 6 && h.story.watch.tin && map == LAMPROOM); continue; }
-                assert_eq!(h.flags[CLIMB], (1..6).contains(&n));
+                assert_eq!(h.flags[CLIMB], (1..6).contains(&n) && (n - 1..4).all(|i| !past(map, y, i)), "{x},{y} with {n}");
+                if !h.flags[CLIMB] { assert!(h.story.watch.left() == RATION && watch_at(h.y) == 0); }
                 if h.map == LAMPROOM { assert!(region(&h).contains_key(&(9, 13))); continue; }
                 // Someone saved above a master who isn't beaten can still go down, or ring.
                 let r = region(&h);
