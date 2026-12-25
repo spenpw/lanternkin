@@ -481,14 +481,14 @@ fn art() -> &'static Art {
     &A
 }
 /// Runs `f` with the canvas moved to a spot in real pixels.
-fn place(c: &mut Canvas, x: i32, y: i32, f: impl FnOnce(&mut Canvas)) {
+pub(super) fn place(c: &mut Canvas, x: i32, y: i32, f: impl FnOnce(&mut Canvas)) {
     let org = c.org;
     c.org = (org.0 + x, org.1 + y);
     if c.org.0 > -160 && c.org.1 > -160 && c.org.0 < PW + 96 && c.org.1 < PH + 96 { f(c); }
     c.org = org;
 }
-fn tile(c: &mut Canvas, p: At, f: impl FnOnce(&mut Canvas)) { place(c, p.0 * TILE, p.1 * TILE, f) }
-fn hero(g: &Game) -> At {
+pub(super) fn tile(c: &mut Canvas, p: At, f: impl FnOnce(&mut Canvas)) { place(c, p.0 * TILE, p.1 * TILE, f) }
+pub(super) fn hero(g: &Game) -> At {
     let k = if g.prog > 0 { g.prog } else { 48 };
     (g.from.0 * TILE + (g.x - g.from.0) * TILE * k / 48, g.from.1 * TILE + (g.y - g.from.1) * TILE * k / 48)
 }

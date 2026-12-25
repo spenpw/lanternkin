@@ -169,7 +169,7 @@ fn wild_kin_still_turn_up_and_you_ride_on_afterwards() {
 #[test]
 fn the_bicycle_waits_where_it_cannot_go() {
     for (i, m) in MAPS.iter().enumerate() {
-        let puzzle = m.ents.iter().any(|e| matches!(e.2, Ent::Piece(_))) || (FROGWALK..=STAIR).contains(&i);
+        let puzzle = m.ents.iter().any(|e| matches!(e.2, Ent::Piece(_))) || (FROGWALK..=STAIR).contains(&i) || (FROSTLIGHT..=FIRSTSTAR).contains(&i);
         assert_eq!(rides(i), !puzzle && !matches!(m.biome, Biome::Indoor | Biome::Tower | Biome::Cave) || i == CAVE, "{}", m.name);
         if rides(i) { continue; }
         let mut g = Game::new(1, None);

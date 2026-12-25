@@ -127,8 +127,8 @@ impl Wheels {
 
 /// Under the open sky and away from puzzles, or in Cinder Hollow, which was a cart road once.
 pub fn rides(map: usize) -> bool { (skills::open_sky(map) && !trial(map)) || map == CAVE }
-/// The Wardens' trials are puzzles, even those out of doors.
-fn trial(map: usize) -> bool { (FROGWALK..=STAIR).contains(&map) }
+/// The Wardens' trials and the legends' lairs are puzzles, even those out of doors.
+fn trial(map: usize) -> bool { (FROGWALK..=STAIR).contains(&map) || (FROSTLIGHT..=FIRSTSTAR).contains(&map) }
 fn why_not(map: usize) -> &'static str {
     if trial(map) || MAPS[map].ents.iter().any(|e| matches!(e.2, Ent::Piece(_))) { return "These old stones want careful feet."; }
     match MAPS[map].biome { Biome::Cave => "Too deep and dark to ride down here.", Biome::Tower => "Not on these stairs. They're old.", _ => "The bicycle waits outside. It drips." }

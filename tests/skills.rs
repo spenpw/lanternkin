@@ -389,7 +389,9 @@ fn flying_only_goes_where_you_have_been() {
         let roofed = matches!(map.biome, Biome::Indoor | Biome::Cave | Biome::Tower) || map.ents.iter().any(|e| matches!(e.2, Ent::Piece(_)));
         assert_eq!(open_sky(m), !roofed);
         let g = with(&all);
-        let Some(p) = (0..map.h()).flat_map(|y| (0..map.w()).map(move |x| (m, x, y))).find(|p| !g.blocked(p.0, p.1, p.2) && map.ent(p.1, p.2).is_none()) else { continue };
+        // Whoever loads a game deep inside a legend's lair wakes up by its door.
+        let moved = |x, y| lanternkin::story::legends_a::legends().any(|l| l.lair == m && (l.room[0]..=l.room[2]).contains(&x) && (l.room[1]..=l.room[3]).contains(&y));
+        let Some(p) = (0..map.h()).flat_map(|y| (0..map.w()).map(move |x| (m, x, y))).find(|p| !g.blocked(p.0, p.1, p.2) && map.ent(p.1, p.2).is_none() && !moved(p.1, p.2)) else { continue };
         if m == MOSS { continue; }
         // Look out for keepers: an old one may want a match first.
         let mut flags = all.clone(); flags.extend(0..KEEPERS.len());
