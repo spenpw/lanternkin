@@ -23,6 +23,7 @@ fn main() {
     let on = |s: &str| std::env::args().nth(2).is_none_or(|a| a == s);
     if on("names") { names(&out); }
     if on("rivals") { rivals(&out); }
+    if on("gather") { gather(&out); }
 }
 fn names(out: &dyn Fn(&str, &Game)) {
     let wide = |g: &mut Game| { g.party[1].nick = lanternkin::names::clean("Miss Ember"); g.party[2].nick = lanternkin::names::clean("WWWWWWWWWWWWWWWWW"); g.lodge[0].nick = g.party[2].nick; };
@@ -71,4 +72,19 @@ fn rivals(out: &dyn Fn(&str, &Game)) {
     taps(&mut g, &[Pad::START, Pad::UP, Pad::UP, Pad::UP, Pad::UP, Pad::A, Pad::DOWN]);
     wait(&mut g, 10);
     out("rival3", &g);
+}
+fn gather(out: &dyn Fn(&str, &Game)) {
+    for (i, (m, sp)) in [(FERN, 53), (DOWNS, 158), (RIME, 206), (NIGHT, 84)].into_iter().enumerate() {
+        let (x, y) = { let r = &MAPS[m]; (0..r.w() * r.h()).map(|i| (i % r.w(), i / r.w())).filter(|&(x, y)| !solid(r.tile(x, y)) && !wild_tile(r.tile(x, y)) && r.ent(x, y).is_none()).max_by_key(|&(x, y)| (-5..=5).flat_map(|b| (-7..=7).map(move |a| (a, b))).filter(|(a, b)| wild_tile(r.tile(x + a, y + b))).count()).unwrap() };
+        let mut g = start(m, x, y, &ALL, &format!("gather 1 {m} {sp}\n"), |g| g.been.fill(true));
+        out(&format!("gather{i}"), &g);
+        if i == 0 {
+            wait(&mut g, 70);
+            taps(&mut g, &[Pad::START, Pad::UP, Pad::UP, Pad::UP, Pad::UP, Pad::A]);
+            out("gather4", &g);
+            taps(&mut g, &[Pad::DOWN]);
+            wait(&mut g, 10);
+            out("gather5", &g);
+        }
+    }
 }

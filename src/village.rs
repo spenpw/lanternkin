@@ -85,6 +85,7 @@ impl Village {
     }
     /// Time passes by doing things, never by standing still.
     pub fn pass(&mut self, steps: i32) { self.steps = (self.steps + steps).min(99_999_999); }
+    pub fn seed(&self) -> i32 { self.seed }
     pub fn day(&self) -> i32 { self.steps / DAY }
     /// How many rounds of a pastime have been paid for today.
     pub fn paid(&self, n: usize) -> i32 { if self.paid[0] == self.day() { self.paid[n + 1] } else { 0 } }

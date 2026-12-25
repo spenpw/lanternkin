@@ -4,6 +4,7 @@ use crate::arena::{weather, Arena};
 use crate::audio::{Sfx, Synth, Tune};
 use crate::battle::*;
 use crate::data::*;
+use crate::gather;
 use crate::gfx::*;
 use crate::host::{Host, Word};
 use crate::kin_art;
@@ -132,6 +133,7 @@ pub struct Game {
     pub village: Village,
     /// Keepers who will want a rematch, and when.
     pub embers: rekindle::Embers,
+    pub gathering: gather::Gathering,
     /// Lessons owned.
     pub lessons: [bool; lessons::N],
     /// 0 gentle, 1 standard, 2 fierce.
@@ -223,7 +225,7 @@ impl Game {
     pub fn new(seed: u64, save: Option<&str>) -> Self {
         let mut g = Game {
             cv: Canvas::new(), synth: Synth::new(), save_out: None, host: Host::default(), quit: false, drawing: true, flags: [false; N_FLAGS], map: WICK, x: 6, y: 9, dir: DOWN,
-            party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, village: Village::new(seed), embers: Default::default(), lessons: [false; lessons::N], level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()], been: (0..MAPS.len()).map(|m| m == WICK).collect(),
+            party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, village: Village::new(seed), embers: Default::default(), gathering: Default::default(), lessons: [false; lessons::N], level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()], been: (0..MAPS.len()).map(|m| m == WICK).collect(),
             rng: Rng(seed | 1), ticks: 0, puzzle: Live::default(), cleared: vec![false; skills::N_NOOKS], home: (LODGE, 7, 7), from: (6, 9), prog: 0, step: 0, turn_wait: 0, tail: (6, 9, DOWN), tail_from: (6, 9), grace: 6,
             fast_text: false, pad: Pad::default(), mode: Mode::Title(0), menu: vec![], ev: VecDeque::new(), dlg: None, fade: None, banner: 0,
             toast: (0, String::new()), saved: save.map(|s| s.to_string()),
@@ -248,6 +250,7 @@ impl Game {
             self.quests.map(|q| format!("{} {}", q.0, q.1)).join(" "), self.trial, self.level);
         s += &self.village.to_save();
         s += &self.embers.to_save();
+        s += &self.gathering.to_save();
         s += &format!("been {}\ncleared {}\n", bits(&self.been), bits(&self.cleared));
         for k in &self.party { s += &format!("party {}\n", kin(k)); }
         for k in &self.lodge { s += &format!("lodge {}\n", kin(k)); }
@@ -277,6 +280,7 @@ impl Game {
                 "more" if n.len() == 2 => { self.trial = n[0].clamp(0, 99999) as u32; self.level = n[1].clamp(0, 2) as u8; }
                 "flags" => bits(&mut self.flags),
                 "embers" => self.embers.load(&n),
+                "gather" => self.gathering.load(&n),
                 "seen" => bits(&mut self.seen),
                 "friend" => bits(&mut self.friend),
                 "cleared" => bits(&mut self.cleared),
@@ -480,7 +484,8 @@ impl Game {
                 self.synth.play(self.m().tune);
                 if new { self.banner = 130; }
                 self.arrived(new);
-                if new { self.relit_news(); }
+                self.gather();
+                if new { self.gather_news(); self.relit_news(); }
                 if self.flags[F_START] { self.autosave(); }
             }
             Go::Fight(foe, theirs) => {
@@ -549,7 +554,7 @@ impl Game {
     }
     fn chart_view(&self) -> worldmap::View {
         let favours = (0..N_QUESTS).map(|q| { let (a, b) = self.progress(q); worldmap::Favour { quest: q, state: self.quests[q].0, ready: a >= b, line: format!("{} - {}", QUESTS[q].name, self.goal_line(q)) } }).collect();
-        worldmap::View { flags: self.flags.to_vec(), been: self.been.clone(), map: self.map, favours, relit: (0..MAPS.len()).filter(|&m| self.been[m]).flat_map(|m| self.relit_on(m).map(move |n| (worldmap::place_of(m), n))).collect() }
+        worldmap::View { flags: self.flags.to_vec(), been: self.been.clone(), map: self.map, favours, gathered: self.gathered().map(|(m, sp)| (worldmap::place_of(m), sp)), relit: (0..MAPS.len()).filter(|&m| self.been[m]).flat_map(|m| self.relit_on(m).map(move |n| (worldmap::place_of(m), n))).collect() }
     }
     fn goal_line(&self, q: usize) -> String {
         let (a, b) = self.progress(q);
@@ -583,6 +588,7 @@ impl Game {
     fn end_fight(&mut self, b: Battle) {
         self.spoils(&b.downed);
         self.village.pass(30);
+        self.gather();
         let grew = b.grew;
         self.party = b.mine;
         self.grace = 5;
@@ -744,6 +750,7 @@ impl Game {
         if self.prog < 48 { return; }
         self.prog = 0;
         self.village.pass(1);
+        self.gather();
         self.from = (self.x, self.y);
         self.tail_from = (self.tail.0, self.tail.1);
         if let Some(Ent::Warp(to, mk, d)) = self.m().ent(self.x, self.y) {
@@ -762,6 +769,7 @@ impl Game {
             let l = m.lvls.0 + self.rng.below((m.lvls.1 - m.lvls.0 + 1) as u32) as u8;
             self.synth.sfx(Sfx::Alert);
             let k = Kin::wild(sp, l, &mut self.rng);
+            let k = self.flock(k);
             self.fade_to(Go::Fight(Foe::Wild, vec![k]));
         }
     }
@@ -821,6 +829,7 @@ impl Game {
             Ent::Npc(_, _, talk) | Ent::Later(_, _, _, talk) => {
                 let s = talk.iter().rev().find(|t| self.flags[t.0]).map_or("...", |t| t.1);
                 self.say(s);
+                if self.hears_gossip(x, y) { if let Some(s) = self.gossip() { self.say(&s); } }
             }
             Ent::Sign(s) => self.say(s),
             Ent::Fog(f) => self.say(if f == F_START { "The Hush lies thick on the road. You'd need a kin's light to get through." } else { match f {
@@ -834,6 +843,7 @@ impl Game {
             Ent::Beacon(n) => { self.say(if self.flags[F_BEACON + n] { "The beacon burns steadily. Moths and small kin circle the glow." } else { "The great brazier is cold and wet with fog." }); self.say(puzzle::BEACON_STONES[n]) }
             Ent::Host(_) => {
                 self.say("Welcome to the hearth! Come in, sit down, get warm.");
+                if let Some(s) = self.gossip() { self.say(&s); }
                 self.ev.push_back(Ev::Heal);
                 if !self.lodge.is_empty() || self.party.len() > 1 { self.ev.push_back(Ev::Ask("Would you like to visit the kin lodge out back?".into(), vec![Ev::Lodge])); }
             }
@@ -1221,6 +1231,7 @@ impl Game {
         self.cv.org = (-cx, -cy);
         self.cv.blit(&self.ground[(t / 32 % 2) as usize], 0, 0, false);
         self.puzzle.draw_floor(&mut self.cv);
+        self.draw_gathering((cx, cy), t);
 
         enum D { Tree(usize), Lamp, Sign, Item, Beacon(bool), Crystal, Person(Look, u8, i32, bool), Kin(u8, u8, i32, bool), Fog, Boss, Great(u8), Mark(bool), Stall(usize, Look), Bunting(i32), Puzzle(puzzle_art::Thing), Nook(skills::Thing, i32), Afloat, Lesson(usize), Relit }
         let mut list: Vec<(i32, i32, i32, D)> = vec![]; // depth, x, y in real pixels
