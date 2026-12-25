@@ -1,16 +1,9 @@
 //! Drives the real game with button input and captures screens.
+#[path = "../tests/common/mod.rs"]
+mod common;
+
+use common::{moved, run, tap};
 use lanternkin::{battle::Kin, engine::gfx::save_ppm, game::*, world::maps::*};
-
-fn run(g: &mut Game, b: u16, n: usize) {
-    for _ in 0..n {
-        g.tick(b);
-    }
-}
-
-fn tap(g: &mut Game, b: u16) {
-    run(g, b, 2);
-    run(g, 0, 4);
-}
 
 fn main() {
     let mut g = Game::new(5, None);
@@ -42,18 +35,7 @@ fn main() {
         for f in fl {
             h.flags[*f] = true;
         }
-        let s = h
-            .to_save()
-            .lines()
-            .map(|l| {
-                if l.starts_with("pos") {
-                    format!("pos {m} {x} {y} {d}")
-                } else {
-                    l.to_string()
-                }
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
+        let s = moved(&h.to_save(), m, x, y, d);
         *g = Game::new(77, Some(&s));
         run(g, 0, 5);
         tap(g, Pad::A);

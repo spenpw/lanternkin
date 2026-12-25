@@ -1,11 +1,9 @@
 //! The map screen at several points in the story: chart OUT_DIR
-use lanternkin::{battle::Kin, engine::gfx::*, game::*, world::maps::*};
+#[path = "../tests/common/mod.rs"]
+mod common;
 
-fn run(g: &mut Game, b: u16, n: usize) {
-    for _ in 0..n {
-        g.tick(b);
-    }
-}
+use common::{moved, resume, run};
+use lanternkin::{battle::Kin, engine::gfx::*, game::*, world::maps::*};
 
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
@@ -29,18 +27,14 @@ fn main() {
         if m == LODGE {
             h.quests = Default::default();
         }
-        let s = h
-            .to_save()
-            .lines()
-            .filter(|l| !l.starts_with("been"))
-            .map(|l| if l.starts_with("pos") { format!("pos {m} {x} {y} 1") } else { l.into() })
-            .collect::<Vec<_>>()
-            .join("\n");
-        let mut g = Game::new(7, Some(&s));
-        g.drawing = false;
-        run(&mut g, 0, 5);
-        tap(&mut g, Pad::A);
-        run(&mut g, 0, 200);
+        let s = moved(
+            &h.to_save().lines().filter(|l| !l.starts_with("been")).map(|l| format!("{l}\n")).collect::<String>(),
+            m,
+            x,
+            y,
+            1,
+        );
+        let mut g = resume(&s, 7, 200);
         tap(&mut g, Pad::START);
         for _ in 0..6 {
             tap(&mut g, Pad::DOWN);

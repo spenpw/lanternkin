@@ -1,28 +1,14 @@
 //! Lantern names, through the real buttons.
+mod common;
+
+use common::{boot, press};
 use lanternkin::{battle::*, data::*, engine::gfx::*, features::names, game::*, world::maps::*};
-
-fn press(g: &mut Game, b: u16) {
-    g.tick(b);
-    g.tick(0);
-    g.tick(0);
-}
-
-fn walk_in(g: Game) -> Game {
-    let mut g = Game::new(6, Some(&g.to_save()));
-    g.drawing = false;
-    press(&mut g, Pad::A);
-    for _ in 0..200 {
-        g.tick(0);
-    }
-    assert!(g.idle(), "{}", g.debug());
-    g
-}
 
 fn world(party: Vec<Kin>) -> Game {
     let mut g = Game::new(5, None);
     g.party = party;
     g.flags[F_START] = true;
-    walk_in(g)
+    boot(&g.to_save(), 6, 200)
 }
 
 /// Somebody joins, and the talk is pressed through until the name screen opens.
@@ -118,7 +104,7 @@ fn a_name_is_changed_from_the_page_and_outlives_evolving_the_lodge_and_saving() 
     }
     assert_eq!(g.lodge[0].name(), "Ember");
     let s = g.to_save();
-    let mut h = walk_in(g);
+    let mut h = boot(&g.to_save(), 6, 200);
     assert_eq!((h.lodge[0].name(), h.party[0].nick), ("Ember", None));
     assert_eq!(Game::new(1, Some(&s)).to_save(), s);
     h.debug_event(Ev::Lodge);

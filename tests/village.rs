@@ -1,4 +1,7 @@
 //! Village life, played through the buttons: pastimes, prizes, the market and saving.
+mod common;
+
+use common::{boot, moved, run, tap};
 use lanternkin::{
     battle::*,
     data::*,
@@ -13,28 +16,6 @@ use std::collections::VecDeque;
 /// Every place a pastime is offered: map, marker, which one.
 const HOSTS: [(usize, char, usize); 5] =
     [(WICK, '5', FISH), (SALT, 'G', FISH), (LOW, 'G', FISH), (MOSS, 'G', RACE), (CKILN, '2', GLASS)];
-
-fn run(g: &mut Game, b: u16, n: usize) {
-    for _ in 0..n {
-        g.tick(b);
-    }
-}
-
-fn tap(g: &mut Game, b: u16) {
-    run(g, b, 2);
-    run(g, 0, 3);
-}
-
-/// Corrie has been met, so no letter interrupts: see src/story/corrie.rs for that.
-fn boot(save: &str, seed: u64) -> Game {
-    let mut g = Game::new(seed, Some(&format!("{save}\ncorrie 1\n")));
-    g.drawing = false;
-    run(&mut g, 0, 5);
-    tap(&mut g, Pad::A);
-    run(&mut g, 0, 60);
-    assert!(g.idle(), "{}", g.debug());
-    g
-}
 
 /// Someone standing beside marker `c` and facing it, with these flags set.
 fn beside(map: usize, c: char, flags: &[usize], seed: u64) -> Game {
@@ -53,19 +34,8 @@ fn beside(map: usize, c: char, flags: &[usize], seed: u64) -> Game {
         })
         .expect("reachable");
     let q = delta(d);
-    let s = h
-        .to_save()
-        .lines()
-        .map(|l| {
-            if l.starts_with("pos") {
-                format!("pos {map} {} {} {}", x + q.0, y + q.1, d ^ 1)
-            } else {
-                l.into()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    boot(&s, seed)
+    let s = moved(&h.to_save(), map, x + q.0, y + q.1, d ^ 1);
+    boot(&s, seed, 60)
 }
 
 /// Mash A until a pastime opens.
@@ -235,13 +205,8 @@ fn pastimes_pay_less_than_battling() {
             .flat_map(|y| (0..MAPS[map].w()).map(move |x| (x, y)))
             .find(|&(x, y)| wild_tile(MAPS[map].tile(x, y)) && wild_tile(MAPS[map].tile(x + 1, y)))
             .unwrap();
-        let s = h
-            .to_save()
-            .lines()
-            .map(|l| if l.starts_with("pos") { format!("pos {map} {x} {y} 1") } else { l.into() })
-            .collect::<Vec<_>>()
-            .join("\n");
-        let mut g = boot(&s, 5);
+        let s = moved(&h.to_save(), map, x, y, 1);
+        let mut g = boot(&s, 5, 60);
         let (c, m, t) = (g.coins, g.mats.iter().sum::<i32>(), g.ticks);
         while g.ticks < t + 36_000 {
             let k = g.ticks % 8 < 4;
@@ -415,12 +380,12 @@ fn a_lantern_is_marked_fairly() {
 fn the_market_cannot_be_rerolled() {
     let mut g = beside(MOSS, '$', &[F_BEACON], 55);
     g.coins = 5000;
-    let g = &mut boot(&g.to_save(), 1);
+    let g = &mut boot(&g.to_save(), 1, 60);
     let stock = |g: &Game| g.village.goods(0, Village::tier(&g.flags));
     let first = stock(g);
     // Loading again, with any luck of the draw, or standing about, changes nothing.
     for seed in 2..6 {
-        let mut h = boot(&g.to_save(), seed);
+        let mut h = boot(&g.to_save(), seed, 60);
         run(&mut h, 0, 5000);
         assert_eq!(stock(&h), first);
     }
@@ -437,7 +402,7 @@ fn the_market_cannot_be_rerolled() {
     assert_eq!((g.bag[item] - had, 5000 - g.coins), (first[0].left, first[0].left * first[0].price));
     tap(g, Pad::B);
     assert!(g.idle());
-    let h = boot(&g.to_save(), 9);
+    let h = boot(&g.to_save(), 9, 60);
     assert_eq!(stock(&h)[0].left, 0);
     assert_eq!(stock(&h)[1..], first[1..]);
     // New goods with travel and with another beacon.

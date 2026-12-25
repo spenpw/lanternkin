@@ -1,5 +1,8 @@
 //! What stands across the main road after each beacon, who teaches the way past it, and that nobody is ever stuck
 //! there.
+mod common;
+
+use common::{boot, moved, run, tap, BUTTONS};
 use lanternkin::flags;
 use lanternkin::{battle::Kin, data::*, engine::gfx::has_glyph, features::skills::*, game::*, world::maps::*};
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -16,41 +19,6 @@ const STOPS: [(usize, Spot, u8, usize); 4] = [
     (SWIM, (MARSH, 12, 11), UP, TALLOW),
 ];
 
-fn run(g: &mut Game, b: u16, n: usize) {
-    for _ in 0..n {
-        g.tick(b);
-    }
-}
-
-fn tap(g: &mut Game, b: u16) {
-    run(g, b, 2);
-    run(g, 0, 3);
-}
-
-fn boot(save: &str) -> Game {
-    let mut g = Game::new(5, Some(&format!("{save}\ncorrie 1\n")));
-    assert!(g.has_save(), "refused: {save}");
-    g.drawing = false;
-    run(&mut g, 0, 5);
-    tap(&mut g, Pad::A);
-    run(&mut g, 0, 200);
-    assert!(g.idle(), "{}", g.debug());
-    g
-}
-
-fn moved(save: &str, p: Spot, d: u8) -> String {
-    save.lines()
-        .map(|l| {
-            if l.starts_with("pos") {
-                format!("pos {} {} {} {d}", p.0, p.1, p.2)
-            } else {
-                l.into()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
 /// Says yes to everything until the world is quiet, whatever comes up on the way.
 fn agree(g: &mut Game) {
     let t = g.ticks;
@@ -58,10 +26,6 @@ fn agree(g: &mut Game) {
         tap(g, Pad::A);
         assert!(g.ticks < t + 60_000, "stuck: {}", g.debug());
     }
-}
-
-fn button(d: u8) -> u16 {
-    [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT][d as usize]
 }
 
 /// A game of this version with so many beacons lit and lessons learned.
@@ -102,6 +66,10 @@ fn old(beacons: usize, end: bool, skills: bool, cleared_line: bool) -> String {
         .collect()
 }
 
+fn standing(save: &str, (map, x, y): Spot, d: u8) -> String {
+    moved(save, map, x, y, d)
+}
+
 /// Everywhere that can be walked to from here, through doors, with the first step of the way to each.
 fn walk(g: &Game, from: Spot) -> HashMap<Spot, Option<(Spot, u8)>> {
     let (mut seen, mut q) = (HashMap::from([(from, None)]), VecDeque::from([from]));
@@ -133,7 +101,7 @@ fn maps(s: &HashMap<Spot, Option<(Spot, u8)>>) -> HashSet<usize> {
 
 const HOME: Spot = (WICK, 6, 9);
 fn at_stop(g: &Game, i: usize) -> Game {
-    boot(&moved(&g.to_save(), STOPS[i].1, STOPS[i].2))
+    boot(&standing(&g.to_save(), STOPS[i].1, STOPS[i].2), 5, 200)
 }
 
 fn open(g: &Game, i: usize) -> bool {
@@ -204,7 +172,7 @@ fn wardens_teach_as_their_beacon_burns() {
             .unwrap()
             .0;
         let (p, d) = beside([MOSS, KILN, SALT][n], c, &h);
-        let mut g = boot(&moved(&h.to_save(), p, d));
+        let mut g = boot(&standing(&h.to_save(), p, d), 5, 200);
         g.drawing = true;
         // Closing the game at any moment after the win must lose nothing: not the beacon, not the lesson, not what
         // stands in the road.
@@ -243,7 +211,7 @@ fn wardens_teach_as_their_beacon_burns() {
         }
         assert!(checked > 60 && shown == mine.len(), "{checked} {shown}");
         assert!((0..N_SKILLS).all(|k| g.knows(k) == (taught_by(k) <= n)));
-        assert_eq!(boot(&g.to_save()).to_save(), g.to_save());
+        assert_eq!(boot(&g.to_save(), 5, 200).to_save(), g.to_save());
     }
 }
 
@@ -276,7 +244,7 @@ fn a_helper_is_always_to_be_had() {
                 h.lodge.clear();
                 let mut g = at_stop(&h, i);
                 // The road explains itself just by being walked into, and says where help is.
-                run(&mut g, button(STOPS[i].2), 8);
+                run(&mut g, BUTTONS[STOPS[i].2 as usize], 8);
                 run(&mut g, 0, 3);
                 assert!(!g.idle(), "walking into it says nothing");
                 if g.helper(skill).is_err() {
@@ -287,7 +255,7 @@ fn a_helper_is_always_to_be_had() {
                     let (p, d) = beside(l.map, l.who, &g);
                     assert!(s.contains_key(&p), "{} can't be reached from {}", l.who, MAPS[stop.0].name);
                     assert!(walk(&g, p).contains_key(&stop));
-                    let mut v = boot(&moved(&g.to_save(), p, d));
+                    let mut v = boot(&standing(&g.to_save(), p, d), 5, 200);
                     tap(&mut v, Pad::A);
                     agree(&mut v);
                     assert!(
@@ -311,7 +279,7 @@ fn a_helper_is_always_to_be_had() {
                         assert!(maps(&s).contains(&hearth));
                         let host = MAPS[hearth].ents.iter().find(|e| matches!(e.2, Ent::Host(_))).unwrap().0;
                         let (p, d) = beside(hearth, host, &v);
-                        v = boot(&moved(&v.to_save(), p, d));
+                        v = boot(&standing(&v.to_save(), p, d), 5, 200);
                         tap(&mut v, Pad::A);
                         for _ in 0..4000 {
                             if v.debug().starts_with("menus 1") {
@@ -335,7 +303,7 @@ fn a_helper_is_always_to_be_had() {
                 agree(&mut g);
                 assert!(open(&g, i), "{} with {:?} is still shut", MAPS[stop.0].name, f);
                 if i < 3 {
-                    assert!(maps(&walk(&boot(&g.to_save()), HOME)).contains(&beyond));
+                    assert!(maps(&walk(&boot(&g.to_save(), 5, 200), HOME)).contains(&beyond));
                 }
             }
         }
@@ -369,7 +337,7 @@ fn the_gap_is_swum_once_and_mended_from_the_far_side() {
     agree(&mut g);
     assert!(g.afloat() && (g.x, g.y) == (12, 10));
     // Closing the game out there is fine, and the open water still belongs to the Hush.
-    let mut g = boot(&g.to_save());
+    let mut g = boot(&g.to_save(), 5, 200);
     assert!(g.afloat());
     assert!(!g.paddles(13, 10) && g.paddles(12, 9));
     while (g.x, g.y) == (12, 10) {
@@ -398,7 +366,7 @@ fn the_gap_is_swum_once_and_mended_from_the_far_side() {
     for k in &mut g.party {
         k.hp = 0;
     }
-    let mut g = boot(&g.to_save());
+    let mut g = boot(&g.to_save(), 5, 200);
     assert!(!walk(&g, (MARSH, 12, 8)).contains_key(&(MARSH, 12, 11)));
     for _ in 0..4 {
         if g.dir != DOWN {
@@ -418,7 +386,7 @@ fn the_gap_is_swum_once_and_mended_from_the_far_side() {
     tap(&mut g, Pad::A);
     agree(&mut g);
     assert!(!g.flags[F_GAP]);
-    let mut g = boot(&g.to_save());
+    let mut g = boot(&g.to_save(), 5, 200);
     assert!(walk(&g, (MARSH, 12, 8)).contains_key(&HOME) && maps(&walk(&g, HOME)).contains(&TALLOW));
     // And it stays mended.
     let s = g.to_save();
@@ -430,7 +398,7 @@ fn the_gap_is_swum_once_and_mended_from_the_far_side() {
     }
     tap(&mut g, Pad::A);
     agree(&mut g);
-    assert!(!g.flags[F_GAP] && moved(&g.to_save(), HOME, 0) == moved(&s, HOME, 0));
+    assert!(!g.flags[F_GAP] && standing(&g.to_save(), HOME, 0) == standing(&s, HOME, 0));
 }
 
 /// Saves from every point in the story before this version, standing anywhere at all.
@@ -477,7 +445,7 @@ fn old_saves_find_the_road_as_they_left_it() {
                                 continue;
                             }
                             let mut g = Game::new(1, None);
-                            assert!(g.load(&moved(&s, (r, x, y), 1)));
+                            assert!(g.load(&standing(&s, (r, x, y), 1)));
                             if !lost.contains(&&(r, x, y)) {
                                 assert_eq!((g.map, g.x, g.y), (r, x, y));
                             } else {
@@ -505,14 +473,14 @@ fn old_saves_can_still_learn() {
     g.load(&s);
     g.flags[2] = true;
     let (p, d) = beside(MOSS, c, &g);
-    let mut g = boot(&moved(&g.to_save(), p, d));
+    let mut g = boot(&standing(&g.to_save(), p, d), 5, 200);
     for _ in 0..3 {
         tap(&mut g, Pad::A);
         agree(&mut g);
     }
     assert!(g.knows(PRUNE) && g.knows(SHINE) && !g.knows(CRUMBLE) && !g.flags[F_GAP]);
     // The first two are out of the way; the rockfall is still to come, and stays when the game is loaded again.
-    let g = boot(&g.to_save());
+    let g = boot(&g.to_save(), 5, 200);
     assert_eq!(ROADS.map(|r| g.cleared[r.nook]), [true, true, false]);
     let mut h = Game::new(1, None);
     h.load(&g.to_save());
@@ -527,13 +495,13 @@ fn nana_is_glad_of_a_flight_home() {
     let mut h = taught(2);
     h.party = vec![Kin::new(5, 20)];
     h.been[WICK] = true;
-    let mut g = boot(&moved(&h.to_save(), (KILN, 11, 9), DOWN));
+    let mut g = boot(&standing(&h.to_save(), (KILN, 11, 9), DOWN), 5, 200);
     let had = g.bag[HONEY];
     for _ in 0..2 {
         g.fly_to(WICK);
         agree(&mut g);
         assert_eq!((g.map, g.bag[HONEY]), (WICK, had + 3));
-        g = boot(&moved(&g.to_save(), (KILN, 11, 9), DOWN));
+        g = boot(&standing(&g.to_save(), (KILN, 11, 9), DOWN), 5, 200);
     }
 }
 

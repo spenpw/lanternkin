@@ -1,4 +1,7 @@
 //! Teaching moves, mostly through the buttons: lessons, tutors, who can learn what, and saving.
+mod common;
+
+use common::{boot, moved, run, tap};
 use lanternkin::{
     battle::*,
     data::*,
@@ -10,32 +13,10 @@ use lanternkin::{
 
 use std::collections::HashSet;
 
-fn run(g: &mut Game, b: u16, n: usize) {
-    for _ in 0..n {
-        g.tick(b);
-    }
-}
-
-fn tap(g: &mut Game, b: u16) {
-    run(g, b, 2);
-    run(g, 0, 2);
-}
-
 fn taps(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         tap(g, b);
     }
-}
-
-/// Corrie has been met, so no letter interrupts: see src/story/corrie.rs for that.
-fn boot(save: &str) -> Game {
-    let mut g = Game::new(7, Some(&format!("{save}\ncorrie 1\n")));
-    g.drawing = false;
-    run(&mut g, 0, 5);
-    tap(&mut g, Pad::A);
-    run(&mut g, 0, 60);
-    assert!(g.idle(), "{}", g.debug());
-    g
 }
 
 /// Everything done, saved by a version that had never heard of lessons.
@@ -61,15 +42,7 @@ fn old(g: &Game) -> String {
 }
 
 fn placed(s: &str, map: usize, x: i32, y: i32, d: u8) -> String {
-    s.lines()
-        .map(|l| {
-            if l.starts_with("pos") {
-                format!("pos {map} {x} {y} {d}\n")
-            } else {
-                format!("{l}\n")
-            }
-        })
-        .collect()
+    moved(&s, map, x, y, d)
 }
 
 /// Where to stand to face a tile, and which way.
@@ -241,7 +214,7 @@ fn every_lesson_can_be_had_by_a_finished_save() {
                 .unwrap()
         };
         let what = MOVES[l.mv as usize].name;
-        let start = boot(&base);
+        let start = boot(&base, 7, 60);
         assert!(start.lessons.iter().all(|h| !h));
         let (map, (x, y)) = match l.from {
             Got::Found(m, x, y) => (m, (x, y)),
@@ -254,7 +227,7 @@ fn every_lesson_can_be_had_by_a_finished_save() {
             Got::Trial(_) => find(&|e| matches!(e, Ent::Trial)),
         };
         let (sx, sy, d) = beside(&start, map, x, y);
-        let mut g = boot(&placed(&base, map, sx, sy, d));
+        let mut g = boot(&placed(&base, map, sx, sy, d), 7, 60);
         if let Got::Sold(..) = l.from {
             for _ in 0..200 {
                 if g.debug().starts_with("menus 1") {
@@ -276,7 +249,7 @@ fn every_lesson_can_be_had_by_a_finished_save() {
         }
         assert!(g.lessons[i] && g.flags[F_TOLD_LESSON], "{what} was never handed over: {}", g.debug());
         assert_eq!(g.lessons.iter().filter(|h| **h).count(), 1);
-        let mut g = boot(&g.to_save());
+        let mut g = boot(&g.to_save(), 7, 60);
         assert!(g.lessons[i]);
         // It is not there a second time.
         if let Got::Found(..) = l.from {
@@ -291,17 +264,21 @@ fn every_lesson_can_be_had_by_a_finished_save() {
 #[test]
 fn a_win_brings_its_lesson() {
     for k in [2usize, 26] {
-        let mut g = boot(&placed(
-            &{
-                let mut h = finished(vec![Kin::new(94, 50); 3]);
-                h.flags[k] = false;
-                old(&h)
-            },
-            WICK,
-            10,
-            9,
-            DOWN,
-        ));
+        let mut g = boot(
+            &placed(
+                &{
+                    let mut h = finished(vec![Kin::new(94, 50); 3]);
+                    h.flags[k] = false;
+                    old(&h)
+                },
+                WICK,
+                10,
+                9,
+                DOWN,
+            ),
+            7,
+            60,
+        );
         let mut foe = Kin::new(6, 2);
         foe.hp = 1;
         g.debug_event(Ev::Fight(Foe::Keeper(k), vec![foe]));
@@ -403,7 +380,7 @@ fn nothing_known_is_ever_lost() {
             }
             let knew = k.known();
             g.party = vec![Kin::new(0, 9), k];
-            let mut g = boot(&g.to_save());
+            let mut g = boot(&g.to_save(), 7, 60);
             if let Some(to) = to {
                 g.debug_event(Ev::Evolve(1, 0, to as _, true));
                 run(&mut g, 0, 460);
@@ -416,7 +393,7 @@ fn nothing_known_is_ever_lost() {
             tap(&mut g, Pad::A);
             assert_eq!((g.party.len(), g.lodge.len()), (1, 1));
             tap(&mut g, Pad::B);
-            let mut g = boot(&g.to_save());
+            let mut g = boot(&g.to_save(), 7, 60);
             g.debug_event(Ev::Lodge);
             run(&mut g, 0, 2);
             tap(&mut g, Pad::RIGHT);
@@ -437,7 +414,7 @@ fn a_lesson_is_taught_through_the_menus() {
     let mut h = finished(vec![Kin::new(2, 14), Kin::new(0, 14), Kin::new(10, 4)]);
     let i = LESSONS.iter().position(|l| l.mv == mv("Tail Sweep")).unwrap();
     h.lessons[i] = true;
-    let mut g = boot(&h.to_save());
+    let mut g = boot(&h.to_save(), 7, 60);
     let was = g.party[1].clone();
     assert_eq!(was.moves.len(), 4);
     // Menu, Lessons, the only one owned, second kin, third move.
@@ -496,7 +473,7 @@ fn a_lesson_is_taught_through_the_menus() {
         assert_eq!(g.party[0].moves[0], if back { moves[0] } else { mv("Tail Sweep") });
         taps(&mut g, Pad::B, 4);
     }
-    assert_eq!(boot(&g.to_save()).to_save(), {
+    assert_eq!(boot(&g.to_save(), 7, 60).to_save(), {
         let s = g.to_save();
         s
     });
@@ -515,7 +492,7 @@ fn tutors_take_a_fair_price() {
             let (x, y, d) = beside(&h, tu.at.0, tu.at.1, tu.at.2);
             let s = placed(&h.to_save(), tu.at.0, x, y, d);
             for poor in [true, false] {
-                let mut g = boot(&s);
+                let mut g = boot(&s, 7, 60);
                 (g.coins, g.mats) = if poor { (coins - 1, need) } else { (coins, need) };
                 for _ in 0..200 {
                     if g.debug().starts_with("menus 1") {
@@ -740,8 +717,8 @@ fn a_lesson_survives_closing_the_game_mid_message() {
         .unwrap();
     let h = finished(vec![Kin::new(0, 20)]);
     let (sx, sy, d) = beside(&h, m, x, y);
-    let mut g = boot(&placed(&old(&h), m, sx, sy, d));
+    let mut g = boot(&placed(&old(&h), m, sx, sy, d), 7, 60);
     run(&mut g, Pad::A, 1);
-    let g2 = boot(&g.to_save());
+    let g2 = boot(&g.to_save(), 7, 60);
     assert!(g2.lessons[i] && standing(m, &g2.lessons).all(|s| (s.0, s.1) != (x, y)));
 }

@@ -1540,21 +1540,10 @@ fn above(g: &Game, c: &mut Canvas, t: i32) {
 mod tests {
     use super::*;
     use crate::battle::Kin;
+    use crate::common::{resume, BUTTONS};
     use crate::data::keeper;
     use crate::game::Pad;
     use std::collections::{HashMap, HashSet, VecDeque};
-
-    const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
-    fn resume(s: &str) -> Game {
-        let mut g = Game::new(9, Some(&format!("{s}\ncorrie 1\n")));
-        assert!(g.has_save(), "refused: {s}");
-        g.drawing = false;
-        g.tick(Pad::A);
-        for _ in 0..200 {
-            g.tick(0);
-        }
-        g
-    }
 
     fn at(map: usize, p: At, d: u8, flags: &[usize]) -> Game {
         let mut g = Game::new(9, None);
@@ -1563,7 +1552,7 @@ mod tests {
             g.flags[*f] = true;
         }
         (g.map, g.x, g.y, g.dir) = (map, p.0, p.1, d);
-        resume(&g.to_save())
+        resume(&g.to_save(), 9, 200)
     }
 
     /// Everyone in this trial has been beaten, so nobody interrupts.
@@ -1589,7 +1578,7 @@ mod tests {
     fn go(g: &mut Game, d: u8) {
         let (was, before) = ((g.map, g.x, g.y), g.story.trials_isles.stair.v.clone());
         for _ in 0..60 {
-            g.tick(BTN[d as usize]);
+            g.tick(BUTTONS[d as usize]);
             if (g.map, g.x, g.y) != was || g.story.trials_isles.stair.v != before {
                 break;
             }
@@ -1649,7 +1638,7 @@ mod tests {
             .expect("a place to stand");
         walk(g, step(p, d ^ 1));
         while g.dir != d {
-            g.tick(BTN[d as usize]);
+            g.tick(BUTTONS[d as usize]);
             g.tick(0);
         }
         g.tick(0);
@@ -1879,7 +1868,7 @@ mod tests {
         assert!(g.story.trials_isles.open[i] && g.save_out.as_ref().unwrap().contains("isles "));
         assert!(!read(&mut g));
         // Someone who comes back another day goes round by the side.
-        let mut h = resume(&g.to_save());
+        let mut h = resume(&g.to_save(), 9, 200);
         assert_eq!((h.map, h.x, h.y), (g.map, inside.0, inside.1));
         let (x, y) = MAPS[g.map].find('1').unwrap();
         assert!(way(&h, step((x, y), if i == 2 { DOWN } else { RIGHT })).is_some(), "and can get out again");
@@ -1936,7 +1925,7 @@ mod tests {
             go(&mut g, *d);
         }
         assert!(hall((g.x, g.y)) != ' ');
-        let h = resume(&g.to_save());
+        let h = resume(&g.to_save(), 9, 200);
         assert_eq!((h.x, h.y, h.story.trials_isles.hall.steps), (DOORS[0].0, DOORS[0].1, 0));
         for d in &plan[10..] {
             go(&mut g, *d);
@@ -1964,7 +1953,7 @@ mod tests {
             push(&mut g, *m);
         }
         assert_ne!(g.story.trials_isles.yard.rods, RODS);
-        assert_eq!(resume(&g.to_save()).story.trials_isles.yard.rods, RODS);
+        assert_eq!(resume(&g.to_save(), 9, 200).story.trials_isles.yard.rods, RODS);
         // The bell puts every rod back, and so does going out.
         press(&mut g, MAPS[RODYARD].find('N').unwrap());
         read(&mut g);
@@ -1992,7 +1981,7 @@ mod tests {
             push(&mut g, *m);
         }
         assert_ne!(g.story.trials_isles.stair.v, Vents::fresh());
-        let h = resume(&g.to_save());
+        let h = resume(&g.to_save(), 9, 200);
         assert_eq!((h.x, h.y, h.story.trials_isles.stair.v.clone()), (DOORS[2].0, DOORS[2].1, Vents::fresh()));
         press(&mut g, MAPS[STAIR].find('N').unwrap());
         read(&mut g);
@@ -2036,7 +2025,7 @@ mod tests {
                     key = if r.pct(12) {
                         Pad::A
                     } else {
-                        BTN[r.below(4) as usize] | if r.pct(20) { Pad::B } else { 0 }
+                        BUTTONS[r.below(4) as usize] | if r.pct(20) { Pad::B } else { 0 }
                     };
                 }
                 g.tick(if key == Pad::A && n % 2 == 0 { 0 } else { key });
@@ -2088,7 +2077,7 @@ mod tests {
             assert!(read(&mut g), "all of them");
             g.finish(Outcome::Won);
             // Yours from the moment of the win, even if the game closes now.
-            assert!(resume(g.save_out.as_ref().unwrap()).flags[KEEP + i]);
+            assert!(resume(g.save_out.as_ref().unwrap(), 9, 200).flags[KEEP + i]);
             read(&mut g);
             assert!(g.flags[KEEP + i] && g.flags[TRIALS[i].1]);
             // An old save has beaten the Warden and nobody else: no trial needed, and the keepsake is there for the
@@ -2163,7 +2152,7 @@ mod tests {
         for (i, d) in cross_hall()[..16].iter().enumerate() {
             for _ in 0..60 {
                 let s = (g.x, g.y);
-                g.tick(BTN[*d as usize]);
+                g.tick(BUTTONS[*d as usize]);
                 if (g.x, g.y) != s {
                     break;
                 }
@@ -2221,7 +2210,7 @@ mod tests {
         for (i, (b, d)) in stair_answer().iter().enumerate() {
             walk(&mut g, step(*b, d ^ 1));
             for _ in 0..40 {
-                g.tick(BTN[*d as usize]);
+                g.tick(BUTTONS[*d as usize]);
                 if g.story.trials_isles.stair.roll.is_some() {
                     break;
                 }

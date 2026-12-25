@@ -1,13 +1,9 @@
 //! The small joys on screen: joys OUT_DIR. Names, rivals, gatherings, the gold leaf and flames.
-use lanternkin::{battle::*, engine::gfx::*, game::*, world::maps::*};
+#[path = "../tests/common/mod.rs"]
+mod common;
 
-fn tap(g: &mut Game, b: u16) {
-    g.tick(b);
-    g.tick(b);
-    for _ in 0..4 {
-        g.tick(0);
-    }
-}
+use common::{moved, shown, tap};
+use lanternkin::{battle::*, engine::gfx::*, game::*, world::maps::*};
 
 fn taps(g: &mut Game, b: &[u16]) {
     for b in b {
@@ -26,22 +22,19 @@ fn start(m: usize, x: i32, y: i32, flags: &[usize], more: &str, f: impl Fn(&mut 
         h.flags[*f] = true;
     }
     f(&mut h);
-    let s = h
-        .to_save()
-        .lines()
-        .filter(|l| more.is_empty() || l.split(' ').next() != more.split(' ').next())
-        .map(|l| if l.starts_with("pos") { format!("pos {m} {x} {y} 0") } else { l.into() })
-        .collect::<Vec<_>>()
-        .join("\n")
-        + "\n"
+    let s = moved(
+        &h.to_save()
+            .lines()
+            .filter(|l| more.is_empty() || l.split(' ').next() != more.split(' ').next())
+            .map(|l| format!("{l}\n"))
+            .collect::<String>(),
+        m,
+        x,
+        y,
+        0,
+    ) + "\n"
         + more;
-    let mut g = Game::new(77, Some(&s));
-    assert!(g.has_save());
-    tap(&mut g, Pad::A);
-    for _ in 0..200 {
-        g.tick(0);
-    }
-    g
+    shown(&s, 77, 200)
 }
 
 fn main() {

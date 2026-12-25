@@ -1,16 +1,9 @@
 //! Draws the pastimes, the market and the lit villages into shots/v_*.ppm.
+#[path = "../tests/common/mod.rs"]
+mod common;
+
+use common::{moved, run, shown, tap};
 use lanternkin::{battle::*, engine::gfx::*, game::*, world::maps::*};
-
-fn run(g: &mut Game, b: u16, n: usize) {
-    for _ in 0..n {
-        g.tick(b);
-    }
-}
-
-fn tap(g: &mut Game, b: u16) {
-    run(g, b, 2);
-    run(g, 0, 4);
-}
 
 fn go(m: usize, x: i32, y: i32, d: u8, fl: &[usize]) -> Game {
     let mut h = Game::new(9, None);
@@ -24,23 +17,8 @@ fn go(m: usize, x: i32, y: i32, d: u8, fl: &[usize]) -> Game {
     h.village.wins = [2, 1, 0];
     h.village.laps = [1502, 1610, 0];
     h.village.glass = 251;
-    let s = h
-        .to_save()
-        .lines()
-        .map(|l| {
-            if l.starts_with("pos") {
-                format!("pos {m} {x} {y} {d}")
-            } else {
-                l.to_string()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    let mut g = Game::new(77, Some(&s));
-    run(&mut g, 0, 5);
-    tap(&mut g, Pad::A);
-    run(&mut g, 0, 200);
-    g
+    let s = moved(&h.to_save(), m, x, y, d);
+    shown(&s, 77, 200)
 }
 
 fn shot(g: &Game, n: &str) {

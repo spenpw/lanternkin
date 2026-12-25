@@ -1,5 +1,9 @@
 //! Pictures of the home trials: trials OUT.ppm MAP X Y DIR TICKS [f:flag ...] [i:keys...]. Keys: u d l r a s, w waits;
 //! a capital walks a tile.
+#[path = "../tests/common/mod.rs"]
+mod common;
+
+use common::{moved, shown};
 use lanternkin::{battle::*, engine::gfx::*, game::*, world::maps::*};
 
 fn main() {
@@ -11,26 +15,8 @@ fn main() {
     for f in a[7..].iter().filter_map(|s| s.strip_prefix("f:")) {
         h.flags[f.parse::<usize>().unwrap()] = true;
     }
-    let s = h
-        .to_save()
-        .lines()
-        .map(|l| {
-            if l.starts_with("pos") {
-                format!("pos {} {} {} {}", n(2), n(3), n(4), n(5))
-            } else {
-                l.into()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    let mut g = Game::new(7, Some(&s));
-    for _ in 0..5 {
-        g.tick(0)
-    }
-    g.tick(16);
-    for _ in 0..170 {
-        g.tick(0)
-    }
+    let s = moved(&h.to_save(), n(2) as usize, n(3), n(4), n(5) as u8);
+    let mut g = shown(&s, 7, 170);
     for k in a[7..].iter().filter_map(|s| s.strip_prefix("i:")).flat_map(|s| s.chars()) {
         let b = match k.to_ascii_lowercase() {
             'u' => 1,

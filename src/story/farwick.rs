@@ -1813,10 +1813,10 @@ pub static FEATURE: Feature = Feature {
 mod tests {
     use super::*;
     use crate::battle::{Kin, Rng};
+    use crate::common::{mark, moved, press, resume, run, BUTTONS};
     use crate::game::Pad;
     use std::collections::{HashMap, HashSet, VecDeque};
 
-    const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
     /// Has crumbled, shone and pruned before.
     const ABLE: &[u16] = &[5, 19, 11];
     /// Suits nothing at all.
@@ -1841,23 +1841,6 @@ mod tests {
     ];
     const BEATEN: &[usize] = &[MAGS, ORRIN, TIBB, SPRAKE, DOOR_OPEN, ADA];
 
-    fn resume(s: &str) -> Game {
-        let mut g = Game::new(9, Some(&format!("{s}\ncorrie 1\n")));
-        assert!(g.has_save(), "refused: {s}");
-        g.drawing = false;
-        press(&mut g, Pad::A);
-        run(&mut g, 0, 40);
-        g
-    }
-
-    fn save_at(g: &Game, map: usize, x: i32, y: i32, d: u8) -> String {
-        g.to_save()
-            .lines()
-            .map(|l| if l.starts_with("pos") { format!("pos {map} {x} {y} {d}") } else { l.into() })
-            .collect::<Vec<_>>()
-            .join("\n")
-    }
-
     fn at(map: usize, x: i32, y: i32, d: u8, team: &[u16], flags: &[&[usize]], done: u8) -> Game {
         let mut g = Game::new(9, None);
         g.party = team.iter().map(|s| Kin::new(*s, 44)).collect();
@@ -1866,18 +1849,7 @@ mod tests {
         }
         g.coins = 1000;
         g.story.farwick.done = done;
-        resume(&save_at(&g, map, x, y, d))
-    }
-
-    fn run(g: &mut Game, b: u16, n: i32) {
-        for _ in 0..n {
-            g.tick(b);
-        }
-    }
-
-    fn press(g: &mut Game, b: u16) {
-        g.tick(b);
-        g.tick(0);
+        resume(&moved(&g.to_save(), map, x, y, d), 9, 40)
     }
 
     /// Reads on and says yes until the world is quiet. Wins any battle, and returns whom against.
@@ -1940,7 +1912,7 @@ mod tests {
                 .unwrap_or_else(|| panic!("no way to {to:?} from {},{} on {}", g.x, g.y, g.m().name))[0];
             let was = (g.x, g.y);
             for _ in 0..40 {
-                g.tick(BTN[d as usize]);
+                g.tick(BUTTONS[d as usize]);
                 if (g.x, g.y) != was {
                     break;
                 }
@@ -1965,7 +1937,7 @@ mod tests {
             if g.dir == d {
                 break;
             }
-            g.tick(BTN[d as usize]);
+            g.tick(BUTTONS[d as usize]);
             g.tick(0);
         }
         run(g, 0, 20);
@@ -1977,10 +1949,6 @@ mod tests {
         press(g, Pad::A);
         met.extend(read(g));
         met
-    }
-
-    fn mark(map: usize, c: char) -> (i32, i32) {
-        MAPS[map].find(c).unwrap()
     }
 
     // ------------------------------------------------------------ the lids
@@ -2113,7 +2081,7 @@ mod tests {
             let b = if g.asked() { Pad::B } else { Pad::A };
             press(&mut g, b);
         }
-        assert!(g.party[0].hp > 1 && g.home.0 == FARWICK && resume(&g.to_save()).home.0 == FARWICK);
+        assert!(g.party[0].hp > 1 && g.home.0 == FARWICK && resume(&g.to_save(), 9, 40).home.0 == FARWICK);
         // The garden behind the brambles.
         for f in 0..skills::N_SKILLS {
             g.flags[skills::F_SKILL + f] = true;
@@ -2148,7 +2116,7 @@ mod tests {
             touch(&mut g, spot(*i));
             // A save made here goes on from in front of the jars.
             if n == 4 {
-                let h = resume(&g.to_save());
+                let h = resume(&g.to_save(), 9, 40);
                 assert!(
                     (h.x, h.y) == (10, 25) && region(&h).contains_key(&mark(GRANARY, '1')) || part(g.x, g.y).is_none()
                 );
@@ -2169,7 +2137,7 @@ mod tests {
         assert!(!g.flags[DOOR_OPEN]);
         touch(&mut g, mark(GRANARY, 'W'));
         touch(&mut g, mark(GRANARY, 'W'));
-        assert!(g.flags[DOOR_OPEN] && resume(&g.to_save()).flags[DOOR_OPEN]);
+        assert!(g.flags[DOOR_OPEN] && resume(&g.to_save(), 9, 40).flags[DOOR_OPEN]);
         touch(&mut g, mark(GRANARY, 'l'));
         // Ada, and then the basket. The bout with her is kept, whatever happens next.
         face(&mut g, mark(GRANARY, 'A'));
@@ -2178,7 +2146,7 @@ mod tests {
         assert_eq!(g.arena().unwrap().b.foe, Foe::Keeper(ADA));
         g.party.clear();
         g.finish(Outcome::Won);
-        let mut h = resume(&g.to_save());
+        let mut h = resume(&g.to_save(), 9, 40);
         assert!(h.flags[ADA] && !h.flags[LIT] && h.coins == g.coins + 4000);
         until_battle(&mut g);
         assert!(
@@ -2196,7 +2164,7 @@ mod tests {
         }
         g.finish(Outcome::Won);
         // It's lit before a word is read.
-        let mut h = resume(&g.to_save());
+        let mut h = resume(&g.to_save(), 9, 40);
         assert!(h.flags[LIT] && region(&h).contains_key(&mark(GRANARY, '1')));
         let had = g.bag[BRIGHT];
         read(&mut g);
@@ -2229,7 +2197,7 @@ mod tests {
         // Nana's answer, after the Long Watch.
         g.flags[WATCH_WON] = true;
         touch(&mut g, mark(FARWICK, 'A'));
-        assert!(g.flags[REPLY] && resume(&g.to_save()).flags[REPLY]);
+        assert!(g.flags[REPLY] && resume(&g.to_save(), 9, 40).flags[REPLY]);
         touch(&mut g, mark(FARWICK, 'A'));
         let n = g.party.len();
         face(&mut g, mark(FARWICK, 'E'));
@@ -2249,7 +2217,7 @@ mod tests {
         for c in ['E', 'A', '2', 'Z', 'H', 'M'] {
             touch(&mut g, mark(FARWICK, c));
         }
-        assert_eq!(resume(&g.to_save()).party.iter().filter(|k| k.sp == WICKERLORN).count(), 1);
+        assert_eq!(resume(&g.to_save(), 9, 40).party.iter().filter(|k| k.sp == WICKERLORN).count(), 1);
         walk(&mut g, mark(FARWICK, '1'));
         assert_eq!((g.map, g.x, g.y), (STAR, 34, 12));
     }
@@ -2306,7 +2274,7 @@ mod tests {
                             {
                                 continue;
                             }
-                            let mut h = resume(&save_at(&g, map, x, y, DOWN));
+                            let mut h = resume(&moved(&g.to_save(), map, x, y, DOWN), 9, 40);
                             if map == GRANARY && !through(&h) && part(x, y).is_some() {
                                 assert_eq!((h.x, h.y), (10, 25));
                             } else {
@@ -2340,7 +2308,7 @@ mod tests {
         let g = at(WICK, 6, 9, DOWN, ABLE, &[READY, BEATEN, &[LIT, 33, 216, 217, 219, 220, 221]], 7);
         for (m, c) in [(LOW, '<'), (KILN, '<'), (MOSS, '<'), (WICK, '<')] {
             let (x, y) = mark(m, c);
-            let mut h = resume(&save_at(&g, m, x, y, DOWN));
+            let mut h = resume(&moved(&g.to_save(), m, x, y, DOWN), 9, 40);
             assert!((h.x, h.y) != (x, y) && region(&h).len() > 12);
             touch(&mut h, (x, y));
         }
@@ -2372,11 +2340,11 @@ mod tests {
             assert!(matches!(g.here(m, p.0, p.1), Some(K(..))), "{} {c}", MAPS[m].name);
         }
         assert!(!g.to_save().contains("farwick"));
-        let mut g = resume(&g.to_save().replace("\nparty", "\nfarwick oops\nfarwick -4 9\nparty"));
+        let mut g = resume(&g.to_save().replace("\nparty", "\nfarwick oops\nfarwick -4 9\nparty"), 9, 40);
         assert_eq!(g.story.farwick.done, 0);
         // Skerry has something to tell once Maren has been met.
         g.flags[LIT] = true;
-        let mut g = resume(&save_at(&g, FARWICK, 25, 12, DOWN));
+        let mut g = resume(&moved(&g.to_save(), FARWICK, 25, 12, DOWN), 9, 40);
         touch(&mut g, mark(FARWICK, 'K'));
         g.flags[MAREN] = true;
         for _ in 0..2 {

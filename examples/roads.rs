@@ -1,18 +1,11 @@
 //! Skills in the main story, in pictures: the three Wardens' scenes and what stands across the road after each. Writes
 //! shots/r_*.ppm.
+#[path = "../tests/common/mod.rs"]
+mod common;
+
+use common::{moved, run, shown, tap};
 use lanternkin::flags;
 use lanternkin::{battle::Kin, engine::gfx::save_ppm, features::skills::*, game::*, world::maps::*};
-
-fn run(g: &mut Game, b: u16, n: usize) {
-    for _ in 0..n {
-        g.tick(b);
-    }
-}
-
-fn tap(g: &mut Game, b: u16) {
-    run(g, b, 2);
-    run(g, 0, 4);
-}
 
 fn at((map, x, y, d): (usize, i32, i32, u8), team: &[u16], flags: &[usize], taught: usize) -> Game {
     let mut h = Game::new(9, None);
@@ -27,17 +20,8 @@ fn at((map, x, y, d): (usize, i32, i32, u8), team: &[u16], flags: &[usize], taug
         }
     }
     h.been.iter_mut().for_each(|b| *b = true);
-    let s = h
-        .to_save()
-        .lines()
-        .map(|l| if l.starts_with("pos") { format!("pos {map} {x} {y} {d}") } else { l.into() })
-        .collect::<Vec<_>>()
-        .join("\n");
-    let mut g = Game::new(7, Some(&s));
-    run(&mut g, 0, 5);
-    tap(&mut g, Pad::A);
-    run(&mut g, 0, 190);
-    g
+    let s = moved(&h.to_save(), map, x, y, d);
+    shown(&s, 7, 190)
 }
 
 fn shot(g: &Game, n: &str) {

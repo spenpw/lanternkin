@@ -617,12 +617,7 @@ mod tests {
         let mut h = Game::new(9, None);
         h.party = vec![Kin::new(2, 9)];
         h.flags[F_START] = true;
-        let s = h
-            .to_save()
-            .lines()
-            .map(|l| if l.starts_with("pos") { format!("pos {MOSS} 13 6 1") } else { l.into() })
-            .collect::<Vec<_>>()
-            .join("\n");
+        let s = crate::common::moved(&h.to_save(), MOSS, 13, 6, 1);
         let mut g = Game::new(7, Some(&s));
         for _ in 0..6 {
             g.tick(0);

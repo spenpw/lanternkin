@@ -1,4 +1,8 @@
 //! Frame cost by scene, in milliseconds.
+#[path = "../tests/common/mod.rs"]
+mod common;
+
+use common::moved;
 use lanternkin::{battle::Kin, game::*, world::maps::*};
 use std::time::Instant;
 
@@ -18,12 +22,7 @@ fn main() {
             h.flags[F_BEACON + i] = fl;
             h.flags[lanternkin::features::puzzle::F_GALLERY + i] = fl;
         }
-        let s = h
-            .to_save()
-            .lines()
-            .map(|l| if l.starts_with("pos") { format!("pos {m} {x} {y} 1") } else { l.into() })
-            .collect::<Vec<_>>()
-            .join("\n");
+        let s = moved(&h.to_save(), m, x, y, 1);
         let mut g = Game::new(7, Some(&s));
         for _ in 0..6 {
             g.tick(0);

@@ -1,16 +1,9 @@
 //! The bicycle in pictures, driven through the buttons: writes shots/b_*.ppm.
+#[path = "../tests/common/mod.rs"]
+mod common;
+
+use common::{moved, run, shown, tap};
 use lanternkin::{battle::Kin, engine::gfx::save_ppm, features::bicycle::*, game::*, world::maps::*};
-
-fn run(g: &mut Game, b: u16, n: usize) {
-    for _ in 0..n {
-        g.tick(b);
-    }
-}
-
-fn tap(g: &mut Game, b: u16) {
-    run(g, b, 2);
-    run(g, 0, 4);
-}
 
 fn at(map: usize, x: i32, y: i32, d: u8, lead: u8, flags: &[usize]) -> Game {
     let mut h = Game::new(9, None);
@@ -18,17 +11,8 @@ fn at(map: usize, x: i32, y: i32, d: u8, lead: u8, flags: &[usize]) -> Game {
     for f in (0..34).chain([F_START, F_BEACON, F_BEACON + 1, F_BEACON + 2, F_RUN]).chain(flags.iter().copied()) {
         h.flags[f] = true;
     }
-    let s = h
-        .to_save()
-        .lines()
-        .map(|l| if l.starts_with("pos") { format!("pos {map} {x} {y} {d}") } else { l.into() })
-        .collect::<Vec<_>>()
-        .join("\n");
-    let mut g = Game::new(7, Some(&s));
-    run(&mut g, 0, 5);
-    tap(&mut g, Pad::A);
-    run(&mut g, 0, 190);
-    g
+    let s = moved(&h.to_save(), map, x, y, d);
+    shown(&s, 7, 190)
 }
 
 fn main() {
@@ -102,7 +86,7 @@ fn main() {
     run(&mut g, Pad::UP, 30);
     run(&mut g, Pad::LEFT, 20);
     shot(&g, "buns");
-    let mut g = at(WICK, 11, 6, UP, 4, &[]);
+    let g = at(WICK, 11, 6, UP, 4, &[]);
     shot(&g, "tansy");
     let mut g = at(WICK, 11, 6, UP, 4, &own);
     tap(&mut g, Pad::B);

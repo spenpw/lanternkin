@@ -1,16 +1,9 @@
 //! Field skills in pictures, driven through the buttons: writes shots/k_*.ppm and prints who suits what.
+#[path = "../tests/common/mod.rs"]
+mod common;
+
+use common::{moved, run, shown, tap};
 use lanternkin::{battle::Kin, data::SPECIES, engine::gfx::save_ppm, features::skills::*, game::*, world::maps::*};
-
-fn run(g: &mut Game, b: u16, n: usize) {
-    for _ in 0..n {
-        g.tick(b);
-    }
-}
-
-fn tap(g: &mut Game, b: u16) {
-    run(g, b, 2);
-    run(g, 0, 4);
-}
 
 fn at(map: usize, x: i32, y: i32, d: u8, team: &[u16], flags: &[usize]) -> Game {
     let mut h = Game::new(9, None);
@@ -19,17 +12,8 @@ fn at(map: usize, x: i32, y: i32, d: u8, team: &[u16], flags: &[usize]) -> Game 
         h.flags[*f] = true;
     }
     h.been.iter_mut().for_each(|b| *b = true);
-    let s = h
-        .to_save()
-        .lines()
-        .map(|l| if l.starts_with("pos") { format!("pos {map} {x} {y} {d}") } else { l.into() })
-        .collect::<Vec<_>>()
-        .join("\n");
-    let mut g = Game::new(7, Some(&s));
-    run(&mut g, 0, 5);
-    tap(&mut g, Pad::A);
-    run(&mut g, 0, 190);
-    g
+    let s = moved(&h.to_save(), map, x, y, d);
+    shown(&s, 7, 190)
 }
 
 fn main() {

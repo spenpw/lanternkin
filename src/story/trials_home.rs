@@ -1919,6 +1919,7 @@ static COIL: Thing = Thing {
 mod tests {
     use super::*;
     use crate::battle::{Kin, Outcome};
+    use crate::common::{press, resume};
     use std::collections::{HashMap, HashSet, VecDeque};
 
     // ------------------------------------------------------------ the rules alone
@@ -2063,27 +2064,13 @@ mod tests {
             g.flags[*f] = true;
         }
         (g.map, g.x, g.y, g.dir) = (m, p.0, p.1, UP);
-        resume(&g.to_save())
-    }
-
-    fn resume(s: &str) -> Game {
-        let mut g = Game::new(9, Some(&format!("{s}\ncorrie 1\n")));
-        assert!(g.has_save(), "refused: {s}");
-        g.drawing = false;
-        press(&mut g, Pad::A);
-        run(&mut g, 40);
-        g
+        resume(&g.to_save(), 9, 40)
     }
 
     fn run(g: &mut Game, n: i32) {
         for _ in 0..n {
             g.tick(0);
         }
-    }
-
-    fn press(g: &mut Game, b: u16) {
-        g.tick(b);
-        g.tick(0);
     }
 
     /// Reads on until all is quiet, winning whatever battle comes up.
@@ -2299,7 +2286,7 @@ mod tests {
             assert!(!g.flags[F_KEEPSAKE + w]);
             touch(&mut g, who);
             assert!(
-                g.flags[F_KEEPSAKE + w] && resume(&g.to_save()).flags[F_KEEPSAKE + w],
+                g.flags[F_KEEPSAKE + w] && resume(&g.to_save(), 9, 40).flags[F_KEEPSAKE + w],
                 "kept before a word is read"
             );
             read(&mut g);
@@ -2377,14 +2364,14 @@ mod tests {
             tap(&mut g, 4);
         }
         assert_eq!(g.story.trials_home.sky, 2);
-        let h = resume(&g.to_save());
+        let h = resume(&g.to_save(), 9, 40);
         assert!(h.story.trials_home.sky == 2 && h.story.trials_home.whistle);
         let mut b = wild();
         ready(&mut g, &mut b);
         assert_eq!((b.sky, g.story.trials_home.spent, g.story.trials_home.sky), (Weather::Sun, true, 0));
         tap(&mut g, 4);
         assert_eq!(g.story.trials_home.sky, 0, "still resting");
-        assert!(resume(&g.to_save()).story.trials_home.spent);
+        assert!(resume(&g.to_save(), 9, 40).story.trials_home.spent);
         g.ev.push_back(Ev::Heal);
         read(&mut g);
         assert!(!g.story.trials_home.spent);
@@ -2447,7 +2434,7 @@ mod tests {
             ("keepsakes 1 1 -3", 0),
             ("keepsakes 1 0 5 7 7", 5),
         ] {
-            assert_eq!(resume(&s.replace("keepsakes 0 0 5", line)).story.trials_home.sky, sky, "{line}");
+            assert_eq!(resume(&s.replace("keepsakes 0 0 5", line), 9, 40).story.trials_home.sky, sky, "{line}");
         }
     }
 

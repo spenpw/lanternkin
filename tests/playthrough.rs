@@ -1,4 +1,7 @@
 //! A bot plays the real game through its buttons only: walking, talking, fighting, to the credits.
+mod common;
+
+use common::{moved, resume, BUTTONS};
 use lanternkin::{battle::*, data::*, features::skills::*, game::*, story, world::maps::*};
 use std::collections::{HashMap, VecDeque};
 
@@ -12,8 +15,6 @@ struct Bot {
     lent: usize,
     detour: u64,
 }
-
-const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
 
 /// Pick the next button for the battle screen: steer to the strongest affordable move. Like most people, the bot offers
 /// a lantern to a tired wild kin while there is room beside it.
@@ -163,7 +164,7 @@ impl Bot {
     fn step(&mut self, d: u8) {
         let at = (self.g.map, self.g.x, self.g.y);
         for _ in 0..200 {
-            self.t(BTN[d as usize] | Pad::B);
+            self.t(BUTTONS[d as usize] | Pad::B);
             if (self.g.map, self.g.x, self.g.y) != at || !self.g.idle() {
                 break;
             }
@@ -222,7 +223,7 @@ impl Bot {
         };
         for _ in 0..3 {
             if self.g.dir != d {
-                self.t(BTN[d as usize]);
+                self.t(BUTTONS[d as usize]);
                 self.settle();
             }
         }
@@ -286,7 +287,7 @@ impl Bot {
                     return None;
                 }
                 if self.g.dir != UP {
-                    self.t(BTN[UP as usize]);
+                    self.t(BUTTONS[UP as usize]);
                     self.settle();
                 }
                 if self.g.afloat() {
@@ -1174,12 +1175,7 @@ fn menus_change_kin_as_promised() {
     g.charms[WARM_STONE as usize] = 1;
     g.mats = [9; 4];
     let s = g.to_save();
-    let mut g = Game::new(6, Some(&s));
-    g.drawing = false;
-    press(&mut g, Pad::A);
-    for _ in 0..200 {
-        g.tick(0);
-    }
+    let mut g = resume(&s, 6, 200);
     assert!(g.idle());
     // Train: one point into Attack.
     let atk = g.party[0].stat(0);
@@ -1327,12 +1323,7 @@ fn everything_beyond_the_story_can_be_reached() {
     assert!(g.quests.iter().all(|q| q.0 > 0), "{:?}", g.quests);
     assert!(g.quests.iter().filter(|q| q.0 == 2).count() >= 5, "{:?}", g.quests);
     // And the trial: four rounds or more with this party.
-    let s =
-        b.g.to_save()
-            .lines()
-            .map(|l| if l.starts_with("pos") { format!("pos {TALLOW} 7 10 0") } else { l.into() })
-            .collect::<Vec<_>>()
-            .join("\n");
+    let s = moved(&b.g.to_save(), TALLOW, 7, 10, 0);
     b.g = Game::new(9, Some(&s));
     b.g.drawing = false;
     for _ in 0..30 {

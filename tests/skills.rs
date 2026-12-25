@@ -1,4 +1,7 @@
 //! Field skills: searched over the real maps, and played through the buttons.
+mod common;
+
+use common::{boot, moved, run, tap, BUTTONS};
 use lanternkin::features::skills::Thing;
 use lanternkin::flags;
 use lanternkin::{
@@ -341,47 +344,15 @@ fn old_ground_is_untouched() {
 }
 
 // ------------------------------------------------------------ in the game itself
-fn run(g: &mut Game, b: u16, n: usize) {
-    for _ in 0..n {
-        g.tick(b);
-    }
-}
-
-fn tap(g: &mut Game, b: u16) {
-    run(g, b, 2);
-    run(g, 0, 3);
-}
-
-/// Corrie has been met, so no letter interrupts: see src/story/corrie.rs for that.
-fn boot(save: &str) -> Game {
-    let mut g = Game::new(5, Some(&format!("{save}\ncorrie 1\n")));
-    g.drawing = false;
-    run(&mut g, 0, 5);
-    tap(&mut g, Pad::A);
-    run(&mut g, 0, 200);
-    assert!(g.idle(), "{}", g.debug());
-    g
-}
-
 fn save_at(h: &Game, p: Spot, d: u8) -> String {
-    h.to_save()
-        .lines()
-        .map(|l| {
-            if l.starts_with("pos") {
-                format!("pos {} {} {} {d}", p.0, p.1, p.2)
-            } else {
-                l.into()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+    moved(&h.to_save(), p.0, p.1, p.2, d)
 }
 
 fn at(p: Spot, d: u8, team: &[u16], flags: &[usize]) -> Game {
     let mut h = with(flags);
     h.flags[F_START] = true;
     h.party = team.iter().map(|&s| Kin::new(s, 60)).collect();
-    boot(&save_at(&h, p, d))
+    boot(&save_at(&h, p, d), 5, 200)
 }
 
 fn lessons() -> Vec<usize> {
@@ -404,10 +375,6 @@ fn say_nothing_happens(g: &mut Game) {
     let was = (g.map, g.x, g.y, g.cleared.clone(), g.flags);
     agree(g);
     assert!((g.map, g.x, g.y, g.cleared.clone(), g.flags) == was);
-}
-
-fn button(d: u8) -> u16 {
-    [Pad::DOWN, Pad::UP, Pad::LEFT, Pad::RIGHT][(0..4).position(|i| [DOWN, UP, LEFT, RIGHT][i] == d).unwrap()]
 }
 
 /// The shortest way from here to somewhere a door can be walked to, over water and through snags.
@@ -444,7 +411,7 @@ fn escape(g: &mut Game) {
         let was = (g.x, g.y);
         // Lean on the pad just long enough to turn, or to set off.
         for _ in 0..12 {
-            g.tick(button(d));
+            g.tick(BUTTONS[d as usize]);
             if (g.x, g.y) != was || !g.idle() {
                 break;
             }
@@ -512,13 +479,13 @@ fn nobody_is_ever_stranded() {
                 k
             })
             .collect();
-        let mut b = boot(&save_at(&h, p, LEFT));
+        let mut b = boot(&save_at(&h, p, LEFT), 5, 200);
         escape(&mut b);
         if i % 4 == 0 {
             escape(&mut at(p, UP, &[DUFFER], &[]));
         }
         // Halfway out, save and load, and carry on.
-        let mut c = boot(&a.to_save());
+        let mut c = boot(&a.to_save(), 5, 200);
         assert_eq!((c.map, c.x, c.y), (a.map, a.x, a.y));
         escape(&mut c);
         assert!(!c.cut_off());
@@ -577,7 +544,7 @@ fn every_nook_can_be_reached_opened_and_kept() {
             if let Some(Ent::Nook(i, _)) = map.ent(near(&d).1, near(&d).2) {
                 h.cleared[*i] = true;
             }
-            let mut a = boot(&save_at(&h, near(&d), d));
+            let mut a = boot(&save_at(&h, near(&d), d), 5, 200);
             let had = (a.bag, a.charms);
             tap(&mut a, Pad::A);
             agree(&mut a);
@@ -600,7 +567,7 @@ fn every_nook_can_be_reached_opened_and_kept() {
                 }
             }
             // Once and for all: it is still open, and pays nothing, after loading.
-            let mut b = boot(&a.to_save());
+            let mut b = boot(&a.to_save(), 5, 200);
             assert_eq!(b.cleared, a.cleared);
             tap(&mut b, Pad::A);
             agree(&mut b);
@@ -659,7 +626,7 @@ fn a_swimmer_can_save_reload_and_change_kin_on_the_water() {
     for team in [vec![DUFFER], vec![11, 5], vec![DUFFER, 11]] {
         let mut h = with(&lessons());
         h.party = team.iter().map(|&s| Kin::new(s, 60)).collect();
-        let mut a = boot(&save_at(&h, (SHORE, 20, 20), RIGHT));
+        let mut a = boot(&save_at(&h, (SHORE, 20, 20), RIGHT), 5, 200);
         a.drawing = true;
         for b in [Pad::RIGHT, Pad::UP, Pad::DOWN, Pad::LEFT] {
             for _ in 0..10 {
@@ -671,7 +638,7 @@ fn a_swimmer_can_save_reload_and_change_kin_on_the_water() {
             agree(&mut a);
             assert!(a.afloat());
         }
-        let b = boot(&a.to_save());
+        let b = boot(&a.to_save(), 5, 200);
         assert_eq!((b.map, b.x, b.y), (a.map, a.x, a.y));
     }
     assert!(!g.drawing);
@@ -699,15 +666,11 @@ fn old_saves_load_where_they_were() {
         }
         for (x, c) in l.chars().enumerate() {
             if c == '.' {
-                let s = old
-                    .lines()
-                    .map(|l| if l.starts_with("pos") { format!("pos {m} {x} {y} 1") } else { l.into() })
-                    .collect::<Vec<_>>()
-                    .join("\n");
+                let s = moved(&old, m, x as i32, y as i32, 1);
                 if (x + y * 3) % 11 != 0 {
                     continue;
                 }
-                let g = boot(&s);
+                let g = boot(&s, 5, 200);
                 assert_eq!((g.map, g.x, g.y), (m, x as i32, y as i32));
                 assert!(!g.cleared[..ROADS[0].nook].iter().any(|c| *c) && !g.knows(PRUNE));
             }
@@ -742,7 +705,7 @@ fn flying_only_goes_where_you_have_been() {
             let l = landing(to).unwrap();
             assert_eq!((g.x, g.y), l);
             assert!(!g.cut_off());
-            let b = boot(&g.to_save());
+            let b = boot(&g.to_save(), 5, 200);
             assert_eq!((b.map, b.x, b.y), (to, l.0, l.1));
             return true;
         }
@@ -824,7 +787,7 @@ fn a_flight_from_the_pad_and_a_reload_in_the_air() {
     run(&mut g, 0, 40);
     // In the air nothing has moved yet, so closing the game here loses nothing.
     assert_eq!(g.map, FELL);
-    assert_eq!(boot(&g.to_save()).map, FELL);
+    assert_eq!(boot(&g.to_save(), 5, 200).map, FELL);
     run(&mut g, 0, 400);
     assert!(g.idle() && g.map == KILN, "{}", g.debug());
     assert_eq!(
@@ -851,7 +814,7 @@ fn every_lesson_is_given_once_and_never_too_late() {
             let mut g = at(p, d, &[DUFFER], &flags);
             tap(&mut g, Pad::A);
             agree(&mut g);
-            assert!(g.knows(l.skill) && boot(&g.to_save()).knows(l.skill));
+            assert!(g.knows(l.skill) && boot(&g.to_save(), 5, 200).knows(l.skill));
             tap(&mut g, Pad::A);
             say_nothing_happens(&mut g);
         }

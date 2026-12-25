@@ -1,16 +1,9 @@
 //! Draws Candlewood into shots/cw_*.ppm: the gate, every glade, every mood, and the other screens.
+#[path = "../tests/common/mod.rs"]
+mod common;
+
+use common::{run, shown, tap};
 use lanternkin::{battle::*, engine::gfx::*, features::candlewood::*, game::*, world::maps::*};
-
-fn run(g: &mut Game, b: u16, n: usize) {
-    for _ in 0..n {
-        g.tick(b);
-    }
-}
-
-fn tap(g: &mut Game, b: u16) {
-    run(g, b, 2);
-    run(g, 0, 4);
-}
 
 fn shot(g: &Game, n: &str) {
     save_ppm(&g.cv, &format!("shots/cw_{n}.ppm"));
@@ -38,11 +31,7 @@ fn go(m: usize, x: i32, y: i32, d: u8, wood: &str) -> Game {
         })
         .collect::<Vec<_>>()
         .join("\n");
-    let mut g = Game::new(77, Some(&s));
-    run(&mut g, 0, 5);
-    tap(&mut g, Pad::A);
-    run(&mut g, 0, 200);
-    g
+    shown(&s, 77, 200)
 }
 
 fn visit(g: &Game) -> &Visit {

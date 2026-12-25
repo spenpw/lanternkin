@@ -2162,31 +2162,14 @@ pub static FEATURE: Feature = Feature {
 mod tests {
     use super::*;
     use crate::battle::{Foe, Kin, Outcome};
+    use crate::common::{mark, moved, press, resume, run, BUTTONS};
     use std::collections::{HashMap, HashSet, VecDeque};
 
-    const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
     /// Has crumbled, shone and pruned before.
     const ABLE: &[u16] = &[5, 19, 11];
     /// Suits nothing at all.
     const DUFFER: &[u16] = &[4];
     const LIT: &[usize] = &[F_START, MOSS_LIT, KILN_LIT, SALT_LIT];
-
-    fn resume(s: &str) -> Game {
-        let mut g = Game::new(9, Some(&format!("{s}\ncorrie 1\n")));
-        assert!(g.has_save(), "refused: {s}");
-        g.drawing = false;
-        press(&mut g, Pad::A);
-        run(&mut g, 0, 40);
-        g
-    }
-
-    fn save_at(g: &Game, map: usize, x: i32, y: i32, d: u8) -> String {
-        g.to_save()
-            .lines()
-            .map(|l| if l.starts_with("pos") { format!("pos {map} {x} {y} {d}") } else { l.into() })
-            .collect::<Vec<_>>()
-            .join("\n")
-    }
 
     fn at(map: usize, x: i32, y: i32, d: u8, team: &[u16], flags: &[&[usize]]) -> Game {
         let mut g = Game::new(9, None);
@@ -2196,18 +2179,7 @@ mod tests {
         }
         g.flags[F_START] = true;
         g.coins = 1000;
-        resume(&save_at(&g, map, x, y, d))
-    }
-
-    fn run(g: &mut Game, b: u16, n: i32) {
-        for _ in 0..n {
-            g.tick(b);
-        }
-    }
-
-    fn press(g: &mut Game, b: u16) {
-        g.tick(b);
-        g.tick(0);
+        resume(&moved(&g.to_save(), map, x, y, d), 9, 40)
     }
 
     /// Reads on and says yes until the world is quiet. Wins any battle, and returns whom against.
@@ -2262,7 +2234,7 @@ mod tests {
                 .unwrap_or_else(|| panic!("no way to {to:?} from {},{} on {}", g.x, g.y, g.m().name))[0];
             let was = (g.x, g.y);
             for _ in 0..40 {
-                g.tick(BTN[d as usize]);
+                g.tick(BUTTONS[d as usize]);
                 if (g.x, g.y) != was {
                     break;
                 }
@@ -2287,17 +2259,13 @@ mod tests {
             if g.dir == d {
                 break;
             }
-            g.tick(BTN[d as usize]);
+            g.tick(BUTTONS[d as usize]);
             g.tick(0);
         }
         run(g, 0, 20);
         press(g, Pad::A);
         met.extend(read(g));
         met
-    }
-
-    fn mark(map: usize, c: char) -> (i32, i32) {
-        MAPS[map].find(c).unwrap()
     }
 
     #[test]
@@ -2393,7 +2361,7 @@ mod tests {
                         if solid(m.tile(x, y)) || m.ent(x, y).is_some() {
                             continue;
                         }
-                        let mut h = resume(&save_at(&g, map, x, y, DOWN));
+                        let mut h = resume(&moved(&g.to_save(), map, x, y, DOWN), 9, 40);
                         assert_eq!((h.x, h.y), (x, y));
                         for _ in 0..2 {
                             if region(&h).contains_key(&mark(map, '1')) {
@@ -2424,7 +2392,7 @@ mod tests {
         assert!(g.flags[WILF] && !g.blocked(KILN, 7, 0));
         assert_eq!(lead(&g), "Wilf's label says: the Cooperage, Kilnrow. Knock on the cliff.");
         // In through the cliff. The door is shut until the scale hangs level.
-        let mut g = resume(&save_at(&g, KILN, 7, 1, UP));
+        let mut g = resume(&moved(&g.to_save(), KILN, 7, 1, UP), 9, 40);
         walk(&mut g, (7, 0));
         assert_eq!((g.map, g.x, g.y), (COOPERAGE, 10, 17));
         for c in ['H', 'N', 'C'] {
@@ -2450,7 +2418,7 @@ mod tests {
         touch(&mut g, (2, 15));
         assert_eq!(g.story.bushel.scale.stands[2], Some(0));
         // Half-way out the door is still shut, and a reload puts every barrel back.
-        let h = resume(&g.to_save());
+        let h = resume(&g.to_save(), 9, 40);
         assert_eq!(h.story.bushel.scale, Scale::default());
         touch(&mut g, (16, 7));
         touch(&mut g, (9, 8));
@@ -2465,7 +2433,7 @@ mod tests {
         // Tibb sees you through the doorway. The win is kept even if the game closes there.
         met.extend(walk(&mut g, (10, 4)));
         assert_eq!(met, [Foe::Keeper(TIBB)]);
-        let h = resume(&g.to_save());
+        let h = resume(&g.to_save(), 9, 40);
         assert!(h.flags[TIBB] && (h.x, h.y) == (10, 4) && region(&h).contains_key(&mark(COOPERAGE, '1')));
         assert!(g.story.bushel.scale.level());
         for p in [(9, 8), (4, 7), mark(COOPERAGE, 'T'), mark(COOPERAGE, 'M'), mark(COOPERAGE, 'j')] {
@@ -2474,12 +2442,12 @@ mod tests {
         walk(&mut g, mark(COOPERAGE, '1'));
         assert_eq!((g.map, g.x, g.y), (KILN, 7, 1));
         // Home it goes. Once.
-        let mut g = resume(&save_at(&g, MOSS, 16, 8, UP));
+        let mut g = resume(&moved(&g.to_save(), MOSS, 16, 8, UP), 9, 40);
         let coins = g.coins;
         touch(&mut g, (16, 7));
         touch(&mut g, (16, 7));
         assert!(g.coins == coins + 300 && !dim(&g, MOSS) && g.story.bushel.did(HOME));
-        let g = resume(&g.to_save());
+        let g = resume(&g.to_save(), 9, 40);
         assert!(!dim(&g, MOSS) && lead(&g).contains("fog at Kilnrow") && g.blocked(SHORE, 27, 0));
     }
 
@@ -2515,11 +2483,11 @@ mod tests {
                 touch(&mut g, mark(CELLAR, c));
             }
             assert!(g.cleared[nooks::CELLAR_BOX] && !dim(&g, KILN));
-            let mut g = resume(&g.to_save());
+            let mut g = resume(&g.to_save(), 9, 40);
             walk(&mut g, mark(CELLAR, '1'));
             assert_eq!((g.map, g.x, g.y), (SHORE, 27, 1));
             // Interest, once.
-            let mut g = resume(&save_at(&g, KILN, 12, 6, UP));
+            let mut g = resume(&moved(&g.to_save(), KILN, 12, 6, UP), 9, 40);
             let had = g.bag[BRIGHT];
             touch(&mut g, (12, 5));
             touch(&mut g, (12, 5));
@@ -2559,7 +2527,7 @@ mod tests {
         assert!(!g.story.bushel.did(MAREN));
         g.flags[MET_MAREN] = true;
         touch(&mut g, (16, 8));
-        assert!(g.story.bushel.did(MAREN) && resume(&g.to_save()).story.bushel.did(MAREN));
+        assert!(g.story.bushel.did(MAREN) && resume(&g.to_save(), 9, 40).story.bushel.did(MAREN));
         touch(&mut g, (16, 8));
         // Told at once by someone who has met her already.
         let mut g = new(FOUNDRY, 16, 10);
@@ -2647,7 +2615,7 @@ mod tests {
             for p in FEATURE.patches {
                 let Patch::Add(map, spots, ..) = p else { continue };
                 for s in spots.iter().filter(|s| !solid(MAPS[*map].tile(s.0, s.1))) {
-                    let h = resume(&save_at(&g, *map, s.0, s.1, DOWN));
+                    let h = resume(&moved(&g.to_save(), *map, s.0, s.1, DOWN), 9, 40);
                     assert!(
                         h.map == *map && !h.blocked(h.map, h.x, h.y) && region(&h).len() > 12,
                         "{} {s:?}: at {},{}",
@@ -2675,7 +2643,7 @@ mod tests {
         read(&mut g);
         assert_eq!((g.map, g.coins, g.flags[TIBB]), (LODGE, 900, false));
         assert_eq!(g.story.bushel.scale, Scale::default());
-        let g = resume(&g.to_save().replace("\nparty", "\nbushel oops\nbushel -4 9\nparty"));
+        let g = resume(&g.to_save().replace("\nparty", "\nbushel oops\nbushel -4 9\nparty"), 9, 40);
         assert_eq!(g.story.bushel.done, 0);
     }
 

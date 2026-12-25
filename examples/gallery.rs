@@ -1,18 +1,11 @@
 //! Captures every screen for visual review: gallery OUT_DIR. Each capture is one 640x480 PPM.
+#[path = "../tests/common/mod.rs"]
+mod common;
+
+use common::{moved, run, shown, tap};
 use lanternkin::{
     battle::arena::Arena, battle::*, data::*, engine::gfx::*, game::*, kin, world::maps::*, world::tiles,
 };
-
-fn run(g: &mut Game, b: u16, n: usize) {
-    for _ in 0..n {
-        g.tick(b);
-    }
-}
-
-fn tap(g: &mut Game, b: u16) {
-    run(g, b, 2);
-    run(g, 0, 4);
-}
 
 struct Out(String);
 /// Finds 32px cells holding real detail that only ever changes on even pixels: leftover half-size art.
@@ -86,17 +79,8 @@ fn load(m: usize, x: i32, y: i32, d: u8, flags: &[usize]) -> Game {
         h.seen[i] = i != 16;
         h.friend[i] = i % 3 != 1;
     }
-    let s = h
-        .to_save()
-        .lines()
-        .map(|l| if l.starts_with("pos") { format!("pos {m} {x} {y} {d}") } else { l.into() })
-        .collect::<Vec<_>>()
-        .join("\n");
-    let mut g = Game::new(77, Some(&s));
-    run(&mut g, 0, 5);
-    tap(&mut g, Pad::A);
-    run(&mut g, 0, 200);
-    g
+    let s = moved(&h.to_save(), m, x, y, d);
+    shown(&s, 77, 200)
 }
 
 fn main() {

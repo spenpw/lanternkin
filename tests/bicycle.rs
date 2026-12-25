@@ -1,4 +1,7 @@
 //! Always running, the Lamplighter's Bicycle and the places made for it, mostly through the buttons.
+mod common;
+
+use common::{boot, moved, run, tap, BUTTONS};
 use lanternkin::{
     battle::*,
     data::*,
@@ -11,29 +14,7 @@ use lanternkin::{
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
 const ALL: [usize; 5] = [F_START, F_BEACON, F_BEACON + 1, F_BEACON + 2, F_END];
-fn run(g: &mut Game, b: u16, n: usize) {
-    for _ in 0..n {
-        g.tick(b);
-    }
-}
-
-fn tap(g: &mut Game, b: u16) {
-    run(g, b, 2);
-    run(g, 0, 2);
-}
-
-fn boot(save: &str) -> Game {
-    let mut g = Game::new(7, Some(&format!("{save}\ncorrie 1\n")));
-    g.drawing = false;
-    run(&mut g, 0, 5);
-    tap(&mut g, Pad::A);
-    run(&mut g, 0, 60);
-    assert!(g.idle(), "{}", g.debug());
-    g
-}
-
 /// Somebody standing here with everything done, a tired kin so that nothing fights, and these flags on top.
 fn save(map: usize, x: i32, y: i32, d: u8, flags: &[usize], tired: bool) -> String {
     let mut h = Game::new(3, None);
@@ -46,20 +27,11 @@ fn save(map: usize, x: i32, y: i32, d: u8, flags: &[usize], tired: bool) -> Stri
     for f in (0..34).chain(ALL).chain(flags.iter().copied()) {
         h.flags[f] = true;
     }
-    h.to_save()
-        .lines()
-        .map(|l| {
-            if l.starts_with("pos") {
-                format!("pos {map} {x} {y} {d}\n")
-            } else {
-                format!("{l}\n")
-            }
-        })
-        .collect()
+    moved(&h.to_save(), map, x, y, d)
 }
 
 fn rider(map: usize, x: i32, y: i32, d: u8) -> Game {
-    let mut g = boot(&save(map, x, y, d, &[F_BIKE, F_RUN], true));
+    let mut g = boot(&save(map, x, y, d, &[F_BIKE, F_RUN], true), 7, 60);
     tap(&mut g, Pad::B);
     assert!(g.cycling(), "{} {x},{y}", MAPS[map].name);
     g
@@ -107,7 +79,7 @@ fn path(g: &Game, goal: impl Fn(i32, i32) -> bool) -> Option<Vec<u8>> {
 
 #[test]
 fn a_tap_gets_on_and_off_and_nothing_else_does() {
-    let mut g = boot(&save(WICK, 6, 8, RIGHT, &[F_RUN], true));
+    let mut g = boot(&save(WICK, 6, 8, RIGHT, &[F_RUN], true), 7, 60);
     tap(&mut g, Pad::B);
     assert!(!g.cycling() && !g.wheels.on, "no bicycle yet");
     let mut g = rider(WICK, 6, 8, RIGHT);
@@ -174,12 +146,12 @@ impl Peek for Game {
 
 #[test]
 fn speeds_are_as_promised() {
-    let foot = || boot(&save(SHORE, 4, 6, RIGHT, &[F_BIKE], true));
+    let foot = || boot(&save(SHORE, 4, 6, RIGHT, &[F_BIKE], true), 7, 60);
     let (walk, dash) = (pace(&mut foot(), 0, 10), pace(&mut foot(), Pad::B, 10));
     assert_eq!((walk, dash), (120, 70));
     let mut g = foot();
     g.wheels.always = true;
-    let mut g = boot(&g.to_save());
+    let mut g = boot(&g.to_save(), 7, 60);
     assert!(g.wheels.always, "saved");
     assert_eq!(pace(&mut g, 0, 10), dash);
     let mut g = foot();
@@ -230,7 +202,7 @@ fn speed_never_skips_a_tile_or_a_keeper() {
                     h.flags[j] = true;
                 }
             }
-            let mut g = boot(&h.to_save());
+            let mut g = boot(&h.to_save(), 7, 60);
             if !g.idle() {
                 continue;
             }
@@ -239,7 +211,7 @@ fn speed_never_skips_a_tile_or_a_keeper() {
             let mut last = (g.map, g.x, g.y);
             for i in 0..2500u32 {
                 if i % 9 == 0 {
-                    b = BTN[r.below(4) as usize] | if r.pct(20) { BTN[r.below(4) as usize] } else { 0 };
+                    b = BUTTONS[r.below(4) as usize] | if r.pct(20) { BUTTONS[r.below(4) as usize] } else { 0 };
                 }
                 g.tick(b);
                 if g.map != map || g.in_battle() {
@@ -290,7 +262,7 @@ fn a_keeper_sees_a_rider_at_full_tilt() {
     let mut h = Game::new(3, None);
     assert!(h.load(&save(SHORE, 4, 6, RIGHT, &[F_BIKE, F_RUN], false)));
     h.flags[7] = false;
-    let mut g = boot(&h.to_save());
+    let mut g = boot(&h.to_save(), 7, 60);
     tap(&mut g, Pad::B);
     for _ in 0..200 {
         g.tick(Pad::RIGHT);
@@ -314,7 +286,7 @@ fn wild_kin_still_turn_up_and_you_ride_on_afterwards() {
         .flat_map(|y| (0..MAPS[FERN].w()).map(move |x| (x, y)))
         .find(|&(x, y)| (0..4).all(|i| MAPS[FERN].tile(x + i, y) == '"'))
         .unwrap();
-    let mut g = boot(&save(FERN, x, y, RIGHT, &[F_BIKE, F_RUN], false));
+    let mut g = boot(&save(FERN, x, y, RIGHT, &[F_BIKE, F_RUN], false), 7, 60);
     tap(&mut g, Pad::B);
     let mut n = 0;
     while !g.in_battle() {
@@ -361,7 +333,7 @@ fn the_bicycle_waits_where_it_cannot_go() {
     tap(&mut g, Pad::B);
     assert!(g.wheels.on && g.idle());
     let s = g.to_save();
-    let mut g = boot(&s);
+    let mut g = boot(&s, 7, 60);
     for _ in 0..200 {
         g.tick(Pad::DOWN);
         if g.map == WICK {
@@ -387,7 +359,7 @@ fn it_never_learned_to_swim_but_it_comes_along() {
     let mut h = Game::new(2, None);
     assert!(h.load(&save(SHORE, x, y, DOWN, &all, false)));
     h.party = vec![Kin::new(150, 50)];
-    let mut g = boot(&h.to_save());
+    let mut g = boot(&h.to_save(), 7, 60);
     tap(&mut g, Pad::B);
     assert!(g.cycling());
     for _ in 0..60 {
@@ -417,6 +389,8 @@ fn turnings_can_be_taken_early() {
                 .lines()
                 .map(|l| if l.starts_with("pos") { "pos 0 6 9 1\n".into() } else { format!("{l}\n") })
                 .collect::<String>(),
+            7,
+            60,
         );
         let open = |x: i32, y: i32| !g0.blocked(map, x, y) && m.ent(x, y).is_none();
         let wall = |x: i32, y: i32| solid(m.tile(x, y)) && m.tile(x, y) != '~' && m.ent(x, y).is_none();
@@ -559,26 +533,16 @@ fn whole_roads_wake_and_pay_once() {
                 at.1 += lane
             }
             let s = match &g {
-                Some(g) => g
-                    .to_save()
-                    .lines()
-                    .map(|l| {
-                        if l.starts_with("pos") {
-                            format!("pos {} {} {} {d}\n", r.map, at.0, at.1)
-                        } else {
-                            format!("{l}\n")
-                        }
-                    })
-                    .collect(),
+                Some(g) => moved(&g.to_save(), r.map, at.0, at.1, d),
                 None => save(r.map, at.0, at.1, d, &[F_BIKE, F_RUN], true),
             };
-            let mut h = boot(&s);
+            let mut h = boot(&s, 7, 60);
             if !h.wheels.on {
                 tap(&mut h, Pad::B);
             }
             let bag = h.bag[r.gift.0];
             for _ in 0..600 {
-                h.tick(BTN[d as usize]);
+                h.tick(BUTTONS[d as usize]);
                 if h.wheels.streak.is_some_and(|s| s.n == r.n) {
                     break;
                 }
@@ -590,7 +554,7 @@ fn whole_roads_wake_and_pay_once() {
             g = Some(h);
         }
         // On foot they stay asleep.
-        let mut h = boot(&save(r.map, r.x, r.y, DOWN, &[F_BIKE, F_RUN], true));
+        let mut h = boot(&save(r.map, r.x, r.y, DOWN, &[F_BIKE, F_RUN], true), 7, 60);
         run(&mut h, if r.down { Pad::DOWN } else { Pad::RIGHT }, 200);
         assert_eq!(h.wheels.streak, None);
     }
@@ -598,7 +562,7 @@ fn whole_roads_wake_and_pay_once() {
 
 /// From Barm's tray to Tansy by the shortest way, stopping for nothing. Frames taken.
 fn deliver(bike: bool) -> (i32, Game) {
-    let mut g = boot(&save(KILN, 11, 12, LEFT, &[F_BIKE, F_RUN], true));
+    let mut g = boot(&save(KILN, 11, 12, LEFT, &[F_BIKE, F_RUN], true), 7, 60);
     if bike {
         tap(&mut g, Pad::B);
     }
@@ -624,7 +588,7 @@ fn deliver(bike: bool) -> (i32, Game) {
             if g.prog() == 0 && g.idle_but_moving() {
                 if let Some(p) = path(&g, goal) {
                     tiles += 1;
-                    let b = BTN[p[0] as usize] | if bike { 0 } else { Pad::B };
+                    let b = BUTTONS[p[0] as usize] | if bike { 0 } else { Pad::B };
                     let at = (g.x, g.y);
                     for _ in 0..30 {
                         g.tick(b);
@@ -667,7 +631,7 @@ fn flying_or_stepping_indoors_spoils_the_buns() {
     for d in s {
         let at = (g.x, g.y);
         for _ in 0..40 {
-            g.tick(BTN[d as usize]);
+            g.tick(BUTTONS[d as usize]);
             if (g.x, g.y) != at || g.map != KILN {
                 break;
             }
@@ -689,7 +653,7 @@ fn a_finished_save_gets_it_by_walking_past() {
         .filter(|l| !l.starts_with("wheels"))
         .map(|l| format!("{l}\n"))
         .collect();
-    let mut g = boot(&s);
+    let mut g = boot(&s, 7, 60);
     assert!(!g.flags[F_BIKE] && !g.wheels.always);
     for _ in 0..200 {
         g.tick(Pad::RIGHT);
@@ -702,11 +666,11 @@ fn a_finished_save_gets_it_by_walking_past() {
     assert!(!g.flags[F_BIKE] && !g.save_now());
     talk_out(&mut g);
     assert!(g.flags[F_BIKE] && !g.cycling());
-    let mut g = boot(&g.to_save());
+    let mut g = boot(&g.to_save(), 7, 60);
     tap(&mut g, Pad::B);
     assert!(g.cycling());
     let s = g.to_save();
-    let h = boot(&s);
+    let h = boot(&s, 7, 60);
     assert!(h.cycling() && h.to_save() == s, "saved in the saddle");
     // Before the first beacon nobody is there.
     let mut f = [false; N_FLAGS];
@@ -716,7 +680,7 @@ fn a_finished_save_gets_it_by_walking_past() {
 
 #[test]
 fn tansy_teaches_running_once() {
-    let mut g = boot(&save(WICK, 11, 6, UP, &[], true));
+    let mut g = boot(&save(WICK, 11, 6, UP, &[], true), 7, 60);
     for _ in 0..100 {
         g.tick(Pad::UP);
         if !g.idle_but_moving() {
@@ -730,7 +694,7 @@ fn tansy_teaches_running_once() {
     assert!(g.y < y);
     // The setting is in the menu, whichever rows a platform has.
     for controls in [false, true] {
-        let mut g = boot(&g.to_save());
+        let mut g = boot(&g.to_save(), 7, 60);
         if controls {
             g.host.controls = vec![("Move".into(), "Any".into())];
         }
@@ -799,7 +763,7 @@ fn drawing_holds_up_everywhere() {
             .unwrap();
         let mut g = rider(map, x, y, DOWN);
         g.drawing = true;
-        for b in BTN {
+        for b in BUTTONS {
             run(&mut g, b, 14);
         }
         tap(&mut g, Pad::A);

@@ -1,22 +1,8 @@
 //! Reading a kin's flame: by the lantern folder first, by the player later, and never changing a thing.
+mod common;
+
+use common::{boot, press};
 use lanternkin::{battle::*, data::*, engine::gfx::*, features::flame, game::*, world::maps::*};
-
-fn press(g: &mut Game, b: u16) {
-    g.tick(b);
-    g.tick(0);
-    g.tick(0);
-}
-
-fn load(s: &str) -> Game {
-    let mut g = Game::new(6, Some(s));
-    g.drawing = false;
-    press(&mut g, Pad::A);
-    for _ in 0..200 {
-        g.tick(0);
-    }
-    assert!(g.idle(), "{}", g.debug());
-    g
-}
 
 fn at(m: usize, x: i32, y: i32, flags: &[usize], party: Vec<Kin>) -> Game {
     let mut g = Game::new(5, None);
@@ -24,7 +10,7 @@ fn at(m: usize, x: i32, y: i32, flags: &[usize], party: Vec<Kin>) -> Game {
     for f in flags.iter().chain(&[F_START]) {
         g.flags[*f] = true;
     }
-    load(&g.to_save().replace("pos 0 6 9 1", &format!("pos {m} {x} {y} 1")))
+    boot(&g.to_save().replace("pos 0 6 9 1", &format!("pos {m} {x} {y} 1")), 6, 200)
 }
 
 fn two() -> Vec<Kin> {
@@ -55,7 +41,7 @@ fn the_lantern_folder_reads_for_anyone_who_has_a_kin() {
     // Nobody to read: she just talks.
     let mut g = Game::new(5, None);
     g.flags[F_START] = false;
-    let mut g = load(&g.to_save().replace("pos 0 6 9 1", &format!("pos {COTTAGE} {} {y} 1", x - 1)));
+    let mut g = boot(&g.to_save().replace("pos 0 6 9 1", &format!("pos {COTTAGE} {} {y} 1", x - 1)), 6, 200);
     g.tick(Pad::RIGHT);
     for i in 0..2000 {
         g.tick(if i % 2 == 0 { Pad::A } else { 0 });
@@ -81,7 +67,7 @@ fn players_read_for_themselves_once_the_kiln_light_burns() {
     }
     assert!(g.party[0].read && !g.party[1].read);
     // It stays read through saving, the lodge and blazing up.
-    let mut h = load(g.save_out.as_ref().unwrap());
+    let mut h = boot(g.save_out.as_ref().unwrap(), 6, 200);
     assert!(h.party[0].read && !h.party[1].read);
     h.debug_event(Ev::Lodge);
     h.tick(0);

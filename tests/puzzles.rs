@@ -1,5 +1,8 @@
 //! Every puzzle room is searched state by state, then solved in the real game through its buttons.
 //! `PUZZLE_SHOTS=1 cargo test --test puzzles` also saves pictures of the solving into shots/.
+mod common;
+
+use common::{moved, BUTTONS};
 use lanternkin::{battle::*, engine::gfx::has_glyph, features::puzzle::*, game::*, world::maps::*};
 use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -297,7 +300,6 @@ fn rooms_are_well_made() {
 }
 
 // ---------------------------------------------------------------- the real game
-const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
 struct Bot {
     g: Game,
     shots: bool,
@@ -394,7 +396,7 @@ impl Bot {
     fn go(&mut self, d: u8) {
         let (was, map) = (self.at(), self.g.map);
         for _ in 0..60 {
-            self.t(BTN[d as usize]);
+            self.t(BUTTONS[d as usize]);
             if self.at() != was {
                 break;
             }
@@ -418,7 +420,7 @@ impl Bot {
             if self.g.dir == d {
                 break;
             }
-            self.t(BTN[d as usize]);
+            self.t(BUTTONS[d as usize]);
             self.t(0);
         }
         assert_eq!(self.g.dir, d);
@@ -455,16 +457,7 @@ impl Bot {
 }
 
 fn at(save: &str, map: usize, p: At) -> String {
-    save.lines()
-        .map(|l| {
-            if l.starts_with("pos") {
-                format!("pos {map} {} {} 0", p.0, p.1)
-            } else {
-                l.into()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
+    moved(save, map, p.0, p.1, 0)
 }
 
 /// Walks in from the cave, solves every room in turn, takes the treasure and walks out again.
@@ -588,7 +581,7 @@ fn random_play_never_breaks_a_room() {
                 key = if r.pct(18) {
                     Pad::A
                 } else {
-                    BTN[r.below(4) as usize] | if r.pct(20) { Pad::B } else { 0 }
+                    BUTTONS[r.below(4) as usize] | if r.pct(20) { Pad::B } else { 0 }
                 };
             }
             if b.g.in_battle() {

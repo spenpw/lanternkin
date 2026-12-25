@@ -1,4 +1,7 @@
 //! Candlewood, visited through the buttons by careful people, careless people, and people who close the game halfway.
+mod common;
+
+use common::{moved, resume, run, tap};
 use lanternkin::{
     battle::*,
     data::*,
@@ -10,27 +13,6 @@ use lanternkin::{
 };
 
 use std::collections::VecDeque;
-
-fn run(g: &mut Game, b: u16, n: usize) {
-    for _ in 0..n {
-        g.tick(b);
-    }
-}
-
-fn tap(g: &mut Game, b: u16) {
-    run(g, b, 2);
-    run(g, 0, 3);
-}
-
-fn boot(save: &str, seed: u64) -> Game {
-    let mut g = Game::new(seed, Some(save));
-    g.drawing = false;
-    assert!(g.has_save(), "the save loads");
-    run(&mut g, 0, 5);
-    tap(&mut g, Pad::A);
-    run(&mut g, 0, 60);
-    g
-}
 
 /// Somebody in front of the keeper, with some of the save's lines replaced.
 fn at_gate(kin: usize, coins: i32, level: u8, wood: Option<&str>) -> Game {
@@ -58,7 +40,7 @@ fn at_gate(kin: usize, coins: i32, level: u8, wood: Option<&str>) -> Game {
         })
         .chain(wood.map(String::from))
         .collect();
-    boot(&s.join("\n"), 5 + kin as u64)
+    resume(&s.join("\n"), 5 + kin as u64, 60)
 }
 
 fn visit(g: &Game) -> Option<&Visit> {
@@ -443,7 +425,7 @@ fn closing_the_game_loses_nothing() {
         let (lit, team) = (v.lit, g.party.len());
         assert!(g.save_now(), "the page may reload here");
         let s = g.save_out.take().unwrap();
-        g = boot(&s, 900 + round as u64);
+        g = resume(&s, 900 + round as u64, 60);
         assert_eq!((g.wood.lit, g.party.len(), g.coins), (Some(lit), team, paid));
         assert!(lit.wax <= wax);
         wax = lit.wax;
@@ -484,7 +466,7 @@ fn closing_the_game_loses_nothing() {
 fn old_and_broken_saves_load() {
     let g = at_gate(2, 100, 1, None);
     let old: String = g.to_save().lines().filter(|l| !l.starts_with("candlewood")).map(|l| format!("{l}\n")).collect();
-    assert_eq!(boot(&old, 1).wood, Wood::default());
+    assert_eq!(resume(&old, 1, 60).wood, Wood::default());
     let full = Wood {
         visits: 8,
         seed: 99,
@@ -506,7 +488,7 @@ fn old_and_broken_saves_load() {
         "candlewood 0 0 0 0 0 9000 0 0 0 1 1 1 0",
         "candlewood 5 5 0 0 0 100 2 0 0",
     ] {
-        let mut g = boot(&format!("{old}{line}\n"), 2);
+        let mut g = resume(&format!("{old}{line}\n"), 2, 60);
         assert!(g.coins == 100 && g.party.len() == 2);
         if g.wood.lit.is_some() {
             enter(&mut g);
@@ -560,7 +542,7 @@ fn the_way_in_from_whisperwood() {
         })
         .collect::<Vec<_>>()
         .join("\n");
-    let mut g = boot(&s, 4);
+    let mut g = resume(&s, 4, 60);
     run(&mut g, Pad::UP, 30);
     run(&mut g, 0, 80);
     assert!(g.map == CANDLEWOOD && g.idle(), "{}", g.debug());
@@ -569,19 +551,8 @@ fn the_way_in_from_whisperwood() {
     assert_eq!(g.map, WHISPER);
     // The book opens and closes from the stand.
     let (x, y) = MAPS[CANDLEWOOD].find('B').unwrap();
-    let s = g
-        .to_save()
-        .lines()
-        .map(|l| {
-            if l.starts_with("pos") {
-                format!("pos {CANDLEWOOD} {} {y} {RIGHT}", x - 1)
-            } else {
-                l.into()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    let mut g = boot(&s, 4);
+    let s = moved(&g.to_save(), CANDLEWOOD, x - 1, y, RIGHT);
+    let mut g = resume(&s, 4, 60);
     enter(&mut g);
     assert!(matches!(g.in_wood(), Some(Inside::Book(_))));
     for b in [Pad::RIGHT, Pad::UP, Pad::LEFT, Pad::DOWN, Pad::B] {

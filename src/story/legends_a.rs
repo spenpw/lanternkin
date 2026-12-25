@@ -2276,6 +2276,7 @@ fn aurora(c: &mut Canvas, t: i32) {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
+    use crate::common::resume;
     use std::collections::HashSet;
 
     const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
@@ -2302,17 +2303,6 @@ pub(super) mod tests {
         })
     }
 
-    pub fn resume(s: &str) -> Game {
-        let mut g = Game::new(9, Some(&format!("{s}\ncorrie 1\n")));
-        assert!(g.has_save(), "refused: {s}");
-        g.drawing = false;
-        g.tick(Pad::A);
-        for _ in 0..200 {
-            g.tick(0);
-        }
-        g
-    }
-
     pub fn at(map: usize, p: At, d: u8, flags: &[usize]) -> Game {
         let mut g = Game::new(9, None);
         g.party = vec![Kin::new(1, 46), Kin::new(3, 46), Kin::new(11, 46)];
@@ -2321,7 +2311,7 @@ pub(super) mod tests {
         }
         g.bag[BRIGHT] = 60;
         (g.map, g.x, g.y, g.dir) = (map, p.0, p.1, d);
-        resume(&g.to_save())
+        resume(&g.to_save(), 9, 200)
     }
 
     fn enter(i: usize, flags: &[usize]) -> Game {
@@ -2789,7 +2779,7 @@ pub(super) mod tests {
                 if g.map != l.lair {
                     let (m, p, d) = self.door;
                     (g.map, g.x, g.y, g.dir) = (m, p.0, p.1, d);
-                    g = resume(&g.to_save());
+                    g = resume(&g.to_save(), 9, 200);
                     go(&mut g, d);
                     for _ in 0..80 {
                         g.tick(0);
@@ -2830,7 +2820,7 @@ pub(super) mod tests {
             assert!(g.idle(), "{}", g.debug());
             assert!(g.party.iter().any(|k| k.sp == l.kin) && seat(&g).is_none());
             // Out by the door, and nobody stands where it used to.
-            let h = resume(&g.to_save());
+            let h = resume(&g.to_save(), 9, 200);
             assert!(h.flags[l.flag] && h.map == l.lair && !h.blocked(h.map, h.x, h.y));
         }
 
@@ -2971,7 +2961,7 @@ pub(super) mod tests {
                     read(&mut g);
                 }
                 assert!(heard(&g, l, i), "{} said nothing about {}", c.note, SPECIES[l.kin as usize].name);
-                let h = resume(&g.to_save());
+                let h = resume(&g.to_save(), 9, 200);
                 assert_eq!(h.story.legends_a.clues, g.story.legends_a.clues);
                 // A keeper who hasn't been beaten yet has only one thing on their mind.
                 if let Some(k) = k {

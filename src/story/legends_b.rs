@@ -2238,6 +2238,7 @@ mod tests {
     use super::super::legends_a::legends;
     use super::super::legends_a::tests::*;
     use super::*;
+    use crate::common::resume;
     use crate::game::Pad;
     use std::collections::VecDeque;
 
@@ -2594,7 +2595,7 @@ mod tests {
         g.story.legends_b.shy = false;
         g.map = LODGE;
         (g.x, g.y) = (6, 7);
-        let mut g = resume(&g.to_save());
+        let mut g = resume(&g.to_save(), 9, 200);
         go(&mut g, DOWN);
         wait(&mut g, 80);
         assert_eq!(g.map, WICK);
@@ -2643,7 +2644,7 @@ mod tests {
             g.flags[STILL] && g.friend[STILLWICK as usize] && g.party.iter().chain(&g.lodge).any(|k| k.sp == STILLWICK)
         );
         // Two lamp posts are left, and a round patch in the grass that can be walked over.
-        let mut g = resume(&g.to_save());
+        let mut g = resume(&g.to_save(), 9, 200);
         assert!(!g.blocked(WICK, POSTS[REAL].0, POSTS[REAL].1) && g.tile(WICK, POSTS[REAL].0, POSTS[REAL].1) == '.');
         walk(&mut g, POSTS[REAL]);
         for p in &POSTS[..REAL] {

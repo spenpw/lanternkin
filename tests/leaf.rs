@@ -1,22 +1,8 @@
 //! Prizes for filling the journal, through the real menus.
+mod common;
+
+use common::{boot, press};
 use lanternkin::{battle::*, data::*, features::leaf, game::*, world::maps::*};
-
-fn press(g: &mut Game, b: u16) {
-    g.tick(b);
-    g.tick(0);
-    g.tick(0);
-}
-
-fn load(s: &str) -> Game {
-    let mut g = Game::new(6, Some(s));
-    g.drawing = false;
-    press(&mut g, Pad::A);
-    for _ in 0..200 {
-        g.tick(0);
-    }
-    assert!(g.idle(), "{}", g.debug());
-    g
-}
 
 fn with(friends: usize) -> Game {
     let mut g = Game::new(5, None);
@@ -34,7 +20,7 @@ const JOURNAL: [u16; 8] = [Pad::START, Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::DOW
 fn an_old_save_takes_what_it_has_earned_once() {
     let old: String =
         with(100).to_save().lines().filter(|l| !l.starts_with("leaf")).map(|l| format!("{l}\n")).collect();
-    let mut g = load(&old);
+    let mut g = boot(&old, 6, 200);
     assert_eq!(g.leaves_waiting(), 4);
     let bag = g.bag;
     for b in JOURNAL {
@@ -50,7 +36,7 @@ fn an_old_save_takes_what_it_has_earned_once() {
         (bag[LANTERN] + 5, bag[BRIGHT] + 3, bag[HONEY] + 8, 1)
     );
     let (s, after) = (g.save_out.clone().unwrap(), g.bag);
-    let mut g = load(&s);
+    let mut g = boot(&s, 6, 200);
     assert_eq!(g.leaves_waiting(), 0);
     for i in 0..leaf::N {
         assert!(!g.leaf_take(i));
@@ -78,7 +64,7 @@ fn the_whole_journal_gives_the_brush_and_later_legends_are_not_needed() {
     g.friend.extend([false, false]);
     assert_eq!(g.leaves_waiting(), leaf::N);
 
-    let mut g = load(&with(leaf::total()).to_save());
+    let mut g = boot(&with(leaf::total()).to_save(), 6, 200);
     for b in JOURNAL {
         press(&mut g, b);
     }
@@ -106,7 +92,7 @@ fn the_whole_journal_gives_the_brush_and_later_legends_are_not_needed() {
 
 #[test]
 fn nobody_gilds_without_the_brush() {
-    let mut g = load(&with(40).to_save());
+    let mut g = boot(&with(40).to_save(), 6, 200);
     // The same presses land on Lead party instead.
     for b in [Pad::START, Pad::A, Pad::DOWN, Pad::A, Pad::UP, Pad::UP, Pad::A, Pad::B, Pad::B] {
         press(&mut g, b);

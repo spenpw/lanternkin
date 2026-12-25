@@ -1702,6 +1702,7 @@ pub static FEATURE: Feature = Feature {
 mod tests {
     use super::*;
     use crate::battle::{Action, Kin, Rng};
+    use crate::common::{mark, moved, press, resume, run, BUTTONS};
     use crate::game::Pad;
     use std::collections::{HashMap, VecDeque};
 
@@ -1792,7 +1793,6 @@ mod tests {
     }
 
     // ------------------------------------------------------------ a whole night on the buttons
-    const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
     /// Everything that has happened by the time the door opens.
     const READY: &[usize] = &[
         F_START,
@@ -1840,15 +1840,6 @@ mod tests {
         vec![Kin::new(0, 5), Kin::new(6, 5)]
     }
 
-    fn resume(s: &str) -> Game {
-        let mut g = Game::new(9, Some(s));
-        assert!(g.has_save(), "refused: {s}");
-        g.drawing = false;
-        press(&mut g, Pad::A);
-        run(&mut g, 0, 40);
-        g
-    }
-
     fn at(map: usize, x: i32, y: i32, d: u8, party: Vec<Kin>, flags: &[&[usize]]) -> Game {
         let mut g = Game::new(9, None);
         g.party = party;
@@ -1856,26 +1847,7 @@ mod tests {
             g.flags[f] = true;
         }
         (g.bag, g.coins) = ([9; N_ITEMS], 1000);
-        resume(&format!("{}\ncorrie 1\nfarwick 7\nfirst 0\n", save_at(&g, map, x, y, d)))
-    }
-
-    fn save_at(g: &Game, map: usize, x: i32, y: i32, d: u8) -> String {
-        g.to_save()
-            .lines()
-            .map(|l| if l.starts_with("pos") { format!("pos {map} {x} {y} {d}") } else { l.into() })
-            .collect::<Vec<_>>()
-            .join("\n")
-    }
-
-    fn run(g: &mut Game, b: u16, n: i32) {
-        for _ in 0..n {
-            g.tick(b);
-        }
-    }
-
-    fn press(g: &mut Game, b: u16) {
-        g.tick(b);
-        g.tick(0);
+        resume(&format!("{}\ncorrie 1\nfarwick 7\nfirst 0\n", moved(&g.to_save(), map, x, y, d)), 9, 40)
     }
 
     /// Fights on the buttons: the first move there is enough Focus for, bracing if there is none, and the next kin when
@@ -2013,7 +1985,7 @@ mod tests {
                 .unwrap_or_else(|| panic!("no way to {to:?} from {},{} on {}", g.x, g.y, g.m().name))[0];
             let was = (g.x, g.y);
             for _ in 0..40 {
-                g.tick(BTN[d as usize]);
+                g.tick(BUTTONS[d as usize]);
                 if (g.x, g.y) != was {
                     break;
                 }
@@ -2038,7 +2010,7 @@ mod tests {
             if g.dir == d {
                 break;
             }
-            press(g, BTN[d as usize]);
+            press(g, BUTTONS[d as usize]);
         }
         run(g, 0, 20);
     }
@@ -2047,10 +2019,6 @@ mod tests {
         face_up_to(g, to);
         press(g, Pad::A);
         read(g);
-    }
-
-    fn mark(map: usize, c: char) -> (i32, i32) {
-        MAPS[map].find(c).unwrap()
     }
 
     /// Up from the rope to the battle with this master, winning everything on the way.
@@ -2101,7 +2069,7 @@ mod tests {
         }
         assert!(g.flags[CLIMB]);
         for (i, c) in ['A', 'B', 'C', 'D'].into_iter().enumerate() {
-            g = resume(&g.to_save());
+            g = resume(&g.to_save(), 9, 40);
             assert!(g.flags[CLIMB] && !region(&g).contains_key(&(9, 1)), "master {i} can be walked round");
             touch(&mut g, mark(LONGWATCH, c));
             assert_eq!(g.arena().unwrap().b.foe, Foe::Keeper(MASTER + i));
@@ -2131,7 +2099,7 @@ mod tests {
         for c in ['T', 'K', 'L'] {
             touch(&mut g, mark(LAMPROOM, c));
         }
-        g = resume(&g.to_save());
+        g = resume(&g.to_save(), 9, 40);
         // Nana Tallow takes some beating: from the last landing on as often as it takes.
         let eve = g.to_save();
         for n in 0..30 {
@@ -2141,13 +2109,13 @@ mod tests {
                 break;
             }
             assert!(n < 29 && !g.flags[CLIMB] && (g.map, g.x, g.y) == FOOT);
-            g = resume(&eve);
+            g = resume(&eve, 9, 40);
             for _ in 0..n * 7 + 3 {
                 g.rng.next();
             }
         }
         // Won before a word is read, prizes and all.
-        let mut h = resume(&g.to_save());
+        let mut h = resume(&g.to_save(), 9, 40);
         assert!(
             h.flags[WON]
                 && !h.flags[CLIMB]
@@ -2168,11 +2136,11 @@ mod tests {
         // Corrie is still there, coat and all.
         touch(&mut g, mark(TALLOW, 'a'));
         // The letter goes to Farwick, and Wickerlorn comes along.
-        let mut g = resume(&save_at(&g, FARWICK, 1, 12, RIGHT));
+        let mut g = resume(&moved(&g.to_save(), FARWICK, 1, 12, RIGHT), 9, 40);
         read(&mut g);
         assert!(!g.flags[REPLY]);
         touch(&mut g, mark(FARWICK, 'A'));
-        assert!(g.flags[REPLY] && resume(&g.to_save()).flags[REPLY]);
+        assert!(g.flags[REPLY] && resume(&g.to_save(), 9, 40).flags[REPLY]);
         g.party.pop();
         face_up_to(&mut g, mark(FARWICK, 'E'));
         press(&mut g, Pad::A);
@@ -2186,7 +2154,7 @@ mod tests {
         assert!(g.flags[crate::flags::farwick::FRIEND] && g.party.iter().any(|k| k.sp == WICKERLORN));
         assert!(!crate::menus::guide::next_step(&g).contains("Ada"));
         // And another night, any time, for a smaller prize.
-        let mut g = resume(&save_at(&g, LONGWATCH, 9, 41, UP));
+        let mut g = resume(&moved(&g.to_save(), LONGWATCH, 9, 41, UP), 9, 40);
         touch(&mut g, (9, 40));
         climb_to(&mut g, WON);
         let had = g.coins;
@@ -2194,7 +2162,7 @@ mod tests {
         read(&mut g);
         assert!(g.story.watch.nights == 2 && g.map == TALLOW && g.coins == had + 1500 && g.flags[REPLY]);
         assert_eq!(
-            resume(&g.to_save()).story.watch,
+            resume(&g.to_save(), 9, 40).story.watch,
             State { hour: g.story.watch.hour, next: g.story.watch.next, ..g.story.watch.clone() }.saved()
         );
     }
@@ -2226,12 +2194,12 @@ mod tests {
         }
         assert_eq!(g.arena().unwrap().b.ration, Some(3));
         // Closing the game here goes back to before the battle.
-        let h = resume(&g.save_out.clone().unwrap());
+        let h = resume(&g.save_out.clone().unwrap(), 9, 40);
         assert!(h.flags[CLIMB] && purse(&h).0 == had.0 && h.story.watch.left() == 5);
         g.finish(Outcome::Won);
         read(&mut g);
         assert!(g.story.watch.left() == 3 && g.bag[HONEY] == had.0[HONEY] - 2 && g.flags[MASTER]);
-        assert_eq!(resume(&g.to_save()).story.watch.left(), 3);
+        assert_eq!(resume(&g.to_save(), 9, 40).story.watch.left(), 3);
         // Two more on the stairs, through the menus. A sixth is refused, there and in battle.
         for k in &mut g.party {
             k.hp = 10;
@@ -2261,22 +2229,22 @@ mod tests {
         assert_eq!((g.arena().unwrap().b.ration, g.bag[HONEY]), (Some(0), had.0[HONEY] - 2));
         // Losing gives everything back, at once.
         g.finish(Outcome::Lost);
-        for g in [&g, &resume(&g.to_save())] {
+        for g in [&g, &resume(&g.to_save(), 9, 40)] {
             assert!(purse(g) == had && mended(g) && !g.flags[CLIMB] && !g.flags[MASTER] && (g.map, g.x, g.y) == FOOT);
         }
         read(&mut g);
-        assert_eq!(g.home, resume(&full).home);
+        assert_eq!(g.home, resume(&full, 9, 40).home);
         touch(&mut g, (9, 41 - 1));
         assert!(g.flags[CLIMB]);
         // So does the bell, and so does the way out, on foot or asked.
-        let mut g = resume(&full);
+        let mut g = resume(&full, 9, 40);
         touch(&mut g, (5, 34));
         assert!(purse(&g) == had && mended(&g) && !g.flags[CLIMB] && (g.map, g.x, g.y) == FOOT);
-        let mut g = resume(&full);
+        let mut g = resume(&full, 9, 40);
         walk(&mut g, (9, 45));
         read(&mut g);
         assert!(purse(&g) == had && !g.flags[CLIMB] && (g.map, g.x, g.y) == FOOT);
-        let mut g = resume(&full);
+        let mut g = resume(&full, 9, 40);
         walk(&mut g, (9, 45));
         for _ in 0..200 {
             if g.idle() {
@@ -2288,7 +2256,7 @@ mod tests {
         walk(&mut g, (9, 46));
         run(&mut g, 0, 60);
         assert!(purse(&g) == had && mended(&g) && !g.flags[CLIMB] && g.map == TALLOW);
-        assert!(!resume(&g.to_save()).flags[CLIMB]);
+        assert!(!resume(&g.to_save(), 9, 40).flags[CLIMB]);
         // Anyone at all can lose without harm.
         let mut g = start(novices());
         let had = purse(&g);
@@ -2315,12 +2283,12 @@ mod tests {
     fn the_door_waits_for_every_light() {
         let g = at(TALLOW, 6, 4, UP, champions(), &[READY]);
         for f in OPEN.on {
-            let mut g = resume(&g.to_save());
+            let mut g = resume(&g.to_save(), 9, 40);
             g.flags[*f] = false;
             assert!(!matches!(g.here(TALLOW, 6, 1), Some(Warp(..))) && !g.blocked(TALLOW, 6, 1));
         }
         for lit in [false, true] {
-            let mut g = resume(&g.to_save());
+            let mut g = resume(&g.to_save(), 9, 40);
             g.flags[FARWICK_LIT] = lit;
             walk(&mut g, (6, 2));
             if lit {
@@ -2355,7 +2323,7 @@ mod tests {
                         if solid(m.tile(x, y)) || m.ent(x, y).is_some() {
                             continue;
                         }
-                        let mut h = resume(&save_at(&g, map, x, y, DOWN));
+                        let mut h = resume(&moved(&g.to_save(), map, x, y, DOWN), 9, 40);
                         read(&mut h);
                         if h.map == TALLOW {
                             assert!(n == 6 && h.story.watch.tin && map == LAMPROOM);
@@ -2391,7 +2359,7 @@ mod tests {
         let mut g = at(WICK, 6, 9, DOWN, novices(), &[READY]);
         let had = g.bag;
         (g.flags[CLIMB], g.flags[MASTER], g.story.watch.used) = (true, true, [2, 1, 0, 0, 0, 0]);
-        let h = resume(&g.to_save());
+        let h = resume(&g.to_save(), 9, 40);
         assert!(
             !h.flags[CLIMB]
                 && !h.flags[MASTER]
@@ -2400,7 +2368,7 @@ mod tests {
                 && !h.to_save().contains("climb")
         );
         for l in ["climb", "climb x", "climb 1", "climb -4 7 99 -99 3", "climb 0 0 1 1 1 1 1 1 1 1"] {
-            let mut h = resume(&format!("{}\n{l}\n", at(WICK, 6, 9, DOWN, novices(), &[READY]).to_save()));
+            let mut h = resume(&format!("{}\n{l}\n", at(WICK, 6, 9, DOWN, novices(), &[READY]).to_save()), 9, 40);
             read(&mut h);
             assert!(!h.flags[CLIMB] && h.story.watch.left() == RATION);
         }
@@ -2429,14 +2397,14 @@ mod tests {
                 let b =
                     [Pad::UP, Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT, Pad::A, Pad::A, Pad::A, Pad::B, Pad::START]
                         [r.below(10) as usize];
-                run(&mut g, b, 1 + r.below(12) as i32);
+                run(&mut g, b, 1 + r.below(12) as usize);
                 g.tick(0);
                 if !g.in_world() && !g.in_battle() || !matches!(g.map, LONGWATCH | LAMPROOM) || g.flags[WON] {
                     break;
                 }
                 if let Some(s) = g.save_out.take() {
                     saves += 1;
-                    let h = resume(&s);
+                    let h = resume(&s, 9, 40);
                     assert!(
                         own(&h) == had
                             && h.story.watch.used.iter().sum::<i32>() <= RATION
@@ -2455,7 +2423,7 @@ mod tests {
     fn words_fit_and_can_be_printed() {
         let g = at(LAMPROOM, 9, 11, UP, novices(), &[READY, &[CLIMB]]);
         for n in 0..=RATION {
-            let mut g = resume(&g.to_save());
+            let mut g = resume(&g.to_save(), 9, 40);
             g.story.watch.used[0] = n;
             for e in ["Bag", "Craft"] {
                 if let Some(s) = bars(&g, e) {

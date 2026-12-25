@@ -221,6 +221,7 @@ mod tests {
     use super::*;
     use crate::battle::arena::Arena;
     use crate::battle::{Battle, Foe, Kin, Rng, Step};
+    use crate::common::{press, resume, run};
     use crate::data::{BRIGHT, EMBERSEED, LANTERN, N_ITEMS, WICKERLORN};
     use crate::engine::audio::Synth;
     use crate::game::Game;
@@ -234,27 +235,7 @@ mod tests {
             g.flags[*f] = true;
         }
         (g.map, g.x, g.y, g.dir, g.coins) = (PROVING, x, y, dir, 1000);
-        resume(&g.to_save())
-    }
-
-    fn resume(s: &str) -> Game {
-        let mut g = Game::new(9, Some(s));
-        assert!(g.has_save(), "refused: {s}");
-        g.drawing = false;
-        press(&mut g, Pad::A);
-        run(&mut g, 0, 40);
-        g
-    }
-
-    fn run(g: &mut Game, b: u16, n: i32) {
-        for _ in 0..n {
-            g.tick(b);
-        }
-    }
-
-    fn press(g: &mut Game, b: u16) {
-        g.tick(b);
-        g.tick(0);
+        resume(&g.to_save(), 9, 40)
     }
 
     /// Reads on until nothing is waiting, or a battle begins.
@@ -333,7 +314,7 @@ mod tests {
         // The win and the coins are in the save before a word has been read, and only once.
         let s = g.save_out.clone().unwrap();
         assert!(!g.idle() && s.contains("coins 1070\n"), "{s}");
-        let h = resume(&s);
+        let h = resume(&s, 9, 40);
         assert!(h.flags[GUARD] && h.coins == 1070);
         read(&mut g);
         assert_eq!((g.coins, g.flags[GUARD], g.map), (1070, true, PROVING));
@@ -402,9 +383,9 @@ mod tests {
         press(&mut g, Pad::A);
         assert!(g.flags[LATE]);
         read(&mut g);
-        let h = resume(&g.to_save());
+        let h = resume(&g.to_save(), 9, 40);
         assert_eq!((h.story.proving.taps, h.story.proving.steps), (101, 0));
-        assert_eq!(resume(&g.to_save().replace("proving 101", "proving oops")).story.proving.taps, 0);
+        assert_eq!(resume(&g.to_save().replace("proving 101", "proving oops"), 9, 40).story.proving.taps, 0);
     }
 
     #[test]
@@ -557,7 +538,7 @@ mod tests {
         assert_eq!(rows(&g), 256);
         g.ev.push_back(Ev::Join(WICKERLORN, 44));
         // Already kept, even if the game closes now.
-        let h = resume(&g.to_save());
+        let h = resume(&g.to_save(), 9, 40);
         assert_eq!((h.party.len(), h.party[1].sp, h.party[1].lvl), (2, WICKERLORN, 44));
         assert!(h.friend[256] && h.seen[256] && !h.seen[257]);
         assert_eq!(rows(&h), 257);
