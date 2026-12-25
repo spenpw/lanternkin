@@ -127,7 +127,7 @@ def area(const, name, biome, tune, size, lit, lv, wild, exits, keepers, items, e
 area('DOWN_', 'Buttercup Down', 'Meadow', 'Road', (30, 24), 'F_START', (2, 6), 'Fernfawn Hopscotch Quackling Nubbear Pebblet Wispwing Puddlet Leafleck Glowgrub Dandelark Burrlet Tickadee',
      [(R, '1', [], 'WICK', '8')], [16], [('DEW', 2), ('LANTERN', 3), ('HONEY', 1)],
      [npc('ELDER', ('F_ALWAYS', 'Every kin has a temper. Eager ones are quick, Sturdy ones are tough. Look at their details page.'), ('F_BEACON', "Points! Each level earns a kin one training point. Spend them from the Kin menu, and change your mind any time."))])
-area('WHISPER', 'Whisperwood', 'Forest', 'Whisper', (34, 28), 'F_BEACON', (10, 13), 'Truffin Sporelet Drizzlamb Matchit Duskitten Twigling Vinecoil Gloomlet Cawlico Blotlet Sootle Bookwyrm Tanglemop Honeysuckler',
+area('WHISPER', 'Whisperwood', 'Forest', 'Whisper', (34, 28), 'F_BEACON', (10, 13), 'Truffin Sporelet Drizzlamb Matchit Duskitten Twigling Vinecoil Gloomlet Cawlico Blotlet Sootle Bookwyrm Tanglemop Honeysuckler Tuffet',
      [(R, '1', [], 'FERN', '8')], [10, 11], [('HONEY', 2), ('FERNHEART', 1), ('BRIGHT', 2)], [('Q', 7, 'MOSS')], sky='Fog')
 area('GROTTO', 'Glimmer Grotto', 'Cave', 'Grotto', (32, 24), 'F_ALWAYS', (9, 13), 'Geminnow Glimble Claypot Fumelet Buzzbulb Geodillo Fossilet Beamling Driplet Eelet Coglet Salamantle Sconcelet Cobbin',
      [(R, '1', [], 'CAVE', '8')], [17, 18], [('COALHEART', 1), ('EMBERSEED', 1), ('HONEY', 2)], [npc('MINER', ('F_ALWAYS', 'See that glow in the rock? Heartstones. Hold one near the right kin and it turns into something you never expected.'))], cave=True, wall='%', dark=True)

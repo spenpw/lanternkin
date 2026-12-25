@@ -457,7 +457,7 @@ fn skills_suit_the_kin_that_have_them() {
     }
     let of = |n: &str| skills_of(SPECIES.iter().position(|s| s.name == n).unwrap());
     assert_eq!(of("Galemantle"), [FLY, SWIM]);
-    assert_eq!(of("Calderwyrm"), [SHINE, CRUMBLE, FLY]);
+    assert_eq!(of("Calderwyrm"), [SHINE, CRUMBLE]);
     assert_eq!(of("Otterly"), [CRUMBLE, SWIM]);
     assert!(skills_of(DUFFER as usize).is_empty());
     assert!(ALL.iter().all(|&k| ABLE.iter().any(|&s| suits(s as usize, k))));

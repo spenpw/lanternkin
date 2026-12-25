@@ -35,7 +35,11 @@ const DEEP: i32 = 178;
 const TURN: i32 = 22;
 
 /// What the chart needs to know about the game.
-pub struct View { pub flags: Vec<bool>, pub been: Vec<bool>, pub map: usize, pub favours: Vec<Favour> }
+pub struct View { pub flags: Vec<bool>, pub been: Vec<bool>, pub map: usize, pub favours: Vec<Favour>,
+    /// Keepers who want a rematch: the place, and who.
+    pub relit: Vec<(usize, &'static str)>,
+    /// Where kin are gathering, and which.
+    pub gathered: Option<(usize, usize)> }
 /// `state` is 0 unasked, 1 under way, 2 done.
 pub struct Favour { pub quest: usize, pub state: u8, pub ready: bool, pub line: String }
 
@@ -143,8 +147,17 @@ impl View {
         let (mine, ask): (Vec<_>, Vec<_>) = self.favours(p).partition(|f| f.state == 1);
         let mut rows: Vec<(String, Rgb)> = mine.iter().map(|f| if f.ready { (format!("Favour ready: {}", crate::data::QUESTS[f.quest].name), AMBER) } else { (format!("Favour: {}", f.line), CREAM) }).collect();
         match ask.len() { 0 => {} 1 => rows.push(("Somebody here has a favour to ask.".into(), CREAM)), n => rows.push((format!("{n} people here have favours to ask."), CREAM)) }
+        if let Some((_, sp)) = self.gathered.filter(|g| g.0 == p) { rows.insert(0, (format!("{} are gathering here, round a strange light.", crate::data::SPECIES[sp].name), AMBER)); }
         if rows.len() > 2 { let n = rows.len() - 1; rows.truncate(1); rows.push((format!("and {n} more favours"), DIM)); }
         if rows.is_empty() { rows.push(("No open favours here.".into(), DIM)); }
+        if rows.len() < 2 {
+            let mut who: Vec<&str> = self.relit.iter().filter(|r| r.0 == p).map(|r| r.1).collect();
+            if !who.is_empty() {
+                let mut s = format!("Lantern relit: {}", who.join(", "));
+                while text_w(&s) > 280 { who.pop(); s = format!("Lantern relit: {}, ...", who.join(", ")); }
+                rows.push((s, AMBER));
+            }
+        }
         if rows.len() < 2 {
             let mut to: Vec<&str> = next_to(p).filter(|&n| self.known(n)).map(name).collect();
             if next_to(p).any(|n| !self.known(n)) { to.push("somewhere new"); }
@@ -237,12 +250,14 @@ impl Chart {
         for (p, q) in all.iter().filter(here) {
             let (x, y) = (q.x * RES, q.y * RES);
             if v.known(*p) {
+                if v.relit.iter().any(|r| r.0 == *p) && self.cur != *p { c.rounded(x + 21, y - 6, 18, 24, 6, INK); c.rounded(x + 23, y - 4, 14, 20, 5, 0x4a3f7c); crate::rekindle::flame(c, x + 30, y + 13, 14, t + *p as i32 * 9, 0xf07a3c, 0xffd86a); }
                 if v.favours(*p).next().is_some() && place_of(v.map) != *p && self.cur != *p {
                     let y = y - 36 - (t / 24 + *p as i32) % 2 * 2;
                     let x = x - 46;
                     c.rounded(x + 14, y - 1, 18, 26, 6, INK); c.rounded(x + 16, y + 1, 14, 22, 5, CREAM);
                     c.fine(x + 21, y + 5, 4, 9, 0xc8453c); c.fine(x + 21, y + 16, 4, 4, 0xc8453c);
                 }
+                if let Some((_, sp)) = v.gathered.filter(|g| g.0 == *p && (self.cur != *p || t / 40 % 2 == 0)) { crate::gather::draw_mark(c, x, y - 2, sp, t); }
             } else if v.visible(*p) {
                 for (r, k) in [(13, 0x5a4634), (11, 0xf4e6c0)] { c.rounded(x - r, y - r, r * 2, r * 2, r, k); }
                 c.text_flat(q.x, q.y - 5, "?", 0x7a5a40);
@@ -643,13 +658,13 @@ impl Art {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::QUESTS;
+    use crate::data::{KEEPERS, QUESTS};
 
     fn view(been: &[usize], map: usize, lit: bool) -> View {
         let mut flags = vec![lit; N_FLAGS];
         flags[F_ALWAYS] = true;
         let favours = QUESTS.iter().enumerate().map(|(quest, q)| Favour { quest, state: (quest % 3) as u8, ready: quest % 2 == 0, line: format!("{} - Kinds befriended: 30/30", q.name) }).collect();
-        View { flags, been: (0..MAPS.len()).map(|m| been.contains(&m)).collect(), map, favours }
+        View { flags, been: (0..MAPS.len()).map(|m| been.contains(&m)).collect(), map, favours, gathered: Some((been.len() * 7 % PLACES.len(), 9)), relit: KEEPERS.iter().enumerate().map(|(k, r)| (k % PLACES.len(), r.name)).chain(KEEPERS.iter().map(|r| (3, r.name))).collect() }
     }
     const HOW: &str = "src/worldmap.rs draws the map screen. Add a line to PLACES there, such as `at(0, NEW_MAP, x, y, 20),` (page 0 is Tarnholm, 1 the outer isles; keep 30 from its neighbours, on the side its exit points to), or, if it is a cellar or hideout that shares a place's spot, add `(NEW_MAP, PLACE_MAP)` to INSIDE.";
 
