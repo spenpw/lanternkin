@@ -681,6 +681,8 @@ Peck.) They were also checked from memory against other games, which isn't proof
 
 ## 11. Questions for the owner
 
+**Answered 24 December 2026: yes to all five recommendations.** Build it as written below.
+
 1. **Who should be the champion?** *Recommended: Nana Tallow, with Corrie as the last bout before the climb.* A rival at the very top is what people expect
    from other games, and Nana ties the whole story together. The other way round also works.
 2. **Should new players have to finish a trial before facing its Warden?** *Recommended: yes.* It adds two or three short battles and a puzzle per beacon. Anyone who has already
