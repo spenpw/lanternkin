@@ -182,7 +182,7 @@ pub fn ground(m: &Map, flags: &[bool]) -> [Sprite; 2] {
     for y in 0..h { for x in 0..w { if k_at(x, y) == K::Water { b.px[(y * w + x) as usize] = 0xff000000 | water(x, y, 1); } } }
     for (phase, s) in [&mut a, &mut b].into_iter().enumerate() {
         for ty in 0..m.h() { for tx in 0..m.w() { detail(s, m, flags, tx, ty, phase as i32); } }
-        houses::all(s, m, phase as i32);
+        houses::all(s, m, phase as i32, m.biome == Biome::Star && !flags[m.lit_by]);
     }
     [a, b]
 }
