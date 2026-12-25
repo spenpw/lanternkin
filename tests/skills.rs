@@ -16,6 +16,8 @@ fn reach(g: &mut Game, skills: &[usize], wary: bool) -> HashSet<Spot> {
     g.cleared = vec![false; N_NOOKS];
     if !skills.is_empty() { for m in MAPS.iter() { for e in m.ents { if let Ent::Nook(i, Thing::Find(_)) = e.2 { g.cleared[i] = true; } } } }
     for (i, k) in snags { if skills.contains(&k) { g.cleared[i] = true; } }
+    // Whoever has lit a beacon has learned what the road on from it needs: tests/roads.rs looks at that road.
+    for r in &ROADS { g.cleared[r.nook] = g.flags[F_BEACON + taught_by(r.skill)]; }
     // A treasure in a gap is only in the way until it is picked up.
     for m in MAPS.iter() { for e in m.ents { if let Ent::Item(i, ..) = e.2 { g.flags[item_flag(i)] = true; } } }
     let mut watched: HashSet<Spot> = HashSet::new();
@@ -30,11 +32,11 @@ fn reach(g: &mut Game, skills: &[usize], wary: bool) -> HashSet<Spot> {
         let map = &MAPS[m];
         let mut next = vec![];
         if let Some(&Ent::Warp(to, mk, d)) = map.ent(x, y) { let p = MAPS[to].find(mk).unwrap(); next.push((to, p.0 + delta(d).0, p.1 + delta(d).1)); }
-        let afloat = swimmable(m, x, y);
+        let afloat = g.wet(m, x, y);
         let wade = afloat || (skills.contains(&SWIM) && (g.flags[map.lit_by] || { (g.map, g.x, g.y) = (m, x, y); g.cut_off() }));
         for d in 0..4 {
             let n = (x + delta(d).0, y + delta(d).1);
-            if !g.blocked(m, n.0, n.1) || (wade && swimmable(m, n.0, n.1)) { next.push((m, n.0, n.1)); }
+            if !g.blocked(m, n.0, n.1) || (wade && g.wet(m, n.0, n.1)) { next.push((m, n.0, n.1)); }
         }
         // Flying lands beside a door already used, from anywhere at all.
         if skills.contains(&FLY) { if let Some(l) = landing(m) { next.push((m, l.0, l.1)); } }
@@ -136,7 +138,8 @@ fn old_ground_is_untouched() {
         for y in 0..map.h() { for x in 0..map.w() {
             let old = rows.get(y as usize).and_then(|r| r.chars().nth(x as usize)).unwrap_or(' ');
             if old != ' ' {
-                assert!(!matches!(map.ent(x, y), Some(Ent::Nook(..))), "{name}: a nook on old ground at {x},{y}");
+                // Only what stands across the main road may, and `settle` moves it out of the way of anyone who was past it.
+                assert!(!matches!(map.ent(x, y), Some(Ent::Nook(i, _)) if !ROADS.iter().any(|r| r.nook == *i)), "{name}: a nook on old ground at {x},{y}");
                 if old == '.' { assert!(stands(m, x, y) && !solid(map.tile(x, y)), "{name}: {x},{y} used to be open"); } else { assert_eq!(map.raw(x, y), old, "{name}: somebody moved at {x},{y}"); }
             } else if !solid(map.tile(x, y)) { opened += 1; }
         } }
@@ -176,12 +179,12 @@ fn way_out(g: &Game) -> Option<Vec<u8>> {
     let (mut seen, mut q) = (HashSet::from([(g.x, g.y)]), VecDeque::from([((g.x, g.y), vec![])]));
     while let Some((p, path)) = q.pop_front() {
         (h.x, h.y) = p;
-        let on_land = !swimmable(g.map, p.0, p.1);
+        let on_land = !h.wet(g.map, p.0, p.1);
         if on_land && !h.cut_off() { return Some(path); }
         for d in 0..4u8 {
             let n = (p.0 + delta(d).0, p.1 + delta(d).1);
             let snag = on_land && matches!(MAPS[g.map].ent(n.0, n.1), Some(Ent::Nook(_, Thing::Snag(_))));
-            if (!g.blocked(g.map, n.0, n.1) || swimmable(g.map, n.0, n.1) || snag) && seen.insert(n) { let mut v = path.clone(); v.push(d); q.push_back((n, v)); }
+            if (!g.blocked(g.map, n.0, n.1) || h.wet(g.map, n.0, n.1) || snag) && seen.insert(n) { let mut v = path.clone(); v.push(d); q.push_back((n, v)); }
         }
     }
     None
@@ -252,13 +255,14 @@ fn every_nook_can_be_reached_opened_and_kept() {
     for (m, map) in MAPS.iter().enumerate() { for e in map.ents {
         let Ent::Nook(id, thing) = e.2 else { continue };
         assert!(id < N_NOOKS && ids.insert(id), "nook {id} is used twice");
-        assert_eq!(map.rows.iter().flat_map(|r| r.chars()).filter(|c| *c == e.0).count(), 1, "{} {}", map.name, e.0);
+        assert_eq!(map.rows.iter().flat_map(|r| r.chars()).filter(|c| *c == e.0).count() > 1, map.name != "Cinder Hollow" && ROADS.iter().any(|r| r.nook == id), "{} {}", map.name, e.0);
         let (x, y) = map.find(e.0).unwrap();
         let sides: Vec<u8> = (0..4).filter(|&d| far.contains(&(m, x - delta(d).0, y - delta(d).1))).collect();
         let near = |d: &u8| (m, x - delta(*d).0, y - delta(*d).1);
         let d = *sides.iter().find(|d| !swimmable(m, near(d).1, near(d).2)).or(sides.first()).unwrap_or_else(|| panic!("{} nook {id} can't be reached", map.name));
         // A treasure can be right behind its snag.
         let mut h = with(&lessons());
+        for n in 0..3 { h.cleared[N_TAUGHT + n] = true; }
         h.party = ABLE.iter().map(|&s| Kin::new(s, 60)).collect();
         if let Some(Ent::Nook(i, _)) = map.ent(near(&d).1, near(&d).2) { h.cleared[*i] = true; }
         let mut a = boot(&save_at(&h, near(&d), d));
@@ -294,7 +298,7 @@ fn obstacles_explain_themselves() {
     let mut g = at((m, x, y), RIGHT, &ABLE, &lessons());
     tap(&mut g, Pad::A);
     for _ in 0..200 { tap(&mut g, Pad::B); if g.idle() { break; } }
-    assert!(g.idle() && !g.cleared.iter().any(|c| *c));
+    assert!(g.idle() && !g.cleared[2]);
     // Water says nothing until somebody has taught you, and never while the Hush lies on it.
     let mut g = at((SHORE, 16, 14), DOWN, &ABLE, &[F_BEACON, F_BEACON + 1, F_SKILL + SWIM]);
     assert!(swimmable(SHORE, 16, 15) || !g.blocked(SHORE, 16, 15));
@@ -340,7 +344,7 @@ fn old_saves_load_where_they_were() {
             if (x + y * 3) % 11 != 0 { continue; }
             let g = boot(&s);
             assert_eq!((g.map, g.x, g.y), (m, x as i32, y as i32));
-            assert!(!g.cleared.iter().any(|c| *c) && !g.knows(PRUNE));
+            assert!(!g.cleared[..ROADS[0].nook].iter().any(|c| *c) && !g.knows(PRUNE));
         } }
         y += 1;
     }

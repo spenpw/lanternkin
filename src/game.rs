@@ -244,6 +244,7 @@ impl Owed {
             Ev::Give(i, n) => self.prize(&Prize::Item(*i, *n)),
             Ev::Charm(c) => self.prize(&Prize::Charm(*c)),
             Ev::Light(n, _) if *n < 3 => self.flags[F_BEACON + n] = true,
+            Ev::Skill(skills::Act::Learn(k)) => self.flags[skills::F_SKILL + k] = true,
             Ev::Reward(q) => {
                 self.quests[*q].0 = 2;
                 if let Goal::Bring(m, n) = QUESTS[*q].goal { self.mats[m] = (self.mats[m] - n).max(0); }
@@ -368,6 +369,7 @@ impl Game {
         self.flags[F_NONE] = false;
         // A win is saved a few seconds before its beacon lights. Closing the game in between left the road fogged for good.
         for (k, kp) in KEEPERS.iter().enumerate() { if let Some(n) = kp.beacon { if self.flags[k] { self.flags[F_BEACON + n] = true; } } }
+        skills::settle(self);
         if !counted { self.been = worldmap::retrace(&self.flags, &self.quests, &[self.map, self.home.0]); }
         self.party = party;
         self.lodge = lodge;
@@ -743,7 +745,7 @@ impl Game {
                     self.ev.push_back(Ev::Say(format!("{}: {}", kp.name, kp.beaten)));
                     if kp.pay > 0 { self.ev.push_back(Ev::Pay(kp.pay)); }
                     self.lesson_gift(&Ent::Keeper(k, 0));
-                    if let Some(n) = kp.beacon { self.ev.push_back(Ev::Light(n, 0)); }
+                    if let Some(n) = kp.beacon { self.ev.push_back(Ev::Light(n, 0)); self.warden_teaches(n); }
                     if let Some(f) = story::duel(k).and_then(|d| d.then) { f(self); }
                 }
                 Foe::Boss => {
@@ -844,7 +846,7 @@ impl Game {
         if self.blocked(self.map, nx, ny) && !self.paddles(nx, ny) && !self.lean(nx, ny, d) {
             if p.hit(Pad::UP | Pad::DOWN | Pad::LEFT | Pad::RIGHT) && !self.puzzle.can_push(nx, ny, d) {
                 self.synth.sfx(Sfx::Bump);
-                if let Some(Ent::Fog(_) | Ent::Mist(..)) = self.here(self.map, nx, ny) { self.interact(); }
+                if matches!(self.here(self.map, nx, ny), Some(Ent::Fog(_) | Ent::Mist(..))) || self.across_the_road(nx, ny) { self.interact(); }
             }
             self.step = 0;
             return;
@@ -1406,7 +1408,7 @@ impl Game {
                 let Some(e) = self.here(self.map, tx, ty) else { continue };
                 if let Ent::Thing(t) = e { list.push((if t.solid { y } else { i32::MIN }, x, y, D::Thing(t, (tx, ty)))); continue; }
                 if !self.present(e) { continue; }
-                if self.lesson(tx, ty).is_some() { list.push((y + 1, x, y, D::Mark(false))); }
+                if self.beckons(tx, ty) { list.push((y + 1, x, y, D::Mark(false))); }
                 let d = match *e {
                     Ent::Actor(l, d, _) => D::Person(l, d, 0, false),
                     Ent::Mist(..) => D::Fog,
@@ -1446,7 +1448,7 @@ impl Game {
         list.extend(self.puzzle.standing(k).into_iter().map(|(depth, x, y, a)| (depth, x, y, D::Puzzle(a))));
         let stride = if self.prog > 0 && self.prog < 34 { 1 + self.step % 2 } else { 0 };
         if let Some(l) = self.party.first() {
-            if ((self.tail.0, self.tail.1) != (self.x, self.y) || self.prog > 0) && !self.afloat() && m.tile(self.tail.0, self.tail.1) != '~' {
+            if ((self.tail.0, self.tail.1) != (self.x, self.y) || self.prog > 0) && !self.afloat() && self.tile(self.map, self.tail.0, self.tail.1) != '~' {
                 let (fx, fy) = lerp(self.tail_from, (self.tail.0, self.tail.1), k);
                 if (fx, fy) != (px, py) { list.push((fy - 1, fx, fy, D::Kin(l.sp, self.tail.2, if self.prog > 0 { self.prog / 12 % 2 } else { t / 24 % 2 }, l.gild))); }
             }

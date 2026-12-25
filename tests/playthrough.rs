@@ -1,15 +1,15 @@
 //! A bot plays the real game through its buttons only: walking, talking, fighting, to the credits.
-use lanternkin::{battle::*, data::*, game::*, maps::*, story};
+use lanternkin::{battle::*, data::*, game::*, maps::*, skills::*, story};
 use std::collections::{HashMap, VecDeque};
 
-struct Bot { g: Game, frames: u64, log: Vec<String>, losses: u32, flip: bool }
+struct Bot { g: Game, frames: u64, log: Vec<String>, losses: u32, flip: bool, used: Vec<usize>, lent: usize, detour: u64 }
 const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
 
 /// Pick the next button for the battle screen: steer to the strongest affordable move. Like most people, the bot offers
 /// a lantern to a tired wild kin while there is room beside it.
 fn fight(a: &lanternkin::arena::Arena, lanterns: i32) -> u16 {
     let steer = |cur: usize, to: usize, cols: usize| {
-        if cur == to { Pad::A } else if cur / cols < to / cols { Pad::DOWN } else if cur / cols > to / cols { Pad::UP } else if cur < to { Pad::RIGHT } else { Pad::LEFT }
+        if cur == to { Pad::A } else if cur / cols < to / cols && cur % cols > to % cols { Pad::LEFT } else if cur / cols < to / cols { Pad::DOWN } else if cur / cols > to / cols { Pad::UP } else if cur < to { Pad::RIGHT } else { Pad::LEFT }
     };
     let k = a.b.kin(0);
     let befriend = a.b.foe == Foe::Wild && lanterns > 0 && a.b.mine.len() < 4 && a.b.kin(1).hp * 2 <= a.b.kin(1).max_hp();
@@ -96,11 +96,55 @@ impl Bot {
         self.settle();
         true
     }
-    /// Pace about in the grass until everyone has reached `lvl`, the weakest in front, resting by hand when hurt.
+    /// The way there on foot, or with skills if something is across the road: walks up to it, asks a kin, and goes on.
+    /// Returns where to go instead if there is nobody to ask: a hearth for a tired helper, or somebody with one to spare.
+    fn open_road(&mut self, c: char) -> Option<char> {
+        let m = self.g.map;
+        if self.path(m, |x, y| MAPS[m].raw(x, y) == c || (0..4u8).any(|d| MAPS[m].raw(x + delta(d).0, y + delta(d).1) == c && !matches!(MAPS[m].ent(x + delta(d).0, y + delta(d).1), Some(Ent::Warp(..))))).is_some() { return None; }
+        let gap = m == MARSH;
+        let skill = if gap { SWIM } else { ROADS.iter().find(|r| r.map == m && !self.g.cleared[r.nook]).unwrap_or_else(|| panic!("no road to {c} on {}: {:#?}", MAPS[m].name, self.log)).skill };
+        match self.g.helper(skill) {
+            Ok(_) => {}
+            Err(Some(_)) => { self.log.push(format!("resting a helper for {}", SKILLS[skill].name)); return Some('H'); }
+            Err(None) => { self.log.push(format!("fetching a helper for {}", SKILLS[skill].name)); return Some('?'); }
+        }
+        if gap {
+            // Up to the last plank, onto the water, and across to the winch.
+            let p = self.path(m, |x, y| self.g.wet(m, x, y - 1) && (x, y) == (12, 11)).unwrap_or_else(|| vec![]);
+            for d in p { self.step(d); if self.g.map != m { return None; } }
+            assert_eq!((self.g.x, self.g.y), (12, 11));
+            let mut n = 0;
+            while self.g.y > 8 {
+                if self.g.map != m { return None; }
+                if self.g.dir != UP { self.t(BTN[UP as usize]); self.settle(); }
+                if self.g.afloat() { self.step(UP); } else { self.t(0); self.t(Pad::A); self.settle(); }
+                n += 1; assert!(n < 60, "never got across: {},{} {}", self.g.x, self.g.y, self.g.debug());
+            }
+            self.used.push(skill);
+            self.visit('M');
+            assert!(!self.g.flags[F_GAP]);
+        } else {
+            self.visit('X');
+            assert!(ROADS.iter().filter(|r| r.map == m).all(|r| self.g.cleared[r.nook]), "{} is still shut", MAPS[m].name);
+            self.used.push(skill);
+        }
+        self.log.push(format!("{} on {} t={}m", SKILLS[skill].name, MAPS[m].name, self.frames / 3600));
+        None
+    }
+    /// Whether anyone on the team is below this level. Kin that somebody lent are along to swim or shine, and nobody trains them.
+    fn low(&mut self, lvl: u8) -> bool {
+        self.g.party.sort_by_key(|k| std::cmp::Reverse(k.lvl));
+        self.g.party.iter().take(self.team()).any(|k| k.lvl < lvl)
+    }
+    fn team(&self) -> usize {
+        (self.g.party.len() - self.lent.min(self.g.party.len() - 1)).max(1)
+    }
+    /// Pace about in the grass until the team has reached `lvl`, its weakest in front, resting by hand when hurt.
     fn train(&mut self, lvl: u8) {
         let m = self.g.map;
-        while self.g.party.iter().any(|k| k.lvl < lvl) && self.g.map == m {
-            self.g.party.sort_by_key(|k| k.lvl);
+        while self.low(lvl) && self.g.map == m {
+            let n = self.team();
+            self.g.party[..n].reverse();
             if self.g.party.iter().any(|k| k.hp * 5 < k.max_hp() * 2) { return; }
             let p = self.path(m, |x, y| wild_tile(MAPS[m].tile(x, y)) && !matches!(MAPS[m].ent(x, y), Some(Ent::Warp(..))));
             self.step(p.expect("grass")[0]);
@@ -110,7 +154,7 @@ impl Bot {
 
 /// A new game up to the first kin and the first word after.
 fn play_to_first(starter: char) -> Bot {
-    let mut b = Bot { g: Game::new(7, None), frames: 0, log: vec![], losses: 0, flip: false };
+    let mut b = Bot { g: Game::new(7, None), frames: 0, log: vec![], losses: 0, flip: false, used: vec![], lent: 0, detour: 0 };
     b.g.drawing = false;
     for _ in 0..30 { b.t(0); }
     b.t(Pad::A);
@@ -120,7 +164,7 @@ fn play_to_first(starter: char) -> Bot {
     b
 }
 fn play(starter: char, seed: u64) -> Bot {
-    let mut b = Bot { g: Game::new(seed, None), frames: 0, log: vec![], losses: 0, flip: false };
+    let mut b = Bot { g: Game::new(seed, None), frames: 0, log: vec![], losses: 0, flip: false, used: vec![], lent: 0, detour: 0 };
     b.g.drawing = false;
     for _ in 0..30 { b.t(0); }
     b.t(Pad::A);
@@ -138,7 +182,7 @@ fn play(starter: char, seed: u64) -> Bot {
         let need = [10u8, 17, 22, 26][stage] + target.min(8);
         b.g.party.sort_by_key(|k| std::cmp::Reverse(k.lvl));
         let hurt = b.g.party.iter().any(|k| k.hp * 5 < k.max_hp() * 2);
-        let low = b.g.party.iter().any(|k| k.lvl < need);
+        let low = b.low(need);
         let before = b.g.flags.iter().filter(|x| **x).count();
         let m = b.g.map;
         // Nearest grass route and hearth for each stage of the story.
@@ -163,19 +207,42 @@ fn play(starter: char, seed: u64) -> Bot {
             (_, TALLOW) => if hurt { '1' } else { '3' },
             x => panic!("no plan for {x:?}"),
         };
+        let (since, used) = (b.frames, b.used.len());
+        // Whatever stands across the road is dealt with the way a player would. Its teacher lives in the same village, or the
+        // last one, and the way back there is always open.
+        let wanted = go;
+        let mut go = go;
+        if !b.g.flags[F_BEACON] || matches!(m, WICK | LODGE | COTTAGE | HMOSS | HKILN | HSALT) {} else { match b.open_road(go) {
+            None => {}
+            Some(need) => {
+                let skill = if m == MARSH { SWIM } else { ROADS.iter().find(|r| r.map == m).unwrap().skill };
+                let l = LESSONS.iter().find(|l| l.skill == skill).unwrap();
+                if l.map != m { let back = MAPS[m].ents.iter().find(|e| matches!(e.2, Ent::Warp(to, ..) if to == l.map)).unwrap().0; b.visit(back); }
+                go = if need == '?' { l.who } else { '2' };
+                if b.g.map != l.map { continue; }
+            }
+        } }
+        if b.g.map != m && !MAPS[b.g.map].ents.iter().any(|e| e.0 == go) { continue; }
+        let fetching = go != wanted;
+        let (had, on) = (b.g.party.len(), b.g.map);
         b.visit(go);
+        if LESSONS.iter().any(|l| l.map == on && l.who == go) { b.lent += b.g.party.len() - had; }
+        if fetching || b.used.len() > used { b.detour += b.frames - since; }
         let after = b.g.flags.iter().filter(|x| **x).count();
         if after > before { b.log.push(format!("{} flags at {} lvl {} t={}m", after, MAPS[m].name, b.g.party[0].lvl, b.frames / 3600)); target = 0; }
         else if "43".contains(go) && matches!(m, MOSS | KILN | SALT | TALLOW) && b.g.map != m && !MAPS[m].ents.iter().any(|e| e.0 == go && matches!(e.2, Ent::Warp(to, ..) if to == b.g.map)) || last_home > 3 { b.losses += 1; target = target.saturating_add(1); last_home = 0; b.log.push(format!("lost at {}", MAPS[m].name)); }
         else { last_home = 0; }
     }
     b.settle();
+    // The way there can't be walked any more: every skill the road asks for was really used.
+    assert_eq!(b.used, [PRUNE, SHINE, CRUMBLE, SWIM], "{:#?}", b.log);
+    assert!((0..N_SKILLS).all(|k| b.g.knows(k)));
     b
 }
 
 fn finishes(s: char, seed: u64) {
     let b = play(s, seed);
-    eprintln!("starter {s}: {} min, {} losses, party {:?}, coins {}", b.frames / 3600, b.losses, b.g.party.iter().map(|k| (k.name(), k.lvl)).collect::<Vec<_>>(), b.g.coins);
+    eprintln!("starter {s}: {} min, {} losses, {} s at or because of what stood across the road, party {:?}, coins {}", b.frames / 3600, b.losses, b.detour / 60, b.g.party.iter().map(|k| (k.name(), k.lvl)).collect::<Vec<_>>(), b.g.coins);
     for l in &b.log { eprintln!("   {l}"); }
     assert!(b.g.party.iter().chain(&b.g.lodge).any(|k| k.name() == "Dawnhart"));
     let s = b.g.to_save();
@@ -517,7 +584,7 @@ fn everything_beyond_the_story_can_be_reached() {
     h.mats = [50; 4];
     h.friend.iter_mut().for_each(|f| *f = true);
     let s = h.to_save().replace("pos 0 6 9 1", &format!("pos {SALT} 12 9 1"));
-    let mut b = Bot { g: Game::new(8, Some(&s)), frames: 0, log: vec![], losses: 0, flip: false };
+    let mut b = Bot { g: Game::new(8, Some(&s)), frames: 0, log: vec![], losses: 0, flip: false, used: vec![], lent: 0, detour: 0 };
     b.g.drawing = false;
     for _ in 0..30 { b.t(0); }
     b.t(Pad::A);
