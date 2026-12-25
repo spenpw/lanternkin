@@ -19,5 +19,7 @@ pub mod host;
 pub mod worldmap;
 pub mod game;
 pub mod village;
+pub mod bicycle;
+pub mod bicycle_art;
 pub mod lessons;
 pub mod web;
