@@ -20,6 +20,5 @@ Next up is at the top.
     lit villages are in. Still to come:
     - A pastime for each village without one, such as a kin contest.
     - More houses to go into, and more people whose lines and favours change as the story moves on.
-11. **More varied music.** Keep the current tunes and their feel; the player likes them. Give places that share a tune today
-    their own, such as forest, snow, orchard, storm plains, volcano, foundry, night garden and starfall, and let villages differ
-    from one another. Later, themes for the gang, the rival, legendary kin and the final four.
+11. **More music.** Every village and most places now have their own tune. Still to come: themes for the gang, the rival,
+    legendary kin and the final four.
