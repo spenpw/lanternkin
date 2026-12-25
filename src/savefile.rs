@@ -114,7 +114,7 @@ mod tests {
     }
     fn menu_save(s: &mut SaveFile, g: &mut Game) {
         tap(s, g, Pad::START);
-        for _ in 0..6 { tap(s, g, Pad::DOWN); }
+        for _ in 0..7 { tap(s, g, Pad::DOWN); }
         tap(s, g, Pad::A);
     }
 
