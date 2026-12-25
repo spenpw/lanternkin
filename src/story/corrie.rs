@@ -60,6 +60,7 @@ struct Stage {
     /// Vanishes at the end of the route.
     off: bool,
 }
+
 const PACE: i32 = 2;
 
 // ---------------------------------------------------------------- the bouts
@@ -118,6 +119,7 @@ const fn corrie(look: Look, skill: u32, beaten: &'static str) -> Keeper {
         beacon: None,
     }
 }
+
 const fn bout(
     flag: usize,
     who: Keeper,
@@ -272,6 +274,7 @@ fn begin(g: &mut Game, bout: usize, spot: (i32, i32)) {
         Ev::Ask(q.into(), vec![Ev::Do(fight)])
     });
 }
+
 fn fight(g: &mut Game) {
     for k in &mut g.party {
         k.heal_full();
@@ -298,7 +301,9 @@ fn waiting(g: &Game) -> Option<(usize, (i32, i32))> {
     ['a', 'd']
         .into_iter()
         .filter_map(|c| g.m().find(c))
-        .find(|p| matches!(g.here(g.map, p.0, p.1), Some(Ent::Actor(_, _, f)) if std::ptr::fn_addr_eq(*f, meet as Act)))
+        .find(
+            |p| matches!(g.here(g.map, p.0, p.1), Some(Ent::Actor(_, _, f)) if std::ptr::fn_addr_eq(*f, meet as Deed)),
+        )
         .map(|p| (bout, p))
 }
 
@@ -367,6 +372,7 @@ fn way(g: &Game, from: (i32, i32), to: impl Fn(i32, i32) -> bool, avoid: &[(i32,
     }
     None
 }
+
 /// Bout 1: Corrie comes running up the road behind the player, very late.
 fn chase(g: &mut Game) -> bool {
     let me = (g.x, g.y);
@@ -410,6 +416,7 @@ fn chase(g: &mut Game) -> bool {
     }));
     true
 }
+
 /// The player turns to Corrie, and Corrie to the player.
 fn face(g: &mut Game, at: (i32, i32)) {
     let (dx, dy) = (at.0 - g.x, at.1 - g.y);
@@ -429,6 +436,7 @@ fn face(g: &mut Game, at: (i32, i32)) {
         s.dir = d;
     }
 }
+
 /// Corrie stays in view on the spot where the bout began, although the bout is done.
 fn linger(g: &mut Game, look: Look) {
     let s = &g.story.corrie;
@@ -439,6 +447,7 @@ fn linger(g: &mut Game, look: Look) {
     }
     face(g, g.story.corrie.spot);
 }
+
 /// And then runs off, to whatever is next on the list.
 fn leave(g: &mut Game) {
     g.ev.push_back(Ev::Do(|g| {
@@ -457,6 +466,7 @@ fn leave(g: &mut Game) {
     }));
     g.ev.push_back(Ev::Wait(40));
 }
+
 fn tick(g: &mut Game) {
     // A meeting that has been passed by counts as done.
     for i in 0..3 {
@@ -487,6 +497,7 @@ fn tick(g: &mut Game) {
         g.people.push((l, tiles::person(l, false)));
     }
 }
+
 /// Whoever is further down the screen stands in front, so Corrie is drawn either below everyone or above.
 fn draw(g: &Game, c: &mut Canvas, front: bool) {
     let Some(s) = g.story.corrie.stage.as_ref().filter(|s| s.map == g.map) else {
@@ -511,6 +522,7 @@ fn draw(g: &Game, c: &mut Canvas, front: bool) {
     c.ellipse(x + 8, y + 13, 6, 2, INK, 0.28);
     c.blit(&p.1[[0, 1, 2, 2][s.dir as usize]][stride], x - 4, y - 9, s.dir == LEFT);
 }
+
 fn standing(g: &Game, x: i32, y: i32) -> bool {
     g.story
         .corrie
@@ -529,6 +541,7 @@ fn step(g: &mut Game) -> bool {
     if g.story.rested.contains(&bout) || (at.0 - g.x).abs() + (at.1 - g.y).abs() > if bout == STAIRS { 2 } else { 3 } {
         return false;
     }
+
     // Asked once, then left in peace until the player has been elsewhere.
     g.story.rested.push(bout);
     g.synth.sfx(Sfx::Alert);
@@ -537,6 +550,7 @@ fn step(g: &mut Game) -> bool {
     begin(g, bout, at);
     true
 }
+
 /// Someone who has never met Corrie, with all three beacons lit: the first three meetings are long past.
 fn arrive(g: &mut Game) {
     if g.story.corrie.stage.as_ref().is_some_and(|s| s.map != g.map) {
@@ -582,6 +596,7 @@ static BY_THE_HEARTH: Thing = Thing {
         }
     },
 };
+
 fn by_hearth(g: &Game, at: (i32, i32)) -> Option<u16> {
     if at.0 < 5 {
         Some(third_kin(first_kin(g)))
@@ -589,6 +604,7 @@ fn by_hearth(g: &Game, at: (i32, i32)) -> Option<u16> {
         Some(edge_kin(first_kin(g))).filter(|_| !g.flags[F_BEACON])
     }
 }
+
 static JAR: Thing = Thing {
     solid: true,
     draw: |_, c, at, t| {
@@ -888,6 +904,7 @@ mod tests {
         g.tick(b);
         g.tick(0);
     }
+
     fn resume(s: &str) -> Game {
         let mut g = Game::new(9, Some(s));
         assert!(g.has_save(), "refused: {s}");
@@ -898,6 +915,7 @@ mod tests {
         }
         g
     }
+
     /// A game continued at this spot. `corrie` says whether the save knows the two have met.
     fn at(map: usize, x: i32, y: i32, dir: u8, first: u16, lvls: &[u8], flags: &[usize], met: bool) -> Game {
         let mut g = Game::new(9, None);
@@ -913,6 +931,7 @@ mod tests {
         (g.story.first, g.story.corrie.met) = (Some(first), met);
         resume(&g.to_save())
     }
+
     fn walk(g: &mut Game, b: u16) {
         let from = (g.x, g.y);
         for _ in 0..40 {
@@ -925,6 +944,7 @@ mod tests {
             g.tick(0);
         }
     }
+
     /// Reads on until a battle begins (true) or nothing is waiting, answering yes or no.
     fn read(g: &mut Game, yes: bool) -> bool {
         for _ in 0..6000 {
@@ -938,6 +958,7 @@ mod tests {
         }
         panic!("still busy: {}", g.debug())
     }
+
     fn foes(g: &Game) -> Vec<(u16, u8)> {
         g.arena().unwrap().b.theirs.iter().map(|k| (k.sp, k.lvl)).collect()
     }

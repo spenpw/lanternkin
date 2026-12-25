@@ -1,14 +1,17 @@
 //! Field skills in pictures, driven through the buttons: writes shots/k_*.ppm and prints who suits what.
 use lanternkin::{battle::Kin, data::SPECIES, engine::gfx::save_ppm, features::skills::*, game::*, world::maps::*};
+
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 4);
 }
+
 fn at(map: usize, x: i32, y: i32, d: u8, team: &[u16], flags: &[usize]) -> Game {
     let mut h = Game::new(9, None);
     h.party = team.iter().map(|&s| Kin::new(s, 30)).collect();
@@ -28,6 +31,7 @@ fn at(map: usize, x: i32, y: i32, d: u8, team: &[u16], flags: &[usize]) -> Game 
     run(&mut g, 0, 190);
     g
 }
+
 fn main() {
     for (k, s) in SKILLS.iter().enumerate() {
         let who: Vec<&str> = (0..SPECIES.len()).filter(|&i| suits(i, k)).map(|i| SPECIES[i].name).collect();

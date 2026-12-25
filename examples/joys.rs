@@ -1,5 +1,6 @@
 //! The small joys on screen: joys OUT_DIR. Names, rivals, gatherings, the gold leaf and flames.
 use lanternkin::{battle::*, engine::gfx::*, game::*, world::maps::*};
+
 fn tap(g: &mut Game, b: u16) {
     g.tick(b);
     g.tick(b);
@@ -7,11 +8,13 @@ fn tap(g: &mut Game, b: u16) {
         g.tick(0);
     }
 }
+
 fn taps(g: &mut Game, b: &[u16]) {
     for b in b {
         tap(g, *b);
     }
 }
+
 fn start(m: usize, x: i32, y: i32, flags: &[usize], more: &str, f: impl Fn(&mut Game)) -> Game {
     let mut h = Game::new(9, None);
     h.party = [(5u8, 18), (10, 8), (7, 14), (17, 20), (13, 16), (19, 11)]
@@ -40,6 +43,7 @@ fn start(m: usize, x: i32, y: i32, flags: &[usize], more: &str, f: impl Fn(&mut 
     }
     g
 }
+
 fn main() {
     let dir = std::env::args().nth(1).expect("output directory");
     std::fs::create_dir_all(&dir).unwrap();
@@ -61,6 +65,7 @@ fn main() {
         flame(&out);
     }
 }
+
 fn names(out: &dyn Fn(&str, &Game)) {
     let wide = |g: &mut Game| {
         g.party[1].nick = lanternkin::features::names::clean("Miss Ember");
@@ -113,12 +118,14 @@ fn names(out: &dyn Fn(&str, &Game)) {
     }
     out("name7", &g);
 }
+
 const ALL: [usize; 4] = [F_BEACON, F_BEACON + 1, F_BEACON + 2, F_END];
 fn wait(g: &mut Game, n: usize) {
     for _ in 0..n {
         g.tick(0);
     }
 }
+
 fn rivals(out: &dyn Fn(&str, &Game)) {
     let past = |g: &mut Game| {
         for k in 0..34 {
@@ -146,6 +153,7 @@ fn rivals(out: &dyn Fn(&str, &Game)) {
     wait(&mut g, 10);
     out("rival3", &g);
 }
+
 fn gather(out: &dyn Fn(&str, &Game)) {
     for (i, (m, sp)) in [(FERN, 53), (DOWNS, 158), (RIME, 206), (NIGHT, 84)].into_iter().enumerate() {
         let (x, y) = {
@@ -173,6 +181,7 @@ fn gather(out: &dyn Fn(&str, &Game)) {
         }
     }
 }
+
 fn leaf(out: &dyn Fn(&str, &Game)) {
     for (i, n) in [(0, 60), (1, 256)] {
         let mut g = start(WICK, 6, 9, &ALL, "", |g| {
@@ -209,6 +218,7 @@ fn leaf(out: &dyn Fn(&str, &Game)) {
         out("leaf6", &g);
     }
 }
+
 fn flame(out: &dyn Fn(&str, &Game)) {
     let (x, y) = MAPS[COTTAGE].find('2').unwrap();
     let mut g = start(COTTAGE, x - 1, y, &[], "", |g| {

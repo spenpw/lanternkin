@@ -9,6 +9,7 @@ fn go(g: &mut Game) {
     }
     assert!(g.idle(), "{}", g.debug());
 }
+
 /// Somewhere to walk to and fro, with nothing wild about.
 fn game(seed: u64, day: i32, been: &[usize]) -> Game {
     let mut g = Game::new(seed, None);

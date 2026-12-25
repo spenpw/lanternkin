@@ -8,6 +8,7 @@ use lanternkin::{
     game::*,
     world::maps::*,
 };
+
 use std::collections::{HashMap, HashSet, VecDeque};
 
 const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
@@ -17,10 +18,12 @@ fn run(g: &mut Game, b: u16, n: usize) {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 2);
 }
+
 fn boot(save: &str) -> Game {
     let mut g = Game::new(7, Some(&format!("{save}\ncorrie 1\n")));
     g.drawing = false;
@@ -30,6 +33,7 @@ fn boot(save: &str) -> Game {
     assert!(g.idle(), "{}", g.debug());
     g
 }
+
 /// Somebody standing here with everything done, a tired kin so that nothing fights, and these flags on top.
 fn save(map: usize, x: i32, y: i32, d: u8, flags: &[usize], tired: bool) -> String {
     let mut h = Game::new(3, None);
@@ -53,12 +57,14 @@ fn save(map: usize, x: i32, y: i32, d: u8, flags: &[usize], tired: bool) -> Stri
         })
         .collect()
 }
+
 fn rider(map: usize, x: i32, y: i32, d: u8) -> Game {
     let mut g = boot(&save(map, x, y, d, &[F_BIKE, F_RUN], true));
     tap(&mut g, Pad::B);
     assert!(g.cycling(), "{} {x},{y}", MAPS[map].name);
     g
 }
+
 fn talk_out(g: &mut Game) {
     for _ in 0..600 {
         if g.idle() {
@@ -68,6 +74,7 @@ fn talk_out(g: &mut Game) {
     }
     panic!("never ends: {}", g.debug());
 }
+
 /// Shortest way to a tile, as directions.
 fn path(g: &Game, goal: impl Fn(i32, i32) -> bool) -> Option<Vec<u8>> {
     let (m, start) = (g.map, (g.x, g.y));
@@ -149,18 +156,22 @@ fn pace(g: &mut Game, b: u16, n: i32) -> usize {
     }
     t
 }
+
 trait Peek {
     fn prog(&self) -> i32;
     fn idle_but_moving(&self) -> bool;
 }
+
 impl Peek for Game {
     fn prog(&self) -> i32 {
         self.debug().split("prog ").nth(1).unwrap().trim().parse().unwrap()
     }
+
     fn idle_but_moving(&self) -> bool {
         self.debug().starts_with("menus 0 events 0 dialog false fade false")
     }
 }
+
 #[test]
 fn speeds_are_as_promised() {
     let foot = || boot(&save(SHORE, 4, 6, RIGHT, &[F_BIKE], true));
@@ -272,6 +283,7 @@ fn speed_never_skips_a_tile_or_a_keeper() {
     }
     assert!(spotted >= 8, "only {spotted} keepers met");
 }
+
 /// Straight at full speed through the longest view there is.
 #[test]
 fn a_keeper_sees_a_rider_at_full_tilt() {
@@ -340,6 +352,7 @@ fn the_bicycle_waits_where_it_cannot_go() {
         g.map = i;
         assert!(!g.cycling());
     }
+
     // In through a door and out again: off, then on, without touching a button. Asking indoors changes nothing.
     let mut g = rider(WICK, 4, 7, UP);
     run(&mut g, Pad::UP, 60);
@@ -358,6 +371,7 @@ fn the_bicycle_waits_where_it_cannot_go() {
     run(&mut g, 0, 60);
     assert!(g.map == WICK && g.cycling());
 }
+
 #[test]
 fn it_never_learned_to_swim_but_it_comes_along() {
     let all: Vec<usize> = (0..skills::N_SKILLS).map(|k| skills::F_SKILL + k).chain([F_BIKE, F_RUN]).collect();
@@ -390,6 +404,7 @@ fn it_never_learned_to_swim_but_it_comes_along() {
     run(&mut g, 0, 60);
     assert!(!g.afloat() && g.cycling(), "{}", g.debug());
 }
+
 /// Pressing the way you want to go a little early still takes the turning, with only one direction ever held, as a
 /// phone's joystick gives it. Rolling both at once on a D-pad does too.
 #[test]
@@ -522,6 +537,7 @@ fn folk_and_stones_are_well_placed() {
         }
     }
 }
+
 /// Each road, both ways and in either lane, in one go. The gift comes once.
 #[test]
 fn whole_roads_wake_and_pay_once() {
@@ -631,6 +647,7 @@ fn deliver(bike: bool) -> (i32, Game) {
     eprintln!("bicycle {bike}: {} tiles in {} seconds", tiles, clock(g.wheels.best));
     (g.wheels.best, g)
 }
+
 #[test]
 fn buns_stay_hot_only_on_wheels() {
     let (t, g) = deliver(true);
@@ -641,6 +658,7 @@ fn buns_stay_hot_only_on_wheels() {
     let (t, g) = deliver(false);
     assert!(t > HOT && t <= WARM && !g.flags[F_BUNS] && g.coins > 0, "on foot in {t}");
 }
+
 #[test]
 fn flying_or_stepping_indoors_spoils_the_buns() {
     let mut g = rider(KILN, 11, 9, DOWN);
@@ -679,6 +697,7 @@ fn a_finished_save_gets_it_by_walking_past() {
             break;
         }
     }
+
     // Leaving half-way through costs nothing: she asks again.
     assert!(!g.flags[F_BIKE] && !g.save_now());
     talk_out(&mut g);
@@ -694,6 +713,7 @@ fn a_finished_save_gets_it_by_walking_past() {
     f[F_START] = true;
     assert_eq!(standing(MOSS, &f).count(), 0);
 }
+
 #[test]
 fn tansy_teaches_running_once() {
     let mut g = boot(&save(WICK, 11, 6, UP, &[], true));
@@ -728,6 +748,7 @@ fn tansy_teaches_running_once() {
         assert!(g.wheels.always);
     }
 }
+
 /// Every string in a source file, each with the code just before it. Comments are left out.
 fn strings(source: &str) -> Vec<(String, String)> {
     let code: Vec<&str> = source.lines().map(str::trim).filter(|l| !l.starts_with("//")).collect();
@@ -738,6 +759,7 @@ fn strings(source: &str) -> Vec<(String, String)> {
         |i: usize| parts[i - 1].trim_end().chars().rev().take(40).collect::<Vec<_>>().into_iter().rev().collect();
     (1..parts.len()).step_by(2).map(|i| (before(i), parts[i].replace("\\n", " "))).collect()
 }
+
 #[test]
 fn words_fit_and_can_be_drawn() {
     let all = strings(include_str!("../src/features/bicycle/mod.rs"));
@@ -765,6 +787,7 @@ fn words_fit_and_can_be_drawn() {
         assert!(Game::new(1, None).load(&format!("{}{bad}\n", save(WICK, 6, 9, DOWN, &[], true))));
     }
 }
+
 /// Draw every pose on every kind of ground, to be sure nothing falls off the edge of the picture.
 #[test]
 fn drawing_holds_up_everywhere() {

@@ -24,6 +24,7 @@ impl Pen {
         let n = N * RES;
         Pen(Sprite { w: n, h: n, px: vec![0; (n * n) as usize] })
     }
+
     fn each(&mut self, bb: [f32; 4], f: impl Fn(f32, f32) -> Option<u32>) {
         let r = RES as f32;
         for y in (bb[1] * r) as i32 - 2..=(bb[3] * r) as i32 + 2 {
@@ -34,6 +35,7 @@ impl Pen {
             }
         }
     }
+
     fn line(&mut self, a: (f32, f32), b: (f32, f32), w: f32, c: u32) {
         let bb = [a.0.min(b.0) - w, a.1.min(b.1) - w, a.0.max(b.0) + w, a.1.max(b.1) + w];
         self.each(bb, |x, y| {
@@ -42,12 +44,14 @@ impl Pen {
             ((x - a.0 - dx * k).hypot(y - a.1 - dy * k) <= w).then_some(c)
         });
     }
+
     /// A tube with an ink edge and a lit top.
     fn tube(&mut self, a: (f32, f32), b: (f32, f32), c: u32) {
         self.line(a, b, 1.15, mix(c, INK, 0.72));
         self.line(a, b, 0.7, c);
         self.line((a.0 - 0.2, a.1 - 0.35), (b.0 - 0.2, b.1 - 0.35), 0.26, ramp(c, 3));
     }
+
     fn wheel(&mut self, cx: f32, cy: f32, r: f32, turn: f32) {
         self.each([cx - r, cy - r, cx + r, cy + r], |x, y| {
             let d = (x - cx).hypot(y - cy);
@@ -67,6 +71,7 @@ impl Pen {
             (a.min(std::f32::consts::FRAC_PI_3 - a) * d < 0.27).then_some(0xb4a8bc)
         });
     }
+
     /// A wheel seen from the front or behind.
     fn slim(&mut self, cx: f32, top: f32, foot: f32, turn: usize) {
         let (cy, ry) = ((top + foot) / 2.0, (foot - top) / 2.0);
@@ -81,6 +86,7 @@ impl Pen {
             }
         });
     }
+
     fn basket(&mut self, x0: f32, y0: f32, x1: f32, y1: f32) {
         self.each([x0, y0, x1, y1], |x, y| {
             let inset = (y - y0) / (y1 - y0) * 0.9;
@@ -98,6 +104,7 @@ impl Pen {
             Some(if (i + j) % 2 == 0 { WICKER } else { ramp(WICKER, 1) })
         });
     }
+
     /// Lay a painted figure over what is here.
     fn over(&mut self, s: &Sprite) {
         for (o, p) in self.0.px.iter_mut().zip(&s.px) {
@@ -107,6 +114,7 @@ impl Pen {
         }
     }
 }
+
 fn paint(shapes: &[S]) -> Sprite {
     let l = look::HERO;
     // The colours that people are painted with, in the same order.
@@ -128,6 +136,7 @@ fn paint(shapes: &[S]) -> Sprite {
     p.draw(shapes);
     p.finish()
 }
+
 const FOOT: f32 = 24.6;
 
 fn machine(p: &mut Pen, turn: f32) {
@@ -146,6 +155,7 @@ fn machine(p: &mut Pen, turn: f32) {
     p.line((10.8, 16.4), (13.6, 16.4), 0.7, 0x8a5a40);
     p.basket(2.2, 14.6, 10.4, 19.6);
 }
+
 fn side(phase: usize) -> Sprite {
     use S::*;
     let a = phase as f32 * std::f32::consts::FRAC_PI_2;
@@ -188,6 +198,7 @@ fn side(phase: usize) -> Sprite {
     p.over(&paint(&v));
     p.0
 }
+
 /// Seen from the front (`near`) or from behind.
 fn ends(near: bool, phase: usize) -> Sprite {
     use S::*;
@@ -256,10 +267,12 @@ fn ends(near: bool, phase: usize) -> Sprite {
     }
     p.0
 }
+
 struct Art {
     ride: [[Sprite; 4]; 3],
     lean: Sprite,
 }
+
 fn art() -> Rc<Art> {
     thread_local!(static A: OnceCell<Rc<Art>> = const { OnceCell::new() });
     A.with(|a| {
@@ -281,11 +294,13 @@ fn art() -> Rc<Art> {
         .clone()
     })
 }
+
 /// First and last row of a picture with anything on it, in units.
 fn extent(s: &Sprite) -> (i32, i32) {
     let full = |y: &i32| s.px[(y * s.w) as usize..((y + 1) * s.w) as usize].iter().any(|p| *p != 0);
     (((0..s.h).find(full).unwrap_or(0)) / RES, ((0..s.h).rev().find(full).unwrap_or(s.h - 1) + 1) / RES)
 }
+
 /// The lamp on its hook: position in real pixels, and how brightly it burns.
 fn lamp(c: &mut Canvas, x: i32, y: i32, g: f32) {
     c.rounded(x - 5, y - 1, 11, 13, 3, INK);

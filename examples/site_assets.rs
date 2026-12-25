@@ -1,5 +1,6 @@
 //! Exports creature art and journal text for the website: site_assets OUT_DIR
 use lanternkin::{data::*, engine::gfx::RES, kin};
+
 fn main() {
     let out = std::env::args().nth(1).expect("output directory");
     // A spread of early friends and late finds. The rarest are left as surprises.
@@ -30,7 +31,7 @@ fn main() {
         );
     }
     js += "];\nconst FONT={";
-    for l in include_str!("../src/engine/font.txt").lines().filter(|l| l.len() > 4) {
+    for l in include_str!("../src/engine/gfx/font.txt").lines().filter(|l| l.len() > 4) {
         js += &format!("{:?}:{:?},", &l[..1], l[2..].trim());
     }
     js += "};\n";

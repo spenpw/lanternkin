@@ -8,14 +8,13 @@
 //! - Every room has one bell. Ringing it puts the room back, with the player on the tile below the bell. Loading a save
 //!   made inside an unsolved room does the same.
 //! - A room needs exactly as many boulders as it has plates and pits together.
+mod play;
+mod ruins;
+use crate::data::Prize;
+use crate::world::maps::{delta, solid, Ent, DOWN, F_NONE, LEFT, MAPS, RIGHT, UP};
+pub use {play::*, ruins::*};
 pub mod art;
-use crate::battle::{Foe, Kin};
-use crate::data::*;
-use crate::engine::audio::Sfx;
-use crate::game::{Ev, Game, Go};
-use crate::world::maps::*;
 use std::sync::LazyLock;
-
 #[derive(Clone, Copy)]
 pub enum Piece {
     Boulder,
@@ -46,6 +45,7 @@ pub enum Piece {
     /// A gilded kin waiting to be met: species, level, and the flag set once it is befriended.
     Friend(u16, u8, usize),
 }
+
 use Piece::*;
 #[derive(Clone, Copy, PartialEq)]
 pub enum Emblem {
@@ -66,6 +66,7 @@ pub struct Room {
     pub area: [i32; 4],
     pub flag: usize,
 }
+
 impl Room {
     pub fn holds(&self, x: i32, y: i32) -> bool {
         let a = self.area;
@@ -73,306 +74,8 @@ impl Room {
     }
 }
 
-pub const F_TUMBLE: usize = 150; // and 151, 152, then the chest
-pub const F_GALLERY: usize = 154; // and 155, 156, then the chest
-pub const F_HALL: usize = 158; // to 161, then the chest and the friend
 /// Every room: these, then the ones the story chunks add.
 pub static ROOMS: LazyLock<Vec<Room>> = LazyLock::new(|| RUINS.iter().copied().chain(crate::story::rooms()).collect());
-const RUINS: &[Room] = &[
-    Room { map: TUMBLE, area: [3, 28, 11, 36], flag: F_TUMBLE },
-    Room { map: TUMBLE, area: [3, 17, 11, 27], flag: F_TUMBLE + 1 },
-    Room { map: TUMBLE, area: [3, 6, 11, 16], flag: F_TUMBLE + 2 },
-    Room { map: GALLERY, area: [2, 27, 12, 36], flag: F_GALLERY },
-    Room { map: GALLERY, area: [2, 15, 12, 26], flag: F_GALLERY + 1 },
-    Room { map: GALLERY, area: [2, 3, 12, 14], flag: F_GALLERY + 2 },
-    Room { map: HALL, area: [2, 28, 12, 37], flag: F_HALL },
-    Room { map: HALL, area: [2, 21, 12, 27], flag: F_HALL + 1 },
-    Room { map: HALL, area: [2, 12, 12, 20], flag: F_HALL + 2 },
-    Room { map: HALL, area: [2, 5, 12, 11], flag: F_HALL + 3 },
-];
-
-/// What the stones at the three beacons say. The last bowls in the Lampwrights' Hall ask for it.
-pub const BEACON_STONES: [&str; 3] = [
-    "Cut into its foot: 'MOSS LIGHT. SECOND BUILT, FOR THE LAKE.'",
-    "Cut into its foot: 'KILN LIGHT. THIRD BUILT, FOR THE ROAD.'",
-    "Cut into its foot: 'SALT LIGHT. FIRST BUILT, FOR THE SHIPS.'",
-];
-
-// ---------------------------------------------------------------- maps
-use crate::engine::audio::Tune;
-use Ent::{Piece as Pc, Warp};
-/// Quiet, unhaunted places: no wild kin, and colour returns when the last room is solved.
-const fn ruin(
-    name: &'static str,
-    lit_by: usize,
-    rows: &'static [&'static str],
-    ents: &'static [(char, char, Ent)],
-) -> Map {
-    Map {
-        name,
-        biome: Biome::Cave,
-        tune: Tune::Cave,
-        roof: 0,
-        lit_by,
-        dark: false,
-        wild: &[],
-        lvls: (0, 0),
-        rows,
-        ents,
-    }
-}
-pub const TUMBLE_MAP: Map = ruin(
-    "The Tumbledown",
-    F_TUMBLE + 2,
-    &[
-        "%%%%%%%%%%%%%%%",
-        "%%%%%%%%%%%%%%%",
-        "%%%%%%^qqq^%%%%",
-        "%%%%%%qq$qq%%%%",
-        "%%%%%%qqqqq%%%%",
-        "%%%%%%%%%%o%%%%",
-        "%%%%%%%%%%G%%%%",
-        "%%%qqqqPqqqP%%%",
-        "%%%qqqqqqqqq%%%",
-        "%%%%%%%%O%%%%%%",
-        "%%%qq%qqqBqq%%%",
-        "%%%qBqq%Bqqq%%%",
-        "%%%qqqqqqqqq%%%",
-        "%%%qqq%qqqqq%%%",
-        "%%%ooooooooo%%%",
-        "%%%oNoooooXo%%%",
-        "%%%ooooooooo%%%",
-        "%%%%%G%%%%%%%%%",
-        "%%%%qqqqqqq%%%%",
-        "%%%%qqqqqPq%%%%",
-        "%%%%qqqqqqq%%%%",
-        "%%%%%%%O%%%%%%%",
-        "%%%%qqqqqqq%%%%",
-        "%%%%qBqqqBq%%%%",
-        "%%%%qqqqqqq%%%%",
-        "%%%%ooooooo%%%%",
-        "%%%%oNoooSo%%%%",
-        "%%%%ooooooo%%%%",
-        "%%%%%%%%%G%%%%%",
-        "%%%%qqqqqqq%%%%",
-        "%%%%qqqPqqq%%%%",
-        "%%%%qqqqqqq%%%%",
-        "%%%%qBqqqqq%%%%",
-        "%%%%qqqqqqq%%%%",
-        "%%%%ooooooo%%%%",
-        "%%%%oNoooEo%%%%",
-        "%%%%ooooooo%%%%",
-        "%%%%%%ooo%%%%%%",
-        "%%%%%%%o%%%%%%%",
-        "%%%%%%%1%%%%%%%",
-    ],
-    &[
-        ('1', 'o', Warp(CAVE, '7', DOWN)),
-        ('B', 'q', Pc(Boulder)),
-        ('P', 'q', Pc(Plate)),
-        ('O', 'q', Pc(Pit)),
-        ('G', 'q', Pc(Gate(0, false))),
-        ('N', 'o', Pc(Bell)),
-        (
-            'E',
-            'o',
-            Pc(Tablet(
-                "Round stones roll on flat flags, never on gravel. Lean on one and walk. Set it on the bronze plate, \
-                and the gate will lift.\n\
-                Wedged it in a corner? Ring the bell, and the room puts itself back.",
-            )),
-        ),
-        ('S', 'o', Pc(Tablet("A hole is only a floor that nobody has finished."))),
-        (
-            'X',
-            'o',
-            Pc(Tablet("Three stones, two plates, one hole. Before you push, look where you will need to stand.")),
-        ),
-        (
-            '$',
-            'q',
-            Pc(Chest(F_TUMBLE + 3, &[Prize::Item(CRAGHEART, 1), Prize::Charm(CLOVER), Prize::Item(EMBERSEED, 2)])),
-        ),
-    ],
-);
-pub const GALLERY_MAP: Map = ruin(
-    "Glasslight Gallery",
-    F_GALLERY + 2,
-    &[
-        "%%%%%%%%%%%%%%%",
-        "%%%%%^q$q^%%%%%",
-        "%%%%%qqqqq%%%%%",
-        "%%%%%%%G%%%%%%%",
-        "%%qqqqcq*qbqq%%",
-        "%%>qq*qqqqqbq%%",
-        "%%qqqqqqqqqqq%%",
-        "%%qqqq~~qqqqq%%",
-        "%%qqqqqqqqdq*%%",
-        "%%qYqqqqqqqcq%%",
-        "%%qqqqqqqqqqq%%",
-        "%%qbqqaqqqqqq%%",
-        "%%ooooooooooo%%",
-        "%%oNoooooooXo%%",
-        "%%ooooooooooo%%",
-        "%%%%%%%G%%%%%%%",
-        "%%qqqqqqqqqqq%%",
-        "%%qqaqqq*qqqq%%",
-        "%%qqqqqqqqqqq%%",
-        "%%qqqqqqqqqqq%%",
-        "%%qqbqqYqqbqq%%",
-        "%%qqqqqqqqqqq%%",
-        "%%qqqqqq*qcqq%%",
-        "%%qqqqqAqqqqq%%",
-        "%%ooooooooooo%%",
-        "%%oNoooooooSo%%",
-        "%%ooooooooooo%%",
-        "%%%%%%%%G%%%%%%",
-        "%%qqqqqqqqqqq%%",
-        "%%qq*qqqqqbqq%%",
-        "%%qqqqqqqqqqq%%",
-        "%%qqq~~~~qqqq%%",
-        "%%>qqqqqqqcqq%%",
-        "%%qqqqqqqqqqq%%",
-        "%%ooooooooooo%%",
-        "%%oNoooooooEo%%",
-        "%%ooooooooooo%%",
-        "%%%%%%ooo%%%%%%",
-        "%%%%%%%o%%%%%%%",
-        "%%%%%%%1%%%%%%%",
-    ],
-    &[
-        ('1', 'o', Warp(GROTTO, '2', DOWN)),
-        ('>', 'q', Pc(Lamp(RIGHT))),
-        ('A', 'q', Pc(Lamp(UP))),
-        ('*', 'q', Pc(Crystal)),
-        ('Y', 'q', Pc(Prism)),
-        ('G', 'q', Pc(Gate(0, false))),
-        ('N', 'o', Pc(Bell)),
-        ('a', 'q', Pc(Mirror(true, true))),
-        ('b', 'q', Pc(Mirror(true, false))),
-        ('c', 'q', Pc(Mirror(false, true))),
-        ('d', 'q', Pc(Mirror(false, false))),
-        (
-            'E',
-            'o',
-            Pc(Tablet(
-                "Light walks straight until glass tells it otherwise. Turn the mirrors, and wake the crystal.\n\
-                The bell puts every mirror back where it began.",
-            )),
-        ),
-        ('S', 'o', Pc(Tablet("Ask a prism left or right, and it says yes."))),
-        (
-            'X',
-            'o',
-            Pc(Tablet(
-                "One lamp, three crystals, and every mirror has a part. Start at the lamp and follow the light.",
-            )),
-        ),
-        (
-            '$',
-            'q',
-            Pc(Chest(F_GALLERY + 3, &[Prize::Charm(PRISM), Prize::Item(DAYHEART, 1), Prize::Item(BRIGHT, 3)])),
-        ),
-    ],
-);
-pub const HALL_MAP: Map = ruin(
-    "Lampwrights' Hall",
-    F_HALL + 3,
-    &[
-        "%%%%%%%%%%%%%%%",
-        "%%%%%^qqq^%%%%%",
-        "%%%%qqqFqqq%%%%",
-        "%%%%q$qqqqq%%%%",
-        "%%%%%qqqqq%%%%%",
-        "%%%%%%%G%%%%%%%",
-        "%%qqqqqqqqqqq%%",
-        "%%qsqqtqyqqzq%%",
-        "%%qqqqqqqqqqq%%",
-        "%%ooooooooooo%%",
-        "%%oNoooooooXo%%",
-        "%%ooooooooooo%%",
-        "%%%G%%%%%%%%%%%",
-        "%%qqW%qjq%qiq%%",
-        "%%qqq%qqqeqqq%%",
-        "%%%a%%%c%%%b%%%",
-        "%%qqq%hqq%qqj%%",
-        "%%qqqdqqqeqqq%%",
-        "%%%%%%ooo%%%%%%",
-        "%%%oNoooooSo%%%",
-        "%%%ooooooooo%%%",
-        "%%%%%%%G%%%%%%%",
-        "%%%qqqqqqqqq%%%",
-        "%%%qmqqkqqlq%%%",
-        "%%%qqqqqqqqq%%%",
-        "%%%ooooooooo%%%",
-        "%%%oNoooooEo%%%",
-        "%%%ooooooooo%%%",
-        "%%%%%%%G%%%%%%%",
-        "%%%%%qqqqq%%%%%",
-        "%%%%%Wqqqq%%%%%",
-        "%%%%%%%e%%%%%%%",
-        "%%%%%qqqqq%%%%%",
-        "%%%%%qqqqq%%%%%",
-        "%%%%%%%f%%%%%%%",
-        "%%ooooooo%qqh%%",
-        "%%oNogoRoaqqq%%",
-        "%%ooooooo%qqq%%",
-        "%%%%ooo%%%%%%%%",
-        "%%%%%o%%%%%%%%%",
-        "%%%%%1%%%%%%%%%",
-    ],
-    &[
-        ('1', 'o', Warp(VAULT, '2', DOWN)),
-        ('G', 'q', Pc(Gate(0, false))),
-        ('N', 'o', Pc(Bell)),
-        ('W', 'q', Pc(Wheel)),
-        ('a', 'q', Pc(Gate(1, false))),
-        ('f', 'q', Pc(Gate(1, true))),
-        ('e', 'q', Pc(Gate(2, false))),
-        ('b', 'q', Pc(Gate(2, true))),
-        ('c', 'q', Pc(Gate(3, false))),
-        ('d', 'q', Pc(Gate(3, true))),
-        ('g', 'o', Pc(Lever(1))),
-        ('h', 'q', Pc(Lever(2))),
-        ('i', 'q', Pc(Lever(1 | 2))),
-        ('j', 'q', Pc(Lever(2 | 4))),
-        ('k', 'q', Pc(Bowl(0, Emblem::Sun, "A stone bowl, carved with a rising sun."))),
-        ('l', 'q', Pc(Bowl(1, Emblem::Kettle, "A stone bowl, carved with a supper kettle."))),
-        ('m', 'q', Pc(Bowl(2, Emblem::Moon, "A stone bowl, carved with a moon."))),
-        ('t', 'q', Pc(Bowl(0, Emblem::Wave, "A bowl carved with a wave. The rim says SALT."))),
-        ('z', 'q', Pc(Bowl(1, Emblem::Leaf, "A bowl carved with a leaf. The rim says MOSS."))),
-        ('s', 'q', Pc(Bowl(2, Emblem::Brick, "A bowl set with red bricks. The rim says KILN."))),
-        ('y', 'q', Pc(Bowl(3, Emblem::Candle, "A bowl carved with a candle. The rim says TALLOW."))),
-        (
-            'R',
-            'o',
-            Pc(Tablet(
-                "A lever flips every gate that wears its mark. Shut ones open, and open ones shut.\n\
-                The great wheel frees them all. If you lose your way, ring the bell.",
-            )),
-        ),
-        (
-            'E',
-            'o',
-            Pc(Tablet("One wakes you. One feeds you. One sees you to bed.\nLight us the way a day goes by.")),
-        ),
-        ('S', 'o', Pc(Tablet("Some levers wear two marks. Mind what you shut behind you."))),
-        (
-            'X',
-            'o',
-            Pc(Tablet(
-                "Four bowls, for the four great lights of Tarnholm. Wake them in the order we built them.\n\
-                Tallow came last. If you've forgotten the rest, the beacons haven't. Read the stones at their feet.",
-            )),
-        ),
-        (
-            '$',
-            'q',
-            Pc(Chest(F_HALL + 4, &[Prize::Charm(LOCKET), Prize::Item(NIGHTHEART, 1), Prize::Item(HONEY, 3)])),
-        ),
-        ('F', 'q', Pc(Friend(166, 24, F_HALL + 5))),
-    ],
-);
 
 // ---------------------------------------------------------------- rules
 /// Everything a player can change in a map's puzzles.
@@ -418,6 +121,7 @@ pub struct Live {
     lean_at: u64,
     dirty: bool,
 }
+
 /// A boulder on the move: from, to, how it was turned, and whether it is about to drop into a pit.
 #[derive(Clone, Copy)]
 pub(crate) struct Roll {
@@ -470,6 +174,7 @@ impl Live {
         l.ease = (0..l.parts.len()).map(|i| l.goal(i)).collect();
         l
     }
+
     /// Chests emptied and kin befriended, as the story flags remember them.
     fn note_taken(&mut self, flags: &[bool]) {
         for (i, p) in self.parts.iter().enumerate() {
@@ -480,6 +185,7 @@ impl Live {
             }
         }
     }
+
     pub fn part_at(&self, x: i32, y: i32) -> Option<usize> {
         let m = &MAPS[self.map];
         if self.parts.is_empty() || x < 0 || y < 0 || x >= m.w() || y >= m.h() {
@@ -487,18 +193,23 @@ impl Live {
         }
         Some(self.grid[(y * m.w() + x) as usize]).filter(|i| *i != NONE).map(|i| i as usize)
     }
+
     pub fn room_at(&self, x: i32, y: i32) -> Option<usize> {
         ROOMS.iter().position(|r| r.map == self.map && r.holds(x, y))
     }
+
     fn done_at(&self, x: i32, y: i32) -> bool {
         self.room_at(x, y).is_some_and(|r| self.st.done >> r & 1 == 1)
     }
+
     fn turned(&self, i: usize) -> bool {
         self.st.turned >> i & 1 == 1
     }
+
     pub fn gone(&self, i: usize) -> bool {
         self.st.taken >> i & 1 == 1
     }
+
     fn is_open(&self, i: usize) -> bool {
         let (x, y, Gate(mark, open)) = self.parts[i] else { return false };
         if self.done_at(x, y) {
@@ -517,6 +228,7 @@ impl Live {
             .count();
         open ^ (flips % 2 == 1)
     }
+
     /// Whether a mirror leans like '/'.
     pub(crate) fn slash(&self, i: usize) -> bool {
         let (x, y, Mirror(start, answer)) = self.parts[i] else { return false };
@@ -526,6 +238,7 @@ impl Live {
             start ^ self.turned(i)
         }
     }
+
     fn burning(&self, i: usize) -> bool {
         self.st.lit.contains(&i) || self.done_at(self.parts[i].0, self.parts[i].1)
     }
@@ -540,6 +253,7 @@ impl Live {
             _ => true,
         }
     }
+
     /// Whether something here stops a person walking.
     pub fn solid(&self, x: i32, y: i32) -> bool {
         self.st.at.contains(&(x, y))
@@ -551,6 +265,7 @@ impl Live {
                 _ => true,
             })
     }
+
     pub fn can_push(&self, x: i32, y: i32, d: u8) -> bool {
         let t = (x + delta(d).0, y + delta(d).1);
         let m = &MAPS[self.map];
@@ -564,6 +279,7 @@ impl Live {
                 _ => false,
             }
     }
+
     /// Moves a boulder one tile. Check `can_push` first.
     pub fn push(&mut self, x: i32, y: i32, d: u8) {
         let to = (x + delta(d).0, y + delta(d).1);
@@ -580,6 +296,7 @@ impl Live {
         }
         self.changed();
     }
+
     /// Turns a lever, mirror or wheel. A lever will not shut a gate on `me`; then nothing moves and this is false.
     pub fn turn(&mut self, i: usize, me: (i32, i32)) -> bool {
         let shut = |l: &Self| l.part_at(me.0, me.1).is_some_and(|g| matches!(l.parts[g].2, Gate(..)) && !l.is_open(g));
@@ -591,6 +308,7 @@ impl Live {
         self.changed();
         true
     }
+
     /// Lights a bowl. Once a room's last bowl burns, a wrong order puts them all out, and this is false.
     pub fn light(&mut self, i: usize) -> bool {
         if self.burning(i) {
@@ -610,6 +328,7 @@ impl Live {
         }
         good
     }
+
     /// The newly solved room, if any. Marks it done.
     pub fn solve(&mut self) -> Option<usize> {
         let r = (0..ROOMS.len()).find(|&r| {
@@ -634,12 +353,14 @@ impl Live {
         self.changed();
         Some(r)
     }
+
     fn changed(&mut self) {
         self.dirty = true;
         let new = self.trace();
         self.shown = self.shown.min(new.iter().zip(&self.rays).take_while(|(a, b)| a == b).count());
         self.rays = new;
     }
+
     /// Follows every beam as far as its own room goes. Water, open gates, crystals and people let light through.
     fn trace(&self) -> Vec<Ray> {
         let m = &MAPS[self.map];
@@ -693,6 +414,7 @@ impl Live {
         }
         out
     }
+
     /// Where the bell of a room puts you back.
     pub fn start_of(&self, r: usize) -> (i32, i32) {
         self.parts
@@ -701,6 +423,7 @@ impl Live {
             .map(|p| (p.0, p.1 + 1))
             .expect("checked by tests")
     }
+
     /// Someone arriving in the middle of an unsolved room belongs at its bell instead.
     pub(crate) fn safe(&self, x: i32, y: i32) -> Option<(i32, i32)> {
         let r = self.room_at(x, y)?;
@@ -727,179 +450,3 @@ impl Live {
         self.roll.is_some()
     }
 }
-
-pub enum Act {
-    Ring,
-    Light(usize),
-}
-
-/// How puzzles meet the rest of the game. `game.rs` calls these.
-impl Game {
-    /// Runs every frame in the overworld: motion, landing boulders, and noticing a solved room.
-    pub(crate) fn puzzle_frame(&mut self) {
-        let l = &mut self.puzzle;
-        if l.parts.is_empty() {
-            return;
-        }
-        l.flash = (l.flash - 1).max(0);
-        l.note_taken(&self.flags);
-        if self.prog == 0 {
-            if let Some(r) = l.roll.take() {
-                if let Some(i) = l.st.at.iter().position(|b| *b == r.to) {
-                    l.spin[i] = crate::features::puzzle::art::rolled(r.spin, r.d, 1.0);
-                }
-                (l.lean, l.lean_at) = (LEAN - 3, self.ticks);
-                if r.falls {
-                    self.synth.sfx(Sfx::Thud);
-                } else if l.part_at(r.to.0, r.to.1).is_some() {
-                    self.synth.sfx(Sfx::Clunk);
-                }
-            }
-        }
-        for i in 0..l.parts.len() {
-            let g = l.goal(i);
-            l.ease[i] += (g - l.ease[i]).signum();
-        }
-        if l.shown < l.rays.len() {
-            let to = (l.shown + 3).min(l.rays.len());
-            for k in l.shown..to {
-                let r = l.rays[k];
-                if !r.out && matches!(l.part_at(r.x, r.y).map(|i| l.parts[i].2), Some(Crystal)) {
-                    self.synth.sfx(Sfx::Chime);
-                }
-            }
-            l.shown = to;
-        }
-        if !l.dirty || l.roll.is_some() || l.shown < l.rays.len() {
-            return;
-        }
-        l.dirty = false;
-        if let Some(r) = l.solve() {
-            l.flash = 50;
-            if ROOMS[r].flag != F_NONE {
-                self.flags[ROOMS[r].flag] = true;
-            }
-            self.synth.sfx(Sfx::Solve);
-            self.toast = (150, "The way is open!".into());
-            self.autosave();
-        }
-    }
-    /// Leaning on a boulder for a moment moves it. True once it has given way.
-    pub(crate) fn lean(&mut self, x: i32, y: i32, d: u8) -> bool {
-        let l = &mut self.puzzle;
-        if !l.can_push(x, y, d) {
-            return false;
-        }
-        if self.ticks > l.lean_at + 1 {
-            l.lean = 0;
-        }
-        (l.lean, l.lean_at) = (l.lean + 1, self.ticks);
-        if l.lean < LEAN {
-            return false;
-        }
-        l.push(x, y, d);
-        self.synth.sfx(Sfx::Roll);
-        true
-    }
-    pub(crate) fn poke(&mut self, x: i32, y: i32) {
-        let me = (self.x, self.y);
-        let l = &mut self.puzzle;
-        let done = l.done_at(x, y);
-        if l.st.at.contains(&(x, y)) {
-            return self.say(if done {
-                "A round stone, settled for good."
-            } else {
-                "A round stone, as high as your chest. Lean on it and it rolls."
-            });
-        }
-        let Some(i) = l.part_at(x, y) else { return };
-        match l.parts[i].2 {
-            Boulder | Plate => {}
-            Pit => self.say("A deep hole, too wide to jump. Something big and round would fill it nicely."),
-            Gate(0, _) => self.say("A lantern is worked into the bars. This gate opens when the room is put right."),
-            Gate(m, _) => self
-                .say(&format!("The gate wears a {} mark. A lever with the same mark will move it.", MARKS[m as usize])),
-            Lever(_) | Wheel | Mirror(..) if done => self.say("It has done its work, and won't move again."),
-            Lever(_) => {
-                if l.turn(i, me) {
-                    self.synth.sfx(Sfx::Clunk);
-                } else {
-                    self.say("The lever sticks. You're standing in a gateway.");
-                }
-            }
-            Wheel => {
-                l.turn(i, me);
-                self.synth.sfx(Sfx::Clunk);
-            }
-            Mirror(..) => {
-                l.turn(i, me);
-                self.synth.sfx(Sfx::Turn);
-            }
-            Lamp(_) => self.say("An old lens-lamp. Nobody has filled it in a hundred years, and it hasn't noticed."),
-            Prism => self.say("A prism. Light that enters it leaves to both sides."),
-            Crystal => {
-                let s = if l.wants(i) {
-                    "The crystal hums, full of light."
-                } else {
-                    "A dull crystal, waiting for light."
-                };
-                self.say(s)
-            }
-            Bowl(_, _, s) if l.burning(i) => self.say(&format!("{s} It burns brightly.")),
-            Bowl(_, _, s) => self.ev.push_back(Ev::Ask(format!("{s} Light it?"), vec![Ev::Puzzle(Act::Light(i))])),
-            Bell if done => self.say("The bell gives a soft, contented hum. All is well here."),
-            Bell => self.ev.push_back(Ev::Ask(
-                "A bronze bell. Ring it, and put this room back as it was?".into(),
-                vec![Ev::Puzzle(Act::Ring)],
-            )),
-            Tablet(s) => self.say(s),
-            Chest(..) if l.gone(i) => self.say("Empty, but for a pressed flower."),
-            Chest(f, loot) => {
-                self.flags[f] = true;
-                self.synth.sfx(Sfx::Door);
-                for p in loot {
-                    self.ev.push_back(match *p {
-                        Prize::Item(it, n) => Ev::Give(it, n),
-                        Prize::Charm(c) => Ev::Charm(c),
-                    });
-                }
-            }
-            Friend(sp, lvl, f) => {
-                if !self.party.iter().any(|k| k.alive()) {
-                    return;
-                }
-                self.say(&format!(
-                    "{} shines like polished brass. It has kept this hall for a long, long time.",
-                    SPECIES[sp as usize].name
-                ));
-                let mut k = Kin::wild(sp, lvl, &mut self.rng);
-                k.gild = true;
-                for g in &mut k.gift {
-                    *g = (*g).max(9);
-                }
-                k.hp = k.max_hp();
-                self.ev.push_back(Ev::Fight(Foe::Rare(f), vec![k]));
-            }
-        }
-    }
-    pub(crate) fn puzzle_act(&mut self, a: Act) {
-        match a {
-            Act::Ring => {
-                self.synth.sfx(Sfx::Bell);
-                // Arriving again rebuilds every unsolved room and picks the safe spot.
-                self.fade_to(Go::Warp(self.map, self.x, self.y, UP));
-            }
-            Act::Light(i) => {
-                if self.puzzle.light(i) {
-                    self.synth.sfx(Sfx::Flicker);
-                } else {
-                    self.synth.sfx(Sfx::Faint);
-                    self.say("The flames lean together, whisper, and go out. That wasn't the order.");
-                }
-            }
-        }
-    }
-}
-/// Frames of leaning before a boulder gives way.
-const LEAN: i32 = 8;
-const MARKS: [&str; 4] = ["lantern", "red ring", "blue diamond", "green triangle"];

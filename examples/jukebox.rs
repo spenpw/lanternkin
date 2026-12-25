@@ -4,6 +4,7 @@ use lanternkin::{
     engine::audio::{Synth, Tune, RATE},
     world::maps::{F_ALWAYS, MAPS},
 };
+
 use std::{fs, path::Path};
 
 fn wav(path: &Path, pcm: &[i16]) -> std::io::Result<()> {

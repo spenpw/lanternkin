@@ -4,15 +4,18 @@ use lanternkin::{battle::Kin, engine::gfx::save_ppm, game::*, world::maps::*};
 #[path = "../src/platform/bindings.rs"]
 mod bindings;
 use bindings::{rows, Pads};
+
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 4);
 }
+
 fn main() {
     std::fs::create_dir_all("shots").unwrap();
     let shot = |g: &Game, n: &str| save_ppm(&g.cv, &format!("shots/hs_{n}.ppm"));

@@ -12,6 +12,7 @@ struct Bot {
     lent: usize,
     detour: u64,
 }
+
 const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
 
 /// Pick the next button for the battle screen: steer to the strongest affordable move. Like most people, the bot offers
@@ -88,6 +89,7 @@ impl Bot {
         }
         true
     }
+
     fn t(&mut self, b: u16) {
         self.g.tick(b);
         self.frames += 1;
@@ -101,6 +103,7 @@ impl Bot {
             self.g.y
         );
     }
+
     /// Mash A until the overworld is ready for input. In battle that means attacking with the remembered move.
     fn settle(&mut self) {
         let mut party = self.g.party.iter().map(|k| k.lvl).max().unwrap_or(0);
@@ -126,6 +129,7 @@ impl Bot {
             self.log.push(format!("lvl {party}"));
         }
     }
+
     fn path(&self, m: usize, goal: impl Fn(i32, i32) -> bool) -> Option<Vec<u8>> {
         let start = (self.g.x, self.g.y);
         let mut from: HashMap<(i32, i32), ((i32, i32), u8)> = HashMap::new();
@@ -155,6 +159,7 @@ impl Bot {
         }
         None
     }
+
     fn step(&mut self, d: u8) {
         let at = (self.g.map, self.g.x, self.g.y);
         for _ in 0..200 {
@@ -165,6 +170,7 @@ impl Bot {
         }
         self.settle();
     }
+
     /// Walk to a tile next to marker `c` and interact, or onto it if it is a warp. False if we were carried off.
     fn visit(&mut self, c: char) -> bool {
         let m = self.g.map;
@@ -225,6 +231,7 @@ impl Bot {
         self.settle();
         true
     }
+
     /// The way there on foot, or with skills if something is across the road: walks up to it, asks a kin, and goes on.
     /// Returns where to go instead if there is nobody to ask: a hearth for a tired helper, or somebody with one to
     /// spare.
@@ -307,15 +314,18 @@ impl Bot {
         self.log.push(format!("{} on {} t={}m", SKILLS[skill].name, MAPS[m].name, self.frames / 3600));
         None
     }
+
     /// Whether anyone on the team is below this level. Kin that somebody lent are along to swim or shine, and nobody
     /// trains them.
     fn low(&mut self, lvl: u8) -> bool {
         self.g.party.sort_by_key(|k| std::cmp::Reverse(k.lvl));
         self.g.party.iter().take(self.team()).any(|k| k.lvl < lvl)
     }
+
     fn team(&self) -> usize {
         (self.g.party.len() - self.lent.min(self.g.party.len() - 1)).max(1)
     }
+
     /// Pace about in the grass until the team has reached `lvl`, its weakest in front, resting by hand when hurt.
     fn train(&mut self, lvl: u8) {
         let m = self.g.map;
@@ -354,6 +364,7 @@ fn play_to_first(starter: char) -> Bot {
     b.visit(starter);
     b
 }
+
 fn play(starter: char, seed: u64) -> Bot {
     let mut b = Bot {
         g: Game::new(seed, None),
@@ -600,14 +611,17 @@ fn finishes(s: char, seed: u64) {
     let s = b.g.to_save();
     assert_eq!(Game::new(1, Some(&s)).to_save(), s);
 }
+
 #[test]
 fn cobbin_can_finish() {
     finishes('3', 40)
 }
+
 #[test]
 fn crickle_can_finish() {
     finishes('4', 41)
 }
+
 #[test]
 fn tuffet_can_finish() {
     finishes('5', 42)
@@ -638,14 +652,17 @@ fn mash(seed: u64) {
 fn mash_0() {
     mash(0)
 }
+
 #[test]
 fn mash_1() {
     mash(1)
 }
+
 #[test]
 fn mash_2() {
     mash(2)
 }
+
 #[test]
 fn mash_3() {
     mash(3)
@@ -726,6 +743,7 @@ fn kin_numbers_beyond_a_byte_change_no_old_save() {
             *h = (*h ^ b as u64).wrapping_mul(0x100000001b3);
         }
     }
+
     // Written by the version before: six kin, two resting, and every line it knew.
     let old = include_str!("old_save.txt");
     let g = Game::new(1, Some(old));
@@ -766,6 +784,7 @@ fn kin_numbers_beyond_a_byte_change_no_old_save() {
             "{k}: only noughts are added"
         );
     }
+
     // All 256 kin, their numbers, stats, moves, traits and growth, against a sum taken before the change.
     let mut h = 0xcbf29ce484222325u64;
     let mut r = Rng(99);
@@ -956,6 +975,7 @@ fn lanterns_befriend_and_types_are_consistent() {
         }
     }
 }
+
 #[test]
 fn all_text_is_printable() {
     for m in MAPS.iter() {
@@ -1037,6 +1057,7 @@ fn old_saves_still_load() {
     assert_eq!(g.friend.iter().filter(|f| **f).count(), 13);
     assert_eq!(g.level, 1);
 }
+
 #[test]
 fn new_saves_round_trip() {
     let mut g = Game::new(3, None);
@@ -1057,9 +1078,11 @@ fn new_saves_round_trip() {
     assert_eq!(h.to_save(), s);
     assert_eq!(h.party[0], k);
 }
+
 fn duel(sky: Weather, a: Kin, b: Kin) -> Battle {
     Battle::under(sky, Foe::Wild, vec![a], vec![b])
 }
+
 #[test]
 fn weather_types_traits_and_reactions_change_damage() {
     let mv = |n: &str| MOVES.iter().find(|m| m.name == n).unwrap_or_else(|| panic!("{n}"));
@@ -1086,6 +1109,7 @@ fn weather_types_traits_and_reactions_change_damage() {
     let both = SPECIES.iter().find(|s| s.types() == [Ty::Moss, Ty::Gale]).unwrap();
     assert!(both.takes(Ty::Ember) > 1.9);
 }
+
 /// Every trait, charm and weather, in hundreds of random battles that must all end.
 #[test]
 fn random_battles_always_end() {
@@ -1132,6 +1156,7 @@ fn random_battles_always_end() {
         }
     }
 }
+
 /// Drives the real menus: heartstones, training, charms, crafting.
 #[test]
 fn menus_change_kin_as_promised() {

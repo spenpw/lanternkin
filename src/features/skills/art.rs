@@ -20,8 +20,9 @@ fn painted(skill: usize, b: Biome) -> Rc<Sprite> {
             .clone()
     })
 }
+
 /// A thicket of arching canes with thorns and a few stubborn flowers.
-fn brambles(b: Biome) -> Sprite {
+pub(super) fn brambles(b: Biome) -> Sprite {
     use S::*;
     let leaf = region(b).tall;
     let pal = [
@@ -41,6 +42,7 @@ fn brambles(b: Biome) -> Sprite {
     for (x, y, r) in [(4.5, 14.5, 2.6), (12., 15., 3.2), (19., 14., 2.7), (8., 8.6, 2.6), (15.8, 7.6, 2.6)] {
         v.push(M(x, y, r, r * 0.7, -20., 1));
     }
+
     // Canes, looping over the leaves.
     for c in [
         [(1.5, 20.5), (3.5, 11.), (9., 7.5), (13.5, 13.)],
@@ -65,8 +67,9 @@ fn brambles(b: Biome) -> Sprite {
     }
     s
 }
+
 /// A block of the local stone, split down the middle.
-fn cracked(b: Biome) -> Sprite {
+pub(super) fn cracked(b: Biome) -> Sprite {
     use S::*;
     let base = match b {
         Biome::Cave => 0x9a8db0,
@@ -108,6 +111,7 @@ pub fn snag(c: &mut Canvas, a: Thing, b: Biome, t: i32) {
         c.ellipse(8, 14, 10, 3, INK, 0.3);
         return c.blit(&painted(k, b), -4, -7, false);
     }
+
     // Old dark, breathing, with somebody small looking out of it now and then.
     for i in 0..9 {
         let a = t as f32 * 0.021 + i as f32 * 2.3;
@@ -125,13 +129,15 @@ pub fn snag(c: &mut Canvas, a: Thing, b: Biome, t: i32) {
         }
     }
 }
+
 pub fn hint(c: &mut Canvas, s: &str) {
     let w = text_w(s) + 34;
     c.panel(W - w - 5, 4, w, 20);
     wing(c, (W - w + 6) * RES, 9 * RES);
     c.text(W - w + 18, 9, s, AMBER);
 }
-fn wing(c: &mut Canvas, x: i32, y: i32) {
+
+pub(super) fn wing(c: &mut Canvas, x: i32, y: i32) {
     for (i, w) in [(0, 18), (1, 17), (2, 13), (3, 9)] {
         c.fine(x + i * 2, y + 4 + i * 4, w, 3, if i == 0 { 0xffffff } else { 0xcfe8ee });
     }
@@ -155,6 +161,7 @@ impl Game {
             self.afloat()
         }
     }
+
     /// The hero on a kin's back, or on a log if there is nobody to carry them. Origin at the tile.
     pub(crate) fn draw_afloat(&mut self, t: i32) {
         let bob = ((t as f32 * 0.07).sin() * 1.4).round() as i32;
@@ -207,6 +214,7 @@ impl Game {
             c.blend_dot(16 + x, y + 2, 0x4a90c8, 200);
         }
     }
+
     /// Whatever a skill is doing just now, over the finished picture of the place.
     pub(crate) fn draw_skill(&mut self, cx: i32, cy: i32) {
         let t0 = self.ticks as i32;
@@ -224,6 +232,7 @@ impl Game {
             _ => {}
         }
     }
+
     fn draw_clearing(&mut self, id: usize, at: (i32, i32), who: Option<usize>, t: i32, cam: (i32, i32)) {
         let Some(&Ent::Nook(_, Thing::Snag(skill))) = self.m().ent(at.0, at.1) else {
             return;
@@ -262,6 +271,7 @@ impl Game {
         }
         self.cv.org = (0, 0);
     }
+
     /// A Warden's kin hops out beside them and shows how it is done.
     fn draw_demo(&mut self, sp: u16, skill: usize, [from, to]: [(i32, i32); 2], t: i32, cam: (i32, i32)) {
         let biome = self.m().biome;
@@ -317,6 +327,7 @@ impl Game {
         c.org = (0, 0);
     }
 }
+
 /// What is left of a snag as it goes. The origin is at its tile.
 fn burst(c: &mut Canvas, skill: usize, biome: Biome, id: i32, t: i32) {
     if skill == SHINE && t > SMASH / 2 {
@@ -376,6 +387,7 @@ pub fn stumps(_: &Game, c: &mut Canvas, at: (i32, i32), _: i32) {
     c.fine(px + 2, py + 2, 2, 20, 0xc89468);
     c.ellipse((px + 4) / RES, (py + 25) / RES, 6, 2, 0xd6f2f2, 0.5);
 }
+
 /// The winch: a drum of chain between two posts, and a long handle.
 pub fn winch(g: &Game, c: &mut Canvas, _: (i32, i32), t: i32) {
     c.ellipse(8, 14, 10, 3, INK, 0.3);
@@ -401,6 +413,7 @@ pub fn winch(g: &Game, c: &mut Canvas, _: (i32, i32), t: i32) {
         c.fine(16, 10 - k, 1, k * 2, 0xffffff);
     }
 }
+
 fn ring(c: &mut Canvas, cx: i32, cy: i32, rx: i32, ry: i32, col: Rgb, k: i32) {
     if k <= 0 {
         return;
@@ -433,6 +446,7 @@ fn draw_flight(c: &mut Canvas, kin: &Sprite, hero: &Sprite, t: i32, clock: i32) 
         let x = (h * 7 - t * near).rem_euclid(PW + 60) - 40;
         c.fine(x, y, 6 + near * 5, 2, 0xb8e4f0);
     }
+
     // Isles: sand, grass and a tree or two, sliding away behind.
     for i in 0..4i32 {
         let x = (i * 210 + 90 - t * 2).rem_euclid(840) - 100;
@@ -463,6 +477,7 @@ fn draw_flight(c: &mut Canvas, kin: &Sprite, hero: &Sprite, t: i32, clock: i32) 
         let x = (i * 97 + 30 - t).rem_euclid(480) - 70;
         cloud(c, x, 24 + (i * 37) % 88, 12 + i * 3 % 8, 0.55);
     }
+
     // Up from the left, a long glide, and away down to the right.
     let k = |a: f32, b: f32| {
         let u = ((t as f32 - a) / (b - a)).clamp(0.0, 1.0);
@@ -497,6 +512,7 @@ pub fn row(c: &mut Canvas, y: i32, sp: usize, flags: &[bool]) {
         x -= text_w(&s) + 4;
     }
 }
+
 /// The two lines under it when it is picked.
 pub fn about(sp: usize, flags: &[bool]) -> (&'static str, &'static str) {
     match skills_of(sp).iter().find(|&&k| flags[F_SKILL + k]) {

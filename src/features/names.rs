@@ -18,14 +18,17 @@ const SHEETS: [[&str; 3]; 3] = [
     ["abcdefghij", "klmnopqrst", "uvwxyz'-.!"],
     ["1234567890", "&?,:;+*/()", "'-.!%=~\"<>"],
 ];
+
 const COLS: usize = 10;
 
 fn allowed(c: char) -> bool {
     c == ' ' || SHEETS.iter().flatten().any(|r| r.contains(c))
 }
+
 fn fits(s: &str) -> bool {
     s.chars().count() <= MAX && text_w(s) <= MAX_W
 }
+
 /// A name as it may be kept and saved, or nothing. Every name goes through here, typed or loaded.
 pub fn clean(s: &str) -> Option<&'static str> {
     let mut out = String::new();
@@ -43,6 +46,7 @@ pub fn clean(s: &str) -> Option<&'static str> {
         Some(keep(s))
     }
 }
+
 /// Each different name is stored once for as long as the game runs, so a kin can be copied and named freely.
 fn keep(s: &str) -> &'static str {
     static POOL: Mutex<Option<HashSet<&'static str>>> = Mutex::new(None);
@@ -66,6 +70,7 @@ pub fn to_save(party: &[Kin], lodge: &[Kin]) -> String {
     }
     s
 }
+
 /// Applies those lines once every kin has been read. A line that makes no sense is skipped.
 pub fn load(s: &str, party: &mut [Kin], lodge: &mut [Kin]) {
     for l in s.lines().filter_map(|l| l.strip_prefix("called ")) {
@@ -105,6 +110,7 @@ impl Game {
             self.party.get_mut(w.1)
         }
     }
+
     /// One frame of the name screen. True once it is finished.
     pub(crate) fn naming(&mut self, n: &mut Naming, p: &Pad) -> bool {
         match n.tick(p) {
@@ -142,11 +148,13 @@ pub struct Naming {
     /// Set when the player asks to read this kin's flame; the menu answers and clears it.
     pub look: bool,
 }
+
 enum Did {
     Nothing,
     Sound(Sfx),
     Done,
 }
+
 const KEYS: [&str; 5] = ["", "Space", "Rub out", "Its flame", "Done"];
 /// First column and width of each wide key, in letters.
 const WIDE: [(usize, usize); 5] = [(0, 2), (2, 2), (4, 2), (6, 2), (8, 2)];
@@ -167,9 +175,11 @@ impl Naming {
             col: if fresh { 8 } else { 0 },
         }
     }
+
     pub fn text(&self) -> &str {
         &self.text
     }
+
     /// What the cursor is on, for tests: a letter, or the name of a wide key.
     pub fn at(&self) -> String {
         if self.row == 3 {
@@ -178,15 +188,18 @@ impl Naming {
             self.letter().to_string()
         }
     }
+
     fn key(&self) -> usize {
         match WIDE.iter().position(|k| (k.0..k.0 + k.1).contains(&self.col)) {
             Some(3) if !self.flame => 4,
             k => k.unwrap_or(4),
         }
     }
+
     fn letter(&self) -> char {
         SHEETS[self.sheet][self.row].as_bytes()[self.col] as char
     }
+
     fn step(&mut self, d: u8) {
         match d {
             UP => self.row = (self.row + 3) % 4,
@@ -199,6 +212,7 @@ impl Naming {
             _ => self.col = (self.col + if d == RIGHT { 1 } else { COLS - 1 }) % COLS,
         }
     }
+
     fn tick(&mut self, p: &Pad) -> Did {
         // One way at a time, so a joystick between two directions doesn't skip a letter.
         if let Some(d) = [(Pad::LEFT, LEFT), (Pad::RIGHT, RIGHT), (Pad::UP, UP), (Pad::DOWN, DOWN)]
@@ -239,6 +253,7 @@ impl Naming {
             _ => self.write(self.letter()),
         }
     }
+
     fn write(&mut self, c: char) -> Did {
         let new = format!("{}{c}", self.text);
         if !fits(&new) || (c == ' ' && (self.text.is_empty() || self.text.ends_with(' '))) {
@@ -251,6 +266,7 @@ impl Naming {
         }
         Did::Sound(Sfx::Ok)
     }
+
     fn rub(&mut self) -> Did {
         self.text.pop();
         if self.text.is_empty() {

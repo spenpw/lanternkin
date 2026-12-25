@@ -1,14 +1,17 @@
 //! The map screen at several points in the story: chart OUT_DIR
 use lanternkin::{battle::Kin, engine::gfx::*, game::*, world::maps::*};
+
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 10);
 }
+
 fn main() {
     let dir = std::env::args().nth(1).expect("output directory");
     std::fs::create_dir_all(&dir).unwrap();

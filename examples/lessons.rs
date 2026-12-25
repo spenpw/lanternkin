@@ -1,22 +1,27 @@
 //! Draws scrolls, tutors and every page about teaching moves into shots/l_*.ppm.
 use lanternkin::{battle::*, engine::gfx::save_ppm, features::lessons::*, game::*, world::maps::*};
+
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 4);
 }
+
 fn taps(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         tap(g, b);
     }
 }
+
 fn shot(g: &Game, n: &str) {
     save_ppm(&g.cv, &format!("shots/l_{n}.ppm"));
 }
+
 fn go(m: usize, x: i32, y: i32, d: u8, have: usize) -> Game {
     let mut h = Game::new(9, None);
     h.party = vec![
@@ -54,6 +59,7 @@ fn go(m: usize, x: i32, y: i32, d: u8, have: usize) -> Game {
     run(&mut g, 0, 200);
     g
 }
+
 fn menu(g: &mut Game) {
     for _ in 0..400 {
         if g.debug().starts_with("menus 1") {
@@ -63,6 +69,7 @@ fn menu(g: &mut Game) {
     }
     run(g, 0, 10);
 }
+
 fn main() {
     std::fs::create_dir_all("shots").unwrap();
     // Every scroll and tutor where it stands.

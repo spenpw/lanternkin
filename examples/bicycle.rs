@@ -1,14 +1,17 @@
 //! The bicycle in pictures, driven through the buttons: writes shots/b_*.ppm.
 use lanternkin::{battle::Kin, engine::gfx::save_ppm, features::bicycle::*, game::*, world::maps::*};
+
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 4);
 }
+
 fn at(map: usize, x: i32, y: i32, d: u8, lead: u8, flags: &[usize]) -> Game {
     let mut h = Game::new(9, None);
     h.party = vec![Kin::new(lead as _, 30)];
@@ -27,6 +30,7 @@ fn at(map: usize, x: i32, y: i32, d: u8, lead: u8, flags: &[usize]) -> Game {
     run(&mut g, 0, 190);
     g
 }
+
 fn main() {
     let shot = |g: &Game, n: &str| save_ppm(&g.cv, &format!("shots/b_{n}.ppm"));
     let own = [F_BIKE];

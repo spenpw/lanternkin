@@ -1,17 +1,21 @@
 //! Draws Candlewood into shots/cw_*.ppm: the gate, every glade, every mood, and the other screens.
 use lanternkin::{battle::*, engine::gfx::*, features::candlewood::*, game::*, world::maps::*};
+
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 4);
 }
+
 fn shot(g: &Game, n: &str) {
     save_ppm(&g.cv, &format!("shots/cw_{n}.ppm"));
 }
+
 /// A game standing somewhere, with a line of Candlewood's own in its save.
 fn go(m: usize, x: i32, y: i32, d: u8, wood: &str) -> Game {
     let mut h = Game::new(9, None);
@@ -40,12 +44,14 @@ fn go(m: usize, x: i32, y: i32, d: u8, wood: &str) -> Game {
     run(&mut g, 0, 200);
     g
 }
+
 fn visit(g: &Game) -> &Visit {
     match g.in_wood() {
         Some(Inside::Walk(v)) => v,
         _ => panic!("not in the wood: {}", g.debug()),
     }
 }
+
 fn enter(g: &mut Game) {
     for _ in 0..900 {
         if g.in_wood().is_some() {
@@ -55,6 +61,7 @@ fn enter(g: &mut Game) {
     }
     run(g, 0, 60);
 }
+
 fn main() {
     let (kx, ky) = MAPS[CANDLEWOOD].find('K').unwrap();
     let g = go(WHISPER, 13, 3, UP, "candlewood 0 0 0 0 0");
@@ -121,6 +128,7 @@ fn main() {
             g.tick(b);
         }
     }
+
     // Somebody clumsy.
     for (n, b) in [("glare", Pad::RIGHT), ("afraid", Pad::RIGHT)] {
         let mut g = go(CANDLEWOOD, kx - 1, ky, RIGHT, "candlewood 1 7 4095 7 0 5000 0 0 0 1 0 2 0");

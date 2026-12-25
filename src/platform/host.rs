@@ -31,9 +31,11 @@ impl Host {
     pub fn set_notice(&mut self, s: &str) {
         self.notice = plain(s);
     }
+
     pub fn failing(&self) -> bool {
         self.fault.is_some()
     }
+
     /// Takes the result of writing a save. Autosaves only speak up when saving stops or starts working.
     pub fn report(&mut self, r: Result<(), String>) -> Option<Word> {
         let (asked, failing) = (std::mem::take(&mut self.asked), self.fault.is_some());
@@ -81,6 +83,7 @@ impl Host {
         }
         c.text(12, 226, "Press any of these to go on.", DIM);
     }
+
     /// The title screen's message, if there is one.
     pub fn draw_notice(&self, c: &mut Canvas) {
         let fault = self.fault.as_ref().map(|f| format!("Your last save did not work. {f}"));
@@ -94,6 +97,7 @@ impl Host {
             c.text(19, 105 + i as i32 * 13, l, CREAM);
         }
     }
+
     /// A quiet reminder while playing that nothing is being kept.
     pub fn draw_failing(&self, c: &mut Canvas) {
         if !self.failing() {

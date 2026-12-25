@@ -24,6 +24,7 @@ pub const KEYS: Table = &[
     (40, Pad::START, "Enter"),
     (41, Pad::START, "Esc"),
 ];
+
 /// F11.
 pub const FULLSCREEN: (i32, &str) = (68, "F11");
 /// SDL game controller buttons.
@@ -37,6 +38,7 @@ pub const PAD: Table = &[
     (6, Pad::START, "Start"),
     (4, Pad::SELECT, "Select"),
 ];
+
 /// Raw layout of the built-in pad on RK3326 handhelds (R36S and friends), used only without an SDL mapping.
 pub const JOY: Table = &[
     (8, Pad::UP, "D-pad"),
@@ -48,6 +50,7 @@ pub const JOY: Table = &[
     (13, Pad::START, "Start"),
     (12, Pad::SELECT, "Select"),
 ];
+
 /// Held together, these quit: the usual chord on handhelds.
 pub const QUIT: u16 = Pad::SELECT | Pad::START;
 
@@ -146,6 +149,7 @@ mod tests {
             }
         }
     }
+
     #[test]
     fn tables_have_no_repeats_and_reach_every_button() {
         for t in [KEYS, PAD, JOY] {

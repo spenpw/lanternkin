@@ -1,6 +1,7 @@
 //! Frame cost by scene, in milliseconds.
 use lanternkin::{battle::Kin, game::*, world::maps::*};
 use std::time::Instant;
+
 fn main() {
     for (n, m, x, y, fl) in [
         ("town", MOSS, 13, 6, true),
@@ -41,6 +42,7 @@ fn main() {
         }
         println!("{n:<11} {:.2} ms/frame, map load {worst:.1} ms", sum / 200.0);
     }
+
     // Candlewood: a walk through the glades, then a meeting.
     let mut h = Game::new(9, None);
     h.party = vec![Kin::new(2, 9)];

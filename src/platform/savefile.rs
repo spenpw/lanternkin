@@ -45,6 +45,7 @@ impl SaveFile {
         }
         (s, g)
     }
+
     /// A name beside the save that nothing uses yet.
     fn aside(&self) -> std::io::Result<PathBuf> {
         let mut n = 1;
@@ -61,12 +62,14 @@ impl SaveFile {
             }
         }
     }
+
     pub fn write(&mut self, text: &str) -> Result<(), String> {
         self.put(text).map_err(|e| {
             eprintln!("could not save to {}: {e}", self.path.display());
             why(&e)
         })
     }
+
     fn put(&mut self, text: &str) -> std::io::Result<()> {
         if let Some(d) = self.path.parent().filter(|d| *d != Path::new("")) {
             std::fs::create_dir_all(d)?;
@@ -126,10 +129,12 @@ mod tests {
             }
         }
     }
+
     fn tap(s: &mut SaveFile, g: &mut Game, b: u16) {
         run(s, g, b, 2);
         run(s, g, 0, 4);
     }
+
     /// New game from the title, as far as being able to save.
     fn begin(s: &mut SaveFile, g: &mut Game) {
         g.drawing = false;
@@ -143,6 +148,7 @@ mod tests {
         g.flags[F_START] = true;
         g.party.push(lanternkin::battle::Kin::new(0, 5));
     }
+
     fn menu_save(s: &mut SaveFile, g: &mut Game) {
         tap(s, g, Pad::START);
         for _ in 0..3 {
@@ -163,6 +169,7 @@ mod tests {
         let (_, g) = SaveFile::start(p, 1);
         assert!(g.has_save() && g.host.notice.is_empty());
     }
+
     #[test]
     fn an_unloadable_save_is_kept_and_never_overwritten() {
         let mut cut = GOOD.to_string();
@@ -198,6 +205,7 @@ mod tests {
             );
         }
     }
+
     #[test]
     fn something_that_is_not_a_file_is_moved_aside_too() {
         let d = Dir::new("folder");
@@ -207,6 +215,7 @@ mod tests {
         s.write(GOOD).unwrap();
         assert!(d.0.join("lanternkin-old.sav").is_dir() && d.read("lanternkin.sav") == GOOD.as_bytes());
     }
+
     #[cfg(unix)]
     #[test]
     fn a_read_only_folder_is_reported_once_and_recovers() {

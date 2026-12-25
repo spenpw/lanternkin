@@ -22,6 +22,7 @@ pub struct Gathering {
     round: i32,
     at: Option<(usize, usize)>,
 }
+
 impl Gathering {
     pub fn to_save(self) -> String {
         match self.at {
@@ -29,6 +30,7 @@ impl Gathering {
             None => format!("gather {}\n", self.round),
         }
     }
+
     /// Anything that makes no sense any more, such as a kin that has moved away, counts as nobody having come.
     pub fn load(&mut self, n: &[i32]) {
         let Some(&round) = n.first() else { return };
@@ -41,6 +43,7 @@ impl Gathering {
         *self = Gathering { round: round.max(0), at };
     }
 }
+
 /// Open country with wild kin in it.
 fn open(m: usize) -> bool {
     !MAPS[m].wild.is_empty() && !MAPS[m].dark && !matches!(MAPS[m].biome, Biome::Indoor | Biome::Cave | Biome::Tower)
@@ -75,11 +78,13 @@ impl Game {
         });
         self.gathering = Gathering { round, at };
     }
+
     /// The gathering going on now: map and species.
     pub fn gathered(&self) -> Option<(usize, usize)> {
         let day = self.village.day();
         self.gathering.at.filter(|_| self.gathering.round == day / EVERY + 1 && day % EVERY < LASTS)
     }
+
     /// A wild kin about to step out of the grass. Where kin are gathering it is usually one of them.
     pub(crate) fn flock(&mut self, k: Kin) -> Kin {
         let Some((m, sp)) = self.gathered() else { return k };
@@ -96,10 +101,12 @@ impl Game {
         }
         k
     }
+
     /// The same, for tests.
     pub fn debug_flock(&mut self, k: Kin) -> Kin {
         self.flock(k)
     }
+
     /// What people in the villages are saying about it.
     pub fn gossip(&self) -> Option<String> {
         let (m, sp) = self.gathered()?;
@@ -116,6 +123,7 @@ impl Game {
             _ => format!("Somebody saw a whole crowd of {n} at {at}. Even a gilded one, they swear! {end}"),
         })
     }
+
     /// Hearth keepers always pass it on, and so do some of the people about the villages.
     pub(crate) fn hears_gossip(&self, x: i32, y: i32) -> bool {
         self.m().wild.is_empty() && self.map != LODGE && !self.m().dark && hash(x + self.gathering.round, y) % 3 == 0
@@ -127,6 +135,7 @@ impl Game {
             }
         }
     }
+
     /// Lights drifting over the grass, and a few of them peeping out of it until you come close.
     pub(crate) fn draw_gathering(&mut self, (cx, cy): (i32, i32), t: i32) {
         let Some((m, sp)) = self.gathered() else { return };
@@ -168,6 +177,7 @@ impl Game {
         }
     }
 }
+
 fn mote(c: &mut Canvas, x: i32, y: i32, k: f32) {
     for dy in -9..=9i32 {
         for dx in -9..=9i32 {
@@ -180,6 +190,7 @@ fn mote(c: &mut Canvas, x: i32, y: i32, k: f32) {
     c.fine(x - 1, y - 2, 3, 5, 0xfff6c8);
     c.fine(x - 2, y - 1, 5, 3, 0xfff6c8);
 }
+
 /// The mark on the map screen: one of them, in a ring of light. (x, y) is its middle in real pixels.
 pub fn draw_mark(c: &mut Canvas, x: i32, y: i32, sp: usize, t: i32) {
     for i in 0..6 {

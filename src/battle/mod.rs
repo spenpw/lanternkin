@@ -1,169 +1,9 @@
 //! Battle rules. No drawing here: each turn yields a list of `Step`s the UI plays back.
 pub mod arena;
 use crate::data::*;
+pub use crate::engine::rng::Rng;
+pub use crate::kin::{Kin, MAX_LVL};
 use crate::story::{self, Trick};
-
-#[derive(Clone)]
-pub struct Rng(pub u64);
-impl Rng {
-    pub fn next(&mut self) -> u32 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        (self.0.wrapping_mul(0x2545F4914F6CDD1D) >> 32) as u32
-    }
-    pub fn below(&mut self, n: u32) -> u32 {
-        if n == 0 {
-            0
-        } else {
-            self.next() % n
-        }
-    }
-    pub fn pct(&mut self, p: u32) -> bool {
-        self.below(100) < p
-    }
-}
-
-pub const MAX_LVL: u8 = 50;
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Kin {
-    pub sp: u16,
-    pub lvl: u8,
-    pub xp: i32,
-    pub hp: i32,
-    pub status: Status,
-    pub moves: Vec<u8>,
-    /// Personality: index into TEMPERS.
-    pub temper: u8,
-    /// Inborn gifts for HP, Attack, Guard, Speed: 0 to 15, 7 being ordinary.
-    pub gift: [u8; 4],
-    /// Training points spent, up to 20 in each; one is earned per level.
-    pub train: [u8; 4],
-    pub charm: u8,
-    pub gild: bool,
-    /// Which of the species' two traits it was born with.
-    pub knack: u8,
-    /// Moves it was taught, on top of those it learns by growing. See lessons.rs.
-    pub taught: Vec<u8>,
-    /// The name painted on its lantern, if it has one. Made by names.rs only, so it is always safe to draw and save.
-    pub nick: Option<&'static str>,
-    /// Its flame has been read, so its page shows its gifts. See flame.rs.
-    pub read: bool,
-}
-
-impl Kin {
-    pub fn new(sp: u16, lvl: u8) -> Self {
-        let mut k = Kin {
-            sp,
-            lvl,
-            xp: 0,
-            hp: 0,
-            status: Status::Fine,
-            moves: vec![],
-            temper: 0,
-            gift: [7; 4],
-            train: [0; 4],
-            charm: 0,
-            gild: false,
-            knack: 0,
-            taught: vec![],
-            nick: None,
-            read: false,
-        };
-        let known = k.known();
-        k.moves = known[known.len().saturating_sub(4)..].to_vec();
-        // Always keep a free attack available.
-        if !k.moves.iter().any(|&m| MOVES[m as usize].cost == 0 && MOVES[m as usize].pow > 0) {
-            let free = known.iter().rev().find(|&&m| MOVES[m as usize].cost == 0 && MOVES[m as usize].pow > 0);
-            if let Some(&f) = free {
-                k.moves[0] = f;
-            }
-        }
-        k.hp = k.max_hp();
-        k
-    }
-    /// A kin met in the wild, with its own temper, gifts and trait. About one in two hundred is gilded.
-    pub fn wild(sp: u16, lvl: u8, r: &mut Rng) -> Self {
-        let mut k = Kin::new(sp, lvl);
-        k.temper = r.below(TEMPERS.len() as u32) as u8;
-        k.gild = r.below(200) == 0;
-        k.gift = std::array::from_fn(|_| if k.gild { 10 + r.below(6) } else { r.below(16) } as u8);
-        k.knack = r.below(2) as u8;
-        k.hp = k.max_hp();
-        k
-    }
-    pub fn talent(&self) -> Trait {
-        self.species().traits[self.knack as usize & 1]
-    }
-    pub fn points_left(&self) -> i32 {
-        self.lvl as i32 - self.train.iter().map(|t| *t as i32).sum::<i32>()
-    }
-    pub fn species(&self) -> &'static Species {
-        &SPECIES[self.sp as usize]
-    }
-    /// What it is called: its own name, or else its species. For the species alone, ask `species().name`.
-    pub fn name(&self) -> &'static str {
-        self.nick.unwrap_or(self.species().name)
-    }
-    /// All moves this kin has learned so far, oldest first, then those it was taught.
-    pub fn known(&self) -> Vec<u8> {
-        let mut v = vec![];
-        for (l, m) in learnset(self.sp as usize) {
-            if l <= self.lvl && !v.contains(&m) {
-                v.push(m);
-            }
-        }
-        for &m in &self.taught {
-            if !v.contains(&m) {
-                v.push(m);
-            }
-        }
-        v
-    }
-    pub fn max_hp(&self) -> i32 {
-        let (b, l) = (self.species().base[0], self.lvl as i32);
-        let b = b + (self.gift[0] as i32 - 7) / 2;
-        (10 + l + b * (l + 6) / 42) * (100 + self.train[0] as i32) / 100
-    }
-    pub fn stat(&self, i: usize) -> i32 {
-        let b = self.species().base[i + 1] + (self.gift[i + 1] as i32 - 7) / 2;
-        let t = TEMPERS[self.temper as usize % TEMPERS.len()];
-        let mood = 100 + if t.1 == i { 10 } else { 0 } - if t.2 == i { 10 } else { 0 };
-        (4 + b * (self.lvl as i32 + 10) / 32) * (100 + self.train[i + 1] as i32) / 100 * mood / 100
-    }
-    pub fn xp_need(&self) -> i32 {
-        let l = self.lvl as i32;
-        10 + 5 * l + l * l * 6 / 10
-    }
-    pub fn alive(&self) -> bool {
-        self.hp > 0
-    }
-    pub fn heal_full(&mut self) {
-        self.hp = self.max_hp();
-        self.status = Status::Fine;
-    }
-    /// Can this item do anything right now?
-    pub fn can_use(&self, item: usize) -> bool {
-        match item {
-            DEW | HONEY => self.alive() && self.hp < self.max_hp(),
-            BALM => self.alive() && self.status != Status::Fine,
-            EMBERSEED => !self.alive(),
-            FERNHEART..=DAYHEART => self.alive() && self.species().alt.iter().any(|a| a.0 == item),
-            _ => false,
-        }
-    }
-    pub fn apply(&mut self, item: usize) {
-        match item {
-            DEW => self.hp = (self.hp + 25).min(self.max_hp()),
-            HONEY => self.hp = (self.hp + 70).min(self.max_hp()),
-            BALM => self.status = Status::Fine,
-            EMBERSEED => self.hp = self.max_hp() / 2,
-            _ => {}
-        }
-    }
-}
-
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Foe {
     Wild,
@@ -174,10 +14,12 @@ pub enum Foe {
     /// A round of the endless trial.
     Trial(u32),
 }
+
 impl Foe {
     pub fn wild(self) -> bool {
         matches!(self, Foe::Wild | Foe::Rare(_))
     }
+
     /// The story flag this battle is about, if any.
     pub fn flag(self) -> Option<usize> {
         match self {
@@ -282,12 +124,14 @@ const MAX_FOCUS: i32 = 6;
 pub fn glow_pct(foe: i32, mine: i32, wild: bool) -> i32 {
     (100 + 15 * (foe - mine)).clamp(if wild { WILD_LEAST } else { 10 }, 130)
 }
+
 const WILD_LEAST: i32 = 70;
 
 impl Battle {
     pub fn new(foe: Foe, mine: Vec<Kin>, theirs: Vec<Kin>) -> Self {
         Self::under(Weather::Clear, foe, mine, theirs)
     }
+
     pub fn under(sky: Weather, foe: Foe, mine: Vec<Kin>, theirs: Vec<Kin>) -> Self {
         let at = mine.iter().position(|k| k.alive()).expect("battle needs a healthy kin");
         let s = Side { focus: 2, ..Default::default() };
@@ -341,6 +185,7 @@ impl Battle {
         }
         b
     }
+
     /// The weather this battle settles back to, from now on.
     pub fn set_sky(&mut self, w: Weather) {
         if w == self.home_sky && w == self.sky {
@@ -349,6 +194,7 @@ impl Battle {
         (self.home_sky, self.sky, self.sky_left) = (w, w, 0);
         self.steps.push(Step::Sky(w));
     }
+
     pub fn kin(&self, s: usize) -> &Kin {
         if s == 0 {
             &self.mine[self.side[0].at]
@@ -442,9 +288,11 @@ impl Battle {
         };
         k.stat(i) as f32 * m * c * charm * run
     }
+
     pub fn cost(&self, s: usize, mv: &Move) -> i32 {
         mv.cost - if mv.cost >= 2 && self.kin(s).talent() == Trait::Frugal { 1 } else { 0 }
     }
+
     pub fn estimate(&self, s: usize, mv: &Move) -> f32 {
         if mv.pow == 0 {
             return 0.0;
@@ -468,6 +316,7 @@ impl Battle {
         }
         pow as f32 * self.stat(s, 0) / self.stat(1 - s, 1) * (14.0 + 2.2 * a.lvl as f32) / 125.0 * k
     }
+
     pub fn affordable(&self, s: usize, i: usize) -> bool {
         self.kin(s).moves.get(i).is_some_and(|&m| self.cost(s, &MOVES[m as usize]) <= self.side[s].focus)
             && self.trick.is_none_or(|t| (t.allowed)(self, s, i))
@@ -709,12 +558,14 @@ impl Battle {
         self.steps.push(Step::Aura(s, 0x9ff0b0));
         self.steps.push(Step::Hp(s, hp));
     }
+
     fn rival(&self) -> String {
         match self.foe {
             Foe::Keeper(k) => keeper(k).map_or("Someone", |k| k.name).into(),
             _ => "The trial".into(),
         }
     }
+
     /// Try to give `o` a status. `bounce` stops two Mirror Hides trading it forever.
     pub(crate) fn afflict(&mut self, o: usize, st: Status, bounce: bool) -> bool {
         let l = self.label(o);
@@ -1120,6 +971,7 @@ mod tests {
             vec![Kin::new(6, 40), Kin::new(8, 40)],
         )
     }
+
     fn beat(b: &mut Battle) -> Vec<i32> {
         let old: Vec<i32> = b.mine.iter().map(|k| k.xp).collect();
         b.steps.clear();
@@ -1127,6 +979,7 @@ mod tests {
         b.settle();
         b.mine.iter().zip(old).map(|(k, x)| k.xp - x).collect()
     }
+
     fn said(b: &Battle) -> Vec<String> {
         b.steps
             .iter()

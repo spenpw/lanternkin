@@ -30,16 +30,19 @@ static JAR: Thing = Thing {
     draw: |_, c, _, t| c.rect(4, 4 + t / 30 % 2, 8, 10, AMBER),
     act: |g, _| g.story.proving.taps += 1,
 };
+
 static CHALK: Thing = Thing {
     solid: false,
     draw: |_, c, _, _| c.rect(6, 6, 4, 4, AMBER),
     act: |g, _| g.say("A chalk mark."),
 };
+
 static SUNRISE: Show = Show {
     draw: |g, t| g.cv.clear(if t < 20 { 0x101030 } else { 0xffe0a0 }),
     len: 40,
     tune: Some(Tune::Dawn),
 };
+
 const GUARD_IS: Keeper = Keeper {
     name: "Guard Test",
     look: look::MINER,
@@ -51,6 +54,7 @@ const GUARD_IS: Keeper = Keeper {
     team: &[(6, 12)],
     beacon: None,
 };
+
 const RIVAL_IS: Keeper = Keeper {
     name: "Rival Test",
     look: look::CORRIE,
@@ -237,6 +241,7 @@ mod tests {
         (g.map, g.x, g.y, g.dir, g.coins) = (PROVING, x, y, dir, 1000);
         resume(&g.to_save())
     }
+
     fn resume(s: &str) -> Game {
         let mut g = Game::new(9, Some(s));
         assert!(g.has_save(), "refused: {s}");
@@ -245,15 +250,18 @@ mod tests {
         run(&mut g, 0, 40);
         g
     }
+
     fn run(g: &mut Game, b: u16, n: i32) {
         for _ in 0..n {
             g.tick(b);
         }
     }
+
     fn press(g: &mut Game, b: u16) {
         g.tick(b);
         g.tick(0);
     }
+
     /// Reads on until nothing is waiting, or a battle begins.
     fn read(g: &mut Game) -> bool {
         for _ in 0..4000 {
@@ -267,6 +275,7 @@ mod tests {
         }
         panic!("still busy: {}", g.debug())
     }
+
     fn walk(g: &mut Game, b: u16) {
         let from = (g.x, g.y);
         for _ in 0..40 {

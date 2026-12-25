@@ -1,5 +1,6 @@
 //! One screen from any spot: look OUT.ppm MAP X Y [flag...]
 use lanternkin::{battle::*, engine::gfx::*, game::*, world::maps::*};
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let n = |i: usize| a[i].parse::<i32>().unwrap();

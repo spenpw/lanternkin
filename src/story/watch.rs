@@ -56,6 +56,7 @@ pub struct State {
     next: usize,
     hour: usize,
 }
+
 impl State {
     pub fn left(&self) -> i32 {
         (RATION - self.used.iter().sum::<i32>()).max(0)
@@ -71,6 +72,7 @@ const HOURS: [&str; 6] = [
     "The last watch: first grey",
     "Sunrise",
 ];
+
 const JOSSE: Look = look::wear(look::CAP, [0xe0b030, 0xd8a030, 0x9a6a4a, 0x2f4a66]);
 const MAUD: Look = look::wear(look::LONG, [0x8a3a2a, 0x4a5f52, 0xf0c8a4, 0x3a3444]);
 const AVIS: Look = look::wear(look::CAP, [0x2f4a8a, 0xb0404a, 0x8a5a3c, 0x2a2f4a]);
@@ -85,6 +87,7 @@ const fn who(
 ) -> Keeper {
     Keeper { name, look, intro, beaten, after, pay: 0, skill, team, beacon: None }
 }
+
 const DUELS: &[Duel] = &[
     Duel {
         sight: 0,
@@ -207,10 +210,12 @@ const DUELS: &[Duel] = &[
         )
     },
 ];
+
 /// Nana's own four, and the one of the three that stayed by her hearth.
 fn nana_team(g: &Game) -> Vec<(u16, u8)> {
     NANA_TEAM.iter().copied().chain([(grown(third_kin(first_kin(g)), 50), 50)]).collect()
 }
+
 const NANA_TEAM: [(u16, u8); 4] = [(76, 47), (212, 48), (236, 48), (200, 47)];
 
 /// Which part of the night this row of the stairs is in: 0 at the foot, then one for each master.
@@ -244,12 +249,14 @@ fn master(g: &mut Game, at: (i32, i32)) {
         vec![Ev::Do(face)],
     ));
 }
+
 fn face(g: &mut Game) {
     let k = g.story.watch.next;
     if g.party.iter().any(|k| k.alive()) {
         g.duel(k);
     }
 }
+
 fn nana(g: &mut Game, _: (i32, i32)) {
     if !g.flags[CLIMB] {
         return tin(g);
@@ -288,6 +295,7 @@ fn rope(g: &mut Game, _: (i32, i32)) {
         vec![Ev::Do(begin)],
     ));
 }
+
 fn begin(g: &mut Game) {
     settle(g);
     g.flags[CLIMB] = true;
@@ -295,6 +303,7 @@ fn begin(g: &mut Game) {
     g.say("You untie the rope and hang it on its hook. Everyone is mended, and ready for the night.");
     g.autosave();
 }
+
 /// Ends a climb that wasn't won: what was used goes back into the bag, the masters are forgotten, and everyone is
 /// mended.
 fn settle(g: &mut Game) {
@@ -309,6 +318,7 @@ fn settle(g: &mut Game) {
         k.heal_full();
     }
 }
+
 /// Down to the foot of the stairs, with the climb already settled.
 fn down(g: &mut Game) {
     settle(g);
@@ -320,6 +330,7 @@ fn down(g: &mut Game) {
     g.ev.push_back(Ev::Go(m, x, y, DOWN));
     g.autosave();
 }
+
 const ASK_DOWN: &str =
     "Go down? It costs nothing, and you get back what you used. But the climb starts again from dusk.";
 
@@ -330,11 +341,13 @@ fn ready(g: &mut Game, b: &mut Battle) {
     b.ration = Some(g.story.watch.left());
     g.story.watch.before = Some(g.bag);
 }
+
 fn used(g: &mut Game, it: usize) {
     if g.flags[CLIMB] && it < N_BATTLE {
         g.story.watch.used[it] += 1;
     }
 }
+
 fn ended(g: &mut Game, b: &Battle) -> bool {
     let Some(k) = b
         .foe
@@ -408,6 +421,7 @@ fn won(g: &mut Game, d: &Duel) {
     }
     tin(g);
 }
+
 /// The biscuit tin, and the morning. Plays again if the game was closed before the end of it.
 fn tin(g: &mut Game) {
     if g.story.watch.tin {
@@ -440,6 +454,7 @@ fn tin(g: &mut Game) {
     }
     g.ev.extend([Ev::Show(&MORNING), Ev::Do(seen), Ev::Go(TALLOW, 6, 3, DOWN)]);
 }
+
 fn seen(g: &mut Game) {
     if !g.story.watch.tin {
         g.say(if g.flags[REPLY] {
@@ -458,6 +473,7 @@ fn seen(g: &mut Game) {
 fn unseen(g: &Game) -> bool {
     g.flags[WON] && !g.flags[CLIMB] && !g.story.watch.tin && g.map == LAMPROOM
 }
+
 fn loaded(g: &mut Game) {
     let up = matches!(g.map, LONGWATCH | LAMPROOM);
     // Nobody has got past a master who isn't beaten. If a save says so, that climb is over.
@@ -465,6 +481,7 @@ fn loaded(g: &mut Game) {
     if g.flags[CLIMB] && sound || unseen(g) {
         return;
     }
+
     // Nothing is under way, so nobody belongs further up than the rope.
     if g.flags[CLIMB] || (MASTER..CLIMB).any(|f| g.flags[f]) || g.story.watch.left() < RATION {
         settle(g);
@@ -474,6 +491,7 @@ fn loaded(g: &mut Game) {
         (g.from, g.tail) = ((g.x, g.y), (g.x, g.y, g.dir));
     }
 }
+
 fn arrive(g: &mut Game) {
     if unseen(g) {
         return tin(g);
@@ -493,6 +511,7 @@ fn arrive(g: &mut Game) {
         There'll be another dusk. There always is.",
     );
 }
+
 /// Says which part of the night this is, once on the way up.
 fn hour(g: &mut Game, n: usize) {
     if g.story.watch.hour != n {
@@ -502,6 +521,7 @@ fn hour(g: &mut Game, n: usize) {
         }
     }
 }
+
 fn step(g: &mut Game) -> bool {
     if g.map != LONGWATCH || !g.flags[CLIMB] {
         return false;
@@ -513,6 +533,7 @@ fn step(g: &mut Game) -> bool {
     hour(g, watch_at(g.y));
     false
 }
+
 fn poke(g: &mut Game, x: i32, y: i32) -> bool {
     if (g.map, x, y) != (TALLOW, 6, 0) || !g.flags[F_END] {
         return false;
@@ -526,6 +547,7 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
     });
     true
 }
+
 fn bars(g: &Game, entry: &str) -> Option<&'static str> {
     if !g.flags[CLIMB] {
         return None;
@@ -545,6 +567,7 @@ static CORD: Thing = Thing {
     draw: |_, c, _, t| cord(c, false, false, t),
     act: |g, _| g.say("A cord, with a little lantern on it. Whoever is keeping this watch decides when it comes down."),
 };
+
 static CARD: Thing = Thing {
     solid: true,
     draw: |_, c, _, _| board(c),
@@ -556,6 +579,7 @@ static CARD: Thing = Thing {
         }
     },
 };
+
 static BELL: Thing = Thing {
     solid: true,
     draw: |_, c, _, _| bell(c),
@@ -573,6 +597,7 @@ static BELL: Thing = Thing {
         ));
     },
 };
+
 static FLASK: Thing = Thing {
     solid: true,
     draw: |g, c, at, t| flask(c, g.flags[MASTER + watch_at(at.1).max(1) - 1], t),
@@ -585,6 +610,7 @@ static FLASK: Thing = Thing {
         });
     },
 };
+
 /// What each master has brought to pass the time.
 static BITS: Thing = Thing {
     solid: true,
@@ -611,6 +637,7 @@ static BITS: Thing = Thing {
         })
     },
 };
+
 static GREAT_LAMP: Thing = Thing {
     solid: true,
     draw: |g, c, at, t| {
@@ -626,6 +653,7 @@ static GREAT_LAMP: Thing = Thing {
         )
     },
 };
+
 static IN_HER_CHAIR: Thing = Thing { solid: true, draw: |_, c, _, _| armchair(c), act: nana };
 static THIRD: Thing = Thing {
     solid: true,
@@ -643,6 +671,7 @@ static THIRD: Thing = Thing {
         ));
     },
 };
+
 static TIN: Thing = Thing {
     solid: true,
     draw: |_, c, _, _| side_table(c),
@@ -665,6 +694,7 @@ fn at_tile(c: &mut Canvas, x: i32, y: i32, f: impl FnOnce(&mut Canvas)) {
     f(c);
     c.org = o;
 }
+
 fn cord(c: &mut Canvas, left: bool, both: bool, t: i32) {
     let sag = |x: i32| {
         let u = (x - 16) as f32 / 16.0;
@@ -698,6 +728,7 @@ fn cord(c: &mut Canvas, left: bool, both: bool, t: i32) {
         c.rounded(13, 13, 6, 10, 3, 0xffe08a);
     }
 }
+
 fn board(c: &mut Canvas) {
     c.ellipse(8, 14, 7, 2, INK, 0.3);
     for x in [6, 22] {
@@ -711,6 +742,7 @@ fn board(c: &mut Canvas) {
         c.fine(8, -7 + i * 3, 16 - i % 3 * 4, 1, if i == 0 { 0xb0404a } else { 0x5a4a60 });
     }
 }
+
 fn bell(c: &mut Canvas) {
     c.ellipse(8, 14, 5, 2, INK, 0.3);
     c.fine(4, -26, 5, 56, INK);
@@ -725,6 +757,7 @@ fn bell(c: &mut Canvas) {
     c.fine(18, -6, 2, 24, 0xe8d8b0);
     c.rounded(16, 16, 6, 8, 2, 0xc8453c);
 }
+
 fn flask(c: &mut Canvas, poured: bool, t: i32) {
     c.ellipse(8, 14, 8, 2, INK, 0.3);
     c.fine(4, 18, 4, 12, INK);
@@ -757,6 +790,7 @@ fn flask(c: &mut Canvas, poured: bool, t: i32) {
         }
     }
 }
+
 fn bits(c: &mut Canvas, n: usize, t: i32) {
     c.ellipse(8, 14, 8, 2, INK, 0.3);
     match n {
@@ -834,6 +868,7 @@ fn bits(c: &mut Canvas, n: usize, t: i32) {
         }
     }
 }
+
 static NANA: LazyLock<Sprite> = LazyLock::new(|| tiles::person(look::ELDER, false)[1][0].clone());
 /// Nana in the chair she had carried up, with a blanket over her knees.
 fn armchair(c: &mut Canvas) {
@@ -860,6 +895,7 @@ fn armchair(c: &mut Canvas) {
         c.fine(5 + i * 4, 28, 1, 3, 0xe8d8a0);
     }
 }
+
 fn side_table(c: &mut Canvas) {
     c.ellipse(8, 14, 7, 2, INK, 0.3);
     c.fine(13, 14, 6, 15, INK);
@@ -874,6 +910,7 @@ fn side_table(c: &mut Canvas) {
     c.fine(6, -1, 20, 1, INK);
     c.rounded(12, 1, 8, 6, 3, 0xe8d8a0);
 }
+
 /// The lens at the top: brass, glass and a flame, two tiles wide.
 fn great_lamp(c: &mut Canvas, t: i32, night: bool) {
     let k = 0.03 * (t as f32 * 0.05).sin();
@@ -921,6 +958,7 @@ fn sky_at(y: i32) -> Rgb {
     let ((a, x), (b, z)) = (KEYS[i], KEYS[i + 1]);
     mix(x, z, ((y - a * P) as f32 / ((b - a) * P) as f32).clamp(0.0, 1.0))
 }
+
 const STONE: Rgb = 0x7a7094;
 /// One tile of the tower's outside wall, rounded off towards its edges at columns 6 and 13.
 fn masonry(c: &mut Canvas, x: i32, y: i32) {
@@ -952,12 +990,14 @@ fn masonry(c: &mut Canvas, x: i32, y: i32) {
         }
     }
 }
+
 fn steps(c: &mut Canvas, x: i32) {
     for i in 0..4 {
         c.fine(0, i * 8, 32, 8, 0xa096b4);
         c.fine(0, i * 8, 32, 2, 0xd0c8e0);
         c.fine(0, i * 8 + 6, 32, 2, 0x5a5078);
     }
+
     // A worn strip in the middle, and a shadow at either wall.
     let (wall, worn) = if x % 2 == 1 { (0, 22) } else { (27, 0) };
     for y in 0..32 {
@@ -969,6 +1009,7 @@ fn steps(c: &mut Canvas, x: i32) {
         }
     }
 }
+
 fn wall_lantern(c: &mut Canvas) {
     c.fine(14, 2, 4, 5, INK);
     c.rounded(10, 6, 12, 16, 4, INK);
@@ -976,6 +1017,7 @@ fn wall_lantern(c: &mut Canvas) {
     c.fine(14, 10, 4, 7, 0xfff4c8);
     c.fine(9, 6, 14, 3, 0xc8a058);
 }
+
 /// Which tiles of the current map are on the screen: columns, then rows.
 fn view(c: &Canvas, m: &Map) -> (std::ops::Range<i32>, std::ops::Range<i32>) {
     (
@@ -992,6 +1034,7 @@ fn floor(g: &Game, c: &mut Canvas, t: i32) {
         _ => {}
     }
 }
+
 /// The way up from the old lamp's landing.
 fn door(g: &Game, c: &mut Canvas, t: i32) {
     if !g.flags[F_END] {
@@ -1028,6 +1071,7 @@ fn door(g: &Game, c: &mut Canvas, t: i32) {
         });
     }
 }
+
 /// The tower from outside, with the night all round it.
 fn stairs(m: &Map, c: &mut Canvas, t: i32) {
     let (xs, ys) = view(c, m);
@@ -1046,6 +1090,7 @@ fn stairs(m: &Map, c: &mut Canvas, t: i32) {
             }
         }
     }
+
     // Stars where it is dark enough, the moon at midnight, and long clouds at either end of the night.
     for ty in ys.clone() {
         for tx in xs.clone() {
@@ -1153,6 +1198,7 @@ fn stairs(m: &Map, c: &mut Canvas, t: i32) {
         }
     }
 }
+
 fn rail(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
     c.fine(x, y, w, h, INK);
     c.fine(x, y + 1, w, 4, 0xb4acc8);
@@ -1162,6 +1208,7 @@ fn rail(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
         c.fine(x + i * 8 + 1, y + 7, 1, h - 7, 0xa49cb8);
     }
 }
+
 /// The room at the top, all glass, with the sun behind it.
 fn lamp_room(g: &Game, c: &mut Canvas, t: i32) {
     let m = g.m();
@@ -1193,6 +1240,7 @@ fn lamp_room(g: &Game, c: &mut Canvas, t: i32) {
         c.fine(x, y, 14 + i, 2, mix(0xffe8b0, 0x7ab0d8, 0.3));
         c.fine(320 - 50 + (h >> 3) % 90, y + 5, 12, 2, 0xfff0b8);
     }
+
     // Farwick, very small, on the far side of the water.
     let b = 0.5 + 0.5 * (t as f32 * 0.04).sin();
     c.ellipse(268, 65, 3 + (b * 4.0) as i32, 3, 0xfffbe0, 0.3 + 0.4 * b);
@@ -1247,6 +1295,7 @@ fn lamp_room(g: &Game, c: &mut Canvas, t: i32) {
         }
     }
 }
+
 /// The lamp room's floor: warm flagstones, laid in rings round the great lamp.
 fn flags(c: &mut Canvas, x: i32, y: i32, night: bool) {
     for i in 0..4 {
@@ -1261,6 +1310,7 @@ fn flags(c: &mut Canvas, x: i32, y: i32, night: bool) {
         c.fine(sx * 16, sy * 16, 15, 1, mix(k, 0xffffff, 0.2));
     }
 }
+
 /// Weather, the colour of the hour, and how much of the bag is left.
 fn paint(g: &Game, c: &mut Canvas, t: i32) {
     if !matches!(g.map, LONGWATCH | LAMPROOM) {
@@ -1322,6 +1372,7 @@ static MORNING: Show = Show { draw: morning, len: 1150, tune: Some(Tune::Dawn) }
 pub fn morning_for_pictures() -> &'static Show {
     &MORNING
 }
+
 fn morning(g: &mut Game, t: i32) {
     let k = |from: i32, len: i32| ((t - from) as f32 / len as f32).clamp(0.0, 1.0);
     let warden = |n: usize| KEEPERS[n].look;
@@ -1380,6 +1431,7 @@ fn morning(g: &mut Game, t: i32) {
             c.ellipse(x + dx, y - (rx - 15) / 5, rx, 4, mix(0xf0a0a0, 0xffffff, up), 0.5);
         }
     }
+
     // The sea, the path of the sun on it, and the isles, each with its light.
     for y in 262..352 {
         let d = (y - 262) as f32 / 90.0;
@@ -1417,6 +1469,7 @@ fn morning(g: &mut Game, t: i32) {
             c.fine(x - 1, 249, 4, 6, 0xfffbe0);
         }
     }
+
     // The headland and the foot of the Tallow Light.
     for y in 340..PH {
         let d = (y - 340) as f32 / 140.0;
@@ -1446,6 +1499,7 @@ fn morning(g: &mut Game, t: i32) {
         c.rounded(242, y, 16, 26, 7, INK);
         c.rounded(244, y + 2, 12, 22, 5, 0xffd070);
     }
+
     // The stag that was the Hush, and everybody else.
     c.ellipse(296, 205, 16, 4, INK, 0.3);
     c.blit(&kin::art::sprite(25, 44), 274, 160, true);
@@ -1476,6 +1530,7 @@ fn morning(g: &mut Game, t: i32) {
 
 // ---------------------------------------------------------------- everything
 use Ent::{Actor, If, Nook, Thing as It, Warp};
+
 /// Every Warden has a light, and so has Farwick.
 const OPEN: When = When::after(&[F_END, FARWICK_LIT, 2, 5, 8, 20, 24, 26]);
 pub static CHUNK: Chunk = Chunk {
@@ -1775,6 +1830,7 @@ mod tests {
             })
             .collect()
     }
+
     fn novices() -> Vec<Kin> {
         vec![Kin::new(0, 5), Kin::new(6, 5)]
     }
@@ -1787,6 +1843,7 @@ mod tests {
         run(&mut g, 0, 40);
         g
     }
+
     fn at(map: usize, x: i32, y: i32, d: u8, party: Vec<Kin>, flags: &[&[usize]]) -> Game {
         let mut g = Game::new(9, None);
         g.party = party;
@@ -1796,6 +1853,7 @@ mod tests {
         (g.bag, g.coins) = ([9; N_ITEMS], 1000);
         resume(&format!("{}\ncorrie 1\nfarwick 7\nfirst 0\n", save_at(&g, map, x, y, d)))
     }
+
     fn save_at(g: &Game, map: usize, x: i32, y: i32, d: u8) -> String {
         g.to_save()
             .lines()
@@ -1803,15 +1861,18 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n")
     }
+
     fn run(g: &mut Game, b: u16, n: i32) {
         for _ in 0..n {
             g.tick(b);
         }
     }
+
     fn press(g: &mut Game, b: u16) {
         g.tick(b);
         g.tick(0);
     }
+
     /// Fights on the buttons: the first move there is enough Focus for, bracing if there is none, and the next kin when
     /// one falls.
     fn fight(g: &mut Game) {
@@ -1874,6 +1935,7 @@ mod tests {
         }
         panic!("endless battle: {}", g.debug());
     }
+
     /// Uses something from the bag in battle, on whoever is out.
     fn use_in_battle(g: &mut Game, it: usize) {
         for i in 0..20_000 {
@@ -1903,6 +1965,7 @@ mod tests {
             press(g, Pad::B);
         }
     }
+
     /// Reads on and says yes until the world is quiet or a battle begins.
     fn read(g: &mut Game) {
         for _ in 0..30_000 {
@@ -1913,9 +1976,11 @@ mod tests {
         }
         panic!("still busy: {}", g.debug())
     }
+
     fn near(p: (i32, i32), q: (i32, i32)) -> Option<u8> {
         (0..4).find(|d| (p.0 + delta(*d).0, p.1 + delta(*d).1) == q)
     }
+
     fn region(g: &Game) -> HashMap<(i32, i32), Vec<u8>> {
         let (mut seen, mut q) = (HashMap::from([((g.x, g.y), vec![])]), VecDeque::from([(g.x, g.y)]));
         while let Some(p) = q.pop_front() {
@@ -1934,6 +1999,7 @@ mod tests {
         }
         seen
     }
+
     fn walk(g: &mut Game, to: (i32, i32)) {
         let map = g.map;
         while g.map == map && (g.x, g.y) != to {
@@ -1953,6 +2019,7 @@ mod tests {
             }
         }
     }
+
     fn face_up_to(g: &mut Game, to: (i32, i32)) {
         let r = region(g);
         let (p, _) = r
@@ -1970,14 +2037,17 @@ mod tests {
         }
         run(g, 0, 20);
     }
+
     fn touch(g: &mut Game, to: (i32, i32)) {
         face_up_to(g, to);
         press(g, Pad::A);
         read(g);
     }
+
     fn mark(map: usize, c: char) -> (i32, i32) {
         MAPS[map].find(c).unwrap()
     }
+
     /// Up from the rope to the battle with this master, winning everything on the way.
     fn climb_to(g: &mut Game, k: usize) {
         for (i, c) in ['A', 'B', 'C', 'D'].into_iter().enumerate() {
@@ -1999,10 +2069,12 @@ mod tests {
         touch(g, mark(LAMPROOM, 'N'));
         assert_eq!(g.arena().unwrap().b.foe, Foe::Keeper(WON));
     }
+
     /// All the player owns that a climb could cost them.
     fn purse(g: &Game) -> ([i32; N_ITEMS], i32, usize) {
         (g.bag, g.coins, g.party.len() + g.lodge.len())
     }
+
     fn mended(g: &Game) -> bool {
         g.party.iter().all(|k| k.hp == k.max_hp() && k.status == Status::Fine)
     }

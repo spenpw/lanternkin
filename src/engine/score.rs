@@ -32,6 +32,7 @@ pub(crate) struct Band {
 const fn inst(wave: Wave, vol: f32, attack: f32, hold: f32, fade: f32) -> Inst {
     Inst { wave, vol, attack, hold, fade }
 }
+
 // The first three are the voices of the original tunes.
 const LEAD: Inst = inst(Wave::Pulse(0.25), 0.17, 120.0, 0.45, 3.0);
 const HARM: Inst = inst(Wave::Pulse(0.5), 0.07, 120.0, 0.25, 7.0);
@@ -490,9 +491,11 @@ mod tests {
         y.fill(&mut v);
         v.into_iter().map(|s| s as f32 / 32768.0).collect()
     }
+
     fn rms(v: &[f32]) -> f32 {
         (v.iter().map(|x| x * x).sum::<f32>() / v.len() as f32).sqrt()
     }
+
     /// Rough loudness: the bass counts for less, as it does to the ear and to a phone's speaker.
     fn loudness(v: &[f32]) -> f32 {
         let (mut x, mut y) = (0.0, 0.0);

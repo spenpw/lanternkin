@@ -19,12 +19,15 @@ enum Gift {
     Charm(u8),
     Brush,
 }
+
 use Gift::*;
+
 struct Step {
     at: usize,
     name: &'static str,
     gift: Gift,
 }
+
 /// Friends needed, in order. The last step is the whole journal, whatever number stands here.
 const STEPS: [Step; N] = [
     Step { at: 12, name: "5 Paper Lanterns", gift: Items(&[(LANTERN, 5)]) },
@@ -57,6 +60,7 @@ const STEPS: [Step; N] = [
     },
     Step { at: 0, name: "The Gilder's Brush", gift: Brush },
 ];
+
 pub fn needs(i: usize) -> usize {
     if i + 1 == N {
         total()
@@ -64,6 +68,7 @@ pub fn needs(i: usize) -> usize {
         STEPS[i].at
     }
 }
+
 const LINES: [&str; N] = [
     "A dozen friends! The first page has gold edges.",
     "Somebody has drawn little lamps in the margins.",
@@ -80,10 +85,12 @@ impl Game {
     pub fn pages(&self) -> usize {
         self.friend.iter().take(total()).filter(|f| **f).count()
     }
+
     /// Steps reached whose prize has not been taken.
     pub fn leaves_waiting(&self) -> usize {
         (0..N).filter(|&i| !self.leaf[i] && self.pages() >= needs(i)).count()
     }
+
     /// Whether the brush that gilds is theirs: the prize for the whole journal.
     pub fn has_brush(&self) -> bool {
         self.leaf[N - 1]
@@ -93,6 +100,7 @@ impl Game {
             self.toast = (150, "Gold leaf in your journal!".into());
         }
     }
+
     /// Takes a prize. False if it isn't earned, is already taken, or won't fit in the bag.
     pub fn leaf_take(&mut self, i: usize) -> bool {
         if self.leaf[i] || self.pages() < needs(i) {
@@ -128,6 +136,7 @@ impl Game {
         self.autosave();
         true
     }
+
     /// The brush changes how a kin looks, and nothing else about it.
     pub(crate) fn gild(&mut self, i: usize) {
         if !self.has_brush() {
@@ -146,6 +155,7 @@ impl Game {
         self.synth.sfx(Sfx::Catch);
         self.autosave();
     }
+
     /// One frame of the gold leaf page. The answers: the cursor moved, and the page should close, menus and all.
     pub(crate) fn leaf_page(&mut self, cur: &mut usize, p: &Pad) -> (bool, bool) {
         let old = *cur;
@@ -162,6 +172,7 @@ impl Game {
         (old != *cur, took && *cur + 1 == N)
     }
 }
+
 /// The step to look at first: one with a prize waiting, or else the next to reach.
 pub fn first(g: &Game) -> usize {
     (0..N).find(|&i| !g.leaf[i]).unwrap_or(N - 1)
@@ -172,6 +183,7 @@ pub struct View {
     pub taken: [bool; N],
     pub bag: [i32; N_ITEMS],
 }
+
 pub fn draw(c: &mut Canvas, v: &View, cur: usize, t: i32) {
     c.clear(0x352c63);
     for i in 0..15 {
@@ -262,6 +274,7 @@ pub fn draw(c: &mut Canvas, v: &View, cur: usize, t: i32) {
         DIM,
     );
 }
+
 fn tick(c: &mut Canvas, x: i32, y: i32) {
     for (o, col) in [(1, INK), (0, 0x8fe08a)] {
         for i in 0..5 {
@@ -288,6 +301,7 @@ mod tests {
             assert!(s.name.chars().chain(l.chars()).all(has_glyph));
         }
     }
+
     /// One save can befriend all of them, whichever kin it began with.
     #[test]
     fn the_journal_can_be_filled_from_any_start() {

@@ -1,5 +1,6 @@
 //! Writes the app icon as raw RGBA: icon.rs SIZE PATH [round]. See packaging/icons.py.
 use lanternkin::kin;
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let n = a[1].parse::<i32>().unwrap();

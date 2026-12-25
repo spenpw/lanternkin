@@ -1,5 +1,6 @@
 //! Contact sheets of every creature: sheet [first] [count] [gilded]
 use lanternkin::{data, engine::gfx::*, kin};
+
 fn main() {
     let a: Vec<usize> = std::env::args().skip(1).filter_map(|s| s.parse().ok()).collect();
     let (from, n, gild) = (a.first().copied().unwrap_or(0), a.get(1).copied().unwrap_or(12), a.get(2) == Some(&1));

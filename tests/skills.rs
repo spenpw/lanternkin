@@ -9,6 +9,7 @@ use lanternkin::{
     game::*,
     world::maps::*,
 };
+
 use std::collections::{HashSet, VecDeque};
 
 type Spot = (usize, i32, i32);
@@ -40,10 +41,12 @@ fn reach(g: &mut Game, skills: &[usize], wary: bool) -> HashSet<Spot> {
             g.cleared[i] = true;
         }
     }
+
     // Whoever has lit a beacon has learned what the road on from it needs: tests/roads.rs looks at that road.
     for r in &ROADS {
         g.cleared[r.nook] = g.flags[F_BEACON + taught_by(r.skill)];
     }
+
     // A treasure in a gap is only in the way until it is picked up.
     for m in MAPS.iter() {
         for e in m.ents {
@@ -111,11 +114,13 @@ fn reach(g: &mut Game, skills: &[usize], wary: bool) -> HashSet<Spot> {
     }
     seen
 }
+
 const ALL: [usize; N_SKILLS] = [PRUNE, SHINE, CRUMBLE, FLY, SWIM];
 /// The stairs above the rope are only for those who are climbing them: all four masters beaten, and the climb itself.
 fn up_the_watch(m: usize) -> bool {
     matches!(m, LONGWATCH | LAMPROOM)
 }
+
 const NIGHT: std::ops::RangeInclusive<usize> = 242..=246;
 fn with(flags: &[usize]) -> Game {
     let mut g = Game::new(1, None);
@@ -124,6 +129,7 @@ fn with(flags: &[usize]) -> Game {
     }
     g
 }
+
 /// Every point in the story where something new opens, with every way the three isle wardens can be beaten.
 fn stages() -> Vec<Vec<usize>> {
     let story = [F_START, F_BEACON, F_BEACON + 1, F_BEACON + 2, F_END];
@@ -141,6 +147,7 @@ fn stages() -> Vec<Vec<usize>> {
     }
     v
 }
+
 /// Everywhere the road leads once the whole story is over.
 fn road() -> HashSet<Spot> {
     let mut g = with(&[F_START, F_BEACON, F_BEACON + 1, F_BEACON + 2, F_END]);
@@ -149,6 +156,7 @@ fn road() -> HashSet<Spot> {
     }
     reach(&mut g, &[], false)
 }
+
 fn names(s: &[&Spot]) -> String {
     let mut s = s.to_vec();
     s.sort();
@@ -337,10 +345,12 @@ fn run(g: &mut Game, b: u16, n: usize) {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 3);
 }
+
 /// Corrie has been met, so no letter interrupts: see src/story/corrie.rs for that.
 fn boot(save: &str) -> Game {
     let mut g = Game::new(5, Some(&format!("{save}\ncorrie 1\n")));
@@ -351,6 +361,7 @@ fn boot(save: &str) -> Game {
     assert!(g.idle(), "{}", g.debug());
     g
 }
+
 fn save_at(h: &Game, p: Spot, d: u8) -> String {
     h.to_save()
         .lines()
@@ -364,18 +375,21 @@ fn save_at(h: &Game, p: Spot, d: u8) -> String {
         .collect::<Vec<_>>()
         .join("\n")
 }
+
 fn at(p: Spot, d: u8, team: &[u16], flags: &[usize]) -> Game {
     let mut h = with(flags);
     h.flags[F_START] = true;
     h.party = team.iter().map(|&s| Kin::new(s, 60)).collect();
     boot(&save_at(&h, p, d))
 }
+
 fn lessons() -> Vec<usize> {
     [F_START, F_BEACON, F_BEACON + 1, F_BEACON + 2, F_END]
         .into_iter()
         .chain((0..N_SKILLS).map(|k| F_SKILL + k))
         .collect()
 }
+
 /// Say yes to everything until the world is quiet, winning any battle on the way.
 fn agree(g: &mut Game) {
     let t = g.ticks;
@@ -384,14 +398,17 @@ fn agree(g: &mut Game) {
         assert!(g.ticks < t + 40_000, "stuck: {}", g.debug());
     }
 }
+
 fn say_nothing_happens(g: &mut Game) {
     let was = (g.map, g.x, g.y, g.cleared.clone(), g.flags);
     agree(g);
     assert!((g.map, g.x, g.y, g.cleared.clone(), g.flags) == was);
 }
+
 fn button(d: u8) -> u16 {
     [Pad::DOWN, Pad::UP, Pad::LEFT, Pad::RIGHT][(0..4).position(|i| [DOWN, UP, LEFT, RIGHT][i] == d).unwrap()]
 }
+
 /// The shortest way from here to somewhere a door can be walked to, over water and through snags.
 fn way_out(g: &Game) -> Option<Vec<u8>> {
     let mut h = with(&[]);
@@ -415,6 +432,7 @@ fn way_out(g: &Game) -> Option<Vec<u8>> {
     }
     None
 }
+
 /// Walks, swims and pushes out of wherever this is, with nothing but the pad.
 fn escape(g: &mut Game) {
     let whence = format!("{} {},{}", g.m().name, g.x, g.y);
@@ -512,10 +530,12 @@ fn every_nook_can_be_reached_opened_and_kept() {
     for k in 0..KEEPERS.len() {
         g.flags[k] = true;
     }
+
     // Some doors only open once somebody in the story has been beaten.
     for d in lanternkin::story::duels() {
         g.flags[d.flag] = true;
     }
+
     // Farwick is lit, and a climb of the Long Watch is under way.
     for f in NIGHT.chain([232]) {
         g.flags[f] = true;
@@ -602,6 +622,7 @@ fn obstacles_explain_themselves() {
         assert!(g.debug().contains("dialog true"));
         say_nothing_happens(&mut g);
     }
+
     // Saying no leaves it be.
     let mut g = at((m, x, y), RIGHT, &ABLE, &lessons());
     tap(&mut g, Pad::A);
@@ -772,6 +793,7 @@ fn flying_only_goes_where_you_have_been() {
         }
         assert_eq!(fly(p, &ABLE, &flags, MOSS, true), !roofed, "taking off from {}", map.name);
     }
+
     // A worn-out flyer stays put.
     let mut g = at(field, DOWN, &[11, DUFFER], &all);
     g.been = vec![true; MAPS.len()];
@@ -888,6 +910,7 @@ fn water_is_home_to_water_kin() {
             }
         }
     }
+
     // They do turn up, one at a time, as strong as the kin ashore.
     let mut g = at((SHORE, 20, 20), RIGHT, &ABLE, &lessons());
     let mut met = 0;

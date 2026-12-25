@@ -37,6 +37,7 @@ pub enum Tune {
     Night,
     Star,
 }
+
 impl Tune {
     pub const ALL: [Tune; 27] = {
         use Tune::*;
@@ -50,6 +51,7 @@ impl Tune {
         score(self).map_or(0, |(s, _)| (parse(s.lead).len() as f32 * step_len(s.bpm)).round() as usize)
     }
 }
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Sfx {
     Blip,
@@ -94,6 +96,7 @@ pub(crate) struct Song {
 fn step_len(bpm: u32) -> f32 {
     RATE as f32 * 60.0 / bpm as f32 / 4.0
 }
+
 /// A song, and its band if it isn't the original one.
 fn score(t: Tune) -> Option<(Song, Option<&'static Band>)> {
     song(t).map(|s| (s, None)).or_else(|| crate::engine::score::song(t).map(|(s, b)| (s, Some(b))))
@@ -373,6 +376,7 @@ impl Synth {
             sfx_vol: 0.8,
         }
     }
+
     pub fn play(&mut self, t: Tune) {
         if t == self.tune {
             return;
@@ -398,6 +402,7 @@ impl Synth {
         (self.echo_at, self.low, self.fresh) = (0, 0.0, true);
         self.trigger();
     }
+
     /// Under the Hush the newer tunes lose their drums and sound far off. The original tunes always play as written.
     pub fn veil(&mut self, on: bool) {
         self.dim_to = if on { 1.0 } else { 0.0 };
@@ -405,6 +410,7 @@ impl Synth {
             self.dim = self.dim_to;
         }
     }
+
     fn trigger(&mut self) {
         for (i, t) in self.tracks.iter().enumerate() {
             if !t.is_empty() && t[self.step % t.len()].1 {
@@ -412,6 +418,7 @@ impl Synth {
             }
         }
     }
+
     /// A single soft note, such as a frog's or a glintstone's.
     pub fn note(&mut self, hz: f32) {
         if self.sfx.len() > 24 {
@@ -421,6 +428,7 @@ impl Synth {
             self.sfx.push(Voice { f0: f * 0.94, f1: f, t: 0.0, dur, noise: 0.0, ph: 0.0 });
         }
     }
+
     pub fn sfx(&mut self, s: Sfx) {
         // (delay, start Hz, end Hz, duration, noise mix)
         let v: &[(f32, f32, f32, f32, f32)] = match s {
@@ -497,12 +505,14 @@ impl Synth {
             self.sfx.push(Voice { f0, f1, t: -d, dur, noise, ph: 0.0 });
         }
     }
+
     fn noise(&mut self) -> f32 {
         self.seed ^= self.seed << 13;
         self.seed ^= self.seed >> 17;
         self.seed ^= self.seed << 5;
         (self.seed & 0xffff) as f32 / 32768.0 - 1.0
     }
+
     /// One sample from a band out of `score.rs`.
     fn play_band(&mut self, b: &Band, dt: f32) -> f32 {
         let mut part = [0.0; 3];
@@ -550,6 +560,7 @@ impl Synth {
         self.low += (m - self.low) * 0.16;
         (m + (self.low - m) * self.dim) * (1.0 - 0.2 * self.dim)
     }
+
     fn sample(&mut self) -> f32 {
         let dt = 1.0 / RATE as f32;
         let mut m = 0.0;
@@ -614,6 +625,7 @@ impl Synth {
         self.sfx.retain(|v| v.t <= v.dur);
         (m * self.music_vol + s * self.sfx_vol).clamp(-1.0, 1.0)
     }
+
     pub fn fill(&mut self, out: &mut [i16]) {
         for o in out {
             *o = (self.sample() * 26000.0) as i16;
@@ -705,6 +717,7 @@ mod tests {
             }
         }
     }
+
     #[test]
     fn channels_line_up() {
         let mut bad = vec![];

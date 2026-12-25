@@ -1,433 +1,5 @@
-//! Software canvas, bitmap font, and the vector-ish pixel painter used for all art.
-//! Layout uses a 320x240 grid of logical units; everything is drawn with RES real pixels
-//! per unit, so shapes, sprites and text all share the same fine pixel size.
-use std::sync::OnceLock;
-
-/// Logical screen size, used for layout.
-pub const W: i32 = 320;
-pub const H: i32 = 240;
-/// Real pixels per logical unit, and the real screen size.
-pub const RES: i32 = 2;
-pub const PW: i32 = W * RES;
-pub const PH: i32 = H * RES;
-pub type Rgb = u32;
-
-pub const INK: Rgb = 0x1a1430;
-pub const CREAM: Rgb = 0xfdf3d8;
-pub const DIM: Rgb = 0xa99fc0;
-pub const AMBER: Rgb = 0xffc14d;
-pub const NAVY: Rgb = 0x2a2350;
-pub const RED: Rgb = 0xe8584f;
-
-pub fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
-    let f = |s: u32| {
-        let (x, y) = (((a >> s) & 255) as f32, ((b >> s) & 255) as f32);
-        ((x + (y - x) * t).round().clamp(0.0, 255.0) as u32) << s
-    };
-    f(16) | f(8) | f(0)
-}
-
-/// Five-step colour ramp: shadows lean violet, highlights lean candle-yellow.
-pub fn ramp(base: Rgb, lvl: u8) -> Rgb {
-    match lvl {
-        0 => mix(base, 0x2a1f4a, 0.52),
-        1 => mix(base, 0x2f2258, 0.26),
-        2 => base,
-        3 => mix(base, 0xfff0b8, 0.28),
-        _ => mix(base, 0xfffbe6, 0.62),
-    }
-}
-
-/// The same five steps for living things: tones shift in strength and hue but never go chalky.
-fn hide(base: Rgb, lvl: u8) -> Rgb {
-    let gain = |k: u32| [16, 8, 0].iter().fold(0, |a, s| a | ((base >> s & 255) * k / 100).min(255) << s);
-    match lvl {
-        0 => mix(gain(66), 0x2a1848, 0.30),
-        1 => mix(gain(84), 0x3a2470, 0.17),
-        2 => base,
-        3 => mix(gain(114), 0xfff0c0, 0.13),
-        _ => mix(gain(126), 0xfffbe6, 0.44),
-    }
-}
-
-#[derive(Clone)]
-pub struct Sprite {
-    pub w: i32,
-    pub h: i32,
-    /// 0xFFrrggbb for opaque pixels, 0 for transparent.
-    pub px: Vec<u32>,
-}
-
-/// Fast integer blend; `k` runs 0..=256.
-#[inline]
-pub fn lerp(a: Rgb, b: Rgb, k: u32) -> Rgb {
-    let rb = ((a & 0xff00ff) * (256 - k) + (b & 0xff00ff) * k) >> 8 & 0xff00ff;
-    let g = ((a & 0xff00) * (256 - k) + (b & 0xff00) * k) >> 8 & 0xff00;
-    rb | g
-}
-fn alpha(t: f32) -> u32 {
-    (t.clamp(0.0, 1.0) * 256.0) as u32
-}
-
-pub struct Canvas {
-    pub px: Vec<u32>,
-    /// Real-pixel offset added to every drawing call; lets sprites sit between logical units.
-    pub org: (i32, i32),
-}
-
-impl Default for Canvas {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl Canvas {
-    pub fn new() -> Self {
-        Canvas { px: vec![0xff000000; (PW * PH) as usize], org: (0, 0) }
-    }
-    /// One real pixel, in real coordinates.
-    #[inline]
-    pub fn dot(&mut self, x: i32, y: i32, c: Rgb) {
-        let (x, y) = (x + self.org.0, y + self.org.1);
-        if x >= 0 && y >= 0 && x < PW && y < PH {
-            self.px[(y * PW + x) as usize] = 0xff000000 | c;
-        }
-    }
-    #[inline]
-    pub fn blend_dot(&mut self, x: i32, y: i32, c: Rgb, k: u32) {
-        let (x, y) = (x + self.org.0, y + self.org.1);
-        if x >= 0 && y >= 0 && x < PW && y < PH {
-            let i = (y * PW + x) as usize;
-            self.px[i] = 0xff000000 | lerp(self.px[i] & 0xffffff, c, k);
-        }
-    }
-    pub fn clear(&mut self, c: Rgb) {
-        self.px.fill(0xff000000 | c);
-    }
-    /// Rectangle in real pixels.
-    pub fn fine(&mut self, x: i32, y: i32, w: i32, h: i32, c: Rgb) {
-        let (x, y) = (x + self.org.0, y + self.org.1);
-        let (x0, x1) = (x.clamp(0, PW), (x + w).clamp(0, PW));
-        if x0 >= x1 {
-            return;
-        }
-        for yy in y.max(0)..(y + h).min(PH) {
-            self.px[(yy * PW + x0) as usize..(yy * PW + x1) as usize].fill(0xff000000 | c);
-        }
-    }
-    pub fn rect(&mut self, x: i32, y: i32, w: i32, h: i32, c: Rgb) {
-        self.fine(x * RES, y * RES, w * RES, h * RES, c);
-    }
-    /// Rounded box in real pixels.
-    pub fn rounded(&mut self, x: i32, y: i32, w: i32, h: i32, r: i32, c: Rgb) {
-        for yy in 0..h {
-            let d = if yy < r {
-                r - yy
-            } else if yy >= h - r {
-                yy - (h - r) + 1
-            } else {
-                0
-            };
-            let f = d as f32 - 0.5;
-            let inset = if d > 0 {
-                r - ((r * r) as f32 - f * f).max(0.0).sqrt().round() as i32
-            } else {
-                0
-            };
-            self.fine(x + inset, y + yy, w - inset * 2, 1, c);
-        }
-    }
-    /// Highlight behind a selected menu row.
-    pub fn select(&mut self, x: i32, y: i32, w: i32, h: i32) {
-        self.rounded(x * RES, y * RES, w * RES, h * RES, 5, 0x7a68c0);
-        self.rounded(x * RES + 1, y * RES + 2, w * RES - 2, h * RES - 3, 4, 0x5a4a9a);
-    }
-    /// Focus pip, centred on (x, y).
-    pub fn pip(&mut self, x: i32, y: i32, c: Rgb) {
-        for d in -6i32..=6 {
-            let r = 6 - d.abs();
-            self.fine(x * RES - r, y * RES + d, r * 2 + 1, 1, INK);
-        }
-        for d in -4i32..=4 {
-            let r = 4 - d.abs();
-            self.fine(x * RES - r, y * RES + d, r * 2 + 1, 1, if d < -1 { ramp(c, 3) } else { c });
-        }
-    }
-    /// Little coloured tab marking a move's type.
-    pub fn chip(&mut self, x: i32, y: i32, c: Rgb) {
-        self.rounded(x * RES - 1, y * RES - 1, 14, 20, 4, INK);
-        self.rounded(x * RES, y * RES, 12, 18, 3, c);
-        self.fine(x * RES + 2, y * RES + 1, 8, 2, ramp(c, 3));
-    }
-    pub fn fade(&mut self, c: Rgb, t: f32) {
-        let k = alpha(t);
-        if k > 0 {
-            for p in self.px.iter_mut() {
-                *p = 0xff000000 | lerp(*p & 0xffffff, c, k);
-            }
-        }
-    }
-    pub fn ellipse(&mut self, cx: i32, cy: i32, rx: i32, ry: i32, c: Rgb, t: f32) {
-        let (rx, ry, k) = ((rx * RES) as f32 + 0.5, (ry * RES) as f32 + 0.5, alpha(t));
-        for y in -(ry as i32)..=ry as i32 {
-            let v = y as f32 / ry;
-            let half = (rx * (1.0 - v * v).max(0.0).sqrt()) as i32;
-            if k >= 256 {
-                self.fine(cx * RES - half, cy * RES + y, half * 2 + 1, 1, c);
-            } else {
-                for x in -half..=half {
-                    self.blend_dot(cx * RES + x, cy * RES + y, c, k);
-                }
-            }
-        }
-    }
-    pub fn blit(&mut self, s: &Sprite, x: i32, y: i32, flip: bool) {
-        self.blit_fx(s, x, y, flip, 0, 0.0, s.h)
-    }
-    /// Blit something tall that stands in front of whoever is at `who` (in real pixels on the screen), thinning it out
-    /// around them so they can still be made out. The more of them it hides, the more it thins.
-    pub fn blit_thin(&mut self, s: &Sprite, lx: i32, ly: i32, who: (i32, i32)) {
-        let (x, y) = (lx * RES + self.org.0, ly * RES + self.org.1);
-        let solid = |px: i32, py: i32| {
-            (0..s.w).contains(&(px - x))
-                && (0..s.h).contains(&(py - y))
-                && s.px[((py - y) * s.w + px - x) as usize] != 0
-        };
-        let hidden =
-            (0..12).filter(|i| solid(who.0 + (i % 3 - 1) * 9, who.1 + (i / 3) * 10 - 16)).count() as f32 / 12.0;
-        if hidden == 0.0 {
-            return self.blit(s, lx, ly, false);
-        }
-        let r = 26.0f32;
-        for sy in (-y).max(0)..s.h.min(PH - y) {
-            for sx in (-x).max(0)..s.w.min(PW - x) {
-                let p = s.px[(sy * s.w + sx) as usize];
-                if p == 0 {
-                    continue;
-                }
-                let d = (((x + sx - who.0).pow(2) + (y + sy - who.1).pow(2)) as f32).sqrt() / r;
-                let out = ((y + sy) * PW + x + sx) as usize;
-                let k = alpha(((1.0 - d) * 2.5).clamp(0.0, 1.0) * hidden * 0.88);
-                self.px[out] = if k > 0 {
-                    lerp(p & 0xffffff, self.px[out] & 0xffffff, k) | 0xff000000
-                } else {
-                    p
-                };
-            }
-        }
-    }
-    /// Blit with tint `c` at strength `t`, showing only the first `rows` logical rows.
-    #[allow(clippy::too_many_arguments)]
-    pub fn blit_fx(&mut self, s: &Sprite, x: i32, y: i32, flip: bool, c: Rgb, t: f32, rows: i32) {
-        let (x, y, k) = (x * RES + self.org.0, y * RES + self.org.1, alpha(t));
-        let (sx0, sx1) = ((-x).clamp(0, s.w), (PW - x).clamp(0, s.w));
-        for sy in (-y).max(0)..(rows * RES).min(s.h).min(PH - y) {
-            let row = &s.px[(sy * s.w) as usize..((sy + 1) * s.w) as usize];
-            let out = ((y + sy) * PW + x) as isize;
-            for sx in sx0..sx1 {
-                let p = row[if flip { s.w - 1 - sx } else { sx } as usize];
-                if p != 0 {
-                    self.px[(out + sx as isize) as usize] =
-                        if k > 0 { lerp(p & 0xffffff, c, k) | 0xff000000 } else { p };
-                }
-            }
-        }
-    }
-    /// Rounded lantern-frame window.
-    pub fn panel(&mut self, x: i32, y: i32, w: i32, h: i32) {
-        let (x, y, w, h) = (x * RES, y * RES, w * RES, h * RES);
-        self.rounded(x, y, w, h, 9, INK);
-        self.rounded(x + 2, y + 2, w - 4, h - 4, 8, 0xb9793f);
-        self.rounded(x + 2, y + 2, w - 4, 3, 1, 0xdfa35c);
-        self.rounded(x + 5, y + 5, w - 10, h - 10, 5, INK);
-        self.rounded(x + 6, y + 6, w - 12, h - 12, 5, NAVY);
-        self.fine(x + 11, y + 6, w - 22, 1, 0x4a3f7c);
-        for (cx, cy) in [(x + 6, y + 6), (x + w - 7, y + 6), (x + 6, y + h - 7), (x + w - 7, y + h - 7)] {
-            for d in -3i32..=3 {
-                let r = 3 - d.abs();
-                self.fine(cx - r, cy + d, r * 2 + 1, 1, if d < 0 { 0xffe08a } else { AMBER });
-            }
-        }
-    }
-    /// Centred text with no shadow, for bright backgrounds.
-    pub fn text_flat(&mut self, cx: i32, y: i32, s: &str, c: Rgb) {
-        let mut x = (cx - text_w(s) / 2) * RES;
-        for ch in s.chars() {
-            if ch != ' ' {
-                let g = glyph(ch);
-                for (r, row) in g.fine.iter().enumerate() {
-                    for (b, on) in row.iter().enumerate() {
-                        if *on {
-                            self.dot(x + b as i32, (y + g.top) * RES + r as i32, c);
-                        }
-                    }
-                }
-            }
-            x += text_w(ch.encode_utf8(&mut [0; 4])) * RES;
-        }
-    }
-    pub fn text(&mut self, x: i32, y: i32, s: &str, c: Rgb) -> i32 {
-        let mut cx = x;
-        for ch in s.chars() {
-            cx += self.glyph(cx, y, ch, c);
-        }
-        cx
-    }
-    fn glyph(&mut self, x: i32, y: i32, ch: char, c: Rgb) -> i32 {
-        if ch == ' ' {
-            return 4;
-        }
-        let g = glyph(ch);
-        let (x, y) = (x * RES, (y + g.top) * RES);
-        for (off, col) in [(2, INK), (1, INK), (0, c)] {
-            for (r, row) in g.fine.iter().enumerate() {
-                for (b, on) in row.iter().enumerate() {
-                    if *on {
-                        self.dot(x + b as i32 + off, y + r as i32 + off, col);
-                    }
-                }
-            }
-        }
-        g.w + 1
-    }
-    pub fn text_center(&mut self, cx: i32, y: i32, s: &str, c: Rgb) {
-        self.text(cx - text_w(s) / 2, y, s, c);
-    }
-    pub fn text_right(&mut self, rx: i32, y: i32, s: &str, c: Rgb) {
-        self.text(rx - text_w(s), y, s, c);
-    }
-    pub fn text_big(&mut self, cx: i32, y: i32, s: &str, k: i32, c: Rgb) {
-        let mut x = (cx - text_w(s) * k / 2) * RES;
-        for ch in s.chars() {
-            if ch == ' ' {
-                x += 4 * k * RES;
-                continue;
-            }
-            let g = glyph(ch);
-            let (mut grid, mut left) = (g.fine.clone(), k);
-            // One extra smoothing pass; more would melt the letterforms.
-            if left % 2 == 0 {
-                grid = smooth(&grid);
-                left /= 2;
-            }
-            let oy = (y + g.top * k) * RES;
-            for pass in 0..2 {
-                for (r, row) in grid.iter().enumerate() {
-                    for (b, on) in row.iter().enumerate() {
-                        if !on {
-                            continue;
-                        }
-                        let (px, py) = (x + b as i32 * left, oy + r as i32 * left);
-                        if pass == 0 {
-                            self.fine(px - 4, py - 3, left + 8, left + 10, INK);
-                        } else {
-                            self.fine(
-                                px,
-                                py,
-                                left,
-                                left,
-                                mix(CREAM, c, (g.top * k * RES + r as i32 * left) as f32 / (18 * k) as f32),
-                            );
-                        }
-                    }
-                }
-            }
-            x += (g.w + 1) * k * RES;
-        }
-    }
-    pub fn bar(&mut self, x: i32, y: i32, w: i32, frac: f32, c: Rgb) {
-        let (x, y, w) = (x * RES, y * RES, w * RES);
-        self.rounded(x - 2, y - 2, w + 4, 12, 4, INK);
-        self.rounded(x, y, w, 8, 3, 0x4a3f70);
-        let f = (w as f32 * frac.clamp(0.0, 1.0)).ceil() as i32;
-        if f > 0 {
-            self.rounded(x, y, f, 8, 3.min(f / 2), c);
-            self.fine(x + 2, y + 1, f - 4, 2, ramp(c, 3));
-            self.fine(x + 2, y + 6, f - 4, 1, ramp(c, 1));
-        }
-    }
-    pub fn hp_bar(&mut self, x: i32, y: i32, w: i32, frac: f32) {
-        let c = if frac > 0.5 {
-            0x6fcf6a
-        } else if frac > 0.22 {
-            0xf2b63c
-        } else {
-            RED
-        };
-        self.bar(x, y, w, frac, c);
-    }
-}
-
-pub struct Glyph {
-    w: i32,
-    top: i32,
-    /// Shape at RES times the drawn size, with stair-steps rounded off.
-    fine: Vec<Vec<bool>>,
-}
-
-/// Scale2x: doubles a bitmap while smoothing diagonals and corners.
-fn smooth(g: &[Vec<bool>]) -> Vec<Vec<bool>> {
-    let at = |x: i32, y: i32| {
-        y >= 0 && x >= 0 && g.get(y as usize).and_then(|r| r.get(x as usize)).copied().unwrap_or(false)
-    };
-    let (w, h) = (g[0].len() as i32, g.len() as i32);
-    let mut out = vec![vec![false; w as usize * 2]; h as usize * 2];
-    for y in 0..h {
-        for x in 0..w {
-            let (e, b, d, f, n) = (at(x, y), at(x, y - 1), at(x - 1, y), at(x + 1, y), at(x, y + 1));
-            let (i, j) = (x as usize * 2, y as usize * 2);
-            // Rounding a corner off is always fine; filling one in is only for true diagonals,
-            // otherwise the joints of letters like "t" clog up.
-            let pick = |v: bool, dx: i32, dy: i32| if v && !e && at(x + dx, y + dy) { e } else { v };
-            out[j][i] = if d == b && b != f && d != n { pick(d, -1, -1) } else { e };
-            out[j][i + 1] = if b == f && b != d && f != n { pick(f, 1, -1) } else { e };
-            out[j + 1][i] = if d == n && d != b && n != f { pick(d, -1, 1) } else { e };
-            out[j + 1][i + 1] = if n == f && d != n && b != f { pick(f, 1, 1) } else { e };
-        }
-    }
-    out
-}
-
-fn glyph(ch: char) -> &'static Glyph {
-    static F: OnceLock<Vec<Option<Glyph>>> = OnceLock::new();
-    let f = F.get_or_init(|| {
-        let mut v: Vec<Option<Glyph>> = (0..128).map(|_| None).collect();
-        for l in include_str!("font.txt").lines().filter(|l| l.len() > 4) {
-            let ch = l.as_bytes()[0] as usize;
-            let top = (l.as_bytes()[2] - b'0') as i32;
-            let rows: Vec<&str> = l[4..].trim().split('/').collect();
-            let bits: Vec<Vec<bool>> = rows.iter().map(|r| r.bytes().map(|b| b == b'#').collect()).collect();
-            v[ch] = Some(Glyph { w: rows[0].len() as i32, top, fine: smooth(&bits) });
-        }
-        v
-    });
-    f.get(ch as usize).and_then(|g| g.as_ref()).unwrap_or_else(|| f[b'?' as usize].as_ref().unwrap())
-}
-
-pub fn has_glyph(ch: char) -> bool {
-    ch == ' ' || ch == '\n' || ch == '?' || (ch.is_ascii() && !std::ptr::eq(glyph(ch), glyph('?')))
-}
-
-pub fn text_w(s: &str) -> i32 {
-    s.chars().map(|c| if c == ' ' { 4 } else { glyph(c).w + 1 }).sum()
-}
-
-pub fn wrap(s: &str, w: i32) -> Vec<String> {
-    let mut out = vec![];
-    for para in s.split('\n') {
-        let mut line = String::new();
-        for word in para.split(' ') {
-            let cand = if line.is_empty() { word.to_string() } else { format!("{line} {word}") };
-            if text_w(&cand) > w && !line.is_empty() {
-                out.push(std::mem::replace(&mut line, word.to_string()));
-            } else {
-                line = cand;
-            }
-        }
-        out.push(line);
-    }
-    out
-}
+//! Paints creatures and objects from a list of simple shapes, with outline, shading and texture.
+use super::*;
 
 // ---------------------------------------------------------------- painter
 
@@ -507,6 +79,7 @@ fn flow(pts: &[(f32, f32)], close: bool) -> Vec<(f32, f32)> {
     let _ = close;
     out
 }
+
 /// Smooths a chain of joints into a tube that bends and tapers without elbows.
 fn tube(j: &[(f32, f32, f32)]) -> Vec<(f32, f32, f32)> {
     let at = |i: isize| j[i.clamp(0, j.len() as isize - 1) as usize];
@@ -524,6 +97,7 @@ fn tube(j: &[(f32, f32, f32)]) -> Vec<(f32, f32, f32)> {
     out.push(at(j.len() as isize - 1));
     out
 }
+
 fn inside(pts: &[(f32, f32)], x: f32, y: f32) -> bool {
     let mut c = false;
     for i in 0..pts.len() {
@@ -551,6 +125,7 @@ pub enum Stuff {
 const EMPTY: u8 = 0;
 const BODY: u8 = 1;
 const EDGE: u8 = 2;
+
 /// Finished colour: eyes, flames, mouths.
 const FLAT: u8 = 3;
 const FAR: f32 = 1e6;
@@ -652,6 +227,7 @@ impl Stuff {
             }
         }
     }
+
     /// How far the outline bristles outwards, in art units.
     fn bristle(self, x: f32, y: f32) -> f32 {
         match self {
@@ -692,6 +268,7 @@ impl Painter {
             rim: false,
         }
     }
+
     /// Outline width in real pixels: finer on small sprites, sturdier on portraits.
     fn line(&self) -> f32 {
         if self.n < 70 {
@@ -702,6 +279,7 @@ impl Painter {
             1.9
         }
     }
+
     fn flat(&mut self, x: i32, y: i32, c: Rgb) {
         if x < 0 || y < 0 || x >= self.n || y >= self.n {
             return;
@@ -709,16 +287,20 @@ impl Painter {
         let p = &mut self.px[(y * self.n + x) as usize];
         (p.col, p.kind) = (c, FLAT);
     }
+
     fn at(&self, x: i32, y: i32) -> Px {
         self.px[(y * self.n + x) as usize]
     }
+
     fn glow(nx: f32, ny: f32) -> f32 {
         -nx * 0.40 - ny * 0.66 + (1.0 - nx * nx - ny * ny).max(0.0).sqrt() * 0.60
     }
+
     /// How far from a shape, in art units, anything still happens: past this, distances may be skipped.
     fn reach(&self) -> f32 {
         (3.4 * self.u + 2.5) / self.k
     }
+
     /// `f` returns (signed distance in real pixels, surface normal x, y). `bb` is the bounds in art units.
     /// `melt` shapes blend into earlier shapes of the same colour.
     fn shape(&mut self, col: u8, bb: [f32; 4], melt: bool, joined: bool, f: impl Fn(f32, f32) -> (f32, f32, f32)) {
@@ -792,6 +374,7 @@ impl Painter {
             }
         }
     }
+
     fn poly(&mut self, pts: &[(f32, f32)], c: u8) {
         let k = self.k;
         let (lo, hi) = pts.iter().fold((999f32, -999f32), |a, p| (a.0.min(p.1), a.1.max(p.1)));
@@ -826,6 +409,7 @@ impl Painter {
             (if inside { -d * k } else { d * k }, ux, uy)
         });
     }
+
     /// A flowing contour, swelling gently from its rim.
     fn curve(&mut self, pts: &[(f32, f32)], c: u8) {
         let k = self.k;
@@ -897,6 +481,7 @@ impl Painter {
             }
         });
     }
+
     /// Shrinks and nudges a design so that nothing hangs off the edge of the sprite.
     pub fn fit(shapes: &mut [S]) {
         let (mut x0, mut y0, mut x1, mut y1) = (99f32, 99f32, -99f32, -99f32);
@@ -991,6 +576,7 @@ impl Painter {
             }
         }
     }
+
     pub fn draw(&mut self, shapes: &[S]) {
         let k = self.k;
         let mut last = (0.0, 0.0, 0.0, 255);
@@ -1183,6 +769,7 @@ impl Painter {
             }
         }
     }
+
     /// A drawn eye: a heavy upper lash, an iris that fills it, and one big catchlight. No ring.
     fn eye(&mut self, cx: f32, cy: f32, hw: f32, hh: f32, slant: f32, shut: f32) {
         let k = self.k;
@@ -1255,6 +842,7 @@ impl Painter {
             }
         }
     }
+
     fn flame(&mut self, cx: f32, by: f32, h: f32, c: u8) {
         let k = self.k;
         let base = self.pal[c as usize];
@@ -1298,6 +886,7 @@ impl Painter {
             }
         }
     }
+
     /// Rounds the whole figure: part normals are smoothed into their neighbours, then leaned
     /// towards the swell of the silhouette, so light falls across the creature and not each limb.
     fn mould(&mut self) {
@@ -1415,6 +1004,7 @@ impl Painter {
             }
         }
     }
+
     /// Clears stray single pixels so shading sits in clean clusters.
     fn tidy(&self, px: &mut [u32]) {
         let n = self.n as usize;
@@ -1446,6 +1036,7 @@ impl Painter {
             }
         }
     }
+
     pub fn finish(mut self) -> Sprite {
         let (n, k) = (self.n, self.u);
         if self.whole {
@@ -1557,13 +1148,4 @@ impl Painter {
         }
         Sprite { w: n, h: n, px }
     }
-}
-
-/// Debug helper used by the examples and tests.
-pub fn save_ppm(c: &Canvas, path: &str) {
-    let mut v = format!("P6 {PW} {PH} 255\n").into_bytes();
-    for p in &c.px {
-        v.extend_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, *p as u8]);
-    }
-    std::fs::write(path, v).expect("write screenshot");
 }

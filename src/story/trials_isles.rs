@@ -30,9 +30,11 @@ const TRIALS: [(usize, usize, &[usize]); 3] = [
     (RODYARD, 24, &[INES, INES + 1, INES + 2]),
     (STAIR, 26, &[RAGNA, RAGNA + 1, RAGNA + 2]),
 ];
+
 fn step(p: At, d: u8) -> At {
     (p.0 + delta(d).0, p.1 + delta(d).1)
 }
+
 fn within(a: [i32; 4], p: At) -> bool {
     (a[0]..=a[2]).contains(&p.0) && (a[1]..=a[3]).contains(&p.1)
 }
@@ -101,6 +103,7 @@ const QUIET_MAP: Map = Map {
         ),
     ],
 };
+
 const YARD_MAP: Map = Map {
     name: "The Rod Yard",
     biome: Biome::Flats,
@@ -152,6 +155,7 @@ const YARD_MAP: Map = Map {
         ('e', '.', Ent::Nook(61, Find(&[Prize::Item(BRIGHT, 3), Prize::Item(EMBERSEED, 2)]))),
     ],
 };
+
 const STAIR_MAP: Map = Map {
     name: "The Sleeping Stair",
     biome: Biome::Ash,
@@ -223,6 +227,7 @@ fn trial(map: usize) -> Option<usize> {
 const fn folk(cut: u32, hair: u32, coat: u32, skin: u32, legs: u32) -> Look {
     look::wear(cut, [hair, coat, skin, legs])
 }
+
 const fn who(
     name: &'static str,
     look: Look,
@@ -235,6 +240,7 @@ const fn who(
 ) -> Keeper {
     Keeper { name, look, intro, beaten, after, pay, skill, team, beacon: None }
 }
+
 const FAIR: (u32, u32) = (75, 100);
 /// A taper for the Warden, and how many are still missing.
 fn taper(g: &mut Game, i: usize) {
@@ -249,6 +255,7 @@ fn taper(g: &mut Game, i: usize) {
         format!("You're handed a lit taper for {n}. That's {got} of {}.", all.len())
     });
 }
+
 const fn apprentice(flag: usize, sight: i32, who: Keeper, then: fn(&mut Game)) -> Duel {
     Duel { then: Some(then), sight, ..Duel::new(flag, who, FAIR) }
 }
@@ -470,6 +477,7 @@ const HALL: [&str; 8] = [
     ".*..*.*......",
     "..*.......*..",
 ];
+
 /// The drifts that lead across, shown as paw prints to anyone who has been blown back a few times.
 const PRINTS: [At; 5] = [(10, 7), (6, 6), (1, 6), (2, 2), (7, 2)];
 const ROLL: i32 = 5;
@@ -482,6 +490,7 @@ fn hall(p: At) -> char {
         ' '
     }
 }
+
 #[derive(Clone, Default, PartialEq, Debug)]
 struct Hall {
     /// Steps since she last rolled over, how often she has rolled, and frames left of what she is doing.
@@ -493,6 +502,7 @@ struct Hall {
     /// A bell still swinging: where, and for how long.
     swing: (At, i32),
 }
+
 #[derive(PartialEq, Debug)]
 enum Tread {
     Soft,
@@ -500,6 +510,7 @@ enum Tread {
     Roll,
     Ring,
 }
+
 impl Hall {
     /// One finished step, onto this spot.
     fn tread(&mut self, p: At) -> Tread {
@@ -539,6 +550,7 @@ struct Yard {
     strike: i32,
     sink: i32,
 }
+
 /// Where lightning goes from the mast: each time to the nearest rod it hasn't touched, in a straight line and within
 /// reach. True if it ends in the gate.
 fn chain(rods: &[At]) -> (Vec<At>, bool) {
@@ -558,6 +570,7 @@ fn chain(rods: &[At]) -> (Vec<At>, bool) {
         left.retain(|r| *r != p);
     }
 }
+
 fn can_slide(rods: &[At], from: At, d: u8) -> bool {
     let to = step(from, d);
     rods.contains(&from) && MAPS[RODYARD].tile(to.0, to.1) == 'q' && !rods.contains(&to)
@@ -573,6 +586,7 @@ struct Vents {
     stones: Vec<At>,
     plugged: [bool; 5],
 }
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct Roll {
     from: At,
@@ -581,27 +595,34 @@ struct Roll {
     vent: Option<usize>,
     t: i32,
 }
+
 #[derive(Clone, Default, PartialEq, Debug)]
 struct Stair {
     v: Vents,
     roll: Option<Roll>,
 }
+
 impl Vents {
     fn fresh() -> Vents {
         Vents { stones: STONES.to_vec(), plugged: [false; 5] }
     }
+
     fn open(&self) -> impl Iterator<Item = usize> + '_ {
         (0..VENTS.len()).filter(|i| !self.plugged[*i])
     }
+
     fn blowing(&self) -> impl Iterator<Item = usize> + '_ {
         self.open().take(BREATHS)
     }
+
     fn steam(&self, p: At) -> bool {
         self.blowing().any(|i| VENTS[i] == p)
     }
+
     fn solid(&self, p: At) -> bool {
         self.stones.contains(&p) || self.steam(p)
     }
+
     /// Where a stone ends up when pushed this way, and the vent it drops into, if any.
     fn roll(&self, from: At, d: u8) -> Option<(At, Option<usize>)> {
         let mut p = from;
@@ -616,6 +637,7 @@ impl Vents {
             }
         }
     }
+
     fn push(&mut self, from: At, to: At, vent: Option<usize>) {
         self.stones.retain(|s| *s != from);
         match vent {
@@ -646,6 +668,7 @@ fn keepsake(g: &mut Game, i: usize) {
     );
     g.autosave();
 }
+
 // ---------------------------------------------------------------- how it all meets the game
 fn arrive(g: &mut Game) {
     let new = g.story.trials_isles.at != g.map;
@@ -662,6 +685,7 @@ fn arrive(g: &mut Game) {
         }
     }
 }
+
 fn tread(g: &mut Game) -> bool {
     let Some(i) = trial(g.map) else { return false };
     let me = (g.x, g.y);
@@ -714,6 +738,7 @@ fn tread(g: &mut Game) -> bool {
     }
     true
 }
+
 fn tick(g: &mut Game) {
     if let Some(i) = g.story.trials_isles.won.take() {
         keepsake(g, i);
@@ -760,6 +785,7 @@ fn tick(g: &mut Game) {
         }
     }
 }
+
 const PACE: i32 = 5;
 impl Roll {
     fn len(&self) -> i32 {
@@ -767,6 +793,7 @@ impl Roll {
             + if self.vent.is_some() { 12 } else { 0 }
     }
 }
+
 fn poke(g: &mut Game, x: i32, y: i32) -> bool {
     // A Warden beaten long ago still owes you something.
     if let Some(e @ Ent::Keeper(k, _)) = g.here(g.map, x, y) {
@@ -802,6 +829,7 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
     g.say(what);
     true
 }
+
 fn shove(g: &mut Game, x: i32, y: i32, d: u8) -> Option<bool> {
     let (at, me, now) = ((x, y), (g.x, g.y), g.ticks);
     let i = trial(g.map)?;
@@ -813,6 +841,7 @@ fn shove(g: &mut Game, x: i32, y: i32, d: u8) -> Option<bool> {
         }
         _ => return None,
     }
+
     // A moment's leaning, like the boulders in the ruins.
     if now > s.lean.1 + 1 {
         s.lean.0 = 0;
@@ -849,6 +878,7 @@ fn shove(g: &mut Game, x: i32, y: i32, d: u8) -> Option<bool> {
     g.ev.push_back(Ev::Wait(r.len() + 2));
     Some(false)
 }
+
 fn blocks(g: &Game, x: i32, y: i32) -> bool {
     let (Some(i), s) = (trial(g.map), &g.story.trials_isles) else { return false };
     ((x, y) == BARS[i] && !s.open[i])
@@ -858,6 +888,7 @@ fn blocks(g: &Game, x: i32, y: i32) -> bool {
             _ => s.stair.v.solid((x, y)),
         }
 }
+
 fn ended(g: &mut Game, b: &Battle) -> bool {
     let s = &mut g.story.trials_isles;
     match (b.over, b.foe) {
@@ -889,6 +920,7 @@ static BELL: Thing = Thing {
         ));
     },
 };
+
 static MAST: Thing = Thing {
     solid: true,
     draw: |g, c, _, _| {
@@ -900,6 +932,7 @@ static MAST: Thing = Thing {
     },
     act: |g, _| g.say("The tall mast. It's a little bent, and very proud of it. Every bolt lands here first."),
 };
+
 static WAYMARK: Thing = Thing {
     solid: true,
     draw: |_, c, _, _| {
@@ -908,6 +941,7 @@ static WAYMARK: Thing = Thing {
     },
     act: |g, _| g.say("A tall iron rod, humming to itself. A tin label says: THE ROD YARD. NO KITES."),
 };
+
 static ROCK: Thing = Thing { solid: true, draw: |_, _, _, _| {}, act: |_, _| {} };
 static GATE_ROD: Thing = Thing {
     solid: true,
@@ -919,6 +953,7 @@ static GATE_ROD: Thing = Thing {
     },
     act: |g, _| g.say("A rod set into the wall, with a copper wire running down to the gate."),
 };
+
 /// The sill of a gate. What stands in it is drawn by `stand`.
 static SILL: Thing = Thing {
     solid: false,
@@ -940,6 +975,7 @@ struct Art {
     tiny: Sprite,
     pillar: Sprite,
 }
+
 fn art() -> &'static Art {
     static A: LazyLock<Art> = LazyLock::new(|| {
         use S::*;
@@ -1021,6 +1057,7 @@ fn art() -> &'static Art {
     });
     &A
 }
+
 /// Runs `f` with the canvas moved to a spot in real pixels.
 pub(super) fn place(c: &mut Canvas, x: i32, y: i32, f: impl FnOnce(&mut Canvas)) {
     let org = c.org;
@@ -1030,9 +1067,11 @@ pub(super) fn place(c: &mut Canvas, x: i32, y: i32, f: impl FnOnce(&mut Canvas))
     }
     c.org = org;
 }
+
 pub(super) fn tile(c: &mut Canvas, p: At, f: impl FnOnce(&mut Canvas)) {
     place(c, p.0 * TILE, p.1 * TILE, f)
 }
+
 pub(super) fn hero(g: &Game) -> At {
     let k = if g.prog > 0 { g.prog } else { 48 };
     (
@@ -1040,6 +1079,7 @@ pub(super) fn hero(g: &Game) -> At {
         g.from.1 * TILE + (g.y - g.from.1) * TILE * k / 48,
     )
 }
+
 /// A thick line from corner to corner, in real pixels.
 pub(super) fn line(c: &mut Canvas, a: At, b: At, w: i32, col: u32, k: u32) {
     let n = (b.0 - a.0).abs().max((b.1 - a.1).abs()).max(1);
@@ -1050,6 +1090,7 @@ pub(super) fn line(c: &mut Canvas, a: At, b: At, w: i32, col: u32, k: u32) {
         }
     }
 }
+
 /// A flash of lightning between two points, different every few frames.
 pub(super) fn bolt(c: &mut Canvas, a: At, b: At, t: i32) {
     let n = (((b.0 - a.0).abs() + (b.1 - a.1).abs()) / 18).max(2);
@@ -1214,6 +1255,7 @@ fn ground(g: &Game, c: &mut Canvas, t: i32) {
         _ => {}
     }
 }
+
 /// The glowing crack that joins the vents in order.
 fn crack(c: &mut Canvas, v: &Vents, t: i32) {
     const WAY: [&[At]; 5] = [
@@ -1349,6 +1391,7 @@ fn stand(g: &Game, c: &mut Canvas, t: i32, front: bool) {
         }
     }
 }
+
 const STILL: [[f32; 3]; 3] = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]];
 /// A barred gate, sinking into its sill. `down` runs to 24.
 fn bars(c: &mut Canvas, down: i32, storm: bool) {
@@ -1380,6 +1423,7 @@ fn bars(c: &mut Canvas, down: i32, storm: bool) {
         }
     }
 }
+
 /// Aunt Bolster fills three tiles by two. Her tile's corner is the upper left of them.
 fn aunt(c: &mut Canvas, h: &Hall, t: i32) {
     c.ellipse(24, 28, 27, 6, 0x3a5a84, 0.5);
@@ -1414,12 +1458,14 @@ fn aunt(c: &mut Canvas, h: &Hall, t: i32) {
         c.text(side + a / 8, -4 - a / 3, if a > 36 { "Z" } else { "z" }, 0xf4fbff);
     }
 }
+
 fn bubble(c: &mut Canvas, x: i32, y: i32, s: &str) {
     let w = text_w(s) + 12;
     c.rounded(x * RES, y * RES, w * RES, 32, 9, INK);
     c.rounded(x * RES + 2, y * RES + 2, w * RES - 4, 28, 8, 0xffffff);
     c.text_flat(x + w / 2, y + 3, s, INK);
 }
+
 fn steam(c: &mut Canvas, t: i32) {
     for i in 0..9 {
         let a = (t * 2 + i * 13) % 117;
@@ -1434,6 +1480,7 @@ fn steam(c: &mut Canvas, t: i32) {
         );
     }
 }
+
 /// Over everybody's heads.
 fn above(g: &Game, c: &mut Canvas, t: i32) {
     let s = &g.story.trials_isles;
@@ -1491,6 +1538,7 @@ fn above(g: &Game, c: &mut Canvas, t: i32) {
         _ => {}
     }
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1510,6 +1558,7 @@ mod tests {
         }
         g
     }
+
     fn at(map: usize, p: At, d: u8, flags: &[usize]) -> Game {
         let mut g = Game::new(9, None);
         g.party = vec![Kin::new(1, 40), Kin::new(11, 40)];
@@ -1519,10 +1568,12 @@ mod tests {
         (g.map, g.x, g.y, g.dir) = (map, p.0, p.1, d);
         resume(&g.to_save())
     }
+
     /// Everyone in this trial has been beaten, so nobody interrupts.
     fn quiet(i: usize) -> Vec<usize> {
         TRIALS[i].2.to_vec()
     }
+
     /// Reads on until nothing is waiting. True if a battle began instead.
     fn read(g: &mut Game) -> bool {
         for n in 0..6000 {
@@ -1536,6 +1587,7 @@ mod tests {
         }
         panic!("still busy: {}", g.debug())
     }
+
     /// Holds a direction until something comes of it.
     fn go(g: &mut Game, d: u8) {
         let (was, before) = ((g.map, g.x, g.y), g.story.trials_isles.stair.v.clone());
@@ -1555,6 +1607,7 @@ mod tests {
             g.tick(0);
         }
     }
+
     fn way(g: &Game, to: At) -> Option<Vec<u8>> {
         let me = (g.x, g.y);
         let (mut from, mut q) = (HashMap::from([(me, (me, 9))]), VecDeque::from([me]));
@@ -1582,11 +1635,13 @@ mod tests {
         }
         None
     }
+
     fn walk(g: &mut Game, to: At) {
         for d in way(g, to).unwrap_or_else(|| panic!("no way from {:?} to {to:?} in {}", (g.x, g.y), g.m().name)) {
             go(g, d);
         }
     }
+
     /// Faces this tile and presses A.
     fn press(g: &mut Game, p: At) {
         let d = (0..4)
@@ -1613,6 +1668,7 @@ mod tests {
                 Some(Ent::Warp(..) | Ent::Keeper(..) | Ent::Sign(_)) | Some(Ent::Thing(Thing { solid: true, .. }))
             )
     }
+
     fn area(map: usize, from: At, wall: &dyn Fn(At) -> bool) -> HashSet<At> {
         let (mut seen, mut q) = (HashSet::from([from]), vec![from]);
         while let Some(p) = q.pop() {
@@ -1625,6 +1681,7 @@ mod tests {
         }
         seen
     }
+
     /// Keys for getting across the hall, found by trying everything.
     fn cross_hall() -> Vec<u8> {
         let start = (DOORS[0], 0);
@@ -1701,6 +1758,7 @@ mod tests {
         eprintln!("{}: {} states, {wins} solved, {} pushes: {path:?}", MAPS[map].name, from.len(), path.len());
         (path, from.len(), wins)
     }
+
     fn yard_answer() -> Vec<Push> {
         search(
             RODYARD,
@@ -1729,6 +1787,7 @@ mod tests {
         )
         .0
     }
+
     fn stair_moves(s: &Vents, r: &HashSet<At>) -> Vec<(Push, Vents, At)> {
         let mut v = vec![];
         for b in &s.stones {
@@ -1747,9 +1806,11 @@ mod tests {
         }
         v
     }
+
     fn down(r: &HashSet<At>) -> bool {
         r.iter().any(|p| within(BEYOND[2], *p))
     }
+
     fn stair_answer() -> Vec<Push> {
         search(STAIR, DOORS[2], Vents::fresh(), |s, p| s.solid(p) || p == BARS[2], |_, r| down(r), stair_moves).0
     }

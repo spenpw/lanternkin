@@ -14,10 +14,12 @@ enum Do {
 fn step(p: At, d: u8) -> At {
     (p.0 + delta(d).0, p.1 + delta(d).1)
 }
+
 fn walkable(l: &Live, p: At) -> bool {
     let m = &MAPS[l.map];
     !solid(m.tile(p.0, p.1)) && !l.solid(p.0, p.1) && !matches!(m.ent(p.0, p.1), Some(Ent::Warp(..)))
 }
+
 fn region(l: &Live, from: At) -> HashSet<At> {
     let (mut seen, mut q) = (HashSet::from([from]), vec![from]);
     while let Some(p) = q.pop() {
@@ -30,6 +32,7 @@ fn region(l: &Live, from: At) -> HashSet<At> {
     }
     seen
 }
+
 /// Flags as they are when a player first stands in room `r`: every earlier room of that map solved.
 fn flags_for(r: usize) -> [bool; N_FLAGS] {
     let mut f = [false; N_FLAGS];
@@ -40,6 +43,7 @@ fn flags_for(r: usize) -> [bool; N_FLAGS] {
     }
     f
 }
+
 /// Everything a player could do next from here, and what comes of it.
 fn moves(l: &Live, reg: &HashSet<At>) -> Vec<(Do, Live, At)> {
     let mut out = vec![];
@@ -85,6 +89,7 @@ fn moves(l: &Live, reg: &HashSet<At>) -> Vec<(Do, Live, At)> {
     }
     out
 }
+
 type Key = (State, At);
 fn tidy(l: &Live) -> State {
     let mut s = l.st.clone();
@@ -92,6 +97,7 @@ fn tidy(l: &Live) -> State {
     s.filled.sort();
     s
 }
+
 fn key(l: &Live, reg: &HashSet<At>) -> Key {
     (tidy(l), *reg.iter().min().unwrap())
 }
@@ -154,6 +160,7 @@ fn explore(r: usize) -> Vec<Do> {
             }
         }
     }
+
     // Nobody can ever be shut away from the bell for good: a boulder in a doorway can be pushed on through, and a
     // lever pulled can be pulled again. `away` is the most moves it ever takes to stand at the bell.
     let (mut far, mut q, mut away): (HashMap<Key, usize>, VecDeque<Key>, usize) =
@@ -186,6 +193,7 @@ fn explore(r: usize) -> Vec<Do> {
     );
     path
 }
+
 #[test]
 fn every_room_can_be_solved_and_none_can_trap() {
     let len: Vec<usize> = (0..ROOMS.len()).map(|r| explore(r).len()).collect();
@@ -296,6 +304,7 @@ struct Bot {
     n: u32,
     frames: u32,
 }
+
 impl Bot {
     fn new(map: usize, p: At, flags: &[usize]) -> Bot {
         let mut h = Game::new(3, None);
@@ -306,6 +315,7 @@ impl Bot {
         }
         Bot::load(&at(&h.to_save(), map, p))
     }
+
     fn load(s: &str) -> Bot {
         let mut b = Bot { g: Game::new(8, Some(s)), shots: false, n: 0, frames: 0 };
         b.g.drawing = false;
@@ -318,6 +328,7 @@ impl Bot {
         b.g.drawing = b.shots;
         b
     }
+
     fn t(&mut self, b: u16) {
         self.g.tick(b);
         self.frames += 1;
@@ -328,6 +339,7 @@ impl Bot {
             self.n += 1;
         }
     }
+
     fn settle(&mut self) {
         for i in 0..4000 {
             if self.g.idle() {
@@ -341,9 +353,11 @@ impl Bot {
             self.t(0);
         }
     }
+
     fn at(&self) -> At {
         (self.g.x, self.g.y)
     }
+
     fn walk(&mut self, to: impl Fn(At) -> bool) {
         let mut from: HashMap<At, (At, u8)> = HashMap::new();
         let mut q = VecDeque::from([self.at()]);
@@ -375,6 +389,7 @@ impl Bot {
             self.go(d);
         }
     }
+
     /// Holds a direction until one step is taken, or a boulder has rolled.
     fn go(&mut self, d: u8) {
         let (was, map) = (self.at(), self.g.map);
@@ -395,6 +410,7 @@ impl Bot {
             self.settle();
         }
     }
+
     fn face(&mut self, p: At) {
         self.walk(|q| (0..4).any(|d| step(q, d) == p));
         let d = (0..4).find(|d| step(self.at(), *d) == p).unwrap();
@@ -407,12 +423,14 @@ impl Bot {
         }
         assert_eq!(self.g.dir, d);
     }
+
     fn touch(&mut self, p: At) {
         self.face(p);
         self.t(0);
         self.t(Pad::A);
         self.settle();
     }
+
     fn act(&mut self, d: Do) {
         match d {
             Do::Push(b, d) => {
@@ -430,10 +448,12 @@ impl Bot {
             }
         }
     }
+
     fn part(&self, f: fn(&Piece) -> bool) -> Option<At> {
         self.g.puzzle.parts.iter().find(|p| f(&p.2)).map(|p| (p.0, p.1))
     }
 }
+
 fn at(save: &str, map: usize, p: At) -> String {
     save.lines()
         .map(|l| {
@@ -535,14 +555,17 @@ fn play(door: usize, mark: char, map: usize) {
     b.walk(|p| MAPS[map].raw(p.0, p.1) == '1');
     assert_eq!((b.g.map, b.at()), (door, step((x, y), DOWN)));
 }
+
 #[test]
 fn the_tumbledown_by_button() {
     play(CAVE, '7', TUMBLE)
 }
+
 #[test]
 fn glasslight_gallery_by_button() {
     play(GROTTO, '2', GALLERY)
 }
+
 #[test]
 fn lampwrights_hall_by_button() {
     play(VAULT, '2', HALL)
@@ -591,6 +614,7 @@ fn other_maps_have_no_puzzles() {
     let b = Bot::new(FERN, (10, 14), &[]);
     assert!(b.g.puzzle.parts.is_empty() && !b.g.puzzle.solid(0, 0));
 }
+
 #[test]
 fn beacon_stones_agree_with_the_bowls() {
     // Salt first, Moss second, Kiln third: the stones say so, and so do the bowls.

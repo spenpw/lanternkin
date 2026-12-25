@@ -1,6 +1,7 @@
 //! Pictures of the home trials: trials OUT.ppm MAP X Y DIR TICKS [f:flag ...] [i:keys...]. Keys: u d l r a s, w waits;
 //! a capital walks a tile.
 use lanternkin::{battle::*, engine::gfx::*, game::*, world::maps::*};
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let n = |i: usize| a[i].parse::<i32>().unwrap();

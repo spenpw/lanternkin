@@ -7,6 +7,7 @@ use lanternkin::{
     game::*,
     world::maps::*,
 };
+
 use std::collections::VecDeque;
 
 /// Every place a pastime is offered: map, marker, which one.
@@ -18,10 +19,12 @@ fn run(g: &mut Game, b: u16, n: usize) {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 3);
 }
+
 /// Corrie has been met, so no letter interrupts: see src/story/corrie.rs for that.
 fn boot(save: &str, seed: u64) -> Game {
     let mut g = Game::new(seed, Some(&format!("{save}\ncorrie 1\n")));
@@ -32,6 +35,7 @@ fn boot(save: &str, seed: u64) -> Game {
     assert!(g.idle(), "{}", g.debug());
     g
 }
+
 /// Someone standing beside marker `c` and facing it, with these flags set.
 fn beside(map: usize, c: char, flags: &[usize], seed: u64) -> Game {
     let mut h = Game::new(seed, None);
@@ -63,6 +67,7 @@ fn beside(map: usize, c: char, flags: &[usize], seed: u64) -> Game {
         .join("\n");
     boot(&s, seed)
 }
+
 /// Mash A until a pastime opens.
 fn begin(g: &mut Game) {
     let t = g.ticks;
@@ -72,6 +77,7 @@ fn begin(g: &mut Game) {
     }
     run(g, 0, 40);
 }
+
 fn leave(g: &mut Game) {
     for b in [Pad::B, Pad::DOWN, Pad::A] {
         run(g, 0, 14);
@@ -82,10 +88,12 @@ fn leave(g: &mut Game) {
     run(g, 0, 60);
     assert!(g.idle() && g.pastime().is_none(), "still inside: {}", g.debug());
 }
+
 /// Follow the coach for a while, pressing everything `delay` frames late.
 fn play(g: &mut Game, frames: usize, delay: usize) {
     play_on(g, frames, &mut VecDeque::from(vec![0u16; delay]))
 }
+
 fn play_on(g: &mut Game, frames: usize, q: &mut VecDeque<u16>) {
     for _ in 0..frames {
         let Some(p) = g.pastime() else {
@@ -164,6 +172,7 @@ fn slow_hands_can_play() {
     eprintln!("slow: {n} kinds, {wins}/12 races, glass {}", g.village.glass);
     assert!(g.village.glass >= 200, "glass {}", g.village.glass);
 }
+
 /// Hooking a wild kin leads to an ordinary meeting, only if you want one.
 #[test]
 fn a_wild_kin_can_be_met_or_left() {
@@ -340,6 +349,7 @@ fn pastimes_pay_less_than_battling() {
         assert_eq!(g.village.paid(n), 0);
     }
 }
+
 /// The coach never leaves a result card by itself.
 fn tap_if_card(g: &mut Game) {
     if g.pastime().is_some_and(|p| !p.busy() && p.debug() != "meet") {
@@ -414,6 +424,7 @@ fn the_market_cannot_be_rerolled() {
         run(&mut h, 0, 5000);
         assert_eq!(stock(&h), first);
     }
+
     // Buy out the top row through the menu.
     while g.debug().starts_with("menus 0") {
         tap(g, Pad::A);
@@ -435,6 +446,7 @@ fn the_market_cannot_be_rerolled() {
     assert_ne!(v.goods(0, 1), first);
     assert_ne!(g.village.goods(0, 2), first);
 }
+
 #[test]
 fn market_goods_are_sound_and_fairly_priced() {
     let mut seen = std::collections::HashSet::new();

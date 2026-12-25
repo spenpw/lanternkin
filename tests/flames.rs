@@ -6,6 +6,7 @@ fn press(g: &mut Game, b: u16) {
     g.tick(0);
     g.tick(0);
 }
+
 fn load(s: &str) -> Game {
     let mut g = Game::new(6, Some(s));
     g.drawing = false;
@@ -16,6 +17,7 @@ fn load(s: &str) -> Game {
     assert!(g.idle(), "{}", g.debug());
     g
 }
+
 fn at(m: usize, x: i32, y: i32, flags: &[usize], party: Vec<Kin>) -> Game {
     let mut g = Game::new(5, None);
     g.party = party;
@@ -24,6 +26,7 @@ fn at(m: usize, x: i32, y: i32, flags: &[usize], party: Vec<Kin>) -> Game {
     }
     load(&g.to_save().replace("pos 0 6 9 1", &format!("pos {m} {x} {y} 1")))
 }
+
 fn two() -> Vec<Kin> {
     let mut r = Rng(12);
     vec![Kin::wild(3, 20, &mut r), Kin::wild(200, 9, &mut r)]
@@ -38,6 +41,7 @@ fn the_lantern_folder_reads_for_anyone_who_has_a_kin() {
     for _ in 0..30 {
         g.tick(0);
     }
+
     // Pressing A through everything takes the reading and comes out the other side.
     for i in 0..6000 {
         g.tick(if i % 2 == 0 { Pad::A } else { 0 });
@@ -130,6 +134,7 @@ fn older_saves_read_true_and_nonsense_is_harmless() {
     for bad in ["flames", "flames ", "flames 11111111 1111", "flames - 1", "flames x y z"] {
         assert!(Game::new(1, Some(&format!("{old}{bad}\n"))).has_save(), "{bad}");
     }
+
     // From before gifts were saved at all: an ordinary kin burns steadily.
     let k = Kin::new(3, 20);
     assert_eq!(k.gift.map(flame::grade), [1; 4]);

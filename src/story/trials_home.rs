@@ -70,6 +70,7 @@ pub struct Pond {
     pub pads: &'static [At],
     shallows: [i32; 4],
 }
+
 type At = (i32, i32);
 pub const PONDS: [Pond; 2] = [
     Pond {
@@ -97,6 +98,7 @@ pub const PONDS: [Pond; 2] = [
         ],
     },
 ];
+
 #[derive(Clone, Default, PartialEq, Eq, Hash, Debug)]
 pub struct Ponds {
     /// The pads that have sung, in order.
@@ -105,6 +107,7 @@ pub struct Ponds {
     /// How often the player has had to begin again at the second pond.
     pub slips: u32,
 }
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Tread {
     Nothing,
@@ -112,6 +115,7 @@ pub enum Tread {
     Slip,
     Done(usize),
 }
+
 impl Ponds {
     pub fn tread(&mut self, p: At) -> Tread {
         for (i, pond) in PONDS.iter().enumerate() {
@@ -156,6 +160,7 @@ pub struct Kiln {
     pub done: bool,
     pub burnt: u32,
 }
+
 pub const HOT: u8 = 4;
 pub const WARM: u8 = 2;
 /// The pull that burns the loaf. Six are enough.
@@ -167,6 +172,7 @@ pub enum Pull {
     Burnt,
     Done,
 }
+
 impl Kiln {
     pub fn pull(&mut self, i: usize) -> Pull {
         for (j, h) in self.heat.iter_mut().enumerate() {
@@ -198,6 +204,7 @@ pub struct Loft {
     pub pulls: u32,
     pub done: bool,
 }
+
 const LAMP: At = (1, 9);
 const WINDOW: At = (17, 6);
 const CLEATS: [At; 4] = [(5, 12), (7, 12), (11, 12), (13, 12)];
@@ -205,6 +212,7 @@ const CLEATS: [At; 4] = [(5, 12), (7, 12), (11, 12), (13, 12)];
 fn mirror(c: char) -> Option<(usize, bool)> {
     "ABCD".find(c.to_ascii_uppercase()).map(|r| (r, c.is_ascii_lowercase()))
 }
+
 fn mirrors() -> &'static [(At, usize)] {
     static M: OnceLock<Vec<(At, usize)>> = OnceLock::new();
     M.get_or_init(|| {
@@ -215,6 +223,7 @@ fn mirrors() -> &'static [(At, usize)] {
             .collect()
     })
 }
+
 impl Loft {
     /// Whether the mirror here leans like '/'.
     fn slash(&self, p: At) -> Option<bool> {
@@ -222,6 +231,7 @@ impl Loft {
             .filter(|_| (5..=10).contains(&p.1))
             .map(|(r, s)| s ^ (self.ropes >> r & 1 == 1))
     }
+
     /// The way the light takes, in half tiles, and whether it ends at the window.
     pub fn light(&self) -> (Vec<Ray>, bool) {
         let mut v = vec![Ray { x: LAMP.0, y: LAMP.1, d: RIGHT, out: true }];
@@ -243,6 +253,7 @@ impl Loft {
             v.push(Ray { x, y, d, out: true });
         }
     }
+
     pub fn haul(&mut self, r: usize) -> bool {
         self.ropes ^= 1 << r;
         self.pulls += 1;
@@ -294,6 +305,7 @@ const FROGWALK_MAP: Map = Map {
         ),
     ],
 };
+
 const KILN_MAP: Map = Map {
     name: "The Long Kiln",
     biome: Biome::Cave,
@@ -352,6 +364,7 @@ const KILN_MAP: Map = Map {
         ),
     ],
 };
+
 const LOFT_MAP: Map = Map {
     name: "The Rope Loft",
     biome: Biome::Indoor,
@@ -514,6 +527,7 @@ const PEOPLE: [Keeper; 8] = [
         beacon: None,
     },
 ];
+
 /// Who gives tapers for which Warden.
 const TRIALS: [&[usize]; 3] = [&[POSY, TOBIT], &[RUNA, DUNSTAN, NETTIE], &[GWENNA, JEM, PERRIN]];
 const WARDENS: [usize; 6] = [2, 5, 8, 20, 24, 26];
@@ -533,6 +547,7 @@ const fn apprentice(flag: usize) -> Duel {
     };
     Duel { then: Some(taper), ..Duel::new(flag, who, (75, 100)) }
 }
+
 /// What every apprentice hands over. The flag is already set, so this only counts.
 fn taper(g: &mut Game) {
     let Some(w) = [FROGWALK, KILNWAY, ROPELOFT].iter().position(|m| *m == g.map) else {
@@ -645,6 +660,7 @@ fn gate_shut(g: &Game, p: At) -> bool {
         _ => false,
     }
 }
+
 fn arrive(g: &mut Game) {
     let (x, y) = (g.x, g.y);
     // Back at the hearth and in good health: the Storm Glass clears.
@@ -680,6 +696,7 @@ fn arrive(g: &mut Game) {
     }
     (s.at, s.pulled) = (0, 0);
 }
+
 /// The ropes that want hauling. A test checks that nothing else will do.
 const ANSWER: u8 = 0b1110;
 
@@ -710,6 +727,7 @@ fn step(g: &mut Game) -> bool {
     s.at = now;
     false
 }
+
 const NOTES: [f32; 13] = [262., 294., 330., 392., 440., 523., 587., 659., 784., 880., 1047., 1175., 1319.];
 
 fn tick(g: &mut Game) {
@@ -750,6 +768,7 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
         });
         return true;
     }
+
     // A keepsake waits with every Warden you've beaten, however long ago that was.
     let Some(e @ &Ent::Keeper(k, _)) = g.here(g.map, x, y) else { return false };
     let Some(i) = WARDENS[..3].iter().position(|w| *w == k) else { return false };
@@ -815,6 +834,7 @@ const KEEPSAKES: [(&str, &str, &str); 6] = [
         "Warden Cole at Ashfall Crater has something for you.",
     ),
 ];
+
 fn ready(g: &mut Game, b: &mut Battle) {
     if b.foe == Foe::Wild || matches!(b.foe, Foe::Rare(_)) {
         if g.flags[SCARF] {
@@ -824,6 +844,7 @@ fn ready(g: &mut Game, b: &mut Battle) {
             b.warmth = b.warmth * 115 / 100;
         }
     }
+
     // Some battles bring their own sky, and no glass can argue with those.
     let own = b.trick.is_some() || b.foe.flag().and_then(super::duel).is_some_and(|d| d.sky.is_some());
     let s = &mut g.story.trials_home;
@@ -832,6 +853,7 @@ fn ready(g: &mut Game, b: &mut Battle) {
         (s.sky, s.spent) = (0, true);
     }
 }
+
 const SKIES: [Weather; 5] = [Weather::Clear, Weather::Sun, Weather::Rain, Weather::Gale, Weather::Fog];
 fn sky_name(w: Weather) -> &'static str {
     if w == Weather::Clear {
@@ -840,6 +862,7 @@ fn sky_name(w: Weather) -> &'static str {
         w.name()
     }
 }
+
 /// The bell carries over open country, but not out of a trial, a lair, or the Long Watch.
 fn rings(g: &Game) -> bool {
     crate::features::skills::open_sky(g.map) && (g.map < FROGWALK || g.map == FARWICK) && !g.flags[246] && g.in_world()
@@ -890,6 +913,7 @@ fn page_keys(g: &mut Game, p: &Pad) {
         _ => g.synth.sfx(Sfx::Bump),
     }
 }
+
 fn draw_page(g: &Game, c: &mut Canvas, t: i32) {
     let s = &g.story.trials_home;
     c.panel(8, 24, 304, 138);
@@ -965,6 +989,7 @@ struct Art {
     icons: [Sprite; 6],
     water: Vec<[Sprite; 2]>,
 }
+
 fn art() -> &'static Art {
     static A: OnceLock<Art> = OnceLock::new();
     A.get_or_init(|| {
@@ -1153,6 +1178,7 @@ fn art() -> &'static Art {
         }
     })
 }
+
 /// A flat leaf with a notch and pale veins.
 fn lily(c: u32, vein: u32) -> Sprite {
     let mut s = Sprite { w: P, h: P, px: vec![0; (P * P) as usize] };
@@ -1186,6 +1212,7 @@ fn lily(c: u32, vein: u32) -> Sprite {
     }
     s
 }
+
 /// Knee-deep water over sand, with rounded edges.
 fn shallows(w: i32, h: i32, phase: i32) -> Sprite {
     let mut s = Sprite { w, h, px: vec![0; (w * h) as usize] };
@@ -1233,6 +1260,7 @@ fn at_tile(c: &mut Canvas, p: At, f: impl FnOnce(&mut Canvas)) {
     f(c);
     c.org = o;
 }
+
 /// How far something that began at `s.at` has come, from 0 to 1 over `len` frames.
 fn since(g: &Game, len: i32) -> f32 {
     let at = g.story.trials_home.at;
@@ -1242,6 +1270,7 @@ fn since(g: &Game, len: i32) -> f32 {
         ((g.ticks - at.min(g.ticks)) as f32 / len as f32).min(1.0)
     }
 }
+
 fn facing(g: &Game) -> At {
     (g.x + delta(g.dir).0, g.y + delta(g.dir).1)
 }
@@ -1254,6 +1283,7 @@ fn floor(g: &Game, c: &mut Canvas, t: i32) {
         _ => {}
     }
 }
+
 fn draw_ponds(g: &Game, c: &mut Canvas, t: i32) {
     let (a, s) = (art(), &g.story.trials_home);
     // The garden that was here before the lake moved in: lilies out in the deep.
@@ -1322,6 +1352,7 @@ fn draw_ponds(g: &Game, c: &mut Canvas, t: i32) {
         });
     }
 }
+
 fn draw_kiln(g: &Game, c: &mut Canvas, t: i32) {
     let s = &g.story.trials_home;
     c.fade(0xc86030, 0.27);
@@ -1357,6 +1388,7 @@ fn draw_kiln(g: &Game, c: &mut Canvas, t: i32) {
             }
         }
     }
+
     // The inner door swells and lifts.
     let k = if s.kiln.done { lately } else { 0.0 };
     at_tile(c, KILN_DOOR, |c| {
@@ -1384,16 +1416,19 @@ fn draw_kiln(g: &Game, c: &mut Canvas, t: i32) {
         glow(c, x * 16 + 8, 6 * 16, s.heat[(x as usize - 3) / 5] as f32 * 0.005);
     }
 }
+
 /// Firelight on the floor, fading outwards.
 fn glow(c: &mut Canvas, x: i32, y: i32, k: f32) {
     for r in [26, 21, 16, 11, 6] {
         c.ellipse(x, y, r, r / 2 + 1, 0xffa040, k);
     }
 }
+
 /// The colour of each rope and the shape on its tag: the same marks the old gates wear.
 fn rope_colour(r: usize) -> u32 {
     puzzle::art::MARK[r]
 }
+
 fn draw_loft(g: &Game, c: &mut Canvas, t: i32) {
     let m = g.m();
     c.fade(0x4a6f9a, 0.16);
@@ -1420,6 +1455,7 @@ fn draw_loft(g: &Game, c: &mut Canvas, t: i32) {
             }
         }
     }
+
     // The way out: open sky and a line down to the beach.
     at_tile(c, (17, 2), |c| {
         c.fine(0, 0, P, P, 0x6fa8d8);
@@ -1600,6 +1636,7 @@ fn arch(c: &mut Canvas, wood: u32, badge: impl FnOnce(&mut Canvas)) {
 fn shade(c: &mut Canvas, w: i32) {
     c.ellipse(8, 13, w, 3, INK, 0.28);
 }
+
 /// A brick oven with a fire of 0 to 32 in it.
 fn oven(c: &mut Canvas, heat: i32, t: i32) {
     c.blit(&art().oven, -9, -18, false);
@@ -1617,6 +1654,7 @@ fn oven(c: &mut Canvas, heat: i32, t: i32) {
         }
     }
 }
+
 static BUSY: Thing = Thing {
     solid: true,
     draw: |_, c, p, t| oven(c, 14, t + p.0 * 13),
@@ -1628,6 +1666,7 @@ static BUSY: Thing = Thing {
         })
     },
 };
+
 static OVEN: Thing = Thing {
     solid: true,
     draw: |g, c, p, t| {
@@ -1673,6 +1712,7 @@ static OVEN: Thing = Thing {
         });
     },
 };
+
 static DAMPER: Thing = Thing {
     solid: true,
     draw: |g, c, p, _| {
@@ -1717,6 +1757,7 @@ static DAMPER: Thing = Thing {
         }
     },
 };
+
 static LOAF: Thing = Thing {
     solid: true,
     draw: |g, c, _, t| {
@@ -1771,6 +1812,7 @@ static LOAF: Thing = Thing {
         }
     },
 };
+
 static MIRROR: Thing = Thing {
     solid: true,
     draw: |g, c, p, _| {
@@ -1788,6 +1830,7 @@ static MIRROR: Thing = Thing {
         ));
     },
 };
+
 const ROPES: [&str; 4] = ["yellow lantern", "red ring", "blue diamond", "green triangle"];
 /// A small dark tag with a rope's mark on it, centred here.
 fn tag(c: &mut Canvas, r: usize, x: i32, y: i32) {
@@ -1806,6 +1849,7 @@ fn tag(c: &mut Canvas, r: usize, x: i32, y: i32) {
     c.blit(s, 0, 0, false);
     c.org = o;
 }
+
 static CLEAT: Thing = Thing {
     solid: true,
     draw: |g, c, p, _| {
@@ -1841,6 +1885,7 @@ static CLEAT: Thing = Thing {
         }
     },
 };
+
 static LITTLE_LAMP: Thing = Thing {
     solid: true,
     draw: |_, c, _, _| {
@@ -1854,11 +1899,13 @@ static LITTLE_LAMP: Thing = Thing {
         )
     },
 };
+
 static PORTHOLE: Thing = Thing {
     solid: true,
     draw: |_, c, _, _| c.blit(&art().port, -1, -1, false),
     act: |g, _| g.say("A round window, looking out to sea. The glass is very clean on this side."),
 };
+
 static CRATE: Thing = Thing {
     solid: true,
     draw: |_, c, _, _| {
@@ -1867,6 +1914,7 @@ static CRATE: Thing = Thing {
     },
     act: |g, _| g.say("A crate of net floats. Someone has drawn a face on every one."),
 };
+
 static COIL: Thing = Thing {
     solid: true,
     draw: |_, c, _, _| {
@@ -2026,6 +2074,7 @@ mod tests {
         (g.map, g.x, g.y, g.dir) = (m, p.0, p.1, UP);
         resume(&g.to_save())
     }
+
     fn resume(s: &str) -> Game {
         let mut g = Game::new(9, Some(&format!("{s}\ncorrie 1\n")));
         assert!(g.has_save(), "refused: {s}");
@@ -2034,15 +2083,18 @@ mod tests {
         run(&mut g, 40);
         g
     }
+
     fn run(g: &mut Game, n: i32) {
         for _ in 0..n {
             g.tick(0);
         }
     }
+
     fn press(g: &mut Game, b: u16) {
         g.tick(b);
         g.tick(0);
     }
+
     /// Reads on until all is quiet, winning whatever battle comes up.
     fn read(g: &mut Game) {
         for _ in 0..6000 {
@@ -2056,10 +2108,12 @@ mod tests {
         }
         panic!("still busy: {}", g.debug())
     }
+
     const KEYS: [u16; 4] = [Pad::DOWN, Pad::UP, Pad::LEFT, Pad::RIGHT];
     fn key(d: At) -> u16 {
         KEYS[[DOWN, UP, LEFT, RIGHT].iter().position(|k| delta(*k) == d).unwrap()]
     }
+
     fn walk(g: &mut Game, b: u16) {
         let from = (g.map, g.x, g.y);
         for _ in 0..40 {
@@ -2077,6 +2131,7 @@ mod tests {
         }
         read(g);
     }
+
     /// Every tile that can be walked to from here on this map, with the tile before it.
     fn reach(g: &Game, from: At) -> HashMap<At, At> {
         let (mut seen, mut q) = (HashMap::from([(from, from)]), VecDeque::from([from]));
@@ -2101,6 +2156,7 @@ mod tests {
         }
         seen
     }
+
     fn go(g: &mut Game, to: At) {
         let m = g.map;
         for _ in 0..200 {
@@ -2118,6 +2174,7 @@ mod tests {
         }
         panic!("never got to {to:?}");
     }
+
     /// Goes next to something, faces it, and presses A.
     fn touch(g: &mut Game, to: At) {
         let r = reach(g, (g.x, g.y));
@@ -2133,6 +2190,7 @@ mod tests {
         run(g, 16);
         press(g, Pad::A);
     }
+
     fn find(g: &Game, f: impl Fn(&Ent) -> bool) -> At {
         let m = g.m();
         (0..m.h())
@@ -2140,9 +2198,11 @@ mod tests {
             .find(|p| g.here(g.map, p.0, p.1).is_some_and(&f))
             .expect("not on this map")
     }
+
     fn keeper(g: &Game, k: usize) -> At {
         find(g, |e| matches!(e, Ent::Keeper(n, _) if *n == k))
     }
+
     fn solve(g: &mut Game) {
         match g.map {
             FROGWALK => {
@@ -2176,14 +2236,17 @@ mod tests {
             }
         }
     }
+
     /// Town, front door, and the tile the player is put on.
     fn town(w: usize) -> (usize, usize) {
         [(MOSS, FROGWALK), (KILN, KILNWAY), (SALT, ROPELOFT)][w]
     }
+
     fn door(g: &Game, to: usize, back: bool) -> At {
         let c = if back { '2' } else { '1' };
         find(g, |e| matches!(e, Warp(m, k, _) if *m == to && *k == c))
     }
+
     fn entrance(w: usize) -> At {
         [(30, 7), (8, 17), (4, 18)][w]
     }

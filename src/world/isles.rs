@@ -83,6 +83,7 @@ menu, and change your mind any time.",
         ('e', '.', Nook(5, Find(&[Prize::Item(BALM, 2), Prize::Item(DEW, 2)]))),
     ],
 };
+
 pub const WHISPER_MAP: Map = Map {
     name: "Whisperwood",
     biome: Biome::Forest,
@@ -153,6 +154,7 @@ pub const WHISPER_MAP: Map = Map {
         ('e', '.', Nook(21, Find(&[Prize::Item(BRIGHT, 2)]))),
     ],
 };
+
 pub const GROTTO_MAP: Map = Map {
     name: "Glimmer Grotto",
     biome: Biome::Cave,
@@ -230,6 +232,7 @@ turns into something you never expected.",
         ('i', 'o', Nook(17, Find(&[Prize::Item(HONEY, 2), Prize::Item(BRIGHT, 1)]))),
     ],
 };
+
 pub const FELL_MAP: Map = Map {
     name: "Skyreach Fell",
     biome: Biome::Fell,
@@ -297,6 +300,7 @@ pub const FELL_MAP: Map = Map {
         ('d', '.', Nook(22, Snag(CRUMBLE))),
     ],
 };
+
 pub const VAULT_MAP: Map = Map {
     name: "Sunken Vault",
     biome: Biome::Cave,
@@ -366,6 +370,7 @@ pub const VAULT_MAP: Map = Map {
         ('j', 'o', Nook(27, Find(&[Prize::Item(EMBERSEED, 2)]))),
     ],
 };
+
 pub const RIME_MAP: Map = Map {
     name: "Rimeholm",
     biome: Biome::Snow,
@@ -443,6 +448,7 @@ on to your hat.",
         ('e', '.', Nook(31, Find(&[Prize::Item(BRIGHT, 3), Prize::Item(BALM, 2)]))),
     ],
 };
+
 pub const CIDER_MAP: Map = Map {
     name: "Cider Isle",
     biome: Biome::Orchard,
@@ -521,6 +527,7 @@ basket.",
         ('e', '.', Nook(33, Find(&[Prize::Item(HONEY, 3), Prize::Item(EMBERSEED, 1)]))),
     ],
 };
+
 pub const FLATS_MAP: Map = Map {
     name: "Thunder Flats",
     biome: Biome::Flats,
@@ -570,6 +577,7 @@ pub const FLATS_MAP: Map = Map {
         ('g', '.', Nook(34, Find(&[Prize::Item(BOLTHEART, 1)]))),
     ],
 };
+
 pub const ASH_MAP: Map = Map {
     name: "Ashfall Crater",
     biome: Biome::Ash,
@@ -631,6 +639,7 @@ pub const ASH_MAP: Map = Map {
         ('d', '.', Nook(35, Snag(CRUMBLE))),
     ],
 };
+
 pub const FOUNDRY_MAP: Map = Map {
     name: "The Old Foundry",
     biome: Biome::Foundry,
@@ -680,6 +689,7 @@ pub const FOUNDRY_MAP: Map = Map {
         ('e', '.', Nook(37, Find(&[Prize::Item(EMBERSEED, 3)]))),
     ],
 };
+
 pub const NIGHT_MAP: Map = Map {
     name: "The Nightgarden",
     biome: Biome::Night,
@@ -748,6 +758,7 @@ Thunder Flats and Ashfall Crater. Best them and it will let you by.",
         ('e', '.', Nook(40, Find(&[Prize::Item(NIGHTHEART, 1)]))),
     ],
 };
+
 pub const STAR_MAP: Map = Map {
     name: "Starfall",
     biome: Biome::Star,
@@ -799,6 +810,7 @@ pub const STAR_MAP: Map = Map {
         ('g', '.', Nook(41, Find(&[Prize::Item(DAYHEART, 1), Prize::Item(BRIGHT, 3)]))),
     ],
 };
+
 /// Weather that hangs over a place.
 pub fn local_sky(map: usize) -> Weather {
     match map {

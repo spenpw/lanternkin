@@ -5,9 +5,10 @@
 //!
 //!     GOLDEN=record cargo test --test golden
 use lanternkin::{
-    battle::*, data::*, features::candlewood, features::puzzle, features::skills, features::village, game::*, story,
-    world::maps::*,
+    battle::*, data::*, features::candlewood, features::puzzle, features::skills, features::village, game::*, kin,
+    story, world::maps::*,
 };
+
 use std::fmt::Write;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
@@ -23,9 +24,11 @@ impl Print {
     fn new() -> Self {
         Print(0xcbf29ce484222325)
     }
+
     fn add(&mut self, n: u64) {
         self.0 = (self.0 ^ n).wrapping_mul(0x9e3779b97f4a7c15).rotate_left(23);
     }
+
     fn text(&mut self, s: &str) {
         for b in s.bytes() {
             self.add(b as u64);
@@ -57,6 +60,7 @@ struct Player {
     sound: Print,
     saves: Print,
 }
+
 impl Player {
     fn new(game: Game, seed: u64) -> Self {
         let dice = Rng(seed.wrapping_mul(0x9e3779b97f4a7c15) | 1);
@@ -70,6 +74,7 @@ impl Player {
             saves: Print::new(),
         }
     }
+
     /// Continues a save from the title screen.
     fn load(save: &str, seed: u64) -> Self {
         let mut p = Player::new(Game::new(seed, Some(save)), seed);
@@ -79,6 +84,7 @@ impl Player {
         p.hold(0, 40);
         p
     }
+
     /// Stands at a spot, at some point in the story.
     fn at(stage: Stage, map: usize, spot: (i32, i32), facing: u8) -> Self {
         let mut p = Player::load(&placed(&rich(stage).to_save(), map, spot, facing), map as u64 + 1);
@@ -105,20 +111,24 @@ impl Player {
             self.game.save_done(Ok(()));
         }
     }
+
     fn hold(&mut self, buttons: u16, frames: usize) {
         for _ in 0..frames {
             self.frame(buttons);
         }
     }
+
     fn tap(&mut self, button: u16) {
         self.hold(button, 2);
         self.hold(0, 4);
     }
+
     fn taps(&mut self, button: u16, times: usize) {
         for _ in 0..times {
             self.tap(button);
         }
     }
+
     fn random(&mut self, buttons: &[u16]) -> u16 {
         buttons[self.dice.below(buttons.len() as u32) as usize]
     }
@@ -144,6 +154,7 @@ impl Player {
             }
         }
     }
+
     /// Gets back to where the player can walk. False if this takes too long.
     fn free(&mut self) -> bool {
         for _ in 0..60 {
@@ -155,6 +166,7 @@ impl Player {
         }
         self.game.idle()
     }
+
     fn jump(&mut self, map: usize, (x, y): (i32, i32), facing: u8) {
         self.game.debug_event(Ev::Go(map, x, y, facing));
         self.hold(0, 40);
@@ -211,6 +223,7 @@ fn rich(stage: Stage) -> Game {
     }
     g
 }
+
 /// The same save, standing somewhere else.
 fn placed(save: &str, map: usize, (x, y): (i32, i32), facing: u8) -> String {
     let line = |l: &str| {
@@ -222,6 +235,7 @@ fn placed(save: &str, map: usize, (x, y): (i32, i32), facing: u8) -> String {
     };
     save.lines().map(line).collect::<String>() + "corrie 1\n"
 }
+
 /// A free tile beside this one, and which way to face from there.
 fn beside(g: &Game, map: usize, (x, y): (i32, i32)) -> Option<((i32, i32), u8)> {
     [DOWN, UP, LEFT, RIGHT].into_iter().find_map(|d| {
@@ -230,6 +244,7 @@ fn beside(g: &Game, map: usize, (x, y): (i32, i32)) -> Option<((i32, i32), u8)> 
         (!g.blocked(map, spot.0, spot.1) && MAPS[map].ent(spot.0, spot.1).is_none()).then_some((spot, d ^ 1))
     })
 }
+
 fn walkable(map: usize) -> (i32, i32) {
     let m = &MAPS[map];
     let (w, h) = (m.w(), m.h());
@@ -265,11 +280,13 @@ fn touch(map: usize, stage: Stage) -> String {
     }
     p.finish()
 }
+
 fn explore(map: usize, stage: Stage, frames: usize) -> String {
     let mut p = Player::at(stage, map, walkable(map), DOWN);
     p.wander(frames);
     p.finish()
 }
+
 /// The title screen, a new game, Nana's words, the first kin and the first steps.
 fn begin(seed: u64) -> String {
     let mut p = Player::new(Game::new(seed, None), seed);
@@ -289,6 +306,7 @@ fn begin(seed: u64) -> String {
     p.wander(2500);
     p.finish()
 }
+
 /// Opens an entry of the main menu and presses things there.
 fn menu(entry: usize, stage: Stage) -> String {
     let mut p = Player::at(stage, HMOSS, (6, 4), UP);
@@ -307,6 +325,7 @@ fn menu(entry: usize, stage: Stage) -> String {
     }
     p.finish()
 }
+
 /// Each page about a kin in turn, and each row of it.
 fn kin_pages(action: usize) -> String {
     let mut p = Player::at(Stage::Finished, HMOSS, (6, 4), UP);
@@ -325,6 +344,7 @@ fn kin_pages(action: usize) -> String {
     }
     p.finish()
 }
+
 /// Something that happens in a scene, by itself.
 fn event(make: fn() -> Ev) -> String {
     let mut p = Player::at(Stage::HalfWay, HMOSS, (6, 4), UP);
@@ -337,6 +357,7 @@ fn event(make: fn() -> Ev) -> String {
     }
     p.finish()
 }
+
 fn scene(make: fn() -> Ev, frames: usize) -> String {
     let mut p = Player::at(Stage::Finished, TALLOW, walkable(TALLOW), UP);
     p.every = 24;
@@ -344,6 +365,7 @@ fn scene(make: fn() -> Ev, frames: usize) -> String {
     p.hold(0, frames);
     p.finish()
 }
+
 /// Fights with random but sensible buttons until it is over, and a little beyond.
 fn battle(p: &mut Player) {
     p.every = 61;
@@ -362,18 +384,21 @@ fn battle(p: &mut Player) {
     }
     p.taps(Pad::A, 40);
 }
+
 fn duel(flag: usize) -> String {
     let mut p = Player::at(Stage::HalfWay, FERN, walkable(FERN), UP);
     p.game.duel(flag);
     battle(&mut p);
     p.finish()
 }
+
 fn foe(foe: Foe, kin: u16, map: usize) -> String {
     let mut p = Player::at(Stage::HalfWay, map, walkable(map), UP);
     p.game.debug_event(Ev::Fight(foe, vec![Kin::new(kin, 30)]));
     battle(&mut p);
     p.finish()
 }
+
 fn pastime(which: usize) -> String {
     let mut p = Player::at(Stage::HalfWay, [WICK, MOSS, CKILN][which], walkable([WICK, MOSS, CKILN][which]), UP);
     p.every = 10;
@@ -392,6 +417,7 @@ fn pastime(which: usize) -> String {
     }
     p.finish()
 }
+
 /// A visit to Candlewood, guided by its own coach, with a clumsy spell now and then.
 fn wood(line: &str, clumsy: bool) -> String {
     let (x, y) = MAPS[CANDLEWOOD].find('K').expect("the keeper waits at the gate");
@@ -423,6 +449,7 @@ fn wood(line: &str, clumsy: bool) -> String {
     }
     p.finish()
 }
+
 fn candlewood_book() -> String {
     let (x, y) = MAPS[CANDLEWOOD].find('B').expect("the book lies at the gate");
     let save = placed(&rich(Stage::HalfWay).to_save(), CANDLEWOOD, (x - 1, y), RIGHT);
@@ -444,6 +471,7 @@ fn candlewood_book() -> String {
     }
     p.finish()
 }
+
 /// Up and down a road on the bicycle.
 fn bicycle(map: usize) -> String {
     let mut p = Player::at(Stage::Finished, map, walkable(map), DOWN);
@@ -462,12 +490,14 @@ fn bicycle(map: usize) -> String {
     }
     p.finish()
 }
+
 /// A save from long ago, and what becomes of it.
 fn old_save() -> String {
     let mut p = Player::load(include_str!("old_save.txt"), 3);
     p.wander(600);
     p.finish()
 }
+
 /// What the shell sees when it can't save, and the game's list of controls.
 fn shell() -> String {
     let mut p = Player::new(Game::new(4, None), 4);
@@ -483,6 +513,52 @@ fn shell() -> String {
     p.taps(Pad::A, 5);
     p.finish()
 }
+
+/// Beaten keepers who want a rematch: their marks on the maps, and the word about them.
+fn rekindled(map: usize) -> String {
+    let mut game = rich(Stage::Finished);
+    let days = |n: i32, save: String| -> String {
+        let mut g = Game::new(3, Some(&save));
+        g.village.pass(n * village::DAY);
+        g.to_save()
+    };
+    game.village.pass(village::DAY);
+    let save = placed(&days(30, days(1, game.to_save())), map, walkable(map), DOWN);
+    let mut p = Player::load(&save, 11);
+    p.every = 7;
+    for (mark, _, who) in MAPS[map].ents {
+        let Ent::Keeper(..) = who else { continue };
+        let Some((spot, facing)) = MAPS[map].find(*mark).and_then(|at| beside(&p.game, map, at)) else {
+            continue;
+        };
+        if !p.free() {
+            break;
+        }
+        p.jump(map, spot, facing);
+        p.hold(0, 60);
+        p.taps(Pad::A, 30);
+    }
+    p.finish()
+}
+/// A slice of the species: how each grows, and its portrait.
+fn species(part: usize) -> String {
+    let (mut pictures, mut numbers) = (Print::new(), Print::new());
+    for sp in (0..SPECIES.len()).filter(|sp| sp % PARTS == part) {
+        for level in [1, 12, 25, 37, 50] {
+            let k = Kin::wild(sp as u16, level, &mut Rng(sp as u64 * 64 + level as u64 + 1));
+            let born = format!("{:?} {} {:?} {} {}", k.moves, k.temper, k.gift, k.gild, k.knack);
+            numbers.text(&format!("{born} {} {} {} {}", k.max_hp(), k.stat(0), k.stat(1), k.stat(2)));
+        }
+        numbers.text(&format!("{:?} {:?}", learnset(sp), skills::skills_of(sp)));
+        for size in [24, 96] {
+            for p in &kin::art::render(sp, size).px {
+                pictures.add(*p as u64);
+            }
+        }
+    }
+    format!("0 {:016x} {:016x} {:016x}", pictures.0, 0, numbers.0)
+}
+const PARTS: usize = 6;
 
 type Scenario = Box<dyn Fn() -> String + Send + Sync>;
 fn scenarios() -> Vec<(String, Scenario)> {
@@ -566,6 +642,12 @@ fn scenarios() -> Vec<(String, Scenario)> {
     for map in [KILN, CAVE, MOSS, FERN, WICK] {
         add(format!("bicycle/{map:02}-{}", MAPS[map].name), Box::new(move || bicycle(map)));
     }
+    for map in (0..MAPS.len()).filter(|m| MAPS[*m].ents.iter().any(|e| matches!(e.2, Ent::Keeper(..)))) {
+        add(format!("rekindled/{map:02}-{}", MAPS[map].name), Box::new(move || rekindled(map)));
+    }
+    for part in 0..PARTS {
+        add(format!("species/{part}"), Box::new(move || species(part)));
+    }
     add("old-save".into(), Box::new(old_save));
     add("shell".into(), Box::new(shell));
     all
@@ -589,6 +671,7 @@ fn play_all() -> Vec<String> {
     });
     lines.into_inner().unwrap()
 }
+
 /// How this computer's maths library rounds. Pictures and sound use sines and powers, whose last digit differs between
 /// systems.
 fn maths() -> String {
@@ -636,4 +719,5 @@ fn the_game_looks_sounds_and_saves_as_recorded() {
     let count = report.lines().count();
     assert!(count == 0, "{count} of {} scenarios are not as recorded:\n{report}{HOW}", now.len() - 1);
 }
+
 const HOW: &str = "If that is what you wanted, run: GOLDEN=record cargo test --test golden";

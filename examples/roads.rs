@@ -1,15 +1,18 @@
 //! Skills in the main story, in pictures: the three Wardens' scenes and what stands across the road after each. Writes
 //! shots/r_*.ppm.
 use lanternkin::{battle::Kin, engine::gfx::save_ppm, features::skills::*, game::*, world::maps::*};
+
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 4);
 }
+
 fn at((map, x, y, d): (usize, i32, i32, u8), team: &[u16], flags: &[usize], taught: usize) -> Game {
     let mut h = Game::new(9, None);
     h.party = team.iter().map(|&s| Kin::new(s, 70)).collect();
@@ -35,9 +38,11 @@ fn at((map, x, y, d): (usize, i32, i32, u8), team: &[u16], flags: &[usize], taug
     run(&mut g, 0, 190);
     g
 }
+
 fn shot(g: &Game, n: &str) {
     save_ppm(&g.cv, &format!("shots/r_{n}.ppm"));
 }
+
 fn main() {
     let (moss, kiln, salt) = (F_BEACON, F_BEACON + 1, F_BEACON + 2);
     for (name, n, p, flags) in [

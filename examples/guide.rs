@@ -1,5 +1,6 @@
 //! The menu's "What next?" line at a few points in the story: writes shots/g_*.ppm.
 use lanternkin::{battle::Kin, engine::gfx::save_ppm, game::*, world::maps::*};
+
 fn main() {
     for (i, flags) in [
         &[F_START][..],

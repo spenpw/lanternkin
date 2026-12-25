@@ -1,5 +1,6 @@
 //! Portraits at battle size: closeup kin kin ... (six to a page), written to shots/close.ppm
 use lanternkin::{engine::gfx::*, kin};
+
 fn main() {
     let mut c = Canvas::new();
     c.clear(0x9cc49a);

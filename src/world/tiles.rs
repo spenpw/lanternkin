@@ -14,6 +14,7 @@ pub fn hash(x: i32, y: i32) -> u32 {
     h = h.wrapping_mul(0x2C1B3C6D);
     h ^ (h >> 13)
 }
+
 /// Smooth noise in 0..1 with features about `s` pixels wide.
 pub fn cloud(x: i32, y: i32, s: i32) -> f32 {
     let (gx, gy) = (x.div_euclid(s), y.div_euclid(s));
@@ -361,6 +362,7 @@ pub fn put(s: &mut Sprite, x: i32, y: i32, c: u32) {
         s.px[(y * s.w + x) as usize] = 0xff000000 | c;
     }
 }
+
 pub fn rect(s: &mut Sprite, x: i32, y: i32, w: i32, h: i32, c: u32) {
     for yy in y..y + h {
         for xx in x..x + w {
@@ -368,6 +370,7 @@ pub fn rect(s: &mut Sprite, x: i32, y: i32, w: i32, h: i32, c: u32) {
         }
     }
 }
+
 /// Bevelled box: outline, light top-left, dark bottom-right.
 pub fn block(s: &mut Sprite, x: i32, y: i32, w: i32, h: i32, c: u32) {
     rect(s, x, y, w, h, mix(c, INK, 0.7));
@@ -375,6 +378,7 @@ pub fn block(s: &mut Sprite, x: i32, y: i32, w: i32, h: i32, c: u32) {
     rect(s, x + 1, y + 1, w - 3, h - 3, ramp(c, 3));
     rect(s, x + 2, y + 2, w - 4, h - 4, c);
 }
+
 /// Small shaded pebble or leaf.
 pub fn blob(s: &mut Sprite, cx: i32, cy: i32, rx: i32, ry: i32, c: u32) {
     for y in -ry - 1..=ry + 1 {
@@ -892,6 +896,7 @@ impl Props {
         }
     }
 }
+
 impl Default for Props {
     fn default() -> Self {
         Self::new()

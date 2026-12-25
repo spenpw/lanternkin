@@ -1,6 +1,7 @@
 //! How long each kin takes to paint at battle and icon size.
 use lanternkin::{data, kin};
 use std::time::Instant;
+
 fn main() {
     for size in [96, 26] {
         let mut t: Vec<(f64, usize)> = (0..data::SPECIES.len())

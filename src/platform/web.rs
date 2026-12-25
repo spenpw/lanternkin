@@ -9,6 +9,7 @@ struct Host {
     pcm: Vec<i16>,
     text: Vec<u8>,
 }
+
 thread_local!(static H: RefCell<Host> = RefCell::new(Host::default()));
 fn with<R>(f: impl FnOnce(&mut Host) -> R) -> R {
     H.with(|h| f(&mut h.borrow_mut()))
@@ -22,6 +23,7 @@ pub extern "C" fn text_buf(n: usize) -> *mut u8 {
         h.text.as_mut_ptr()
     })
 }
+
 #[no_mangle]
 pub extern "C" fn init(seed: u32) {
     with(|h| {
@@ -29,12 +31,14 @@ pub extern "C" fn init(seed: u32) {
         h.game = Some(Game::new(seed as u64 * 2654435761 + 99, if s.is_empty() { None } else { Some(&s) }));
     })
 }
+
 /// Whether the text placed in `text_buf` is a save this build can load. Leaves the running game alone.
 #[no_mangle]
 pub extern "C" fn check_save() -> u32 {
     let s = with(|h| String::from_utf8(std::mem::take(&mut h.text)).unwrap_or_default());
     Game::new(1, None).load(&s) as u32
 }
+
 /// The page's answer to a pending save. `text_buf` holds why it failed, or nothing if it was stored.
 #[no_mangle]
 pub extern "C" fn save_done() {
@@ -45,6 +49,7 @@ pub extern "C" fn save_done() {
         }
     })
 }
+
 /// Show the text in `text_buf` on the title screen.
 #[no_mangle]
 pub extern "C" fn notice() {
@@ -55,6 +60,7 @@ pub extern "C" fn notice() {
         }
     })
 }
+
 /// Advance one 60 Hz frame.
 #[no_mangle]
 pub extern "C" fn tick(buttons: u32) {
@@ -64,6 +70,7 @@ pub extern "C" fn tick(buttons: u32) {
         }
     })
 }
+
 #[no_mangle]
 pub extern "C" fn frame() -> *const u8 {
     with(|h| {
@@ -73,6 +80,7 @@ pub extern "C" fn frame() -> *const u8 {
         h.rgba.as_ptr()
     })
 }
+
 #[no_mangle]
 pub extern "C" fn audio(n: usize) -> *const i16 {
     with(|h| {
@@ -83,11 +91,13 @@ pub extern "C" fn audio(n: usize) -> *const i16 {
         h.pcm.as_ptr()
     })
 }
+
 /// Ask for a save before a reload; 0 means something would be lost.
 #[no_mangle]
 pub extern "C" fn save_now() -> u32 {
     with(|h| h.game.as_mut().is_none_or(|g| g.save_now()) as u32)
 }
+
 /// Length of a pending save (0 if none); the text is then at `save_ptr`.
 #[no_mangle]
 pub extern "C" fn save_len() -> usize {
@@ -99,6 +109,7 @@ pub extern "C" fn save_len() -> usize {
         None => 0,
     })
 }
+
 #[no_mangle]
 pub extern "C" fn save_ptr() -> *const u8 {
     with(|h| h.text.as_ptr())

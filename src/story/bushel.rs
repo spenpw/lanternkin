@@ -74,6 +74,7 @@ pub struct State {
     wash: i32,
     cur: usize,
 }
+
 impl State {
     pub fn did(&self, what: u8) -> bool {
         self.done & what != 0
@@ -89,6 +90,7 @@ const BARRELS: [((i32, i32), i32, &str); 5] = [
     ((18, 14), 8, "HEAVY, SORRY"),
     ((14, 15), 1, "1 PINT. ALMOST NOTHING."),
 ];
+
 /// What Tibb's strongbox weighs.
 const BOX: i32 = 17;
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -97,19 +99,23 @@ pub struct Scale {
     pub arms: Option<u8>,
     pub pan: Vec<u8>,
 }
+
 impl Default for Scale {
     fn default() -> Self {
         Scale { stands: [Some(0), Some(1), Some(2), Some(3), Some(4)], arms: None, pan: vec![] }
     }
 }
+
 impl Scale {
     pub fn weight(&self) -> i32 {
         self.pan.iter().map(|b| BARRELS[*b as usize].1).sum()
     }
+
     /// It takes three barrels to fill the pan, and only a full pan that weighs the same lifts the latch.
     pub fn level(&self) -> bool {
         self.pan.len() == 3 && self.weight() == BOX
     }
+
     /// Picks up or puts down at a stand. False if nothing moves.
     pub fn stand(&mut self, i: usize) -> bool {
         if self.arms.is_some() == self.stands[i].is_some() {
@@ -118,6 +124,7 @@ impl Scale {
         std::mem::swap(&mut self.arms, &mut self.stands[i]);
         true
     }
+
     /// Puts a barrel on the pan, or takes the last one off again.
     pub fn load(&mut self) -> bool {
         match self.arms {
@@ -147,6 +154,7 @@ const SALTS: [((i32, i32), bool, bool); 8] = [
     ((14, 7), true, false),
     ((10, 13), true, false),
 ];
+
 const JARS: [(i32, i32); 4] = [(12, 6), (14, 6), (4, 7), (4, 13)];
 const LAMP: (i32, i32) = (4, 10);
 /// The doorway that wants light, in either hideout: it is in the same place in both.
@@ -160,6 +168,7 @@ pub struct Beam {
     pub jars: [i32; 4],
     pub door: i32,
 }
+
 pub fn beam(turned: u32) -> Beam {
     let m = &MAPS[CELLAR];
     let (mut out, mut q) = (Beam::default(), vec![(LAMP, RIGHT, WHOLE)]);
@@ -206,6 +215,7 @@ static BARREL: Thing = Thing {
     },
     act: |g, _| g.say("A barrel, sealed with wax. It's faintly warm."),
 };
+
 static STAND: Thing = Thing {
     solid: true,
     draw: |g, c, at, _| {
@@ -237,6 +247,7 @@ static STAND: Thing = Thing {
         }
     },
 };
+
 static PAN: Thing = Thing {
     solid: true,
     draw: |_, _, _, _| {},
@@ -278,6 +289,7 @@ static PAN: Thing = Thing {
         );
     },
 };
+
 /// The whole scale, drawn with its middle.
 static POST: Thing = Thing { solid: true, draw: |g, c, _, t| scale(g, c, t), act: |g, _| (PAN.act)(g, (9, 8)) };
 static HATS: Thing = Thing {
@@ -297,6 +309,7 @@ static HATS: Thing = Thing {
         )
     },
 };
+
 static NOTICE: Thing = Thing {
     solid: true,
     draw: |_, c, _, _| paper(c),
@@ -313,6 +326,7 @@ static NOTICE: Thing = Thing {
         });
     },
 };
+
 static SHELF: Thing = Thing {
     solid: true,
     draw: |g, c, at, t| shelf(c, at, t, if g.map == CELLAR { 3 } else { 6 }),
@@ -324,6 +338,7 @@ static SHELF: Thing = Thing {
         })
     },
 };
+
 static COLD: Thing = Thing {
     solid: true,
     draw: |_, c, at, t| {
@@ -340,6 +355,7 @@ static COLD: Thing = Thing {
         });
     },
 };
+
 static SALT_BLOCK: Thing = Thing {
     solid: true,
     draw: |g, c, at, t| salt(g, c, at, t),
@@ -361,6 +377,7 @@ static SALT_BLOCK: Thing = Thing {
         }
     },
 };
+
 static SHARE: Thing = Thing {
     solid: true,
     draw: |g, c, at, t| {
@@ -383,6 +400,7 @@ static SHARE: Thing = Thing {
         g.say(&s);
     },
 };
+
 static OLD_LAMP: Thing = Thing {
     solid: true,
     draw: |_, c, _, t| {
@@ -400,6 +418,7 @@ static OLD_LAMP: Thing = Thing {
     },
     act: |g, _| g.say("A ship's lamp with a full measure of light in it. It used to hang on the front of a boat."),
 };
+
 static BOAT: Thing = Thing {
     solid: true,
     draw: |_, c, at, _| {
@@ -415,6 +434,7 @@ static BOAT: Thing = Thing {
         )
     },
 };
+
 static STALL: Thing = Thing {
     solid: true,
     draw: |g, c, at, t| {
@@ -435,6 +455,7 @@ static STALL: Thing = Thing {
         }
     },
 };
+
 static LIDS: Thing = Thing {
     solid: true,
     draw: |_, c, _, _| {
@@ -449,6 +470,7 @@ static LIDS: Thing = Thing {
         g.say("Jar lids, still warm from the press. Five hundred of them. That's a lot of dark to be ready for.")
     },
 };
+
 static CRACK: Thing = Thing {
     solid: true,
     draw: |_, c, _, t| {
@@ -468,6 +490,7 @@ static CRACK: Thing = Thing {
         g.say("A crack in the ground, full of lava. The handle of a ladle is sticking out of it. Only the handle.")
     },
 };
+
 static DESK: Thing = Thing {
     solid: true,
     draw: |_, c, _, _| {
@@ -494,9 +517,11 @@ static DESK: Thing = Thing {
 fn stand_at(at: (i32, i32)) -> Option<usize> {
     BARRELS.iter().position(|b| b.0 == at)
 }
+
 fn chalk(b: u8) -> &'static str {
     ["4", "6", "3", "!", "1"][b as usize]
 }
+
 fn unlock(g: &mut Game, s: &str) {
     g.story.bushel.open = true;
     g.synth.sfx(Sfx::Solve);
@@ -517,6 +542,7 @@ const fn who(
 ) -> Keeper {
     Keeper { name, look, intro, beaten, after, pay, skill, team, beacon: None }
 }
+
 const PINT: (u32, u32) = (75, 100);
 const PECK: (u32, u32) = (55, 90);
 pub(super) const LOOK_WILF: Look = look::pint(0xf2c69c);
@@ -803,6 +829,7 @@ fn label(g: &mut Game) {
         The pond gives a small, pleased shimmer. Something has gone back where it belongs.",
     );
 }
+
 fn measure(g: &mut Game) {
     g.say(
         "Tibb unlocks the strongbox. Inside, wrapped in a clean handkerchief, is a jar of soft green light.\n\
@@ -821,6 +848,7 @@ fn measure(g: &mut Game) {
         );
     }
 }
+
 fn sea(g: &mut Game) {
     g.say(
         "Peck Skerry: Kilnrow's light goes home tonight. I'll carry it up myself. I don't want it said that we don't \
@@ -830,6 +858,7 @@ fn sea(g: &mut Game) {
         And if Marlo still looks out from that beacon... no. Never mind. Go on.",
     );
 }
+
 fn refund(g: &mut Game) {
     g.say(
         "Dorrie climbs onto the cart and starts pulling corks. One after another, the bottles sigh, and small lights \
@@ -838,6 +867,7 @@ fn refund(g: &mut Game) {
         Far away over the water, the lamp posts at Low Harbour brighten.",
     );
 }
+
 fn cold(g: &mut Game) {
     let known = g.flags[MET_MAREN];
     if known {
@@ -861,6 +891,7 @@ fn cold(g: &mut Game) {
         wicked. She's just been waiting a very long time.",
     );
 }
+
 fn alive(g: &mut Game) {
     g.say(
         "You tell her about the woman under the stars at Starfall, who sailed into the Hush and saw a light, and \
@@ -892,6 +923,7 @@ fn recruit(g: &mut Game, _: (i32, i32)) {
         )],
     ));
 }
+
 fn old_woman(g: &mut Game, _: (i32, i32)) {
     if g.story.bushel.did(ADA) {
         return g.say("Mind how you go, dear. And carry a spare. Always carry a spare.");
@@ -923,6 +955,7 @@ fn dim(g: &Game, map: usize) -> bool {
         _ => false,
     }
 }
+
 /// Whether a basket is chalked beside them.
 fn chalked(g: &Game, map: usize) -> bool {
     match map {
@@ -933,6 +966,7 @@ fn chalked(g: &Game, map: usize) -> bool {
         _ => false,
     }
 }
+
 fn posts(map: usize) -> Vec<(i32, i32)> {
     let m = &MAPS[map];
     (0..m.h())
@@ -940,6 +974,7 @@ fn posts(map: usize) -> Vec<(i32, i32)> {
         .filter(|p| m.tile(p.0, p.1) == 'L')
         .collect()
 }
+
 /// A at a lamp post. False leaves it to the game.
 fn post(g: &mut Game) -> bool {
     let (dim, wilf, tibb) = (dim(g, g.map), g.flags[WILF], g.flags[TIBB]);
@@ -1008,6 +1043,7 @@ fn post(g: &mut Game) -> bool {
     g.say(s);
     true
 }
+
 /// What people in the villages say about it. Nothing here gets in the way of a lesson they have to give.
 fn gossip(g: &Game, x: i32, y: i32) -> Option<&'static str> {
     if g.lesson(x, y).is_some() {
@@ -1101,6 +1137,7 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
     }
     true
 }
+
 fn passable(g: &Game) -> bool {
     g.story.bushel.open || g.flags[if g.map == COOPERAGE { TIBB } else { SKERRY }]
 }
@@ -1121,9 +1158,11 @@ fn arrive(g: &mut Game) {
         g.story.bushel.turned = ANSWER;
     }
 }
+
 fn passable_for_good(g: &Game) -> bool {
     g.flags[if g.map == COOPERAGE { TIBB } else { SKERRY }]
 }
+
 /// The blocks to turn so that the whole measure reaches the door.
 const ANSWER: u32 = 0b11011;
 
@@ -1167,6 +1206,7 @@ pub fn barrel(c: &mut Canvas, x: i32, y: i32, mark: &str) {
         c.org = o;
     }
 }
+
 /// A stoppered jar holding so many parts of light out of eight, centred on a point in logical pixels. A cold one holds
 /// fog.
 pub fn jar(c: &mut Canvas, x: i32, y: i32, light: i32, cold: bool, t: i32) {
@@ -1205,6 +1245,7 @@ pub fn jar(c: &mut Canvas, x: i32, y: i32, light: i32, cold: bool, t: i32) {
     c.fine(x - 6, y - 12, 12, 4, 0x9a6440);
     c.fine(x - 6, y - 12, 12, 1, 0xc89060);
 }
+
 fn shelf(c: &mut Canvas, at: (i32, i32), t: i32, light: i32) {
     c.fine(0, -20, 32, 51, INK);
     c.fine(1, -19, 30, 49, 0x7a5040);
@@ -1217,6 +1258,7 @@ fn shelf(c: &mut Canvas, at: (i32, i32), t: i32, light: i32) {
         c.fine(2, 5 + r * 24, 28, 3, 0xa87450);
     }
 }
+
 fn hat(c: &mut Canvas, x: i32, y: i32) {
     c.rounded(x, y, 14, 11, 5, INK);
     c.rounded(x + 1, y + 1, 12, 9, 4, 0xcf9f5c);
@@ -1226,6 +1268,7 @@ fn hat(c: &mut Canvas, x: i32, y: i32) {
     c.fine(x - 1, y + 8, 16, 3, INK);
     c.fine(x, y + 8, 14, 2, 0xdcb070);
 }
+
 fn paper(c: &mut Canvas) {
     c.fine(3, -12, 26, 40, INK);
     c.fine(4, -11, 24, 38, 0x8a5a40);
@@ -1235,6 +1278,7 @@ fn paper(c: &mut Canvas) {
         c.fine(9, 6 + i * 3, 14 - i % 2 * 4, 1, 0x8a7fa0);
     }
 }
+
 /// The gang's mark: an upturned basket in a few strokes.
 fn chalk_basket(c: &mut Canvas, x: i32, y: i32, k: Rgb) {
     for (dx, dy, w) in [(-3, -5, 6), (-5, -4, 3), (2, -4, 3), (-7, 3, 14)] {
@@ -1245,6 +1289,7 @@ fn chalk_basket(c: &mut Canvas, x: i32, y: i32, k: Rgb) {
     }
     c.fine(x - 5, y, 10, 1, k);
 }
+
 fn scale(g: &Game, c: &mut Canvas, _t: i32) {
     let s = &g.story.bushel;
     // Lean is how far the box side hangs below the pan side.
@@ -1292,6 +1337,7 @@ fn scale(g: &Game, c: &mut Canvas, _t: i32) {
         }
     }
 }
+
 fn small_barrel(c: &mut Canvas, mark: &str) {
     c.rounded(5, 6, 20, 24, 6, INK);
     c.rounded(6, 7, 18, 22, 5, 0xb87848);
@@ -1299,6 +1345,7 @@ fn small_barrel(c: &mut Canvas, mark: &str) {
     c.fine(6, 23, 18, 2, 0x5f5870);
     c.text_flat(8, 6, mark, 0xfff8e8);
 }
+
 fn salt(g: &Game, c: &mut Canvas, at: (i32, i32), t: i32) {
     let Some(i) = SALTS.iter().position(|s| s.0 == at) else { return };
     let slash = SALTS[i].2 ^ (g.story.bushel.turned >> i & 1 == 1);
@@ -1315,6 +1362,7 @@ fn salt(g: &Game, c: &mut Canvas, at: (i32, i32), t: i32) {
     if lit {
         c.ellipse(8, 6, 10, 10, 0xffe9a0, 0.22 + 0.04 * (t as f32 * 0.08).sin());
     }
+
     // A thin slab standing on its edge, leaning one way or the other: first its outline, then the salt.
     let x = |k: i32| if slash { 3 + k } else { 28 - k };
     for k in 0..26 {
@@ -1342,6 +1390,7 @@ fn salt(g: &Game, c: &mut Canvas, at: (i32, i32), t: i32) {
         }
     }
 }
+
 fn boat(c: &mut Canvas) {
     // Three tiles wide, keel up.
     c.ellipse(24, 14, 25, 3, INK, 0.3);
@@ -1374,6 +1423,7 @@ fn boat(c: &mut Canvas) {
     c.fine(2, 18, 92, 3, INK);
     c.fine(3, 18, 90, 1, 0xd8b088);
 }
+
 fn cart(c: &mut Canvas, open: bool, t: i32) {
     // Centred on its middle tile, three tiles wide.
     c.ellipse(8, 14, 25, 3, INK, 0.3);
@@ -1408,6 +1458,7 @@ fn cart(c: &mut Canvas, open: bool, t: i32) {
         }
     }
 }
+
 fn at_tile(c: &mut Canvas, x: i32, y: i32, f: impl FnOnce(&mut Canvas)) {
     let o = c.org;
     c.org = (o.0 + x * P, o.1 + y * P);
@@ -1528,6 +1579,7 @@ fn floor(g: &Game, c: &mut Canvas, t: i32) {
         _ => {}
     }
 }
+
 /// A stretch of light from one tile's middle to another's, as bright as its share.
 fn ray(c: &mut Canvas, a: (i32, i32), z: (i32, i32), n: i32, t: i32) {
     let mid = |p: (i32, i32)| (p.0 * P + 16, p.1 * P + 10);
@@ -1552,6 +1604,7 @@ fn ray(c: &mut Canvas, a: (i32, i32), z: (i32, i32), n: i32, t: i32) {
         }
     }
 }
+
 /// Above everyone: dim lamps, the barrel in your arms, and light coming home.
 fn paint(g: &Game, c: &mut Canvas, t: i32) {
     if dim(g, g.map) {
@@ -1594,9 +1647,11 @@ pub struct Member {
     pub look: Look,
     pub now: &'static [(When, &'static str)],
 }
+
 const fn after(f: &'static [usize]) -> When {
     When::after(f)
 }
+
 pub static LEDGER: &[Member] = &[
     Member {
         name: "Wilf",
@@ -1737,11 +1792,13 @@ pub static LEDGER: &[Member] = &[
         ],
     },
 ];
+
 static PORTRAITS: LazyLock<Vec<Sprite>> =
     LazyLock::new(|| LEDGER.iter().map(|m| tiles::person(m.look, false)[1][0].clone()).collect());
 fn known(g: &Game, m: &Member) -> Option<&'static str> {
     m.now.iter().rev().find(|l| l.0.holds(&g.flags)).map(|l| l.1)
 }
+
 /// Where to look next. It answers for every order in which an old save can take the scenes.
 pub fn lead(g: &Game) -> &'static str {
     let f = |i: usize| g.flags[i];
@@ -1779,6 +1836,7 @@ pub fn lead(g: &Game) -> &'static str {
         "Farwick. Past Starfall, and not on anyone's map."
     }
 }
+
 const PAGE: Page = Page {
     title: "The Bushel",
     open: |g| g.flags[WILF],
@@ -1827,6 +1885,7 @@ const PAGE: Page = Page {
         }
     },
 };
+
 /// A sprite at twice its size, centred on a point.
 fn big(c: &mut Canvas, s: &Sprite, x: i32, y: i32) {
     for sy in 0..s.h {
@@ -1841,6 +1900,7 @@ fn big(c: &mut Canvas, s: &Sprite, x: i32, y: i32) {
 
 // ---------------------------------------------------------------- everything
 use Ent::{Actor, If, Keeper as K, Nook, Npc, Thing as It, Warp};
+
 /// The gang has gone out to the isles.
 const ABROAD: When = When::after(&[SKERRY]);
 pub static CHUNK: Chunk = Chunk {
@@ -2103,6 +2163,7 @@ mod tests {
         run(&mut g, 0, 40);
         g
     }
+
     fn save_at(g: &Game, map: usize, x: i32, y: i32, d: u8) -> String {
         g.to_save()
             .lines()
@@ -2110,6 +2171,7 @@ mod tests {
             .collect::<Vec<_>>()
             .join("\n")
     }
+
     fn at(map: usize, x: i32, y: i32, d: u8, team: &[u16], flags: &[&[usize]]) -> Game {
         let mut g = Game::new(9, None);
         g.party = team.iter().map(|s| Kin::new(*s, 30)).collect();
@@ -2120,15 +2182,18 @@ mod tests {
         g.coins = 1000;
         resume(&save_at(&g, map, x, y, d))
     }
+
     fn run(g: &mut Game, b: u16, n: i32) {
         for _ in 0..n {
             g.tick(b);
         }
     }
+
     fn press(g: &mut Game, b: u16) {
         g.tick(b);
         g.tick(0);
     }
+
     /// Reads on and says yes until the world is quiet. Wins any battle, and returns whom against.
     fn read(g: &mut Game) -> Vec<Foe> {
         let mut met = vec![];
@@ -2147,9 +2212,11 @@ mod tests {
         }
         panic!("still busy: {}", g.debug())
     }
+
     fn near(p: (i32, i32), q: (i32, i32)) -> Option<u8> {
         (0..4).find(|d| (p.0 + delta(*d).0, p.1 + delta(*d).1) == q)
     }
+
     /// Everywhere to walk to from here without leaving the map.
     fn region(g: &Game) -> HashMap<(i32, i32), Vec<u8>> {
         let (mut seen, mut q) = (HashMap::from([((g.x, g.y), vec![])]), VecDeque::from([(g.x, g.y)]));
@@ -2169,6 +2236,7 @@ mod tests {
         }
         seen
     }
+
     /// Walks there on the buttons, beating whoever steps in.
     fn walk(g: &mut Game, to: (i32, i32)) -> Vec<Foe> {
         let (map, mut met) = (g.map, vec![]);
@@ -2188,6 +2256,7 @@ mod tests {
         }
         met
     }
+
     /// Goes to something and presses A.
     fn touch(g: &mut Game, to: (i32, i32)) -> Vec<Foe> {
         let r = region(g);
@@ -2210,6 +2279,7 @@ mod tests {
         met.extend(read(g));
         met
     }
+
     fn mark(map: usize, c: char) -> (i32, i32) {
         MAPS[map].find(c).unwrap()
     }

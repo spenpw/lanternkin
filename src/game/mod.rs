@@ -32,6 +32,7 @@ pub struct Pad {
     new: u16,
     rep: u32,
 }
+
 impl Pad {
     pub const UP: u16 = 1;
     pub const DOWN: u16 = 2;
@@ -53,13 +54,16 @@ impl Pad {
         }
         self.now = b;
     }
+
     pub fn hit(&self, b: u16) -> bool {
         self.new & b != 0
     }
+
     /// A direction held down long enough to repeat.
     pub fn repeating(&self) -> bool {
         self.rep > 0
     }
+
     pub fn held(&self, b: u16) -> bool {
         self.now & b != 0
     }
@@ -243,6 +247,7 @@ const N_QUESTS: usize = QUESTS.len();
 pub fn types_w(s: &Species) -> i32 {
     text_w(s.ty.name()) + s.ty2.map_or(0, |t| text_w(t.name()) + 8)
 }
+
 pub fn draw_types(c: &mut Canvas, x: i32, y: i32, s: &Species) {
     let x = x + {
         c.text(x, y, s.ty.name(), s.ty.color());
@@ -253,6 +258,7 @@ pub fn draw_types(c: &mut Canvas, x: i32, y: i32, s: &Species) {
         c.text(x + 8, y, t.name(), t.color());
     }
 }
+
 /// The slice of a long list to show so that `cur` stays in view.
 fn window(cur: usize, len: usize, rows: usize) -> usize {
     cur.saturating_sub(rows / 2).min(len.saturating_sub(rows))
@@ -295,6 +301,7 @@ fn acts(brush: bool) -> &'static [&'static str] {
         &["Details", "Train", "Charm", "Teach", "Name", "Lead party", "Cancel"]
     }
 }
+
 /// Name, amount made and materials for a row of the crafting list: items first, then charms.
 fn recipe(i: usize) -> (&'static str, i32, [i32; 4]) {
     if i < RECIPES.len() {
@@ -305,6 +312,7 @@ fn recipe(i: usize) -> (&'static str, i32, [i32; 4]) {
         (c.name, 1, c.mats)
     }
 }
+
 /// Where to look for a kin, for the journal.
 fn habitat(sp: usize) -> String {
     let at: Vec<&str> = MAPS
@@ -341,6 +349,7 @@ fn habitat(sp: usize) -> String {
         String::new()
     }
 }
+
 fn icon(k: &Kin) -> Rc<Sprite> {
     kin::art::finish(k.sp as usize, 26, k.gild)
 }
@@ -360,6 +369,7 @@ struct Owed {
     lodge: Vec<Kin>,
     rng: Rng,
 }
+
 impl Owed {
     fn prize(&mut self, p: &Prize) {
         match *p {
@@ -367,6 +377,7 @@ impl Owed {
             Prize::Charm(c) => self.charms[c as usize] = (self.charms[c as usize] + 1).min(99),
         }
     }
+
     fn take(&mut self, e: &Ev) {
         match e {
             Ev::Flag(f) => self.flags[*f] = true,
@@ -396,6 +407,7 @@ impl Owed {
             _ => {}
         }
     }
+
     /// The first kin, if they are only just joining.
     fn first(&self) -> Option<u16> {
         if self.party.len() == 1 && self.lodge.is_empty() {
@@ -405,6 +417,7 @@ impl Owed {
         }
     }
 }
+
 /// A kin that joins as part of the story, so none of its gifts is poor.
 fn newcomer(sp: u16, l: u8, rng: &mut Rng) -> Kin {
     let mut k = Kin::wild(sp, l, rng);
@@ -581,6 +594,7 @@ impl Game {
         s += &flame::to_save(&o.party, &o.lodge);
         s
     }
+
     /// Loads a save; returns false (possibly partly applied, so the title offers only New Game) if malformed.
     pub fn load(&mut self, s: &str) -> bool {
         let mut lines = s.lines();
@@ -737,6 +751,7 @@ impl Game {
         story::loaded(self);
         true
     }
+
     /// Saves before the page reloads. Returns false when saving now would lose or overwrite something:
     /// mid-battle, mid-conversation, or in a new game that has not earned its first save.
     pub fn save_now(&mut self) -> bool {
@@ -754,10 +769,12 @@ impl Game {
             _ => false,
         }
     }
+
     /// Whether there is a game to continue, which is false if the save given to `new` could not be loaded.
     pub fn has_save(&self) -> bool {
         self.saved.is_some()
     }
+
     /// The shell's answer to `save_out`: written, or why not.
     pub fn save_done(&mut self, r: Result<(), String>) {
         match self.host.report(r) {
@@ -770,6 +787,7 @@ impl Game {
     pub(crate) fn autosave(&mut self) {
         self.save_out = Some(self.to_save());
     }
+
     /// This spot if someone can stand there, or else the nearest one that isn't walled in. None if the whole map is.
     fn open_spot(&self, m: usize, x: i32, y: i32) -> Option<(i32, i32)> {
         let live = Live::new(m, &self.flags);
@@ -809,6 +827,7 @@ impl Game {
             .filter(|p| !matches!(self.here(m, p.0, p.1), Some(Ent::Warp(..))))
             .min_by_key(|p| ((p.0 - x).pow(2) + (p.1 - y).pow(2), p.1, p.0))
     }
+
     fn settle_pos(&mut self) {
         self.been[self.map] = true;
         self.story.rested.clear();
@@ -826,9 +845,11 @@ impl Game {
     pub fn m(&self) -> &'static Map {
         &MAPS[self.map]
     }
+
     pub fn in_battle(&self) -> bool {
         matches!(self.mode, Mode::Battle(_))
     }
+
     /// One-line description of what the game is waiting on, for tests and bug reports.
     pub fn debug(&self) -> String {
         let b = if let Mode::Battle(a) = &self.mode { a.debug() } else { String::new() };
@@ -841,10 +862,12 @@ impl Game {
             self.prog
         )
     }
+
     /// Queue a story event directly; used by the screenshot gallery.
     pub fn debug_event(&mut self, e: Ev) {
         self.ev.push_back(e);
     }
+
     pub fn arena(&self) -> Option<&Arena> {
         if let Mode::Battle(a) = &self.mode {
             Some(a)
@@ -852,6 +875,7 @@ impl Game {
             None
         }
     }
+
     pub fn pastime(&self) -> Option<&Play> {
         if let Mode::Play(a) = &self.mode {
             Some(a)
@@ -862,6 +886,7 @@ impl Game {
     pub(crate) fn banner_gone(&self) -> bool {
         self.banner == 0
     }
+
     pub fn in_wood(&self) -> Option<&candlewood::Inside> {
         if let Mode::Wood(i) = &self.mode {
             Some(i)
@@ -869,9 +894,11 @@ impl Game {
             None
         }
     }
+
     pub fn in_world(&self) -> bool {
         matches!(self.mode, Mode::World)
     }
+
     pub fn idle(&self) -> bool {
         self.in_world()
             && self.menu.is_empty()
@@ -880,10 +907,12 @@ impl Game {
             && self.fade.is_none()
             && self.prog == 0
     }
+
     /// Terrain as it is at this point in the story.
     pub fn tile(&self, m: usize, x: i32, y: i32) -> char {
         MAPS[m].tile_in(x, y, &self.flags)
     }
+
     /// Who or what is at this spot at this point in the story, seen through any condition.
     pub fn here(&self, m: usize, x: i32, y: i32) -> Option<&'static Ent> {
         let mut e = MAPS[m].ent(x, y)?;
@@ -895,6 +924,7 @@ impl Game {
         }
         Some(e)
     }
+
     /// Which entities currently stand on the map and block the way.
     fn present(&self, e: &Ent) -> bool {
         match e {
@@ -913,6 +943,7 @@ impl Game {
             _ => true,
         }
     }
+
     pub fn blocked(&self, m: usize, x: i32, y: i32) -> bool {
         solid(self.tile(m, x, y))
             || self.here(m, x, y).is_some_and(|e| self.present(e))
@@ -999,11 +1030,13 @@ impl Game {
         self.veil();
         self.draw();
     }
+
     /// The music is held back until this place's light is back.
     fn veil(&mut self) {
         let on = !self.flags[self.m().lit_by];
         self.synth.veil(on);
     }
+
     fn gain(&mut self, g: Gain) {
         match g {
             Gain::Coins(n) => self.coins += n,
@@ -1168,6 +1201,7 @@ impl Game {
             })
             .collect()
     }
+
     /// Each round of the trial brings more kin, stronger ones, and in the end the grown forms.
     fn trial_team(&mut self, round: u32) -> Vec<Kin> {
         let top = self.party.iter().map(|k| k.lvl).max().unwrap_or(5) as i32;
@@ -1186,6 +1220,7 @@ impl Game {
             })
             .collect()
     }
+
     fn progress(&self, q: usize) -> (i32, i32) {
         match QUESTS[q].goal {
             Goal::Bring(m, n) => (self.mats[m].min(n), n),
@@ -1194,6 +1229,7 @@ impl Game {
             Goal::Defeat(_, n) | Goal::Blaze(n) => (self.quests[q].1.min(n), n),
         }
     }
+
     fn chart_view(&self) -> worldmap::View {
         let favours = (0..N_QUESTS)
             .map(|q| {
@@ -1218,6 +1254,7 @@ impl Game {
                 .collect(),
         }
     }
+
     fn goal_line(&self, q: usize) -> String {
         let (a, b) = self.progress(q);
         let what = match QUESTS[q].goal {
@@ -1229,6 +1266,7 @@ impl Game {
         };
         format!("{what}: {a}/{b}")
     }
+
     /// What the shop here sells: items, then lessons, numbered from N_ITEMS. Heartstones appear as the journey goes on.
     fn stock(&self) -> Vec<usize> {
         let hearts: &[usize] = match self.map {
@@ -1242,6 +1280,7 @@ impl Game {
             .chain(hearts.iter().copied())
             .collect()
     }
+
     /// Materials and favours for every kin bested.
     fn spoils(&mut self, downed: &[u16]) {
         let mut got = [0; 4];
@@ -1297,6 +1336,7 @@ impl Game {
         }
         self.autosave();
     }
+
     /// Everyone is mended, and the player is back at the last hearth.
     pub(crate) fn go_home(&mut self) {
         for k in &mut self.party {
@@ -1309,6 +1349,7 @@ impl Game {
         self.banner = 130;
         story::arrive(self);
     }
+
     /// What a battle usually leads to.
     fn outcome(&mut self, b: &Battle) {
         match b.over {
@@ -1439,6 +1480,7 @@ impl Game {
         a.b.over = Some(o);
         self.end_fight(a.b);
     }
+
     /// The player's kin in the current battle.
     #[cfg(test)]
     pub(crate) fn arena_mine(&mut self) -> Option<&mut Vec<Kin>> {
@@ -1448,6 +1490,7 @@ impl Game {
             None
         }
     }
+
     /// How many rows the journal has.
     #[cfg(test)]
     pub(crate) fn debug_kinds(&self) -> usize {
@@ -1575,6 +1618,7 @@ impl Game {
         self.step += 1;
         self.walk(p);
     }
+
     /// Sets off for the next tile, with the lead kin close behind.
     pub(crate) fn glide(&mut self, nx: i32, ny: i32) {
         self.tail_from = (self.tail.0, self.tail.1);
@@ -1681,6 +1725,7 @@ impl Game {
         }
         false
     }
+
     /// A keeper's words and then their battle, wherever they are and whether or not they stand on the map.
     pub fn duel(&mut self, k: usize) {
         let Some(kp) = keeper(k) else { return };
@@ -2126,6 +2171,7 @@ impl Game {
             None
         }
     }
+
     fn menus(&mut self, p: &Pad) {
         // Something agreed to on a page, such as a flight, closes it.
         if let Some(Ev::Skill(_) | Ev::Go(..) | Ev::Do(_)) = self.ev.front() {
@@ -2593,6 +2639,7 @@ impl Game {
         f(self, &mut cv);
         self.cv = cv;
     }
+
     /// Which conditional things are there, for the parts of the ground that change with them.
     fn changes(&self) -> u64 {
         self.m().ents.iter().fold(1, |h: u64, e| {
@@ -2603,17 +2650,21 @@ impl Game {
             }
         })
     }
+
     /// Journal rows. A legend of the new story has none until the player has seen it.
     fn kinds(&self) -> Vec<usize> {
         (0..SPECIES.len()).filter(|&i| i < N_COMMON || self.seen[i]).collect()
     }
+
     /// One page on, one back, or neither.
     fn turned(&self, p: &Pad) -> i32 {
         p.hit(Pad::RIGHT) as i32 - p.hit(Pad::LEFT) as i32
     }
+
     fn open_pages(&self) -> Vec<usize> {
         story::pages().iter().enumerate().filter(|p| (p.1.open)(self)).map(|p| p.0).collect()
     }
+
     /// The standing figure of someone, ready to blit at a tile's (-4, -9): front, back and side by three steps.
     pub fn figure(&mut self, l: Look) -> [[Sprite; 3]; 3] {
         let i = self.person(l);

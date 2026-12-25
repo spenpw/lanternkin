@@ -5,6 +5,7 @@ use crate::{
     data::roster::ROSTER,
     kin::kit::{body_stuff, build, palette, rosy},
 };
+
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 /// Palette (main, second, pale, light, dark, cream, extra), size, kit recipe.
@@ -151,6 +152,7 @@ fn stuff(sp: usize) -> Stuff {
 fn paint(sp: usize, size: i32, gilded: bool) -> Sprite {
     posed(sp, size, gilded, |_| {})
 }
+
 /// The same kin in another pose: `pose` may bend its shapes or change its eyes before it is painted.
 pub fn posed(sp: usize, size: i32, gilded: bool, pose: impl FnOnce(&mut Vec<S>)) -> Sprite {
     let (pal, shapes): (Vec<Rgb>, Vec<S>) = if sp < ART.len() {
@@ -187,6 +189,7 @@ pub fn posed(sp: usize, size: i32, gilded: bool, pose: impl FnOnce(&mut Vec<S>))
 pub fn sprite(sp: usize, size: i32) -> Rc<Sprite> {
     finish(sp, size, false)
 }
+
 pub fn finish(sp: usize, size: i32, gilded: bool) -> Rc<Sprite> {
     thread_local!(static C: RefCell<HashMap<(usize, i32, bool), Rc<Sprite>>> = RefCell::new(HashMap::new()));
     C.with(|c| c.borrow_mut().entry((sp, size, gilded)).or_insert_with(|| Rc::new(paint(sp, size, gilded))).clone())

@@ -25,6 +25,7 @@ pub enum Role {
     Hearty,
     Glass,
 }
+
 use Role::*;
 
 #[allow(clippy::too_many_arguments)]

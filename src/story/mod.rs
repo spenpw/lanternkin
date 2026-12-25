@@ -141,6 +141,7 @@ pub struct Chunk {
     /// A line of the save, if the key is yours.
     pub load: fn(&mut State, &str, &[i32]),
 }
+
 impl Chunk {
     pub const PLAIN: Chunk = Chunk {
         maps: &[],
@@ -203,6 +204,7 @@ pub struct Duel {
     /// Queue what follows a win, after the words and the coins.
     pub then: Option<fn(&mut Game)>,
 }
+
 impl Duel {
     pub const fn new(flag: usize, who: Keeper, target: (u32, u32)) -> Duel {
         Duel {
@@ -273,6 +275,7 @@ pub struct Trick {
     /// A line under the foe, with a bar from 0 to 1, or a number below 0 for no bar.
     pub gauge: fn(&Battle) -> Option<(String, f32)>,
 }
+
 impl Trick {
     pub const PLAIN: Trick = Trick {
         flag: 0,
@@ -305,6 +308,7 @@ pub struct State {
     #[cfg(test)]
     pub proving: proving::State,
 }
+
 impl State {
     pub fn to_save(&self) -> String {
         let mut s = self.first.map_or(String::new(), |f| format!("first {f}\n"));
@@ -313,6 +317,7 @@ impl State {
         }
         s
     }
+
     pub fn load(&mut self, key: &str, n: &[i32]) {
         if key == "first" {
             self.first = n.first().map(|v| *v as u16).filter(|v| matches!(v, 0 | 2 | 4));
@@ -327,22 +332,28 @@ impl State {
 pub fn duels() -> impl Iterator<Item = &'static Duel> {
     CHUNKS.iter().flat_map(|c| c.duels)
 }
+
 pub fn duel(flag: usize) -> Option<&'static Duel> {
     duels().find(|d| d.flag == flag)
 }
+
 pub fn trick(flag: usize) -> Option<&'static Trick> {
     CHUNKS.iter().flat_map(|c| c.tricks).find(|t| t.flag == flag)
 }
+
 pub fn rooms() -> impl Iterator<Item = Room> {
     CHUNKS.iter().flat_map(|c| c.rooms).copied()
 }
+
 pub fn pages() -> Vec<&'static Page> {
     CHUNKS.iter().flat_map(|c| c.pages).collect()
 }
+
 /// The weather that hangs over a map.
 pub fn sky(map: usize) -> Weather {
     CHUNKS.iter().flat_map(|c| c.skies).find(|s| s.0 == map).map_or_else(|| local_sky(map), |s| s.1)
 }
+
 pub fn tune(k: usize) -> Tune {
     duel(k).and_then(|d| d.tune).unwrap_or(if keeper(k).is_some_and(|k| k.beacon.is_some()) {
         Tune::Warden
@@ -350,10 +361,12 @@ pub fn tune(k: usize) -> Tune {
         Tune::Battle
     })
 }
+
 /// What a keeper says instead of fighting, while they wait for something.
 pub fn waits(k: usize, flags: &[bool]) -> Option<&'static str> {
     CHUNKS.iter().flat_map(|c| c.gates).find(|g| g.keeper == k && !g.when.holds(flags)).map(|g| g.text)
 }
+
 /// New words for someone on an old map.
 pub fn line(map: usize, mark: char, flags: &[bool]) -> Option<&'static str> {
     CHUNKS
@@ -363,10 +376,12 @@ pub fn line(map: usize, mark: char, flags: &[bool]) -> Option<&'static str> {
         .last()
         .map(|l| l.text)
 }
+
 /// The apprentices a Warden waits for.
 pub fn tapers(keeper: usize) -> &'static [usize] {
     CHUNKS.iter().flat_map(|c| c.gates).find(|g| g.keeper == keeper).map_or(&[], |g| g.when.on)
 }
+
 /// Sets whatever every waiting keeper waits for. For tests that only want to walk through.
 pub fn open_gates(flags: &mut [bool]) {
     for f in CHUNKS.iter().flat_map(|c| c.gates).flat_map(|g| g.when.on) {
@@ -380,57 +395,71 @@ pub(crate) fn loaded(g: &mut Game) {
         (c.loaded)(g);
     }
 }
+
 pub(crate) fn arrive(g: &mut Game) {
     for c in CHUNKS {
         (c.arrive)(g);
     }
 }
+
 pub(crate) fn step(g: &mut Game) -> bool {
     CHUNKS.iter().any(|c| (c.step)(g))
 }
+
 pub(crate) fn tick(g: &mut Game) {
     for c in CHUNKS {
         (c.tick)(g);
     }
 }
+
 pub(crate) fn poke(g: &mut Game, x: i32, y: i32) -> bool {
     CHUNKS.iter().any(|c| (c.poke)(g, x, y))
 }
+
 pub(crate) fn shove(g: &mut Game, x: i32, y: i32, d: u8) -> Option<bool> {
     CHUNKS.iter().find_map(|c| (c.shove)(g, x, y, d))
 }
+
 pub(crate) fn blocks(g: &Game, x: i32, y: i32) -> bool {
     CHUNKS.iter().any(|c| (c.blocks)(g, x, y))
 }
+
 pub(crate) fn ready(g: &mut Game, b: &mut Battle) {
     for c in CHUNKS {
         (c.ready)(g, b);
     }
 }
+
 pub(crate) fn ended(g: &mut Game, b: &Battle) -> bool {
     CHUNKS.iter().any(|c| (c.ended)(g, b))
 }
+
 pub(crate) fn floor(g: &Game, c: &mut Canvas, t: i32) {
     for k in CHUNKS {
         (k.floor)(g, c, t);
     }
 }
+
 pub(crate) fn paint(g: &Game, c: &mut Canvas, t: i32) {
     for k in CHUNKS {
         (k.paint)(g, c, t);
     }
 }
+
 pub(crate) fn bars(g: &Game, entry: &str) -> Option<&'static str> {
     CHUNKS.iter().find_map(|c| (c.bars)(g, entry))
 }
+
 pub(crate) fn used(g: &mut Game, item: usize) {
     for c in CHUNKS {
         (c.used)(g, item);
     }
 }
+
 pub(crate) fn quiet(g: &Game) -> bool {
     CHUNKS.iter().any(|c| (c.quiet)(g))
 }
+
 pub(crate) fn spare(g: &Game) -> i32 {
     CHUNKS.iter().map(|c| (c.spare)(g)).sum()
 }
@@ -448,6 +477,7 @@ pub fn settle_maps(drawn: &[Map]) -> Vec<Map> {
     }
     maps
 }
+
 /// Applies patches. The tables they make live as long as the game, like every other map.
 pub fn patch(maps: &mut [Map], patches: &[Patch]) {
     for p in patches {
@@ -514,6 +544,7 @@ pub fn patch(maps: &mut [Map], patches: &[Patch]) {
 pub fn first_kin(g: &Game) -> u16 {
     g.story.first.unwrap_or(0)
 }
+
 /// The one of Nana's three with the edge over yours.
 pub fn edge_kin(first: u16) -> u16 {
     match first {
@@ -522,6 +553,7 @@ pub fn edge_kin(first: u16) -> u16 {
         _ => 2,
     }
 }
+
 /// The one that stayed by the hearth.
 pub fn third_kin(first: u16) -> u16 {
     match first {
@@ -530,6 +562,7 @@ pub fn third_kin(first: u16) -> u16 {
         _ => 0,
     }
 }
+
 /// The form a kin has grown into by this level.
 pub fn grown(mut sp: u16, lvl: u8) -> u16 {
     while let Some((l, to)) = SPECIES[sp as usize].evo {
@@ -540,6 +573,7 @@ pub fn grown(mut sp: u16, lvl: u8) -> u16 {
     }
     sp
 }
+
 /// Levels for someone who arrives late: two below the player's second-strongest kin if that is more than written, but
 /// no higher than 46.
 pub fn late(team: &mut [(u16, u8)], party: impl Iterator<Item = u8>) {
@@ -553,6 +587,7 @@ pub fn late(team: &mut [(u16, u8)], party: impl Iterator<Item = u8>) {
         }
     }
 }
+
 impl Duel {
     /// Their team for this player, before the difficulty setting.
     pub fn line_up(&self, g: &Game) -> Vec<(u16, u8)> {
@@ -563,6 +598,7 @@ impl Duel {
         t
     }
 }
+
 /// The first kin of a save from before the game remembered it. The three can also be met in the wild late in the game,
 /// so if several have been befriended, the furthest along is the likeliest.
 pub(crate) fn guess_first(g: &Game) -> Option<u16> {

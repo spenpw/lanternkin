@@ -1,14 +1,17 @@
 //! The Bushel's hideouts, scenes and journal page in pictures: writes shots/b_*.ppm.
 use lanternkin::{battle::Kin, engine::gfx::save_ppm, game::*, story::bushel as b, world::maps::*};
+
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 4);
 }
+
 fn at(map: usize, x: i32, y: i32, d: u8, flags: &[usize], done: u8) -> Game {
     let mut h = Game::new(9, None);
     h.party = vec![Kin::new(3, 36), Kin::new(11, 30)];
@@ -28,9 +31,11 @@ fn at(map: usize, x: i32, y: i32, d: u8, flags: &[usize], done: u8) -> Game {
     run(&mut g, 0, 190);
     g
 }
+
 fn shot(g: &Game, n: &str) {
     save_ppm(&g.cv, &format!("shots/b_{n}.ppm"));
 }
+
 fn main() {
     let lit = [82, 83, 84, 8, 2, 5];
     let all: Vec<usize> = lit.into_iter().chain([213, 214, 215, 225, 216, 217, 226]).collect();

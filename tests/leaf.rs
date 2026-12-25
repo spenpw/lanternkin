@@ -6,6 +6,7 @@ fn press(g: &mut Game, b: u16) {
     g.tick(0);
     g.tick(0);
 }
+
 fn load(s: &str) -> Game {
     let mut g = Game::new(6, Some(s));
     g.drawing = false;
@@ -16,6 +17,7 @@ fn load(s: &str) -> Game {
     assert!(g.idle(), "{}", g.debug());
     g
 }
+
 fn with(friends: usize) -> Game {
     let mut g = Game::new(5, None);
     g.party = vec![Kin::new(3, 20), Kin::new(6, 9)];
@@ -25,6 +27,7 @@ fn with(friends: usize) -> Game {
     }
     g
 }
+
 const JOURNAL: [u16; 8] = [Pad::START, Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::A, Pad::A];
 
 #[test]

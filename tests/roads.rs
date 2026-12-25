@@ -20,10 +20,12 @@ fn run(g: &mut Game, b: u16, n: usize) {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 3);
 }
+
 fn boot(save: &str) -> Game {
     let mut g = Game::new(5, Some(&format!("{save}\ncorrie 1\n")));
     assert!(g.has_save(), "refused: {save}");
@@ -34,6 +36,7 @@ fn boot(save: &str) -> Game {
     assert!(g.idle(), "{}", g.debug());
     g
 }
+
 fn moved(save: &str, p: Spot, d: u8) -> String {
     save.lines()
         .map(|l| {
@@ -46,6 +49,7 @@ fn moved(save: &str, p: Spot, d: u8) -> String {
         .collect::<Vec<_>>()
         .join("\n")
 }
+
 /// Says yes to everything until the world is quiet, whatever comes up on the way.
 fn agree(g: &mut Game) {
     let t = g.ticks;
@@ -54,9 +58,11 @@ fn agree(g: &mut Game) {
         assert!(g.ticks < t + 60_000, "stuck: {}", g.debug());
     }
 }
+
 fn button(d: u8) -> u16 {
     [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT][d as usize]
 }
+
 /// A game of this version with so many beacons lit and lessons learned.
 fn taught(n: usize) -> Game {
     let mut g = Game::new(3, None);
@@ -73,6 +79,7 @@ fn taught(n: usize) -> Game {
     lanternkin::story::open_gates(&mut g.flags);
     g
 }
+
 /// A save from before any of this: no marks, no gap, and perhaps none of the newer lines.
 fn old(beacons: usize, end: bool, skills: bool, cleared_line: bool) -> String {
     let mut g = Game::new(3, None);
@@ -93,6 +100,7 @@ fn old(beacons: usize, end: bool, skills: bool, cleared_line: bool) -> String {
         .map(|l| format!("{l}\n"))
         .collect()
 }
+
 /// Everywhere that can be walked to from here, through doors, with the first step of the way to each.
 fn walk(g: &Game, from: Spot) -> HashMap<Spot, Option<(Spot, u8)>> {
     let (mut seen, mut q) = (HashMap::from([(from, None)]), VecDeque::from([from]));
@@ -117,13 +125,16 @@ fn walk(g: &Game, from: Spot) -> HashMap<Spot, Option<(Spot, u8)>> {
     }
     seen
 }
+
 fn maps(s: &HashMap<Spot, Option<(Spot, u8)>>) -> HashSet<usize> {
     s.keys().map(|p| p.0).collect()
 }
+
 const HOME: Spot = (WICK, 6, 9);
 fn at_stop(g: &Game, i: usize) -> Game {
     boot(&moved(&g.to_save(), STOPS[i].1, STOPS[i].2))
 }
+
 fn open(g: &Game, i: usize) -> bool {
     if i == 3 {
         g.afloat() || !g.flags[F_GAP]
@@ -131,6 +142,7 @@ fn open(g: &Game, i: usize) -> bool {
         g.cleared[ROADS[i].nook]
     }
 }
+
 /// Beside this marker, facing it.
 fn beside(map: usize, c: char, g: &Game) -> (Spot, u8) {
     let (x, y) = MAPS[map].find(c).unwrap();

@@ -150,19 +150,22 @@ fn art() -> &'static Art {
         }
     })
 }
+
 /// A mirror in one of its nine positions, and a lens-lamp shining one way, for puzzles built elsewhere.
 pub(crate) fn glass(f: usize) -> &'static Sprite {
     &art().mirror[f]
 }
+
 pub(crate) fn lens(d: u8) -> &'static Sprite {
     &art().lens[d as usize]
 }
+
 fn blank(w: i32, h: i32) -> Sprite {
     Sprite { w, h, px: vec![0; (w * h) as usize] }
 }
 
 /// A round bronze plate set in the flags; it sinks and glows under a boulder.
-fn plate(down: bool) -> Sprite {
+pub(super) fn plate(down: bool) -> Sprite {
     let mut s = blank(P, P);
     for y in 0..P {
         for x in 0..P {
@@ -202,7 +205,8 @@ fn plate(down: bool) -> Sprite {
     }
     s
 }
-fn hole() -> Sprite {
+
+pub(super) fn hole() -> Sprite {
     let mut s = blank(P, P);
     for y in 0..P {
         for x in 0..P {
@@ -239,6 +243,7 @@ fn hole() -> Sprite {
     }
     s
 }
+
 /// A pit once a boulder has filled it: its back lies level with the floor.
 fn plug() -> Sprite {
     let mut s = hole();
@@ -287,6 +292,7 @@ fn plug() -> Sprite {
     }
     s
 }
+
 /// The sill a gate rises from.
 fn slot() -> Sprite {
     let mut s = blank(P, P);
@@ -299,8 +305,9 @@ fn slot() -> Sprite {
     }
     s
 }
+
 /// Iron bars with the gate's mark in the middle, seen from the front or end-on in a side passage.
-fn gate(m: usize, side: bool) -> Sprite {
+pub(super) fn gate(m: usize, side: bool) -> Sprite {
     let mut s = blank(P, 50);
     let bar = |s: &mut Sprite, x: i32, y: i32, h: i32| {
         rect(s, x - 1, y + 1, 5, h, INK);
@@ -362,6 +369,7 @@ fn gate(m: usize, side: bool) -> Sprite {
     mark(&mut s, cx, cy, m);
     s
 }
+
 /// The four gate marks differ in shape as well as colour.
 pub(crate) fn mark(s: &mut Sprite, cx: i32, cy: i32, m: usize) {
     let c = MARK[m];
@@ -395,8 +403,9 @@ pub(crate) fn mark(s: &mut Sprite, cx: i32, cy: i32, m: usize) {
         }
     }
 }
+
 /// A tall glass on a turntable, in nine steps from '\' (0) to '/' (8).
-fn mirror(f: i32) -> Sprite {
+pub(super) fn mirror(f: i32) -> Sprite {
     let mut s = blank(P, 48);
     blob(&mut s, 16, 36, 14, 8, 0x6a6080);
     blob(&mut s, 16, 34, 13, 7, STONE);
@@ -433,13 +442,15 @@ fn mirror(f: i32) -> Sprite {
     }
     s
 }
-fn wheel() -> Sprite {
+
+pub(super) fn wheel() -> Sprite {
     let mut s = blank(P + 8, 48);
     block(&mut s, 12, 34, 16, 10, 0x8a8098);
     rect(&mut s, 17, 22, 6, 13, INK);
     rect(&mut s, 18, 22, 4, 13, 0x7a5040);
     s
 }
+
 fn tablet() -> Sprite {
     let mut s = blank(P, 44);
     for y in 2..42 {
@@ -483,7 +494,8 @@ fn tablet() -> Sprite {
     }
     s
 }
-fn chest(open: bool) -> Sprite {
+
+pub(super) fn chest(open: bool) -> Sprite {
     let mut s = blank(P, 40);
     block(&mut s, 3, 20, 26, 17, 0x8a5a3c);
     for k in [9, 21] {
@@ -511,8 +523,9 @@ fn chest(open: bool) -> Sprite {
     }
     s
 }
+
 /// Small carved signs, eleven pixels across.
-fn emblem(s: &mut Sprite, cx: i32, cy: i32, e: Emblem) {
+pub(super) fn emblem(s: &mut Sprite, cx: i32, cy: i32, e: Emblem) {
     let pic: [&str; 9] = match e {
         Emblem::Sun => [
             "..........#",
@@ -602,6 +615,7 @@ fn emblem(s: &mut Sprite, cx: i32, cy: i32, e: Emblem) {
         }
     }
 }
+
 fn r_at(p: &[&str; 9], x: usize, y: usize) -> bool {
     p.get(y).is_some_and(|r| r.as_bytes()[x] == b'#')
 }
@@ -617,6 +631,7 @@ pub(crate) fn rolled(m: [[f32; 3]; 3], d: u8, part: f32) -> [[f32; 3]; 3] {
     };
     std::array::from_fn(|i| std::array::from_fn(|j| (0..3).map(|k| r[i][k] * m[k][j]).sum()))
 }
+
 const BALL: f32 = 14.5;
 /// A boulder is a real little globe, so its cracks and its moss turn as it rolls.
 pub(crate) fn ball(cv: &mut Canvas, cx: i32, cy: i32, size: f32, dim: f32, m: &[[f32; 3]; 3]) {
@@ -696,6 +711,7 @@ pub(crate) fn flame(cv: &mut Canvas, x: i32, y: i32, size: i32, c: u32, t: i32) 
         }
     }
 }
+
 fn glow_of(e: Emblem) -> u32 {
     match e {
         Emblem::Sun | Emblem::Candle => 0xffc14d,
@@ -743,6 +759,7 @@ impl Live {
         }
         cv.org = org;
     }
+
     /// Depth, position in real pixels and kind of everything that stands up. `k` runs to 48 as the player walks a tile.
     pub(crate) fn standing(&self, k: i32) -> Vec<(i32, i32, i32, Thing)> {
         let mut v: Vec<_> = self
@@ -764,6 +781,7 @@ impl Live {
         }
         v
     }
+
     /// The canvas origin is the piece's own tile corner.
     pub(crate) fn draw(&self, cv: &mut Canvas, what: Thing, k: i32, t: i32) {
         let a = art();
@@ -895,10 +913,12 @@ impl Live {
             Boulder | Plate | Pit => {}
         }
     }
+
     /// Whether light has visibly arrived.
     fn reached(&self, x: i32, y: i32) -> bool {
         self.rays[..self.shown].iter().any(|r| !r.out && (r.x, r.y) == (x, y))
     }
+
     /// Beams and glows, laid over the finished picture so they shine in the gloom. `cam` is in real pixels.
     pub(crate) fn draw_light(&self, cv: &mut Canvas, cam: (i32, i32), t: i32) {
         if self.parts.is_empty() {
@@ -938,6 +958,7 @@ impl Live {
         }
     }
 }
+
 /// Half a tile of light, brightest down the middle, a little above the floor.
 pub(crate) fn beam(cv: &mut Canvas, r: Ray, t: i32) {
     const GLOW: [u32; 15] = [14, 26, 40, 58, 84, 130, 190, 226, 190, 130, 84, 58, 40, 26, 14];

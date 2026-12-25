@@ -239,6 +239,7 @@ pub static LEGENDS: &[Legend] = &[
         target: (0, 100),
     },
 ];
+
 /// What the hint stone (`legends_a::STONE`) says in each of these lairs.
 pub fn stone(map: usize) -> &'static str {
     match map {
@@ -317,6 +318,7 @@ const ROCK_MAP: Map = Map {
         ('f', '.', Ent::Nook(77, Find(&[Prize::Item(BOLTHEART, 1), Prize::Item(BRIGHT, 2)]))),
     ],
 };
+
 const TEMPER_MAP: Map = Map {
     name: "The Mountain's Temper",
     biome: Biome::Ash,
@@ -368,6 +370,7 @@ const TEMPER_MAP: Map = Map {
         ('f', '.', Ent::Nook(79, Find(&[Prize::Item(COALHEART, 1), Prize::Item(HONEY, 3)]))),
     ],
 };
+
 const ELEVEN_MAP: Map = Map {
     name: "Eleven Minutes Past",
     biome: Biome::Foundry,
@@ -418,6 +421,7 @@ const ELEVEN_MAP: Map = Map {
         ),
     ],
 };
+
 const STAR_LAIR: Map = Map {
     name: "The First Star",
     biome: Biome::Star,
@@ -623,6 +627,7 @@ const GUST: i32 = 3;
 fn great(b: &mut Battle, [attack, guard]: [i32; 2]) {
     b.side[1].stage = [attack, guard, 0];
 }
+
 /// One turn in, and one turn out with all it has.
 fn inhale(b: &Battle, _: &mut Rng) -> Option<Action> {
     if b.turns % 2 == 0 {
@@ -634,6 +639,7 @@ fn inhale(b: &Battle, _: &mut Rng) -> Option<Action> {
         .max_by_key(|i| b.estimate(1, &MOVES[k.moves[*i] as usize]) as i32)
         .map(Action::Move)
 }
+
 fn gather(b: &mut Battle, _: Action, _: &mut Rng) -> bool {
     if b.turns % 2 == 0 {
         b.steps.push(Step::Aura(1, 0xa8ffff));
@@ -644,6 +650,7 @@ fn gather(b: &mut Battle, _: Action, _: &mut Rng) -> bool {
     }
     true
 }
+
 fn exhale(b: &mut Battle, _: &mut Rng) {
     if b.turns % 2 == 1 {
         b.notes[SPENT] = 0;
@@ -658,6 +665,7 @@ fn exhale(b: &mut Battle, _: &mut Rng) {
         );
     }
 }
+
 /// Costly moves stir Calderon up, light ones cool it, and so does a moment's peace.
 fn simmer(b: &mut Battle, _: &mut Rng) {
     if !b.kin(1).alive() {
@@ -691,6 +699,7 @@ fn simmer(b: &mut Battle, _: &mut Rng) {
         b.steps.push(Step::Aura(1, 0x9fd0ff));
         b.say("Calderon lets out a long breath. It looks quite gentle now.");
     }
+
     // Calm it pulls its blows, and furious it doesn't.
     let push = match b.notes[HEAT] {
         0..=CALM => -1,
@@ -700,6 +709,7 @@ fn simmer(b: &mut Battle, _: &mut Rng) {
     b.side[1].stage[0] += push - b.notes[PUSH];
     b.notes[PUSH] = push;
 }
+
 /// On the fifth turn, once, Chronocog is as well as it was on the second.
 fn rewind(b: &mut Battle, _: &mut Rng) {
     if !b.kin(1).alive() {
@@ -734,13 +744,16 @@ fn rewind(b: &mut Battle, _: &mut Rng) {
         _ => {}
     }
 }
+
 fn costs(b: &Battle, slot: usize) -> Option<i32> {
     b.kin(0).moves.get(slot).map(|m| MOVES[*m as usize].cost)
 }
+
 /// The moves of the player's kin that can be put out.
 fn lights(b: &Battle) -> Vec<usize> {
     (0..4).filter(|s| costs(b, *s).is_some_and(|c| c > 0)).collect()
 }
+
 /// Starwarden puts out the light it pointed at, and points at the next.
 fn dim(b: &mut Battle, r: &mut Rng) {
     if !b.kin(1).alive() {
@@ -764,10 +777,12 @@ fn dim(b: &mut Battle, r: &mut Rng) {
         }
     }
 }
+
 /// Whether a move would trouble someone who is only standing there.
 fn rude(m: &Move) -> bool {
     m.pow > 0 || matches!(m.fx, Fx::Inflict(..) | Fx::Lower(..) | Fx::Siphon)
 }
+
 /// Stillwick never strikes. Strike at it, and it's a lamp post again before the blow lands.
 fn stand_still(b: &mut Battle, act: Action, _: &mut Rng) -> bool {
     match act {
@@ -805,6 +820,7 @@ struct Rods {
     slide: Option<(At, At, i32)>,
     lean: (i32, u64),
 }
+
 impl Default for Rods {
     fn default() -> Rods {
         Rods {
@@ -817,13 +833,16 @@ impl Default for Rods {
         }
     }
 }
+
 impl Rods {
     fn all(&self) -> [(At, bool); 3] {
         [(self.blue[0], false), (self.blue[1], false), (self.gold, true)]
     }
+
     fn at(&self, p: At) -> bool {
         self.all().iter().any(|r| r.0 == p)
     }
+
     /// Where lightning goes from the mast: with each breath to the nearest rod that is standing and hasn't been struck.
     /// True if it gets to the wire.
     fn chain(&self) -> (Vec<At>, bool) {
@@ -843,6 +862,7 @@ impl Rods {
             left.retain(|r| r.0 != p);
         }
     }
+
     /// Pushes a rod one step. None if it can't go, or if that would shut the player in at `me`.
     fn push(&self, from: At, d: u8, me: At) -> Option<Rods> {
         let to = step(from, d);
@@ -861,12 +881,14 @@ impl Rods {
         }
         flood(&ROCK_MAP, me, &|p| n.at(p)).contains(&LEGENDS[0].door).then_some(n)
     }
+
     /// Which breath this is, counted from the bolt that strikes the mast.
     fn beat(&self) -> usize {
         let n = self.chain().0.len();
         (self.clock / BREATH) as usize % (n + n % 2 + 2)
     }
 }
+
 /// Everywhere that can be walked to in a lair, given what stands in the way there.
 fn flood(m: &Map, from: At, wall: &dyn Fn(At) -> bool) -> HashSet<At> {
     let floor = |p: At| {
@@ -894,6 +916,7 @@ struct Vent {
     d: u8,
     sparks: i32,
 }
+
 const VENTS: [Vent; 6] = [
     Vent { at: (8, 6), d: DOWN, sparks: 1 },
     Vent { at: (17, 9), d: LEFT, sparks: 5 },
@@ -902,6 +925,7 @@ const VENTS: [Vent; 6] = [
     Vent { at: (4, 11), d: RIGHT, sparks: 3 },
     Vent { at: (9, 13), d: LEFT, sparks: 2 },
 ];
+
 const TEN: i32 = 10;
 /// Which vents are eased. Steam comes out of those, all the way to the next wall.
 #[derive(Clone, PartialEq, Debug)]
@@ -911,12 +935,14 @@ struct Vents {
     /// Someone has got past the gate. The mountain is at peace, and there is no more steam in the way back.
     calm: bool,
 }
+
 impl Default for Vents {
     fn default() -> Vents {
         let eased = [false, false, true, false, true, false];
         Vents { eased, puff: eased.map(|e| e as i32 * 12), calm: false }
     }
 }
+
 fn jet(i: usize) -> Vec<At> {
     let mut v = vec![];
     let mut p = step(VENTS[i].at, VENTS[i].d);
@@ -926,20 +952,25 @@ fn jet(i: usize) -> Vec<At> {
     }
     v
 }
+
 static JETS: LazyLock<Vec<Vec<At>>> = LazyLock::new(|| (0..VENTS.len()).map(jet).collect());
 impl Vents {
     fn out(&self) -> i32 {
         VENTS.iter().zip(self.eased).filter(|v| v.1).map(|v| v.0.sparks).sum()
     }
+
     fn steam(&self, p: At) -> bool {
         !self.calm && (0..VENTS.len()).any(|i| self.eased[i] && JETS[i].contains(&p))
     }
+
     fn shut(&self, p: At) -> bool {
         self.steam(p) || p == GATE && !self.settled()
     }
+
     fn settled(&self) -> bool {
         self.calm || self.out() == TEN
     }
+
     /// Eases or closes a vent. False if whoever does it stands where the steam would come out.
     fn turn(&mut self, i: usize, me: At) -> bool {
         if !self.eased[i] && JETS[i].contains(&me) {
@@ -949,6 +980,7 @@ impl Vents {
         true
     }
 }
+
 /// The gap between puzzle and legend, in the same place in three of the lairs. On Breath Rock it is `GAP`.
 const GATE: At = (9, 4);
 const GAP: At = (6, 6);
@@ -969,17 +1001,20 @@ struct Clock {
     asked: bool,
     wrong: i32,
 }
+
 impl Default for Clock {
     fn default() -> Clock {
         let hands = [12, 2, 7];
         Clock { hands, ease: hands.map(|h| h as f32), turn: [0; 3], asked: false, wrong: 0 }
     }
 }
+
 impl Clock {
     fn turn(&mut self, i: usize) {
         self.hands[i] = self.hands[i] % 12 + 1;
         self.turn[i] = 40;
     }
+
     fn right(&self) -> [bool; 3] {
         std::array::from_fn(|i| self.hands[i] == TIME[i])
     }
@@ -993,6 +1028,7 @@ struct Sky {
     gap: At,
     name: &'static str,
 }
+
 const SKIES: [Sky; 2] = [
     Sky {
         area: [4, 13, 14, 17],
@@ -1007,6 +1043,7 @@ const SKIES: [Sky; 2] = [
         name: "the Long Way Home",
     },
 ];
+
 #[derive(Clone, Default, PartialEq, Debug)]
 struct Thread {
     /// Pictures finished.
@@ -1017,6 +1054,7 @@ struct Thread {
     old: Vec<At>,
     fade: i32,
 }
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Tread {
     Nothing,
@@ -1027,11 +1065,13 @@ enum Tread {
     Snapped,
     Finished,
 }
+
 impl Thread {
     /// How many stars of the picture are on the thread.
     fn lit(&self) -> usize {
         SKIES.get(self.done).map_or(0, |s| s.stars.iter().filter(|p| self.way.contains(p)).count())
     }
+
     fn tread(&mut self, p: At) -> Tread {
         let Some(s) = SKIES.get(self.done) else { return Tread::Nothing };
         if self.way.is_empty() {
@@ -1078,6 +1118,7 @@ struct Hum {
     tune: [i32; 3],
     back: [i32; 3],
 }
+
 /// What a post hums back. The first only knows one note, and the second never gets the end right.
 fn answer(post: usize, tune: [i32; 3]) -> [i32; 3] {
     match post {
@@ -1086,6 +1127,7 @@ fn answer(post: usize, tune: [i32; 3]) -> [i32; 3] {
         _ => tune,
     }
 }
+
 fn hum(g: &mut Game, post: usize) {
     let r = &mut g.rng;
     let a = r.below(5) as i32;
@@ -1101,6 +1143,7 @@ fn hum(g: &mut Game, post: usize) {
         ),
     ]);
 }
+
 fn greet(g: &mut Game) {
     if g.story.legends_b.hum.post != REAL {
         return g.say(
@@ -1123,6 +1166,7 @@ fn greet(g: &mut Game) {
     g.say(l.meets);
     g.ev.push_back(Ev::Fight(Foe::Rare(l.flag), vec![k]));
 }
+
 fn lamp_post(g: &mut Game, i: usize) -> bool {
     if !g.flags[WATCH] || g.flags[STILL] {
         return false;
@@ -1151,6 +1195,7 @@ fn lamp_post(g: &mut Game, i: usize) -> bool {
 fn arrive(g: &mut Game) {
     g.story.legends_b = State::default();
 }
+
 fn tread(g: &mut Game) -> bool {
     if g.map == TEMPER && (g.x, g.y) == GATE && !g.story.legends_b.vents.calm {
         g.story.legends_b.vents.calm = true;
@@ -1183,6 +1228,7 @@ fn tread(g: &mut Game) -> bool {
     }
     false
 }
+
 /// Whether the way to the legend is open.
 fn solved(g: &Game) -> bool {
     let s = &g.story.legends_b;
@@ -1194,6 +1240,7 @@ fn solved(g: &Game) -> bool {
         _ => false,
     }
 }
+
 fn tick(g: &mut Game) {
     let open = solved(g);
     let s = &mut g.story.legends_b;
@@ -1245,6 +1292,7 @@ fn tick(g: &mut Game) {
         _ => {}
     }
 }
+
 fn poke(g: &mut Game, x: i32, y: i32) -> bool {
     let at = (x, y);
     if g.map == WICK {
@@ -1286,6 +1334,7 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
     });
     true
 }
+
 fn shove(g: &mut Game, x: i32, y: i32, d: u8) -> Option<bool> {
     if g.map != BREATHROCK || !g.story.legends_b.rods.at((x, y)) {
         return None;
@@ -1306,6 +1355,7 @@ fn shove(g: &mut Game, x: i32, y: i32, d: u8) -> Option<bool> {
     g.synth.sfx(Sfx::Turn);
     Some(true)
 }
+
 fn blocks(g: &Game, x: i32, y: i32) -> bool {
     let (s, at) = (&g.story.legends_b, (x, y));
     match g.map {
@@ -1316,6 +1366,7 @@ fn blocks(g: &Game, x: i32, y: i32) -> bool {
         _ => false,
     }
 }
+
 fn ended(g: &mut Game, b: &Battle) -> bool {
     if b.foe != Foe::Rare(STILL) || b.notes[STRUCK] == 0 {
         return false;
@@ -1380,6 +1431,7 @@ static TRACE: Thing = Thing {
         })
     },
 };
+
 static MAST: Thing = Thing {
     solid: true,
     draw: |g, c, _, _| {
@@ -1394,6 +1446,7 @@ static MAST: Thing = Thing {
         g.say("A mast as tall as a house. It has been struck so often that it has started to look forward to it.")
     },
 };
+
 static GATE_ROD: Thing = Thing {
     solid: true,
     draw: |g, c, _, _| {
@@ -1404,6 +1457,7 @@ static GATE_ROD: Thing = Thing {
     },
     act: |g, _| g.say("A gold rod, set into the rock. A copper wire runs from it, all along the wall to the gate."),
 };
+
 static VENT: Thing = Thing {
     solid: true,
     draw: |g, c, at, t| {
@@ -1461,6 +1515,7 @@ static VENT: Thing = Thing {
         }
     },
 };
+
 static CRANK: Thing = Thing {
     solid: true,
     draw: |g, c, at, _| {
@@ -1484,6 +1539,7 @@ static CRANK: Thing = Thing {
         g.toast = (110, format!("The {} hand points to {h}", NAMES[i]));
     },
 };
+
 static CORD: Thing = Thing {
     solid: true,
     draw: |g, c, _, t| {
@@ -1506,6 +1562,7 @@ static CORD: Thing = Thing {
         ));
     },
 };
+
 const NAMES: [&str; 3] = ["short", "long", "thin"];
 const HANDS: [u32; 3] = [0xe8604a, 0xffd86a, 0x9fe8ff];
 fn ask(g: &mut Game) {
@@ -1540,6 +1597,7 @@ struct Art {
     rod: [[Sprite; 2]; 2],
     vent: [Sprite; 2],
 }
+
 fn art() -> &'static Art {
     static A: LazyLock<Art> = LazyLock::new(|| {
         use S::*;
@@ -1614,6 +1672,7 @@ fn art() -> &'static Art {
     });
     &A
 }
+
 /// A great feather lying on the ground, in real pixels.
 fn feather(c: &mut Canvas, x: i32, y: i32, lean: f32) {
     for i in 0..34 {
@@ -1631,6 +1690,7 @@ fn feather(c: &mut Canvas, x: i32, y: i32, lean: f32) {
         c.fine(px, py, 1, 2, 0xe0b040);
     }
 }
+
 /// A four-pointed star, in real pixels.
 fn spark(c: &mut Canvas, x: i32, y: i32, r: i32, col: u32) {
     place(c, x, y, |c| c.ellipse(0, 0, r, r, col, 0.22));
@@ -1641,6 +1701,7 @@ fn spark(c: &mut Canvas, x: i32, y: i32, r: i32, col: u32) {
     }
     c.fine(x - 1, y - 1, 3, 3, 0xffffff);
 }
+
 /// A cogwheel seen from above, in real pixels.
 fn cog(c: &mut Canvas, x: i32, y: i32, r: i32, turn: f32, dark: u32, light: u32) {
     for dy in -r - 4..=r + 4 {
@@ -1669,6 +1730,7 @@ fn cog(c: &mut Canvas, x: i32, y: i32, r: i32, turn: f32, dark: u32, light: u32)
         }
     }
 }
+
 fn mid(p: At) -> At {
     (p.0 * TILE + 16, p.1 * TILE + 16)
 }
@@ -1753,6 +1815,7 @@ fn ground(g: &Game, c: &mut Canvas, t: i32) {
         _ => {}
     }
 }
+
 /// The great clock, let into the floor.
 fn face(c: &mut Canvas, k: &Clock, t: i32) {
     let (x, y) = mid(FACE);
@@ -1804,6 +1867,7 @@ fn face(c: &mut Canvas, k: &Clock, t: i32) {
     c.rounded(x - 8, y - 8, 17, 17, 8, INK);
     c.rounded(x - 6, y - 6, 13, 13, 6, 0xffe0a0);
 }
+
 /// Two fields of night, with the star pictures on them and the player's thread.
 fn sky(c: &mut Canvas, s: &Thread, t: i32) {
     for (n, k) in SKIES.iter().enumerate() {
@@ -1908,6 +1972,7 @@ fn sky(c: &mut Canvas, s: &Thread, t: i32) {
         draw(c, &s.old, s.fade as u32 * 6);
     }
 }
+
 /// What bars the way to a legend. It goes when `open`, the frames since the puzzle was solved, runs on.
 fn gate(c: &mut Canvas, map: usize, open: i32, t: i32, cold: bool) {
     match map {
@@ -1975,6 +2040,7 @@ fn gate(c: &mut Canvas, map: usize, open: i32, t: i32, cold: bool) {
         }
     }
 }
+
 /// Everything that stands up: what is behind the player first, then, over the player, what is in front.
 fn stand(g: &Game, c: &mut Canvas, t: i32, front: bool) {
     let (s, me) = (&g.story.legends_b, hero(g));
@@ -2062,6 +2128,7 @@ fn stand(g: &Game, c: &mut Canvas, t: i32, front: bool) {
         }
     }
 }
+
 /// Over everybody's heads: the light of the place, and what the player has to see.
 fn above(g: &Game, c: &mut Canvas, t: i32) {
     let s = &g.story.legends_b;
@@ -2100,6 +2167,7 @@ fn above(g: &Game, c: &mut Canvas, t: i32) {
         _ => {}
     }
 }
+
 /// The rock breathing: streaks of air towards the summit, and back out over the field.
 fn breeze(c: &mut Canvas, t: i32, inward: bool) {
     let org = std::mem::replace(&mut c.org, (0, 0));
@@ -2115,6 +2183,7 @@ fn breeze(c: &mut Canvas, t: i32, inward: bool) {
     }
     c.org = org;
 }
+
 /// Ten studs along the top of the screen, one for every spark that is out. Whatever is too much runs over, in red.
 fn studs(c: &mut Canvas, out: i32, t: i32) {
     let org = std::mem::replace(&mut c.org, (0, 0));
@@ -2143,6 +2212,7 @@ fn studs(c: &mut Canvas, out: i32, t: i32) {
     }
     c.org = org;
 }
+
 /// Your tune over your head, and the lamp post's over its glass. Higher notes stand higher.
 fn notes(g: &Game, c: &mut Canvas) {
     let h = &g.story.legends_b.hum;
@@ -2187,6 +2257,7 @@ mod tests {
             solve: [push_rods, ease_vents, set_clock, walk_stars][i],
         })
     }
+
     fn beside(r: &HashSet<At>, p: At) -> bool {
         (0..4).any(|d| r.contains(&step(p, d)))
     }
@@ -2233,6 +2304,7 @@ mod tests {
         });
         &A
     }
+
     /// The shortest list of vents to turn, each with where to stand, and in how many ways they can all end up.
     fn vents_answer() -> (Vec<(usize, At)>, usize) {
         let start = Vents::default();
@@ -2269,6 +2341,7 @@ mod tests {
         }
         (answer.expect("a way to calm it"), ends.len())
     }
+
     /// A shortest thread through a star picture.
     fn thread_answer(n: usize) -> Vec<At> {
         let s = &SKIES[n];
@@ -2376,6 +2449,7 @@ mod tests {
             g.tick(0);
         }
     }
+
     fn push_rods(g: &mut Game) {
         for (p, d) in rods_answer() {
             walk(g, step(*p, d ^ 1));
@@ -2391,6 +2465,7 @@ mod tests {
         assert!(solved(g), "the lightning never got there");
         wait(g, 40);
     }
+
     fn ease_vents(g: &mut Game) {
         for (i, me) in vents_answer().0 {
             walk(g, me);
@@ -2406,6 +2481,7 @@ mod tests {
         assert!(solved(g));
         wait(g, 40);
     }
+
     fn set_clock(g: &mut Game) {
         for i in 0..3 {
             press(g, WHEELS[i]);
@@ -2420,6 +2496,7 @@ mod tests {
         assert!(solved(g));
         wait(g, 60);
     }
+
     fn walk_stars(g: &mut Game) {
         for n in 0..2 {
             walk(g, SKIES[n].stars[0]);
@@ -2436,18 +2513,22 @@ mod tests {
     fn thundraught_is_reached_solved_battled_and_befriended_by_button() {
         visits()[0].befriend();
     }
+
     #[test]
     fn calderon_is_reached_solved_battled_and_befriended_by_button() {
         visits()[1].befriend();
     }
+
     #[test]
     fn chronocog_is_reached_solved_battled_and_befriended_by_button() {
         visits()[2].befriend();
     }
+
     #[test]
     fn starwarden_is_reached_solved_battled_and_befriended_by_button() {
         visits()[3].befriend();
     }
+
     /// Someone who befriended all of them long ago can still play it all, for a bout that costs nothing.
     #[test]
     fn old_friends_leave_a_light_for_a_bout() {
@@ -2455,12 +2536,14 @@ mod tests {
             v.bout();
         }
     }
+
     #[test]
     fn no_save_is_ever_shut_in() {
         for v in visits() {
             v.wake_anywhere();
         }
     }
+
     #[test]
     fn a_restless_player_is_never_shut_in() {
         for v in visits() {
@@ -2488,9 +2571,11 @@ mod tests {
     fn by(p: At) -> At {
         step(p, DOWN)
     }
+
     fn village(flags: &[usize]) -> Game {
         at(WICK, by(POSTS[0]), UP, flags)
     }
+
     #[test]
     fn only_one_lamp_post_hums_in_tune_and_it_comes_to_a_paper_lantern() {
         // Before the Long Watch they are all just lamp posts.
@@ -2573,6 +2658,7 @@ mod tests {
             assert!(!read(&mut g));
         }
     }
+
     #[test]
     fn hummed_tunes_can_be_told_apart() {
         for a in 0..5 {
@@ -2660,6 +2746,7 @@ mod tests {
             Rng(4),
         )
     }
+
     fn using(b: &mut Battle, m: u8) -> Action {
         let k = b.side[0].at;
         b.mine[k].moves[0] = m;
@@ -2687,6 +2774,7 @@ mod tests {
         };
         assert!(took(true) < took(false));
     }
+
     #[test]
     fn calderon_minds_what_a_move_costs() {
         let (mut b, mut r) = bout(CALDERON, &[1, 3], 40);
@@ -2705,6 +2793,7 @@ mod tests {
         // The second one went over the edge.
         assert!(b.mine[0].hp < b.mine[0].max_hp() && b.mine[0].status == Status::Scorch);
     }
+
     #[test]
     fn chronocog_winds_itself_back_once() {
         let (mut b, mut r) = bout(CHRONOCOG, &[1, 3], 50);
@@ -2725,6 +2814,7 @@ mod tests {
             }
         }
     }
+
     #[test]
     fn starwarden_never_puts_out_a_free_move() {
         let (mut b, mut r) = bout(STARWARDEN, &[1, 3], 50);
@@ -2751,6 +2841,7 @@ mod tests {
             assert!(b.affordable(0, 0));
         }
     }
+
     #[test]
     fn stillwick_only_ever_stands_there() {
         let (mut b, mut r) = bout(STILL, &[1, 3], 50);
@@ -2868,6 +2959,7 @@ mod tests {
         let mut g = at(WICK, by(by(POSTS[REAL])), UP, &[WATCH, STILL]);
         shot(&mut g, "4_gone");
     }
+
     /// The first of the two star pictures.
     fn walk_first(g: &mut Game) {
         let w = thread_answer(0);

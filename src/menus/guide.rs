@@ -21,6 +21,7 @@ const BEACONS: [(usize, &str, &str); 3] = [
     (5, "Kilnrow", "in the Long Kiln, by the bakery"),
     (8, "Saltspire", "in the Rope Loft, up the east path"),
 ];
+
 /// The Wardens of the isles, for when the story has gone out to sea.
 const ISLES: [(usize, &str); 3] = [(20, "Rimeholm"), (24, "Thunder Flats"), (26, "Ashfall Crater")];
 /// The first name of a keeper, without their trade.

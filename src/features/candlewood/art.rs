@@ -11,6 +11,7 @@ use crate::{
     kin,
     world::tiles::{self, hash, P},
 };
+
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 const NIGHT: Rgb = 0x100c26;
@@ -85,8 +86,9 @@ fn bend(v: &mut [S], wide: f32, tall: f32, lean: f32) {
         }
     }
 }
+
 /// Eyes of another size, and how far the lids are down.
-fn eyes(v: &mut [S], big: f32, lid: f32, slant: f32) {
+pub(super) fn eyes(v: &mut [S], big: f32, lid: f32, slant: f32) {
     for s in v.iter_mut() {
         *s = match *s {
             S::Y(x, y, a, b, t, _) => S::Y(x, y, a * big, b * big, t + slant, lid),
@@ -96,6 +98,7 @@ fn eyes(v: &mut [S], big: f32, lid: f32, slant: f32) {
         }
     }
 }
+
 /// Eyes squeezed shut with delight.
 fn beam(v: &mut Vec<S>) {
     let mut out = vec![];
@@ -113,6 +116,7 @@ fn beam(v: &mut Vec<S>) {
     }
     *v = out;
 }
+
 const POSES: [Mood; 8] = [
     Mood::Busy,
     Mood::Look,
@@ -123,6 +127,7 @@ const POSES: [Mood; 8] = [
     Mood::Coming,
     Mood::Eating,
 ];
+
 type Poses = HashMap<(usize, Mood, i32, bool), Rc<Sprite>>;
 thread_local!(static KIN: RefCell<Poses> = RefCell::new(HashMap::new()));
 /// A kin in a mood. All of them face right here, as kin do.
@@ -170,6 +175,7 @@ fn posed(sp: usize, mood: Mood, size: i32, gild: bool) -> Rc<Sprite> {
     });
     s
 }
+
 /// Where a kin's eyes are, as parts of its sprite's width and height.
 fn glints(sp: usize) -> Vec<(f32, f32)> {
     thread_local!(static EYES: RefCell<HashMap<usize, Vec<(f32, f32)>>> = RefCell::new(HashMap::new()));
@@ -193,10 +199,12 @@ fn glints(sp: usize) -> Vec<(f32, f32)> {
             .clone()
     })
 }
+
 /// How far down its square a kin's head begins, in logical pixels.
 fn crown(s: &Sprite) -> i32 {
     s.px.iter().position(|p| *p != 0).unwrap_or(0) as i32 / s.w / RES
 }
+
 /// Paints one more mood while the curtain is down, so that no change of mood is ever held up by painting. True when all
 /// are ready.
 fn warm(sp: usize, size: i32, gild: bool) -> bool {
@@ -221,6 +229,7 @@ struct Things {
     scene: Option<(usize, Sprite)>,
     hero: Vec<Sprite>,
 }
+
 thread_local!(static THINGS: RefCell<Option<Things>> = const { RefCell::new(None) });
 
 fn paint(n: i32, pal: &[Rgb], sh: &[S]) -> Sprite {
@@ -228,6 +237,7 @@ fn paint(n: i32, pal: &[Rgb], sh: &[S]) -> Sprite {
     p.draw(sh);
     p.finish()
 }
+
 impl Things {
     fn new() -> Things {
         use S::*;
@@ -391,6 +401,7 @@ impl Things {
             hero: vec![],
         }
     }
+
     /// Draws only the part of something tall that falls within a box, all in real pixels.
     fn over(&mut self, c: &mut Canvas, q: Tall, x: i32, y: i32, [x0, y0, x1, y1]: [i32; 4]) {
         let s = match q {
@@ -441,8 +452,9 @@ fn gloom(c: &mut Canvas, lx: i32, ly: i32, r: f32, t: i32) {
         }
     }
 }
+
 /// A small flame at a real pixel, `h` high.
-fn flame(c: &mut Canvas, x: i32, y: i32, h: i32, t: i32) {
+pub(super) fn flame(c: &mut Canvas, x: i32, y: i32, h: i32, t: i32) {
     let sway = ((t as f32 * 0.17).sin() * h as f32 * 0.10) as i32;
     for i in 0..h {
         let k = i as f32 / h as f32;
@@ -455,6 +467,7 @@ fn flame(c: &mut Canvas, x: i32, y: i32, h: i32, t: i32) {
         }
     }
 }
+
 fn firefly(c: &mut Canvas, x: f32, y: f32, t: i32, n: i32) {
     let a = t as f32 * 0.021 + n as f32 * 2.4;
     let lit = ((t as f32 * 0.05 + n as f32 * 1.9).sin() * 0.5 + 0.5).powi(2);
@@ -472,6 +485,7 @@ enum Tall {
     Stone,
     Oak,
 }
+
 /// What is always standing on a tile, and where its picture goes from the tile's corner in logical pixels.
 fn scenery(at: usize, tx: i32, ty: i32) -> Option<(Tall, i32, i32)> {
     let m = ground(at);
@@ -488,6 +502,7 @@ fn scenery(at: usize, tx: i32, ty: i32) -> Option<(Tall, i32, i32)> {
         _ => None,
     }
 }
+
 /// A whole glade with everything that never changes, in the two phases of its water.
 fn plant(at: usize, th: &mut Things) -> [Sprite; 2] {
     let m = ground(at);
@@ -512,6 +527,7 @@ fn plant(at: usize, th: &mut Things) -> [Sprite; 2] {
         Sprite { w: PW, h: PH, px: c.px }
     })
 }
+
 fn draw_glade(c: &mut Canvas, v: &Visit, hero: &[[Sprite; 3]; 3], th: &mut Things, t: i32) {
     let (at, m) = (v.lit.at, v.map());
     if th.ground.as_ref().is_none_or(|g| g.0 != at) {
@@ -665,11 +681,13 @@ fn draw_glade(c: &mut Canvas, v: &Visit, hero: &[[Sprite; 3]; 3], th: &mut Thing
         }
     }
 }
+
 fn mark(c: &mut Canvas, x: i32, y: i32) {
     c.rounded((x - 6) * RES, y * RES, 24, 26, 8, INK);
     c.rounded((x - 6) * RES + 2, y * RES + 2, 20, 22, 7, CREAM);
     c.text_flat(x, y + 2, "!", 0x7a2f3a);
 }
+
 /// The candle with what is left of it, and the pouch.
 fn hud(c: &mut Canvas, v: &Visit, pick: Option<usize>, th: &Things, t: i32) {
     let k = v.lit.wax as f32 / WAX as f32;
@@ -692,6 +710,7 @@ fn hud(c: &mut Canvas, v: &Visit, pick: Option<usize>, th: &Things, t: i32) {
             flame(c, x, foot - h - 4, if low { 12 } else { 19 }, t);
         }
     }
+
     // Marks a quarter apart, so it can be judged at a glance.
     for q in 1..4 {
         c.fine(10, foot - q * 62 / 4 - 6, 5, 1, 0x7a6f98);
@@ -733,6 +752,7 @@ fn scene(at: usize, th: &mut Things) -> Sprite {
         let (x, y) = ((h % PW as u32) as i32, (h / 700 % 150) as i32);
         c.fine(x, y, 1 + (h % 3 == 0) as i32, 1 + (h % 3 == 0) as i32, 0xc8c8e8);
     }
+
     // Trunks, paler the further away.
     for (n, w, col) in [(17, 9, mix(lo, hi, 0.25)), (11, 17, mix(lo, NIGHT, 0.45)), (6, 30, mix(lo, NIGHT, 0.72))] {
         for i in 0..n {
@@ -753,12 +773,14 @@ fn scene(at: usize, th: &mut Things) -> Sprite {
             }
         }
     }
+
     // Hanging leaves along the top.
     for i in 0..70 {
         let h = hash(i, 77 + at as i32);
         let x = i * 5 - 8;
         c.ellipse(x, (h % 12) as i32, 9 + (h % 5) as i32, 6 + (h >> 4 & 7) as i32, mix(rg.tall[0], NIGHT, 0.62), 1.0);
     }
+
     // The floor of the glade.
     for y in 0..PH - 268 {
         for x in 0..PW {
@@ -782,6 +804,7 @@ fn scene(at: usize, th: &mut Things) -> Sprite {
             }
         }
     }
+
     // Each glade has something of its own to stand beside.
     match at {
         1 => {
@@ -810,8 +833,9 @@ fn scene(at: usize, th: &mut Things) -> Sprite {
     }
     Sprite { w: PW, h: PH, px: c.px }
 }
+
 /// Twice the size, keeping the corners round.
-fn blow(s: &Sprite) -> Sprite {
+pub(super) fn blow(s: &Sprite) -> Sprite {
     let at = |x: i32, y: i32| {
         if x < 0 || y < 0 || x >= s.w || y >= s.h {
             0
@@ -840,6 +864,7 @@ fn blow(s: &Sprite) -> Sprite {
     }
     o
 }
+
 const SIZE: i32 = 84;
 
 fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3], th: &mut Things, t: i32) {
@@ -898,6 +923,7 @@ fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3],
     } else {
         ring(c, POOL, 0xfff0b0, 210, false);
     }
+
     // Close enough to touch: a ring of clover round the kin, once it knows you.
     let ready = m.sparks >= m.shy().need;
     if ready && m.done.is_none() {
@@ -910,6 +936,7 @@ fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3],
             c.fine(x - 1, y - 2, 3, 5, if near { 0xffe08a } else { 0x8fd0a0 });
         }
     }
+
     // What it likes grows where it lives.
     let fav = m.shy().food;
     let plant = blow(&th.bush[fav][1]);
@@ -1006,6 +1033,7 @@ fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3],
             }
         }
     }
+
     // How well it knows your light.
     if m.done != Some(End::Bolted) && !matches!(mood, Mood::Heed | Mood::Fond) {
         let n = m.shy().need;
@@ -1072,6 +1100,7 @@ fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3],
         c.text(14, PANEL + 35, &legend(v, m), DIM);
     }
 }
+
 fn legend(v: &Visit, m: &Meeting) -> String {
     format!(
         "A: {}   B: {}   Up/Down: pouch",
@@ -1083,6 +1112,7 @@ fn legend(v: &Visit, m: &Meeting) -> String {
         }
     )
 }
+
 fn heart(c: &mut Canvas, x: i32, y: i32) {
     for (r, row) in ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"].iter().enumerate() {
         for (q, b) in row.bytes().enumerate() {
@@ -1106,6 +1136,7 @@ fn choices(c: &mut Canvas, cur: usize, meeting: bool) {
         c.text_center(160, y, s, if i == cur { AMBER } else { CREAM });
     }
 }
+
 fn draw_friend(c: &mut Canvas, v: &Visit, who: usize, first: bool, t: i32) {
     let k = v.kin(who);
     c.fade(NIGHT, 0.55);
@@ -1139,6 +1170,7 @@ fn draw_friend(c: &mut Canvas, v: &Visit, who: usize, first: bool, t: i32) {
     );
     c.text_center(160, 212, "A: on you go", DIM);
 }
+
 fn draw_book(c: &mut Canvas, b: &Ledger, w: &Wood, th: &Things) {
     c.clear(0x352c63);
     for i in 0..15 {

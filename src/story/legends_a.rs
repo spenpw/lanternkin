@@ -44,6 +44,7 @@ const ELDERGROVE: usize = 95;
 pub(super) fn step(p: At, d: u8) -> At {
     (p.0 + delta(d).0, p.1 + delta(d).1)
 }
+
 pub(super) fn within(a: [i32; 4], p: At) -> bool {
     (a[0]..=a[2]).contains(&p.0) && (a[1]..=a[3]).contains(&p.1)
 }
@@ -72,6 +73,7 @@ pub struct Legend {
     /// How often four well-grown kin of its level win, in per cent, without a thought for its trick.
     pub target: (u32, u32),
 }
+
 /// Something somebody knows. `say` is added to what they usually say, once; `note` is what the journal keeps.
 pub struct Clue {
     pub map: usize,
@@ -79,19 +81,23 @@ pub struct Clue {
     pub say: &'static str,
     pub note: &'static str,
 }
+
 /// It waits at the lair's `G`.
 pub const HOME: fn(&Game) -> Option<At> = |g| MAPS[g.map].find('G');
 /// For the entity list of a lair. The map says who lives there, but it is this file that puts them there.
 pub const fn waits(who: &'static Ent) -> Ent {
     Ent::If(When::after(&[F_NONE]), '.', who)
 }
+
 /// Every legend, in the order of the journal.
 pub fn legends() -> impl Iterator<Item = &'static Legend> {
     LEGENDS.iter().chain(super::legends_b::LEGENDS)
 }
+
 fn lair(map: usize) -> Option<&'static Legend> {
     legends().find(|l| l.id > 0 && l.lair == map)
 }
+
 /// Rows kept in the save.
 const ROWS: usize = 12;
 
@@ -341,6 +347,7 @@ const SHELF_MAP: Map = Map {
         ('f', '.', Ent::Nook(73, Find(&[Prize::Item(GALEHEART, 1), Prize::Item(BRIGHT, 2)]))),
     ],
 };
+
 const BELOW_MAP: Map = Map {
     name: "The Lamp Below",
     biome: Biome::Cave,
@@ -385,6 +392,7 @@ const BELOW_MAP: Map = Map {
         ('Y', 'o', Ent::Thing(&WHEEL)),
     ],
 };
+
 const WINTER_MAP: Map = Map {
     name: "First Winter's Bed",
     biome: Biome::Snow,
@@ -425,6 +433,7 @@ const WINTER_MAP: Map = Map {
         ('P', '.', Ent::Thing(&PLAQUE)),
     ],
 };
+
 const WOOD_MAP: Map = Map {
     name: "The Walking Wood",
     biome: Biome::Forest,
@@ -605,9 +614,11 @@ pub static CHUNK: Chunk = Chunk {
 fn known(g: &Game, l: &Legend) -> bool {
     g.flags[l.flag] || g.story.legends_a.clues[l.id] != 0
 }
+
 fn heard(g: &Game, l: &Legend, i: usize) -> bool {
     g.flags[l.flag] || g.story.legends_a.clues[l.id] >> i & 1 == 1
 }
+
 /// Whoever stands here may know something about a legend. They say it after their usual words, and the journal keeps
 /// it.
 fn ask_around(g: &mut Game, x: i32, y: i32) {
@@ -646,6 +657,7 @@ fn page_keys(g: &mut Game, p: &Pad) {
         g.synth.sfx(Sfx::Blip);
     }
 }
+
 fn draw_page(g: &Game, c: &mut Canvas, t: i32) {
     let cur = g.story.legends_a.cur;
     let n = legends().count() as i32;
@@ -733,6 +745,7 @@ fn draw_page(g: &Game, c: &mut Canvas, t: i32) {
 pub fn seat(g: &Game) -> Option<At> {
     lair(g.map).filter(|_| !g.story.legends_a.spent).and_then(|l| (l.seat)(g))
 }
+
 /// Its battle, or for someone it already travels with, a bout with the light it left here.
 fn meet(g: &mut Game, l: &Legend) {
     if !g.party.iter().any(|k| k.alive()) {
@@ -767,6 +780,7 @@ fn meet(g: &mut Game, l: &Legend) {
         g.ev.push_back(fight);
     }
 }
+
 fn ready(g: &mut Game, b: &mut Battle) {
     g.story.legends_a.lanterns = None;
     if let Foe::Rare(f) = b.foe {
@@ -776,6 +790,7 @@ fn ready(g: &mut Game, b: &mut Battle) {
         }
     }
 }
+
 fn ended(g: &mut Game, b: &Battle) -> bool {
     let Some(l) = lair(g.map).filter(|l| b.foe == Foe::Rare(l.flag)) else {
         return false;
@@ -830,6 +845,7 @@ const LIFTED: usize = 0;
 fn moved(b: &Battle, of: &[Ty]) -> bool {
     b.used[0].is_some_and(|m| of.contains(&MOVES[m as usize].ty))
 }
+
 fn both_up(b: &Battle) -> bool {
     b.kin(0).alive() && b.kin(1).alive()
 }
@@ -861,6 +877,7 @@ fn gallop(b: &mut Battle, _: &mut Rng) {
         }
     }
 }
+
 /// Any Glow move wakes the lamp in Fathomaw.
 fn rekindle(b: &mut Battle, _: &mut Rng) {
     if b.notes[LIT] == 1 || !b.kin(1).alive() || !moved(b, &[Ty::Glow]) {
@@ -873,6 +890,7 @@ fn rekindle(b: &mut Battle, _: &mut Rng) {
     b.side[1].stage[1] = -1;
     b.say("The fog melts away. Fathomaw lets down its guard and holds quite still, listening to the light.");
 }
+
 /// Borealisk breathes in, and in, and out.
 fn breath(b: &mut Battle, _: &mut Rng) {
     if !b.kin(1).alive() {
@@ -910,6 +928,7 @@ fn breath(b: &mut Battle, _: &mut Rng) {
         }
     }
 }
+
 /// Eldergrove drinks from the ground each turn, unless flame or wind has just lifted its roots.
 fn drink(b: &mut Battle, _: &mut Rng) {
     if !b.kin(1).alive() {
@@ -933,6 +952,7 @@ const STONES: [(At, &str); 3] = [
     ((9, 9), "someone running"),
     ((5, 7), "a net, with nothing in it"),
 ];
+
 /// Frames of standing still before it sets off, and between its steps.
 const PATIENCE: i32 = 80;
 const AMBLE: i32 = 26;
@@ -948,6 +968,7 @@ struct Shelf {
     near: bool,
     prints: Vec<At>,
 }
+
 impl Default for Shelf {
     fn default() -> Shelf {
         Shelf {
@@ -961,12 +982,15 @@ impl Default for Shelf {
         }
     }
 }
+
 fn snow(p: At) -> bool {
     within(SHELF, p) && !solid(SHELF_MAP.tile(p.0, p.1))
 }
+
 fn far(a: At, b: At) -> i32 {
     (a.0 - b.0).abs() + (a.1 - b.1).abs()
 }
+
 /// How many steps every spot on the shelf is from this one, going round `wall`.
 fn steps_from(p: At, wall: At) -> HashMap<At, i32> {
     let (mut seen, mut q) = (HashMap::from([(p, 0)]), VecDeque::from([p]));
@@ -981,6 +1005,7 @@ fn steps_from(p: At, wall: At) -> HashMap<At, i32> {
     }
     seen
 }
+
 impl Shelf {
     pub fn go(&mut self, to: At) {
         if to.0 != self.at.0 {
@@ -992,6 +1017,7 @@ impl Shelf {
         }
         (self.from, self.at, self.hop) = (self.at, to, HOP);
     }
+
     /// Somebody moved, so it moves: up to three steps, to wherever is best away from them.
     fn run(&mut self, me: At, rng: &mut Rng) {
         (self.still, self.near) = (0, false);
@@ -1013,6 +1039,7 @@ impl Shelf {
         }
         self.go(best.1);
     }
+
     /// One step towards somebody who is standing still.
     fn come(&mut self, me: At) {
         let way = steps_from(me, (0, 0));
@@ -1033,6 +1060,7 @@ struct Basin {
     steps: &'static [At],
     planks: &'static [At],
 }
+
 const BASINS: [Basin; 4] = [
     Basin {
         area: [2, 14, 6, 17],
@@ -1055,6 +1083,7 @@ const BASINS: [Basin; 4] = [
         planks: &[(14, 10), (14, 9), (14, 8), (14, 7), (14, 6), (14, 5)],
     },
 ];
+
 /// Where each wheel stands, and the two basins its pipe joins.
 const WHEELS: [(At, [usize; 2]); 3] = [((9, 14), [0, 2]), ((9, 8), [2, 3]), ((16, 11), [1, 2])];
 const GEMS: [u32; 4] = [0xe8605a, 0xf4c43a, 0x6fd08a, 0xb890f0];
@@ -1065,17 +1094,20 @@ struct Pools {
     ease: [i32; 4],
     turn: [i32; 3],
 }
+
 impl Default for Pools {
     fn default() -> Pools {
         let full = [false, false, true, true];
         Pools { full, ease: full.map(|f| if f { RISE } else { 0 }), turn: [0; 3] }
     }
 }
+
 impl Pools {
     /// Which basin a tile belongs to, gaps included.
     fn basin(p: At) -> Option<usize> {
         BASINS.iter().position(|b| within(b.area, p) || b.steps.contains(&p) || b.planks.contains(&p))
     }
+
     fn shut(&self, p: At) -> bool {
         Self::basin(p).is_some_and(|i| {
             let b = &BASINS[i];
@@ -1086,6 +1118,7 @@ impl Pools {
             }
         })
     }
+
     /// Moves the water from one end of the pipe to the other. False if both ends are the same.
     fn turn(&mut self, w: usize) -> bool {
         let [a, b] = WHEELS[w].1;
@@ -1111,6 +1144,7 @@ const SLABS: [(At, bool); 8] = [
     ((9, 8), true),
     ((4, 8), false),
 ];
+
 /// Blocks of old ice that shut the way, from the door inwards.
 const BLOCKS: [At; 3] = [(4, 15), (12, 10), (9, 4)];
 const THAW: i32 = 70;
@@ -1120,19 +1154,23 @@ struct Ice {
     swing: [i32; 8],
     melt: [i32; 3],
 }
+
 impl Default for Ice {
     fn default() -> Ice {
         let lean = SLABS.map(|s| s.1);
         Ice { lean, swing: lean.map(|l| l as i32 * 8), melt: [0; 3] }
     }
 }
+
 impl Ice {
     fn stands(&self, i: usize) -> bool {
         self.melt[i] < THAW
     }
+
     fn solid(&self, p: At) -> bool {
         SLABS.iter().any(|s| s.0 == p) || BLOCKS.iter().position(|b| *b == p).is_some_and(|i| self.stands(i))
     }
+
     /// The corners of the sunbeam, and the block it ends on, if it does.
     fn beam(&self) -> (Vec<At>, Option<usize>) {
         let (mut way, mut p, mut d) = (vec![SUN], SUN, RIGHT);
@@ -1174,6 +1212,7 @@ const SPOTS: [At; 13] = [
     (10, 5),
     (12, 5),
 ];
+
 /// Wrong guesses before the ground around the newcomer looks dug up.
 const HELP: i32 = 3;
 const NAP: i32 = 96;
@@ -1191,15 +1230,19 @@ struct Wood {
     /// A tree on its way: from where, and for how many frames yet.
     walk: Option<(At, i32)>,
 }
+
 fn glade(p: At) -> Option<usize> {
     GLADES.iter().position(|g| within([2, g.0, 15, g.0 + 6], p))
 }
+
 fn gap(i: usize) -> At {
     (LANE, GLADES[i].0 - 1)
 }
+
 fn spot(i: usize, n: usize) -> At {
     (2 + SPOTS[n].0, GLADES[i].0 + SPOTS[n].1)
 }
+
 impl Wood {
     fn grow(rng: &mut Rng) -> Wood {
         let mut w = Wood::default();
@@ -1213,6 +1256,7 @@ impl Wood {
         }
         w
     }
+
     /// While nobody looks, one tree moves to where none stood.
     fn shuffle(&mut self, i: usize, rng: &mut Rng) {
         let free: Vec<At> = (0..SPOTS.len()).map(|n| spot(i, n)).filter(|p| !self.trees[i].contains(p)).collect();
@@ -1227,6 +1271,7 @@ impl Wood {
         self.trees[i][from] = to;
         self.new[i] = Some(to);
     }
+
     /// Says good evening to a tree. True if it was the right one, which then leads the way.
     fn greet(&mut self, i: usize, p: At) -> bool {
         if self.new[i] != Some(p) {
@@ -1238,6 +1283,7 @@ impl Wood {
         (self.open, self.new[i], self.walk, self.wrong) = (i + 1, None, Some((p, STROLL)), 0);
         true
     }
+
     fn solid(&self, p: At) -> bool {
         self.trees.iter().any(|t| t.contains(&p)) || (self.open..3).any(|i| gap(i) == p)
     }
@@ -1255,6 +1301,7 @@ fn arrive(g: &mut Game) {
         _ => {}
     }
 }
+
 fn tread(g: &mut Game) -> bool {
     if g.map != FROSTLIGHT {
         return false;
@@ -1269,6 +1316,7 @@ fn tread(g: &mut Game) -> bool {
     }
     false
 }
+
 fn tick(g: &mut Game) {
     if let Some(s) = g.story.legends_a.aside.take() {
         if !s.is_empty() {
@@ -1351,6 +1399,7 @@ fn tick(g: &mut Game) {
         _ => {}
     }
 }
+
 fn poke(g: &mut Game, x: i32, y: i32) -> bool {
     ask_around(g, x, y);
     let Some(l) = lair(g.map) else { return false };
@@ -1434,12 +1483,14 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
     }
     false
 }
+
 /// Auroryx is off before anyone gets near.
 fn bolt(g: &mut Game) {
     let me = (g.x, g.y);
     g.story.legends_a.shelf.run(me, &mut g.rng);
     g.synth.sfx(Sfx::Puff);
 }
+
 fn shove(g: &mut Game, x: i32, y: i32, _: u8) -> Option<bool> {
     if g.map != FROSTLIGHT || seat(g) != Some((x, y)) || g.story.legends_a.shelf.near {
         return None;
@@ -1447,6 +1498,7 @@ fn shove(g: &mut Game, x: i32, y: i32, _: u8) -> Option<bool> {
     bolt(g);
     Some(false)
 }
+
 fn blocks(g: &Game, x: i32, y: i32) -> bool {
     let (s, at) = (&g.story.legends_a, (x, y));
     seat(g) == Some(at)
@@ -1515,6 +1567,7 @@ pub static TRACE: Thing = Thing {
         })
     },
 };
+
 /// A leaning stone with a hint on it, for the lairs. The words go by the map.
 pub static STONE: Thing = Thing {
     solid: true,
@@ -1548,6 +1601,7 @@ pub static STONE: Thing = Thing {
         })
     },
 };
+
 static PLAQUE: Thing = Thing {
     solid: true,
     draw: |_, c, _, _| {
@@ -1566,6 +1620,7 @@ static PLAQUE: Thing = Thing {
         })
     },
 };
+
 static WHEEL: Thing = Thing {
     solid: true,
     draw: |g, c, at, t| {
@@ -1597,6 +1652,7 @@ static WHEEL: Thing = Thing {
         }
     },
 };
+
 static STUMP: Thing = Thing {
     solid: true,
     draw: |_, c, _, _| {
@@ -1629,6 +1685,7 @@ pub(super) fn wheel(c: &mut Canvas, turn: i32) {
     c.ellipse(8, 13, 8, 3, INK, 0.3);
     c.blit(&art().wheel[(turn / 4 % 2) as usize], -4, -8, false);
 }
+
 struct Art {
     stone: Sprite,
     wheel: [Sprite; 2],
@@ -1637,6 +1694,7 @@ struct Art {
     stump: Sprite,
     trees: [Sprite; 2],
 }
+
 fn art() -> &'static Art {
     static A: LazyLock<Art> = LazyLock::new(|| {
         use S::*;
@@ -1720,6 +1778,7 @@ fn art() -> &'static Art {
     });
     &A
 }
+
 /// A glowing hoofprint, in real pixels: two crescents side by side.
 fn hoof(c: &mut Canvas, x: i32, y: i32, k: f32) {
     place(c, x, y, |c| {
@@ -1737,6 +1796,7 @@ fn hoof(c: &mut Canvas, x: i32, y: i32, k: f32) {
         }
     });
 }
+
 fn frost(c: &mut Canvas, x: i32, y: i32, r: i32) {
     c.fine(x, y, 2, 7, 0x8ab0d0);
     for (dx, dy) in [(-1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1)] {
@@ -1747,6 +1807,7 @@ fn frost(c: &mut Canvas, x: i32, y: i32, r: i32) {
     }
     c.fine(x, y, 2, 2, 0xffe08a);
 }
+
 /// A basin's gem, with a stud for each so that colour alone never matters. In real pixels, 11 across.
 fn gem(c: &mut Canvas, x: i32, y: i32, i: usize, on: bool, t: i32) {
     let col = if on { GEMS[i] } else { mix(GEMS[i], INK, 0.6) };
@@ -1761,6 +1822,7 @@ fn gem(c: &mut Canvas, x: i32, y: i32, i: usize, on: bool, t: i32) {
         c.fine(x + 2 + n % 2 * 5, y + 3 + n / 2 * 5, 3, 3, INK);
     }
 }
+
 /// A great kin standing on its tile. Pale when it is only the light it left behind.
 fn great(c: &mut Canvas, kin: u16, t: i32, up: i32, left: bool, pale: bool) {
     let bob = (t / 28) % 2;
@@ -1981,6 +2043,7 @@ fn ground(g: &Game, c: &mut Canvas, t: i32) {
         _ => {}
     }
 }
+
 /// The way into a lair through trees: an arch of ice, or of two trunks grown together, dark inside.
 pub(super) fn arch(c: &mut Canvas, p: At, ice: bool) {
     let (edge, body, lit, dark) = if ice {
@@ -2026,6 +2089,7 @@ pub(super) fn arch(c: &mut Canvas, p: At, ice: bool) {
         c.fine(14, -23, 5, 5, 0xffe9a0);
     });
 }
+
 /// Everything that stands up: what is behind the player first, then, over the player, what is in front.
 fn stand(g: &Game, c: &mut Canvas, t: i32, front: bool) {
     // The trees around would hide these, so they're drawn last, unless the player stands right in front.
@@ -2136,6 +2200,7 @@ fn stand(g: &Game, c: &mut Canvas, t: i32, front: bool) {
         _ => {}
     }
 }
+
 /// A tree that may well walk off, at a spot in real pixels. Thinned out around `who`, as the wood's other trees are.
 fn tree(c: &mut Canvas, p: At, who: Option<At>, up: i32) {
     let a = &art().trees[(crate::world::tiles::hash(p.0 / TILE * 3, 5) % 3 == 0) as usize];
@@ -2147,6 +2212,7 @@ fn tree(c: &mut Canvas, p: At, who: Option<At>, up: i32) {
         }
     });
 }
+
 /// Over everybody's heads: the light of the place.
 fn above(g: &Game, c: &mut Canvas, t: i32) {
     let s = &g.story.legends_a;
@@ -2185,6 +2251,7 @@ fn above(g: &Game, c: &mut Canvas, t: i32) {
         _ => {}
     }
 }
+
 /// Northern lights along the top of the screen.
 fn aurora(c: &mut Canvas, t: i32) {
     let org = std::mem::replace(&mut c.org, (0, 0));
@@ -2221,6 +2288,7 @@ pub(super) mod tests {
     fn mine(i: usize) -> &'static Legend {
         &LEGENDS[i + 1]
     }
+
     /// A legend, its door outside, and how to get to it by button. The checks on whole visits take one, so legends_b.rs
     /// runs them too.
     pub struct Visit {
@@ -2228,6 +2296,7 @@ pub(super) mod tests {
         pub door: (usize, At, u8),
         pub solve: fn(&mut Game),
     }
+
     fn visits() -> [Visit; 4] {
         std::array::from_fn(|i| Visit {
             l: mine(i),
@@ -2246,6 +2315,7 @@ pub(super) mod tests {
         }
         g
     }
+
     pub fn at(map: usize, p: At, d: u8, flags: &[usize]) -> Game {
         let mut g = Game::new(9, None);
         g.party = vec![Kin::new(1, 46), Kin::new(3, 46), Kin::new(11, 46)];
@@ -2256,6 +2326,7 @@ pub(super) mod tests {
         (g.map, g.x, g.y, g.dir) = (map, p.0, p.1, d);
         resume(&g.to_save())
     }
+
     fn enter(i: usize, flags: &[usize]) -> Game {
         visits()[i].enter(flags)
     }
@@ -2271,6 +2342,7 @@ pub(super) mod tests {
             g
         }
     }
+
     /// Reads on until nothing is waiting. True if a battle began instead.
     pub fn read(g: &mut Game) -> bool {
         for n in 0..6000 {
@@ -2284,6 +2356,7 @@ pub(super) mod tests {
         }
         panic!("still busy: {}", g.debug())
     }
+
     /// Holds a direction until something comes of it.
     pub fn go(g: &mut Game, d: u8) {
         let was = (g.map, g.x, g.y);
@@ -2303,6 +2376,7 @@ pub(super) mod tests {
             g.tick(0);
         }
     }
+
     pub fn way(g: &Game, to: At) -> Option<Vec<u8>> {
         let me = (g.x, g.y);
         let (mut from, mut q) = (HashMap::from([(me, (me, 9))]), VecDeque::from([me]));
@@ -2330,6 +2404,7 @@ pub(super) mod tests {
         }
         None
     }
+
     pub fn walk(g: &mut Game, to: At) {
         for _ in 0..90 {
             if (g.x, g.y) == to {
@@ -2340,6 +2415,7 @@ pub(super) mod tests {
         }
         panic!("never got to {to:?} in {}", g.m().name);
     }
+
     /// Faces this tile and presses A.
     pub fn press(g: &mut Game, p: At) {
         let d = (0..4)
@@ -2356,6 +2432,7 @@ pub(super) mod tests {
         g.tick(Pad::A);
         g.tick(0);
     }
+
     /// Fights by button until it's over: tires it out with the best move that won't end it, then holds out a lantern.
     /// With `win`, no lanterns.
     pub fn fight(g: &mut Game, win: bool) {
@@ -2464,6 +2541,7 @@ pub(super) mod tests {
         }
         seen
     }
+
     fn beside(r: &HashSet<At>, p: At) -> bool {
         (0..4).any(|d| r.contains(&step(p, d)))
     }
@@ -2504,6 +2582,7 @@ pub(super) mod tests {
         }
         answer.expect("a way across")
     }
+
     /// Which slabs to turn, one press each, until the bed is open.
     fn ice_answer() -> Vec<usize> {
         let mut s = Ice::default();
@@ -2568,6 +2647,7 @@ pub(super) mod tests {
             assert!(beside(&area(WALKWOOD, mine(3).door, &|p| w.solid(p)), (8, 3)));
         }
     }
+
     fn was_there(w: &Wood, i: usize) -> At {
         *w.trees[i].iter().find(|t| Some(**t) != w.new[i]).unwrap()
     }
@@ -2670,12 +2750,14 @@ pub(super) mod tests {
             v.befriend();
         }
     }
+
     #[test]
     fn old_friends_leave_a_light_for_a_bout() {
         for v in visits() {
             v.bout();
         }
     }
+
     #[test]
     fn no_save_is_ever_shut_in() {
         for v in visits() {
@@ -2951,6 +3033,7 @@ pub(super) mod tests {
             Rng(4),
         )
     }
+
     fn using(b: &mut Battle, m: u8) -> Action {
         let k = b.side[0].at;
         b.mine[k].moves[0] = m;
@@ -2986,6 +3069,7 @@ pub(super) mod tests {
         b.turn(Action::Brace, &mut r);
         assert_eq!((b.notes[PACE], b.side[1].stage[2]), (0, 0));
     }
+
     #[test]
     fn a_glow_wakes_the_lamp_in_fathomaw() {
         let (mut b, mut r) = bout(FATHOMAW, &[1, 3], 50);
@@ -3008,6 +3092,7 @@ pub(super) mod tests {
             b.bond_chance(LANTERN)
         );
     }
+
     #[test]
     fn an_ember_warms_the_breath_of_borealisk() {
         for warm in [false, true] {
@@ -3021,6 +3106,7 @@ pub(super) mod tests {
             assert_eq!((b.mine[0].hp == b.mine[0].max_hp(), b.mine[0].status == Status::Fine), (warm, warm));
         }
     }
+
     #[test]
     fn eldergrove_cannot_drink_through_fire_or_wind() {
         for (mv, mends) in [(0, true), (11, false), (20, false)] {

@@ -8,6 +8,7 @@ use lanternkin::{
     game::*,
     world::maps::*,
 };
+
 use std::collections::VecDeque;
 
 fn run(g: &mut Game, b: u16, n: usize) {
@@ -15,10 +16,12 @@ fn run(g: &mut Game, b: u16, n: usize) {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 3);
 }
+
 fn boot(save: &str, seed: u64) -> Game {
     let mut g = Game::new(seed, Some(save));
     g.drawing = false;
@@ -28,6 +31,7 @@ fn boot(save: &str, seed: u64) -> Game {
     run(&mut g, 0, 60);
     g
 }
+
 /// Somebody in front of the keeper, with some of the save's lines replaced.
 fn at_gate(kin: usize, coins: i32, level: u8, wood: Option<&str>) -> Game {
     let mut h = Game::new(3, None);
@@ -56,12 +60,14 @@ fn at_gate(kin: usize, coins: i32, level: u8, wood: Option<&str>) -> Game {
         .collect();
     boot(&s.join("\n"), 5 + kin as u64)
 }
+
 fn visit(g: &Game) -> Option<&Visit> {
     match g.in_wood() {
         Some(Inside::Walk(v)) => Some(v),
         _ => None,
     }
 }
+
 fn enter(g: &mut Game) {
     let t = g.ticks;
     while g.in_wood().is_none() {
@@ -70,6 +76,7 @@ fn enter(g: &mut Game) {
     }
     run(g, 0, 40);
 }
+
 /// Everything that must come out of the wood exactly as it went in.
 fn belongings(g: &Game) -> String {
     g.to_save()
@@ -78,6 +85,7 @@ fn belongings(g: &Game) -> String {
         .collect::<Vec<_>>()
         .join("\n")
 }
+
 /// Presses what `f` says until the candle is done, `delay` frames late when face to face with a kin.
 /// Returns how many came along.
 fn stay(g: &mut Game, delay: usize, f: impl Fn(&Visit) -> u16) -> u32 {
@@ -398,6 +406,7 @@ fn every_glade_wakes_and_everybody_can_be_reached() {
             assert!("AB12SOMEabcdeg.,:\"~".contains(m.raw(*x, *y)));
         }
     }
+
     // The wood holds what its kin like, and nobody is met twice.
     for g in 0..6 {
         assert_ne!(SHY[g * 2].food, SHY[g * 2 + 1].food, "two different bushes in {}", GLADES[g]);
@@ -526,6 +535,7 @@ fn a_full_team_and_an_empty_purse() {
         let sp = k.sp as usize;
         assert!(g.seen[sp] && g.friend[sp] && (LVLS.0..=LVLS.1).contains(&k.lvl));
     }
+
     // The second is not.
     for _ in 0..60 {
         tap(&mut g, Pad::A);
@@ -596,6 +606,7 @@ fn everything_said_fits() {
     for b in [Blame::Moved, Blame::Glare, Blame::Flash, Blame::TooSoon, Blame::Ran] {
         fits(b.why(), 288);
     }
+
     // Every hint anybody can come across.
     let mut seen = std::collections::HashSet::new();
     for who in 0..SHY.len() {

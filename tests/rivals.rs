@@ -13,6 +13,7 @@ fn load(g: &Game) -> Game {
     assert!(g.idle(), "{}", g.debug());
     g
 }
+
 /// Standing in front of a keeper beaten just now.
 fn beside(k: usize, flags: &[usize], lvl: u8) -> Game {
     let mut g = Game::new(5, None);
@@ -46,9 +47,11 @@ fn beside(k: usize, flags: &[usize], lvl: u8) -> Game {
     g.embers.beaten(k, g.village.day());
     load(&g)
 }
+
 fn days(g: &mut Game, n: i32) {
     g.village.pass(n * DAY);
 }
+
 /// Fights with the strongest move it can pay for until the talk afterwards is over.
 fn win(g: &mut Game) {
     let mut fought = false;
@@ -100,6 +103,7 @@ fn win(g: &mut Game) {
     }
     panic!("no battle, or no end to it: {}", g.debug());
 }
+
 const BEFORE: [usize; 1] = [F_BEACON];
 const ALL: [usize; 4] = [F_BEACON, F_BEACON + 1, F_BEACON + 2, F_END];
 
@@ -249,6 +253,7 @@ fn teams_match_the_story_and_the_player() {
             }
         }
     }
+
     // A purse is worth less than an hour's wandering would have brought in while they rested.
     let mut g = Game::new(5, None);
     g.party = vec![Kin::new(3, 50); 5];

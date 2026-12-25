@@ -1,14 +1,17 @@
 //! The Long Watch in pictures: writes shots/w_*.ppm. With an argument, only the scenes whose name starts with it.
 use lanternkin::{battle::Kin, engine::gfx::save_ppm, game::*, story::watch as w, world::maps::*};
+
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 4);
 }
+
 fn at(map: usize, x: i32, y: i32, d: u8, flags: &[usize]) -> Game {
     let mut h = Game::new(9, None);
     h.party = [3, 11, 16, 1].iter().map(|s| Kin::new(*s, 48)).collect();
@@ -33,6 +36,7 @@ fn at(map: usize, x: i32, y: i32, d: u8, flags: &[usize]) -> Game {
     run(&mut g, 0, 40);
     g
 }
+
 fn main() {
     let only = std::env::args().nth(1).unwrap_or_default();
     let shot = |g: &Game, n: &str| save_ppm(&g.cv, &format!("shots/w_{n}.ppm"));
@@ -75,6 +79,7 @@ fn main() {
         run(&mut g, 0, 300);
         shot(&g, "g_tin");
     }
+
     // Every battle, once both sides are out.
     for (i, (x, y, m)) in
         [(9, 32, LONGWATCH), (9, 23, LONGWATCH), (9, 14, LONGWATCH), (9, 5, LONGWATCH), (9, 9, LAMPROOM)]

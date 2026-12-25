@@ -55,6 +55,7 @@ pub fn verdict(k: &Kin) -> (&'static str, &'static str) {
     };
     (all, best)
 }
+
 /// What a temper raises and lowers.
 pub fn temper(k: &Kin) -> String {
     match TEMPERS[k.temper as usize % TEMPERS.len()] {
@@ -76,6 +77,7 @@ pub fn to_save(party: &[Kin], lodge: &[Kin]) -> String {
     };
     format!("flames {} {}\n", bits(party), bits(lodge))
 }
+
 pub fn load(s: &str, party: &mut [Kin], lodge: &mut [Kin]) {
     let Some(l) = s.lines().filter_map(|l| l.strip_prefix("flames ")).last() else {
         return;
@@ -91,6 +93,7 @@ impl Game {
     pub fn reads_flames(&self) -> bool {
         self.flags[F_ABLE]
     }
+
     /// The lantern folder at home, after whatever else she says.
     pub(crate) fn folder(&mut self) {
         if self.map != COTTAGE || self.party.is_empty() {
@@ -108,6 +111,7 @@ impl Game {
         self.ev
             .push_back(Ev::Ask("Shall I fold a lantern for one of yours, and read its flame?".into(), vec![Ev::Flame]));
     }
+
     /// Opens a reading, which also marks the kin as read from now on.
     pub(crate) fn read_flame(&mut self, who: Who) -> Option<Reading> {
         let k = self.whose_mut(who)?;
@@ -118,6 +122,7 @@ impl Game {
         }
         Some(Reading { who: Some(who), cur: 0, t: 0 })
     }
+
     /// One frame of a reading. True once it is over.
     pub(crate) fn reading(&mut self, r: &mut Reading, p: &Pad) -> bool {
         let Some(_) = r.who else {
@@ -162,6 +167,7 @@ pub struct Reading {
     pub cur: usize,
     t: i32,
 }
+
 const START: i32 = 24;
 const EACH: i32 = 26;
 const DONE: i32 = START + EACH * 4 + 10;
@@ -169,6 +175,7 @@ impl Reading {
     pub fn choose() -> Self {
         Reading { who: None, cur: 0, t: 0 }
     }
+
     pub fn draw(&self, c: &mut Canvas, k: &Kin, t: i32) {
         c.clear(0x1f1a3a);
         for r in (0..5).rev() {
@@ -244,6 +251,7 @@ impl Reading {
         c.text(12, 224, "A flame never changes. It can only be fed.", DIM);
     }
 }
+
 /// Next to a stat on a kin's page: a small flame as tall as its gift. (x, y) is the left of its foot, in screen units.
 pub fn small(c: &mut Canvas, x: i32, y: i32, gift: u8, t: i32) {
     let w = grade(gift);

@@ -71,6 +71,7 @@ mod native {
         queue: "SDL_QueueAudio", fn(u32, *const c_void, u32) -> c_int;
         queued: "SDL_GetQueuedAudioSize", fn(u32) -> u32;
     }
+
     #[repr(C, align(8))]
     struct Event([u8; 128]);
     #[repr(C)]

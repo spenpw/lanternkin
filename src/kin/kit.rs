@@ -49,10 +49,12 @@ struct Kit {
     body: Stuff,
     now: Stuff,
 }
+
 impl Kit {
     fn has(&self, n: &str) -> bool {
         self.plan.split(' ').any(|f| f == n)
     }
+
     /// Which way the face looks. Everything on the head is placed to suit.
     fn view(&self) -> View {
         let plan = self.plan.split(' ').next().unwrap_or("");
@@ -80,6 +82,7 @@ impl Kit {
             View::Turned
         }
     }
+
     /// Centre line of the face, in head radii from the middle of the skull.
     fn axis(&self) -> f32 {
         if self.view() == View::Turned {
@@ -88,20 +91,24 @@ impl Kit {
             0.0
         }
     }
+
     fn p(&mut self, z: u8, s: S) {
         self.v.push((z, self.now, s));
     }
+
     fn poly(&mut self, z: u8, c: u8, pts: &[(f32, f32)]) {
         let mut a = [(0.0, 0.0); 6];
         a[..pts.len()].copy_from_slice(pts);
         self.p(z, Q(a, pts.len() as u8, c));
     }
+
     /// A flowing contour.
     fn curve(&mut self, z: u8, c: u8, pts: &[(f32, f32)]) {
         let mut a = [(0.0, 0.0); 14];
         a[..pts.len()].copy_from_slice(pts);
         self.p(z, C(a, pts.len() as u8, c));
     }
+
     /// A solid block with softened corners (up to seven).
     fn slab(&mut self, z: u8, c: u8, soft: f32, pts: &[(f32, f32)]) {
         let n = pts.len();
@@ -118,6 +125,7 @@ impl Kit {
         }
         self.curve(z, c, &o);
     }
+
     /// A water-worn pebble.
     fn pebble(&mut self, z: u8, c: u8, x: f32, y: f32, w: f32, h: f32) {
         let q = |a: f32, b: f32| (x + a * w, y + b * h);
@@ -136,12 +144,14 @@ impl Kit {
             ],
         );
     }
+
     /// A flowing marking on what is already there.
     fn mark(&mut self, z: u8, c: u8, pts: &[(f32, f32)]) {
         let mut a = [(0.0, 0.0); 14];
         a[..pts.len()].copy_from_slice(pts);
         self.p(z, N(a, pts.len() as u8, c));
     }
+
     /// A bending, tapering limb through (x, y, radius) joints.
     fn limb(&mut self, z: u8, c: u8, j: &[(f32, f32, f32)]) {
         let mut a = [(0.0, 0.0, 0.0); 8];
@@ -156,6 +166,7 @@ impl Kit {
             self.p(z, T(a, part.len() as u8, c));
         }
     }
+
     /// A foot planted flat, with toes and optionally claws.
     fn paw(&mut self, z: u8, c: u8, x: f32, y: f32, w: f32, claws: bool) {
         let q = |a: f32, b: f32| (x + a * w, y + b * w);
@@ -182,6 +193,7 @@ impl Kit {
             }
         }
     }
+
     /// A leaf or feather shaped blade from root to tip.
     fn blade(&mut self, z: u8, c: u8, a: (f32, f32), b: (f32, f32), w: f32) {
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
@@ -191,6 +203,7 @@ impl Kit {
         // Both edges sweep the same way, so the tip curls like a real feather or leaf.
         self.curve(z, c, &[q(0., 0.3), q(0.3, 0.95), q(0.68, 1.0), b, q(0.8, -0.35), q(0.45, -0.85), q(0.12, -0.55)]);
     }
+
     /// A feathered wing: rows of flight feathers under a covert.
     fn wing(&mut self, z: u8, root: (f32, f32), dir: f32, size: f32, lift: f32) {
         let old = self.now;
@@ -222,6 +235,7 @@ impl Kit {
         );
         self.now = old;
     }
+
     /// A leathery wing: membrane stretched between long fingers.
     fn webbed(&mut self, z: u8, root: (f32, f32), dir: f32, size: f32, lift: f32) {
         let old = self.now;
@@ -3398,6 +3412,7 @@ pub fn build(recipe: &str, size: f32, body: Stuff) -> Option<Vec<S>> {
             );
         }
     }
+
     // Nobody goes without a mouth, unless it is a spirit or a stone.
     let quiet = has("ember")
         || golem

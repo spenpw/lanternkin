@@ -31,6 +31,7 @@ pub struct Folk {
     pub look: Look,
     pub after: usize,
 }
+
 pub const FOLK: [Folk; 3] = [
     Folk {
         map: WICK,
@@ -57,6 +58,7 @@ pub const FOLK: [Folk; 3] = [
         after: F_ALWAYS,
     },
 ];
+
 /// Where the bicycle leans until somebody takes it.
 pub const LEANS: (usize, i32, i32) = (MOSS, 19, 7);
 
@@ -65,6 +67,7 @@ pub enum Spot {
     Who(usize),
     Bicycle,
 }
+
 pub fn standing(map: usize, flags: &[bool]) -> impl Iterator<Item = (i32, i32, Spot)> + '_ {
     FOLK.iter()
         .enumerate()
@@ -72,6 +75,7 @@ pub fn standing(map: usize, flags: &[bool]) -> impl Iterator<Item = (i32, i32, S
         .map(|(i, f)| (f.x, f.y, Spot::Who(i)))
         .chain((map == LEANS.0 && flags[F_BEACON] && !flags[F_BIKE]).then_some((LEANS.1, LEANS.2, Spot::Bicycle)))
 }
+
 pub fn at(map: usize, x: i32, y: i32, flags: &[bool]) -> Option<Spot> {
     standing(map, flags).find(|s| (s.0, s.1) == (x, y)).map(|s| s.2)
 }
@@ -86,6 +90,7 @@ pub struct Road {
     pub n: i32,
     pub gift: Ev0,
 }
+
 /// What the first clean run brings.
 pub type Ev0 = (usize, i32);
 /// Tiles from one stone to the next.
@@ -97,6 +102,7 @@ pub const ROADS: [Road; 4] = [
     Road { map: RIME, x: 20, y: 2, down: true, n: 5, gift: (HONEY, 4) },
     Road { map: FLATS, x: 7, y: 11, down: false, n: 12, gift: (EMBERSEED, 4) },
 ];
+
 impl Road {
     pub fn stone(&self, i: i32) -> (i32, i32) {
         if self.down {
@@ -105,17 +111,20 @@ impl Road {
             (self.x + i * GAP, self.y)
         }
     }
+
     /// Which stone somebody on this tile rides over.
     pub fn stone_at(&self, x: i32, y: i32) -> Option<i32> {
         let (along, across) = if self.down { (y - self.y, x - self.x) } else { (x - self.x, y - self.y) };
         ((0..=1).contains(&across) && along >= 0 && along % GAP == 0 && along / GAP < self.n).then_some(along / GAP)
     }
+
     /// On the road, between its first stone and its last.
     pub fn holds(&self, x: i32, y: i32) -> bool {
         let (along, across) = if self.down { (y - self.y, x - self.x) } else { (x - self.x, y - self.y) };
         (0..=1).contains(&across) && (0..=(self.n - 1) * GAP).contains(&along)
     }
 }
+
 /// Frames a woken stone waits for the next one.
 pub const PATIENCE: u64 = 40;
 /// A run along a road's stones: road, last stone, how many in a row, and when.
@@ -173,6 +182,7 @@ pub struct Wheels {
     seen: u64,
     coast: i32,
 }
+
 /// Longer than this and B is being held, not tapped.
 pub const TAP: i32 = 14;
 /// How many tiles the bicycle rolls on while waiting for a turning.
@@ -182,6 +192,7 @@ impl Wheels {
     pub fn to_save(&self) -> String {
         format!("wheels {} {} {} {} {}\n", self.on as i32, self.always as i32, self.rides, self.roads, self.best)
     }
+
     pub fn load(&mut self, n: &[i32]) {
         let v = |i: usize| n.get(i).copied().unwrap_or(0);
         *self = Wheels {
@@ -199,10 +210,12 @@ impl Wheels {
 pub fn rides(map: usize) -> bool {
     (skills::open_sky(map) && !trial(map)) || map == CAVE
 }
+
 /// The Wardens' trials and the legends' lairs are puzzles, even those out of doors.
 fn trial(map: usize) -> bool {
     (FROGWALK..=STAIR).contains(&map) || (FROSTLIGHT..=FIRSTSTAR).contains(&map)
 }
+
 fn why_not(map: usize) -> &'static str {
     if trial(map) || MAPS[map].ents.iter().any(|e| matches!(e.2, Ent::Piece(_))) {
         return "These old stones want careful feet.";
@@ -213,6 +226,7 @@ fn why_not(map: usize) -> &'static str {
         _ => "The bicycle waits outside. It drips.",
     }
 }
+
 const DIRS: [(u16, u8); 4] = [(Pad::UP, UP), (Pad::DOWN, DOWN), (Pad::LEFT, LEFT), (Pad::RIGHT, RIGHT)];
 /// A rising scale for the stones, five notes to the octave.
 fn note(i: i32) -> f32 {
@@ -266,6 +280,7 @@ impl Game {
         }
         self.look_ahead();
     }
+
     /// The lamp follows the speed, and the view slides ahead of it.
     fn look_ahead(&mut self) {
         let (riding, moving) = (self.cycling(), self.prog > 0);
@@ -281,6 +296,7 @@ impl Game {
             }
         }
     }
+
     /// A tap of B.
     pub(crate) fn mount(&mut self) {
         if !self.flags[F_BIKE] {
@@ -306,6 +322,7 @@ impl Game {
         }
         self.synth.sfx(if self.wheels.on { Sfx::Mount } else { Sfx::Clunk });
     }
+
     /// How much of a tile, in 48ths, the next frame covers.
     pub(crate) fn pace(&mut self, p: &Pad) -> i32 {
         let b = p.held(Pad::B);
@@ -342,6 +359,7 @@ impl Game {
         w.turns = (w.turns + v) % (48 * 64);
         v
     }
+
     /// Which way to go next. The button pressed last leads, and while its way is shut the bicycle keeps rolling for a
     /// tile or two, so a turning taken early still works.
     pub(crate) fn steer(&mut self) -> Option<u8> {
@@ -374,6 +392,7 @@ impl Game {
         self.wheels.run = 0;
         Some(want)
     }
+
     /// A with nothing in front of you. Townsfolk look round.
     pub(crate) fn ring(&mut self) {
         if self.cycling() {
@@ -381,6 +400,7 @@ impl Game {
             self.synth.sfx(Sfx::Ting);
         }
     }
+
     /// Who has something new to say, for the mark over their head.
     pub(crate) fn wants_word(&self, who: usize) -> bool {
         match who {
@@ -389,6 +409,7 @@ impl Game {
             _ => self.flags[F_BIKE] && self.wheels.best == 0 && self.wheels.errand.is_none(),
         }
     }
+
     /// How much further the lamp reaches in the dark. A kin that shines still reaches further.
     pub(crate) fn headlamp(&self) -> f32 {
         if self.cycling() {
@@ -397,6 +418,7 @@ impl Game {
             0.0
         }
     }
+
     /// Which way somebody nearby turns when the bell rings.
     pub(crate) fn heed(&self, x: i32, y: i32) -> Option<u8> {
         let (dx, dy) = (self.x - x, self.y - y);
@@ -447,10 +469,12 @@ impl Game {
         }
         false
     }
+
     fn hail(&mut self, who: usize) {
         self.synth.sfx(Sfx::Alert);
         self.ev.push_back(Ev::Emote(FOLK[who].x, FOLK[who].y, 0));
     }
+
     fn stones(&mut self) {
         let Some((r, road)) = ROADS.iter().enumerate().find(|(_, r)| r.map == self.map) else {
             return;
@@ -510,6 +534,7 @@ impl Game {
             vec![Ev::Wheels(Act::Always)],
         ));
     }
+
     fn offer(&mut self) {
         self.say(
             "Hesper: Hold up, lamplighter! Was that you, waking the Moss Light?\n\
@@ -519,6 +544,7 @@ impl Game {
         );
         self.ev.push_back(Ev::Wheels(Act::Own));
     }
+
     /// A in front of somebody from here, or their bicycle.
     pub(crate) fn wheel_talk(&mut self, x: i32, y: i32) -> bool {
         let Some(s) = at(self.map, x, y, &self.flags) else { return false };
@@ -581,6 +607,7 @@ impl Game {
         }
         true
     }
+
     fn delivered(&mut self) {
         let Some(t) = self.wheels.errand.take() else { return };
         let record = self.wheels.best == 0 || t < self.wheels.best;
@@ -634,6 +661,7 @@ impl Game {
             }
         }
     }
+
     /// Called on every arrival, before anything else hears of it.
     pub(crate) fn wheels_arrive(&mut self) {
         self.wheels.streak = None;
@@ -652,6 +680,7 @@ impl Game {
         }
     }
 }
+
 /// Frames as seconds, to a tenth.
 pub fn clock(t: i32) -> String {
     format!("{}.{}", t / 60, t % 60 / 6)

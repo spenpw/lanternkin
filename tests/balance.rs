@@ -17,6 +17,7 @@ const FAIR: &[(usize, u32, u32)] = &[
     (32, 75, 95), // Ilex
     (33, 50, 75), // Maren
 ];
+
 const UMBRAHART: (u32, u32) = (65, 90);
 
 /// A well-grown kin of this level.
@@ -133,6 +134,7 @@ fn balance_report() {
             l.target,
         );
     }
+
     // The new story. Someone whose team depends on the player's first kin is met with each of the three, and that kin
     // comes along.
     for d in story::duels() {

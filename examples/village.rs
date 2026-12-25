@@ -1,14 +1,17 @@
 //! Draws the pastimes, the market and the lit villages into shots/v_*.ppm.
 use lanternkin::{battle::*, engine::gfx::*, game::*, world::maps::*};
+
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 4);
 }
+
 fn go(m: usize, x: i32, y: i32, d: u8, fl: &[usize]) -> Game {
     let mut h = Game::new(9, None);
     h.party = vec![Kin::new(10, 12), Kin::new(7, 14), Kin::new(18, 13), Kin::new(35, 20), Kin::new(12, 13)];
@@ -39,9 +42,11 @@ fn go(m: usize, x: i32, y: i32, d: u8, fl: &[usize]) -> Game {
     run(&mut g, 0, 200);
     g
 }
+
 fn shot(g: &Game, n: &str) {
     save_ppm(&g.cv, &format!("shots/v_{n}.ppm"));
 }
+
 fn begin(g: &mut Game) {
     for _ in 0..900 {
         if g.pastime().is_some() {
@@ -52,6 +57,7 @@ fn begin(g: &mut Game) {
     assert!(g.pastime().is_some());
     run(g, 0, 40);
 }
+
 /// Follow the coach until the picture we want comes up.
 fn until(g: &mut Game, max: usize, ok: impl Fn(&str) -> bool) -> bool {
     for _ in 0..max {
@@ -64,6 +70,7 @@ fn until(g: &mut Game, max: usize, ok: impl Fn(&str) -> bool) -> bool {
     }
     false
 }
+
 fn main() {
     let lit = [F_BEACON, F_BEACON + 1, F_BEACON + 2, 0, 1, 2, 5, 8];
     for (n, m, x, y) in [

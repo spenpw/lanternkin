@@ -7,6 +7,7 @@ use lanternkin::{
     game::*,
     world::maps::*,
 };
+
 use std::collections::HashSet;
 
 fn run(g: &mut Game, b: u16, n: usize) {
@@ -14,15 +15,18 @@ fn run(g: &mut Game, b: u16, n: usize) {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 2);
 }
+
 fn taps(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         tap(g, b);
     }
 }
+
 /// Corrie has been met, so no letter interrupts: see src/story/corrie.rs for that.
 fn boot(save: &str) -> Game {
     let mut g = Game::new(7, Some(&format!("{save}\ncorrie 1\n")));
@@ -33,6 +37,7 @@ fn boot(save: &str) -> Game {
     assert!(g.idle(), "{}", g.debug());
     g
 }
+
 /// Everything done, saved by a version that had never heard of lessons.
 fn finished(party: Vec<Kin>) -> Game {
     let mut h = Game::new(3, None);
@@ -46,6 +51,7 @@ fn finished(party: Vec<Kin>) -> Game {
     } // long since past what stands across the road
     h
 }
+
 fn old(g: &Game) -> String {
     g.to_save()
         .lines()
@@ -53,6 +59,7 @@ fn old(g: &Game) -> String {
         .map(|l| format!("{l}\n"))
         .collect()
 }
+
 fn placed(s: &str, map: usize, x: i32, y: i32, d: u8) -> String {
     s.lines()
         .map(|l| {
@@ -64,6 +71,7 @@ fn placed(s: &str, map: usize, x: i32, y: i32, d: u8) -> String {
         })
         .collect()
 }
+
 /// Where to stand to face a tile, and which way.
 fn beside(g: &Game, map: usize, x: i32, y: i32) -> (i32, i32, u8) {
     (0..4u8)
@@ -71,6 +79,7 @@ fn beside(g: &Game, map: usize, x: i32, y: i32) -> (i32, i32, u8) {
         .find(|&(x, y, _)| !g.blocked(map, x, y) && !matches!(MAPS[map].ent(x, y), Some(Ent::Warp(..))))
         .expect("somewhere to stand")
 }
+
 fn talk_out(g: &mut Game) {
     for _ in 0..400 {
         if g.idle() {
@@ -80,6 +89,7 @@ fn talk_out(g: &mut Game) {
     }
     panic!("never ends: {}", g.debug());
 }
+
 /// Finish whatever is being said, but leave menus alone.
 fn hush(g: &mut Game) {
     for _ in 0..200 {
@@ -90,9 +100,11 @@ fn hush(g: &mut Game) {
     }
     panic!("{}", g.debug());
 }
+
 fn knows(k: &Kin, m: u8) -> bool {
     k.known().contains(&m)
 }
+
 fn mv(n: &str) -> u8 {
     MOVES.iter().position(|m| m.name == n).unwrap_or_else(|| panic!("{n}")) as u8
 }
@@ -274,6 +286,7 @@ fn every_lesson_can_be_had_by_a_finished_save() {
         }
     }
 }
+
 /// Beating a keeper hands over their lesson there and then.
 #[test]
 fn a_win_brings_its_lesson() {
@@ -536,6 +549,7 @@ fn saves_round_trip_and_broken_lines_do_no_harm() {
     for i in [0, 4, N - 1] {
         h.lessons[i] = true;
     }
+
     // Loading once settles when beaten keepers may next ask for a rematch.
     let s = Game::new(1, Some(&h.to_save())).to_save();
     let g = Game::new(1, Some(&s));
@@ -577,6 +591,7 @@ fn saves_round_trip_and_broken_lines_do_no_harm() {
             assert_eq!(Game::new(1, Some(&again)).to_save(), again, "{bad:?}");
         }
     }
+
     // Good moves on a partly broken line are kept.
     assert_eq!(Game::new(1, Some(&format!("{bare}taught 0 0 999 92 zz\n"))).party[0].taught, [92]);
 }

@@ -6,6 +6,7 @@ fn press(g: &mut Game, b: u16) {
     g.tick(0);
     g.tick(0);
 }
+
 fn walk_in(g: Game) -> Game {
     let mut g = Game::new(6, Some(&g.to_save()));
     g.drawing = false;
@@ -16,12 +17,14 @@ fn walk_in(g: Game) -> Game {
     assert!(g.idle(), "{}", g.debug());
     g
 }
+
 fn world(party: Vec<Kin>) -> Game {
     let mut g = Game::new(5, None);
     g.party = party;
     g.flags[F_START] = true;
     walk_in(g)
 }
+
 /// Somebody joins, and the talk is pressed through until the name screen opens.
 fn befriend(g: &mut Game) {
     g.debug_event(Ev::Join(6, 5));
@@ -33,6 +36,7 @@ fn befriend(g: &mut Game) {
     }
     panic!("no name screen: {}", g.debug());
 }
+
 /// Moves the cursor over the letters like a player would, then presses A. The sheet is whatever is showing.
 fn paint(g: &mut Game, word: &str) {
     const ROWS: [&str; 6] = ["ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ'-.!", "abcdefghij", "klmnopqrst", "uvwxyz'-.!"];
@@ -98,6 +102,7 @@ fn a_name_is_changed_from_the_page_and_outlives_evolving_the_lodge_and_saving() 
     while !g.idle() {
         press(&mut g, Pad::B);
     }
+
     // Blazing up keeps the name and says what it has become.
     let to = SPECIES[72].alt[0].1;
     g.debug_event(Ev::Evolve(0, 0, to, true));
@@ -121,6 +126,7 @@ fn a_name_is_changed_from_the_page_and_outlives_evolving_the_lodge_and_saving() 
     for b in [Pad::RIGHT, Pad::A, Pad::B] {
         press(&mut h, b);
     }
+
     // Rubbing it all out goes back to the species.
     for b in [Pad::START, Pad::A, Pad::DOWN, Pad::A, Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::A] {
         press(&mut h, b);
@@ -175,6 +181,7 @@ fn any_text_is_safe_to_keep_and_every_name_fits() {
         assert_eq!((h.party[0].nick, h.party[1].nick, h.lodge[0].nick), (None, Some(n), Some(n)));
         assert_eq!(h.to_save(), s);
     }
+
     // A name is never wider than the species names the screens were laid out for.
     assert!(names::MAX_W <= SPECIES.iter().map(|s| text_w(s.name)).max().unwrap().max(84));
     // Lines about nobody, or with nothing on them, are skipped.

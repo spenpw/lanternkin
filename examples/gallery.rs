@@ -2,15 +2,18 @@
 use lanternkin::{
     battle::arena::Arena, battle::*, data::*, engine::gfx::*, game::*, kin, world::maps::*, world::tiles,
 };
+
 fn run(g: &mut Game, b: u16, n: usize) {
     for _ in 0..n {
         g.tick(b);
     }
 }
+
 fn tap(g: &mut Game, b: u16) {
     run(g, b, 2);
     run(g, 0, 4);
 }
+
 struct Out(String);
 /// Finds 32px cells holding real detail that only ever changes on even pixels: leftover half-size art.
 fn coarse(c: &Canvas) -> usize {
@@ -44,6 +47,7 @@ fn coarse(c: &Canvas) -> usize {
     }
     bad
 }
+
 impl Out {
     fn s(&self, n: &str, c: &Canvas) {
         let k = coarse(c);
@@ -53,6 +57,7 @@ impl Out {
         save_ppm(c, &format!("{}/{n}.ppm", self.0));
     }
 }
+
 fn load(m: usize, x: i32, y: i32, d: u8, flags: &[usize]) -> Game {
     let mut h = Game::new(9, None);
     tap(&mut h, Pad::A);
@@ -93,6 +98,7 @@ fn load(m: usize, x: i32, y: i32, d: u8, flags: &[usize]) -> Game {
     run(&mut g, 0, 200);
     g
 }
+
 fn main() {
     let o = Out(std::env::args().nth(1).expect("output directory"));
     std::fs::create_dir_all(&o.0).unwrap();
@@ -142,6 +148,7 @@ fn main() {
         fights(&o);
     }
 }
+
 fn menus(o: &Out) {
     let g0 = || load(HMOSS, 6, 4, UP, &[F_START, F_BEACON]);
     let mut g = g0();
@@ -273,6 +280,7 @@ fn menus(o: &Out) {
     run(&mut g, 0, 50);
     o.s("ui19_title", &g.cv);
 }
+
 fn fights(o: &Out) {
     // Battles in every setting, at several moments
     let sets = [
@@ -369,6 +377,7 @@ fn fights(o: &Out) {
             o.s("bt6_lantern", &c);
         }
     }
+
     // Contact sheets at true size
     let mut c = Canvas::new();
     for pg in 0..43 {

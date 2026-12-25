@@ -12,6 +12,7 @@ pub struct Region {
     pub trees: [usize; 2],
     pub path: [u32; 3],
 }
+
 pub fn region(b: Biome) -> Region {
     let path = [0xd4aa78, 0xdcb482, 0xe3bd8c];
     match b {
@@ -298,6 +299,7 @@ fn window(s: &mut Sprite, x: i32, y: i32, w: i32, h: i32, frame: u32, shutter: O
     rect(s, x - 2, y + h, w + 4, 3, ramp(frame, 3));
     rect(s, x - 2, y + h + 3, w + 4, 1, mix(frame, INK, 0.6));
 }
+
 fn planter(s: &mut Sprite, x: i32, y: i32, w: i32, seed: i32) {
     block(s, x, y, w, 7, 0x9a5a40);
     for i in 0..w / 4 {
@@ -315,6 +317,7 @@ fn planter(s: &mut Sprite, x: i32, y: i32, w: i32, seed: i32) {
         }
     }
 }
+
 /// A beam between two points.
 fn beam(s: &mut Sprite, a: (i32, i32), b: (i32, i32), w: i32, c: u32) {
     let n = (b.0 - a.0).abs().max((b.1 - a.1).abs()).max(1);
@@ -363,6 +366,7 @@ fn house(
             }
         }
     }
+
     // Chimney behind the ridge.
     let cx = if door > w / 2 { x + 22 } else { x + w - 40 };
     let stone = match style {
@@ -405,6 +409,7 @@ fn house(
             );
         }
     }
+
     // Walls.
     for yy in 0..wh {
         for xx in 0..w {
@@ -453,6 +458,7 @@ fn house(
             }
         }
     }
+
     // Stone footing.
     for i in 0..=w / 11 {
         let bx = x + i * 11 - (i % 2);
@@ -464,6 +470,7 @@ fn house(
             rect(s, bx, foot - 8, e - bx - 1, 1, ramp(c, 3));
         }
     }
+
     // Windows either side of the door.
     let shutter = match style {
         Style::Thatch => Some(0x5f8a6a),
@@ -492,6 +499,7 @@ fn house(
         );
         planter(s, wx - 3, wt + 41, 26, wx);
     }
+
     // Roof: overhanging slopes, a lit ridge and a deep eave.
     let over = 6;
     let hip = if style == Style::Thatch { 16 } else { 10 };
@@ -534,6 +542,7 @@ fn house(
             rect(s, xx, drop - 5 + sag, 1, 2, 0x6d4a28);
         }
     }
+
     // A front gable: over the door on hearth-houses, to one side on homes.
     let gx = if inn {
         x + door
@@ -586,6 +595,7 @@ fn house(
     } else {
         window(s, gx - 7, gb - 23, 15, 15, if style == Style::Brick { 0xf0e0c8 } else { trim }, None);
     }
+
     // Door, step and porch lamp.
     let dx = x + door;
     for yy in 0..38 {
@@ -681,6 +691,7 @@ fn house(
             }
         }
     }
+
     // Climbing ivy, and something leaning by the wall.
     if matches!(style, Style::Thatch | Style::Log) {
         let left = door > w / 2;

@@ -137,6 +137,7 @@ fn room() -> Vec<u32> {
             c.fine(x + 9 + (i * 13 + k * 7) % 22, (i * 53 + k * 47) % 200, 1, 14, mix(wall, beam, 0.25));
         }
     }
+
     // Posts, the beam they carry, and a rail along the wall.
     for x in [96, 320, 544] {
         c.fine(x - 9, 0, 18, 220, beam);
@@ -172,6 +173,7 @@ fn room() -> Vec<u32> {
     }
     c.px
 }
+
 fn backdrop(b: Biome) -> Vec<u32> {
     if b == Biome::Indoor {
         return room();
@@ -236,6 +238,7 @@ fn backdrop(b: Biome) -> Vec<u32> {
         c.ellipse(x, y + 1, rx - 4, ry - 2, gnd, 1.0);
         c.ellipse(x, y + 2, rx - 16, ry - 6, mix(gnd, 0x2f2258, 0.08), 1.0);
     }
+
     // Scattered tufts or pebbles tie the ground to the overworld tiles.
     for i in 0..46i32 {
         let (x, y) = ((i * 197 + 31) % PW, 232 + (i * 89) % 126);
@@ -298,6 +301,7 @@ impl Arena {
             snow: biome == Biome::Snow,
         }
     }
+
     fn kin(&self, s: usize) -> &Kin {
         let i = self.sh[s].at;
         if s == 0 {
@@ -602,9 +606,11 @@ impl Arena {
             self.b.kin(1).hp
         )
     }
+
     pub fn striking(&self) -> bool {
         self.strike.0 > 0
     }
+
     /// Which command screen is open (0 playing, 1 commands, 2 moves, 3 forced swap, 4 other) and the cursor.
     pub fn screen(&self) -> (u8, usize) {
         (
@@ -618,6 +624,7 @@ impl Arena {
             self.cur,
         )
     }
+
     pub fn tune(&self) -> Tune {
         match self.b.foe {
             Foe::Wild | Foe::Trial(_) => Tune::Battle,
