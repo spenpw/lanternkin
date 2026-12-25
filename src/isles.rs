@@ -64,7 +64,7 @@ pub const WHISPER_MAP: Map = Map { name: "Whisperwood", biome: Biome::Forest, tu
 #[rustfmt::skip]
 pub const GROTTO_MAP: Map = Map { name: "Glimmer Grotto", biome: Biome::Cave, tune: Tune::Grotto, roof: 0, lit_by: F_ALWAYS, dark: true, wild: &[(45, 14), (16, 13), (167, 12), (95, 11), (176, 10), (172, 9), (174, 8), (197, 7), (142, 6), (92, 5), (86, 4), (140, 3), (199, 3), (0, 3)], lvls: (9, 13), rows: &[
     "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%",
-    "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%",
+    "%%%%%%%%%%%%2%%%%%%%%%%%%%%%%%%%",
     "%%%%%%%%oGoooo%%%%%%%%%%%%%%%%%%",
     "%%%%%%%ooooooooE%%%%%%%%%%%%%%%%",
     "%%%%%%ooooooouuuuuu%%%%%%%%%%%%%",
@@ -87,7 +87,7 @@ pub const GROTTO_MAP: Map = Map { name: "Glimmer Grotto", biome: Biome::Cave, tu
     "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%",
     "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%",
     "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%",
-    ], ents: &[('1', 'o', Warp(CAVE, '8', RIGHT)), ('A', 'o', Keeper(17, RIGHT)), ('B', 'o', Keeper(18, DOWN)), ('C', 'o', Item(20, COALHEART, 1)), ('E', 'o', Item(21, EMBERSEED, 1)), ('F', 'o', Item(22, HONEY, 2)), ('G', 'o', Npc(look::MINER, DOWN, &[(F_ALWAYS, "See that glow in the rock? Heartstones. Hold one near the right kin and it turns into something you never expected.")]))] };
+    ], ents: &[('1', 'o', Warp(CAVE, '8', RIGHT)), ('2', 'V', Warp(GALLERY, '1', UP)), ('A', 'o', Keeper(17, RIGHT)), ('B', 'o', Keeper(18, DOWN)), ('C', 'o', Item(20, COALHEART, 1)), ('E', 'o', Item(21, EMBERSEED, 1)), ('F', 'o', Item(22, HONEY, 2)), ('G', 'o', Npc(look::MINER, DOWN, &[(F_ALWAYS, "See that glow in the rock? Heartstones. Hold one near the right kin and it turns into something you never expected.")]))] };
 #[rustfmt::skip]
 pub const FELL_MAP: Map = Map { name: "Skyreach Fell", biome: Biome::Fell, tune: Tune::Fell, roof: 0, lit_by: F_BEACON + 1, dark: false, wild: &[(47, 14), (38, 13), (56, 12), (160, 11), (114, 10), (118, 9), (98, 8), (83, 7), (68, 6), (164, 5), (169, 4), (178, 3), (46, 3), (43, 3), (2, 3)], lvls: (15, 19), rows: &[
     "####################################",
@@ -135,7 +135,7 @@ pub const VAULT_MAP: Map = Map { name: "Sunken Vault", biome: Biome::Cave, tune:
     "%%%%%%%%%%%%%%oooooouuuuuuuuu%%%",
     "%%%%%%%%%%%%%oooooouuuuuuuuuu%%%",
     "%%%%%%%%%%%%%%oooouuuuuuuuu%%%%%",
-    "%%%%%%%%%%%%%%ooooouuuuuoo%%%%%%",
+    "%%%%%%%%2%%%%%ooooouuuuuoo%%%%%%",
     "%%%%%%%%o%%%%%%ooooouuuooo%%%%%%",
     "%%%%oooooAooo%oooo~~~ooooo%%%%%%",
     "%%%oooooooooooooo~~~~~oooF%%%%%%",
@@ -149,7 +149,7 @@ pub const VAULT_MAP: Map = Map { name: "Sunken Vault", biome: Biome::Cave, tune:
     "%%%%%%%%%%%%%ooo%oo%%%%%%%%%%%%%",
     "%%%%%%%%%%%%%%%%%oo%%%%%%%%%%%%%",
     "%%%%%%%%%%%%%%%%%11%%%%%%%%%%%%%",
-    ], ents: &[('1', 'o', Warp(SHORE, '8', DOWN)), ('A', 'o', Keeper(14, LEFT)), ('B', 'o', Keeper(15, RIGHT)), ('C', 'o', Item(26, RILLHEART, 1)), ('E', 'o', Item(27, EMBERSEED, 2)), ('F', 'o', Item(28, NIGHTHEART, 1)), ('G', 'o', Guardian(49, 27, 93)), ('H', 'o', Asker(8, look::ELDER, DOWN))] };
+    ], ents: &[('1', 'o', Warp(SHORE, '8', DOWN)), ('2', 'V', Warp(HALL, '1', UP)), ('A', 'o', Keeper(14, LEFT)), ('B', 'o', Keeper(15, RIGHT)), ('C', 'o', Item(26, RILLHEART, 1)), ('E', 'o', Item(27, EMBERSEED, 2)), ('F', 'o', Item(28, NIGHTHEART, 1)), ('G', 'o', Guardian(49, 27, 93)), ('H', 'o', Asker(8, look::ELDER, DOWN))] };
 #[rustfmt::skip]
 pub const RIME_MAP: Map = Map { name: "Rimeholm", biome: Biome::Snow, tune: Tune::Rime, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[(208, 14), (210, 13), (213, 12), (214, 11), (151, 10), (81, 9), (155, 8), (206, 7), (205, 6), (80, 5)], lvls: (24, 27), rows: &[
     "TTTTTTTTTTTTTTTTTTTT22TTTTTTTTTTTTTT",

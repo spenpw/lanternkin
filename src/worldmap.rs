@@ -25,7 +25,7 @@ pub const PLACES: &[Place] = &[
     at(1, STAR, 138, 36, 15), at(1, FLATS, 226, 124, 26), at(1, FOUNDRY, 278, 92, 21),
 ];
 /// Maps that are not rooms but still share the spot of the place around them, as (map, place's map): a cellar, a hideout.
-const INSIDE: &[(usize, usize)] = &[];
+const INSIDE: &[(usize, usize)] = &[(TUMBLE, CAVE), (GALLERY, GROTTO), (HALL, VAULT)];
 /// Hills and headlands with nothing to visit on them: (page, x, y, r).
 const LAND: &[(usize, i32, i32, i32)] = &[(0, 62, 66, 16), (0, 112, 78, 22), (0, 68, 112, 18), (0, 156, 80, 26), (0, 196, 66, 18), (0, 200, 104, 20), (0, 70, 86, 21), (0, 186, 86, 13), (0, 66, 140, 16), (1, 90, 118, 12), (1, 246, 116, 14)];
 /// Height of the chart in logical pixels; the text panel covers the rest.

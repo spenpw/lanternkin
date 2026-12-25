@@ -6,11 +6,38 @@ document.documentElement.dataset.build = BUILD;
 const BTN = { u: 1, d: 2, l: 4, r: 8, A: 16, B: 32, S: 64 };
 const RATE = 32000;
 const dlg = $('#dlg');
-let keys = 0, touch = 0, wasm, actx, nextT = 0;
+let typed = false, keys = 0, touch = 0, wasm, actx, nextT = 0;
 
+// A save that won't load moves to one of these keys before anything is written over it. They are only ever added to.
+const OLD = KEY + '.old';
+const oldKey = n => OLD + (n ? '.' + (n + 1) : '');
+const why = e => e && e.name === 'QuotaExceededError' ? 'Browser storage is full.' : 'This browser is blocking storage.';
+let bad = ''; // the stored save, if it won't load and has no copy yet
+let unsaved = ''; // newer than what's stored, because the last save failed
 const store = {
-  get() { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } },
-  set(v) { try { localStorage.setItem(KEY, v); return true; } catch { $('#msg').textContent = 'Could not save: browser storage is unavailable.'; return false; } },
+  // Throws if the browser blocks storage.
+  read() { return localStorage.getItem(KEY) || ''; },
+  get() { try { return store.read(); } catch { return ''; } },
+  put(k, v) { localStorage.setItem(k, v); if (localStorage.getItem(k) !== v) throw new Error('not stored'); },
+  // Returns why it failed, or nothing.
+  set(v) {
+    try {
+      if (bad) store.keep();
+      store.put(KEY, v);
+      unsaved = '';
+      return '';
+    } catch (e) { failed = e; return why(e); }
+  },
+  olds() {
+    const out = [];
+    try { for (let t; (t = localStorage.getItem(oldKey(out.length))) !== null;) out.push(t); } catch {}
+    return out;
+  },
+  keep() {
+    const o = store.olds();
+    if (!o.includes(bad)) store.put(oldKey(o.length), bad);
+    bad = '';
+  },
 };
 
 // --- movement style: D-pad or floating joystick, remembered on this device
@@ -86,8 +113,18 @@ function readTouches(e) {
 for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) document.addEventListener(n, readTouches, { passive: false });
 for (const n of ['gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(n, e => e.preventDefault());
 
-const MAP = { ArrowUp: 1, KeyW: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 4, KeyA: 4, ArrowRight: 8, KeyD: 8, KeyZ: 16, Space: 16, KeyJ: 16, KeyX: 32, KeyK: 32, ShiftLeft: 32, Backspace: 32, Enter: 64, Escape: 64 };
-addEventListener('keydown', e => { if (!dlg.open && MAP[e.code]) { keys |= MAP[e.code]; wake(); e.preventDefault(); } });
+// The real bindings, with the names shown under Settings. Input and that list both read these.
+const KEYS = [
+  ['ArrowUp', 1, 'Arrow keys'], ['ArrowDown', 2, 'Arrow keys'], ['ArrowLeft', 4, 'Arrow keys'], ['ArrowRight', 8, 'Arrow keys'],
+  ['KeyW', 1, 'WASD'], ['KeyS', 2, 'WASD'], ['KeyA', 4, 'WASD'], ['KeyD', 8, 'WASD'],
+  ['Space', 16, 'Space'], ['KeyZ', 16, 'Z'], ['KeyJ', 16, 'J'],
+  ['KeyX', 32, 'X'], ['KeyK', 32, 'K'], ['ShiftLeft', 32, 'Left Shift'], ['Backspace', 32, 'Backspace'],
+  ['Enter', 64, 'Enter'], ['Escape', 64, 'Esc'],
+];
+const PADS = [[12, 1, 'D-pad'], [13, 2, 'D-pad'], [14, 4, 'D-pad'], [15, 8, 'D-pad'], [0, 16, 'A (or Cross)'], [1, 32, 'B (or Circle)'], [9, 64, 'Start']];
+const STICK = [[1, -1, 1], [1, 1, 2], [0, -1, 4], [0, 1, 8]]; // axis, direction, button
+const MAP = Object.fromEntries(KEYS);
+addEventListener('keydown', e => { typed = true; if (!dlg.open && MAP[e.code]) { keys |= MAP[e.code]; wake(); e.preventDefault(); } });
 addEventListener('keyup', e => { if (MAP[e.code]) keys &= ~MAP[e.code]; });
 addEventListener('blur', () => { keys = touch = 0; stick = null; drawStick(0, 0); });
 $('#mode').addEventListener('click', () => setMode(!joy, true));
@@ -99,11 +136,17 @@ function sum(s) {
   const row = k => (s.match(new RegExp('^' + k + ' (.*)$', 'm')) || [])[1] || '';
   return `${[...row('friend')].filter(c => c === '1').length} kin befriended, ${(+row('coins') || 0).toLocaleString()} coins`;
 }
+const page = id => { for (const p of ['main', 'ask', 'risk', 'keys']) $('#' + p).hidden = p !== id; };
+let failed = null, nth = 0;
 function panel(note) {
   const s = store.get();
-  $('#main').hidden = false; $('#ask').hidden = $('#risk').hidden = true;
-  $('#have').textContent = s ? `Last saved: ${sum(s)}. To save where you are right now, use Save in the game menu first.` : 'Nothing is saved on this device yet.';
-  $('#export').disabled = !s;
+  page('main');
+  $('#have').textContent = unsaved ? `The last save failed. ${why(failed)} Export your progress to keep it.` : s ? `Last saved: ${sum(s)}. To save where you are right now, use Save in the game menu first.` : 'Nothing is saved on this device yet.';
+  $('#export').disabled = !s && !unsaved;
+  const o = store.olds().length;
+  $('#oldsave').hidden = !o && !bad;
+  $('#oldsave').textContent = o > 1 ? `Export unreadable save ${nth % o + 1} of ${o}` : 'Export unreadable save';
+  devices();
   $('#import').disabled = !wasm;
   $('#note').textContent = note || '';
   if (!dlg.open) { keys = touch = 0; stick = null; drawStick(0, 0); dlg.showModal(); }
@@ -112,34 +155,63 @@ for (const b of document.querySelectorAll('.settings')) b.addEventListener('clic
 dlg.addEventListener('close', () => { keys = touch = 0; incoming = ''; if (document.activeElement) document.activeElement.blur(); });
 $('#close').addEventListener('click', () => dlg.close());
 $('#no').addEventListener('click', () => panel('Nothing was changed.'));
-$('#export').addEventListener('click', () => {
+function download(text, name) {
   const d = new Date(), p = n => String(n).padStart(2, '0');
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([store.get()], { type: 'text/plain' }));
-  a.download = `lanternkin-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`;
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  a.download = `${name}-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  $('#note').textContent = `Exported as ${a.download}`;
+  return `Exported as ${a.download}`;
+}
+$('#export').addEventListener('click', () => { $('#note').textContent = download(unsaved || store.get(), 'lanternkin'); });
+$('#oldsave').addEventListener('click', () => {
+  const o = store.olds();
+  const say = download(o.length ? o[nth++ % o.length] : bad, 'lanternkin-unreadable');
+  panel(say);
 });
 $('#import').addEventListener('click', () => { $('#pick').value = ''; $('#pick').click(); });
 $('#pick').addEventListener('change', async () => {
   const f = $('#pick').files[0];
   if (!f) return;
   try {
-    const text = f.size < 2e6 ? await f.text() : '', b = new TextEncoder().encode(text);
-    view(Uint8Array, wasm.text_buf(b.length), b.length).set(b);
+    const text = f.size < 2e6 ? await f.text() : '';
+    tell(text);
     // The game's own loader decides, so a bad file never touches the current save.
     if (!wasm.check_save()) return panel(`${f.name} is not a Lanternkin save, or it is damaged. Nothing was changed.`);
     incoming = text;
   } catch { return panel('That file could not be read. Nothing was changed.'); }
   const s = store.get();
   $('#cmp').textContent = `${f.name}: ${sum(incoming)}. ` + (s ? `It replaces the save on this device: ${sum(s)}. Export that one first if you want to keep it.` : 'There is no save on this device to lose.');
-  $('#main').hidden = true; $('#ask').hidden = false;
+  page('ask');
 });
 $('#yes').addEventListener('click', () => {
-  if (incoming && store.set(incoming)) location.reload();
-  else panel('This browser would not store the save. Nothing was changed.');
+  const no = store.set(incoming);
+  if (no) panel(`${no} Nothing was changed.`); else location.reload();
 });
+
+// --- the controls list, for whatever this device has besides touch buttons, which are labelled already
+const USES = [[15, 'Move'], [16, 'A: talk, choose'], [32, 'B: back, hold to run'], [64, 'Menu']];
+const anyPad = () => [...(navigator.getGamepads ? navigator.getGamepads() : [])].some(Boolean);
+function devices() {
+  const show = [];
+  if (typed || matchMedia('(hover:hover) and (pointer:fine)').matches) show.push(['Keyboard', KEYS, []]);
+  if (anyPad()) show.push(['Gamepad', PADS, ['left stick']]);
+  $('#controls').hidden = !show.length;
+  $('#lists').replaceChildren(...show.map(([head, table, stick]) => {
+    const box = document.createElement('dl'), add = (tag, text) => { const e = document.createElement(tag); e.textContent = text; box.append(e); };
+    add('h3', head);
+    for (const [bits, what] of USES) {
+      const names = [...new Set(table.filter(r => r[1] & bits).map(r => r[2])), ...(bits === 15 ? stick : [])];
+      const last = names.pop();
+      add('dt', what); add('dd', names.length ? names.join(', ') + ' or ' + last : last);
+    }
+    return box;
+  }));
+}
+$('#controls').addEventListener('click', () => { page('keys'); $('#back').focus(); });
+$('#back').addEventListener('click', () => panel());
+for (const n of ['gamepadconnected', 'gamepaddisconnected']) addEventListener(n, devices);
 
 // --- updates: compare this build with the one on the server
 let ready = false, busy = false;
@@ -154,9 +226,15 @@ async function check() {
   if (!r.ok) throw new Error('no version');
   ready = (await r.text()).trim() !== BUILD;
 }
+// Stores a pending save and tells the game how it went. False if it could not be stored.
 function keepSave() {
   const n = wasm.save_len();
-  return !n || store.set(new TextDecoder().decode(view(Uint8Array, wasm.save_ptr(), n)));
+  if (!n) return !unsaved;
+  const text = new TextDecoder().decode(view(Uint8Array, wasm.save_ptr(), n)), no = store.set(text);
+  if (no) unsaved = text;
+  tell(no && no + ' You can export your progress under Settings.');
+  wasm.save_done();
+  return !no;
 }
 $('#update').addEventListener('click', async () => {
   if (busy) return;
@@ -170,7 +248,9 @@ $('#update').addEventListener('click', async () => {
   if (!dlg.open) return; // closed while checking: don't interrupt the game
   if (!ready) { $('#note').textContent = say; return; }
   if (!wasm || (wasm.save_now() && keepSave())) return refresh();
-  $('#main').hidden = $('#ask').hidden = true; $('#risk').hidden = false;
+  $('#lose').textContent = unsaved ? "This browser isn't storing your save, so updating loses what you've done since the last one that worked. To keep it, export your save first."
+    : "The game can't save at this exact moment, so you'd go back to your last save. To keep everything, finish what you're doing and then update.";
+  page('risk');
 });
 $('#wait').addEventListener('click', () => dlg.close());
 $('#force').addEventListener('click', refresh);
@@ -188,14 +268,8 @@ function pads() {
   let m = 0;
   for (const g of navigator.getGamepads ? navigator.getGamepads() : []) {
     if (!g) continue;
-    const b = i => g.buttons[i] && g.buttons[i].pressed;
-    if (b(12) || g.axes[1] < -0.5) m |= 1;
-    if (b(13) || g.axes[1] > 0.5) m |= 2;
-    if (b(14) || g.axes[0] < -0.5) m |= 4;
-    if (b(15) || g.axes[0] > 0.5) m |= 8;
-    if (b(0)) m |= 16;
-    if (b(1)) m |= 32;
-    if (b(9)) m |= 64;
+    for (const [i, bit] of PADS) if (g.buttons[i] && g.buttons[i].pressed) m |= bit;
+    for (const [a, dir, bit] of STICK) if (g.axes[a] * dir > 0.5) m |= bit;
   }
   return m;
 }
@@ -203,6 +277,8 @@ function pads() {
 // Any call into the game may grow its memory, which detaches the old buffer.
 // Taking the pointer as an argument means the call has finished before `buffer` is read.
 const view = (T, ptr, n) => new T(wasm.memory.buffer, ptr, n);
+// Leaves text for the next call into the game.
+const tell = s => { const b = new TextEncoder().encode(s); view(Uint8Array, wasm.text_buf(b.length), b.length).set(b); };
 
 // --- audio: queue short buffers a little ahead of the clock
 function wake() {
@@ -231,9 +307,17 @@ document.addEventListener('visibilitychange', () => { if (actx) document.hidden 
 (async () => {
   const bytes = await (await fetch('lanternkin.wasm')).arrayBuffer();
   wasm = (await WebAssembly.instantiate(bytes, {})).instance.exports;
-  const save = new TextEncoder().encode(store.get());
-  view(Uint8Array, wasm.text_buf(save.length), save.length).set(save);
+  let save = '', say = '';
+  try { save = store.read(); } catch (e) { say = why(e) + ' Your progress can only be kept by exporting it under Settings.'; }
+  tell(save);
+  if (save && !wasm.check_save()) {
+    bad = save;
+    try { store.keep(); } catch {} // tried again before anything is written
+    say = 'Your save could not be loaded. It may be damaged, or from a newer version. A copy is kept: you can export it under Settings.';
+  }
+  tell(save);
   wasm.init(Date.now() >>> 0);
+  if (say) { tell(say); wasm.notice(); }
   // Draw at the game's own size, enlarge by a whole number, then let the browser shrink that to fit.
   // Pixels stay crisp and even at any screen size.
   const PW = 640, PH = 480, canvas = $('#c'), ctx = canvas.getContext('2d', { alpha: false });
