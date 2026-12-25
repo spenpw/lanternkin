@@ -640,14 +640,14 @@ fn ask_around(g: &mut Game, x: i32, y: i32) {
     }
 }
 
-fn page_keys(g: &mut Game, p: &Pad) {
+fn page_keys(g: &mut Game, pad: &Pad) {
     let n = legends().count();
     let c = &mut g.story.legends_a.cur;
     let was = *c;
-    if p.hit(Pad::DOWN) {
+    if pad.hit(Pad::DOWN) {
         *c = (*c + 1) % n;
     }
-    if p.hit(Pad::UP) {
+    if pad.hit(Pad::UP) {
         *c = (*c + n - 1) % n;
     }
     if was != *c {
@@ -778,27 +778,27 @@ fn meet(g: &mut Game, l: &Legend) {
     }
 }
 
-fn ready(g: &mut Game, b: &mut Battle) {
+fn ready(g: &mut Game, battle: &mut Battle) {
     g.story.legends_a.lanterns = None;
-    if let Foe::Rare(f) = b.foe {
+    if let Foe::Rare(f) = battle.foe {
         if g.flags[f] && lair(g.map).is_some_and(|l| l.flag == f) {
-            b.warmth = 0;
+            battle.warmth = 0;
             g.story.legends_a.lanterns = Some([g.bag[LANTERN], g.bag[BRIGHT]]);
         }
     }
 }
 
-fn ended(g: &mut Game, b: &Battle) -> bool {
-    let Some(l) = lair(g.map).filter(|l| b.foe == Foe::Rare(l.flag)) else {
+fn ended(g: &mut Game, battle: &Battle) -> bool {
+    let Some(l) = lair(g.map).filter(|l| battle.foe == Foe::Rare(l.flag)) else {
         return false;
     };
     let name = SPECIES[l.kin as usize].name;
     let Some(kept) = g.story.legends_a.lanterns.take() else {
-        g.story.legends_a.spent = b.over == Some(Outcome::Caught);
+        g.story.legends_a.spent = battle.over == Some(Outcome::Caught);
         return false;
     };
     (g.bag[LANTERN], g.bag[BRIGHT]) = (kept[0], kept[1]);
-    match b.over {
+    match battle.over {
         Some(Outcome::Won) => {
             g.story.legends_a.spent = true;
             let mut got = [0; 4];
@@ -839,106 +839,106 @@ const LIT: usize = 0;
 const WARM: usize = 0;
 const LIFTED: usize = 0;
 /// Whether the player's move this turn was of one of these types.
-fn moved(b: &Battle, of: &[Ty]) -> bool {
-    b.used[0].is_some_and(|m| of.contains(&MOVES[m as usize].ty))
+fn moved(battle: &Battle, of: &[Ty]) -> bool {
+    battle.used[0].is_some_and(|m| of.contains(&MOVES[m as usize].ty))
 }
 
-fn both_up(b: &Battle) -> bool {
-    b.kin(0).alive() && b.kin(1).alive()
+fn both_up(battle: &Battle) -> bool {
+    battle.kin(0).alive() && battle.kin(1).alive()
 }
 
 /// Auroryx is always first, and quicker each turn. Bracing gives it nobody to race.
-fn gallop(b: &mut Battle, _: &mut Rng) {
-    if !both_up(b) {
+fn gallop(battle: &mut Battle, _: &mut Rng) {
+    if !both_up(battle) {
         return;
     }
-    if matches!(b.acts[0], Some(Action::Brace)) {
-        if b.notes[PACE] > 0 {
-            b.say("You stand your ground. With nobody to race, Auroryx slows to a walk.");
+    if matches!(battle.acts[0], Some(Action::Brace)) {
+        if battle.notes[PACE] > 0 {
+            battle.say("You stand your ground. With nobody to race, Auroryx slows to a walk.");
         }
-        b.notes[PACE] = 0;
-        (b.sides[1].stage[0], b.sides[1].stage[2]) = (0, 0);
+        battle.notes[PACE] = 0;
+        (battle.sides[1].stage[0], battle.sides[1].stage[2]) = (0, 0);
         return;
     }
-    b.notes[PACE] = (b.notes[PACE] + 1).min(3);
+    battle.notes[PACE] = (battle.notes[PACE] + 1).min(3);
     // The quicker it goes, the harder it lands.
-    (b.sides[1].stage[0], b.sides[1].stage[2]) = (b.notes[PACE] - 1, b.notes[PACE]);
-    match b.notes[PACE] {
-        1 => b.say("Auroryx breaks into a run."),
-        2 => b.say("Auroryx runs faster still. It's only a streak of light!"),
+    (battle.sides[1].stage[0], battle.sides[1].stage[2]) = (battle.notes[PACE] - 1, battle.notes[PACE]);
+    match battle.notes[PACE] {
+        1 => battle.say("Auroryx breaks into a run."),
+        2 => battle.say("Auroryx runs faster still. It's only a streak of light!"),
         _ => {
-            b.say("Auroryx laps you, and catches you on the way past!");
-            b.steps.push(Step::Strike(1, Ty::Glow));
-            let d = b.kin(0).max_hp() / 4;
-            b.hurt(0, d);
+            battle.say("Auroryx laps you, and catches you on the way past!");
+            battle.steps.push(Step::Strike(1, Ty::Glow));
+            let d = battle.kin(0).max_hp() / 4;
+            battle.hurt(0, d);
         }
     }
 }
 
 /// Any Glow move wakes the lamp in Fathomaw.
-fn rekindle(b: &mut Battle, _: &mut Rng) {
-    if b.notes[LIT] == 1 || !b.kin(1).alive() || !moved(b, &[Ty::Glow]) {
+fn rekindle(battle: &mut Battle, _: &mut Rng) {
+    if battle.notes[LIT] == 1 || !battle.kin(1).alive() || !moved(battle, &[Ty::Glow]) {
         return;
     }
-    b.notes[LIT] = 1;
-    b.steps.push(Step::Aura(1, 0xffe08a));
-    b.say("Deep inside Fathomaw, the drowned lamp flickers. It remembers!");
-    b.set_sky(Weather::Clear);
-    b.sides[1].stage[1] = -1;
-    b.say("The fog melts away. Fathomaw lets down its guard and holds quite still, listening to the light.");
+    battle.notes[LIT] = 1;
+    battle.steps.push(Step::Aura(1, 0xffe08a));
+    battle.say("Deep inside Fathomaw, the drowned lamp flickers. It remembers!");
+    battle.set_sky(Weather::Clear);
+    battle.sides[1].stage[1] = -1;
+    battle.say("The fog melts away. Fathomaw lets down its guard and holds quite still, listening to the light.");
 }
 
 /// Borealisk breathes in, and in, and out.
-fn breath(b: &mut Battle, _: &mut Rng) {
-    if !b.kin(1).alive() {
+fn breath(battle: &mut Battle, _: &mut Rng) {
+    if !battle.kin(1).alive() {
         return;
     }
-    match b.turns % 3 {
+    match battle.turns % 3 {
         1 => {
-            b.notes[WARM] = 0;
-            b.say("Borealisk draws a long, slow breath.");
+            battle.notes[WARM] = 0;
+            battle.say("Borealisk draws a long, slow breath.");
         }
-        2 if moved(b, &[Ty::Ember]) => {
-            b.notes[WARM] = 1;
-            b.steps.push(Step::Aura(1, 0xff9a5a));
-            b.say("The warmth tickles its nose. Borealisk forgets what it was about to do.");
+        2 if moved(battle, &[Ty::Ember]) => {
+            battle.notes[WARM] = 1;
+            battle.steps.push(Step::Aura(1, 0xff9a5a));
+            battle.say("The warmth tickles its nose. Borealisk forgets what it was about to do.");
         }
-        2 => b.say("Borealisk holds its breath. Frost creeps up the glass of your lantern."),
-        _ if b.notes[WARM] == 1 => {
-            b.notes[WARM] = 0;
-            b.say("Borealisk breathes out. It's only a puff of mist, and it looks rather pleased with it.");
+        2 => battle.say("Borealisk holds its breath. Frost creeps up the glass of your lantern."),
+        _ if battle.notes[WARM] == 1 => {
+            battle.notes[WARM] = 0;
+            battle.say("Borealisk breathes out. It's only a puff of mist, and it looks rather pleased with it.");
         }
         _ => {
-            b.say("Borealisk breathes out. The first winter rolls over all your kin!");
-            b.steps.push(Step::Aura(0, 0xb8e8ff));
-            let at = b.sides[0].at;
-            for (i, k) in b.mine.iter_mut().enumerate() {
+            battle.say("Borealisk breathes out. The first winter rolls over all your kin!");
+            battle.steps.push(Step::Aura(0, 0xb8e8ff));
+            let at = battle.sides[0].at;
+            for (i, k) in battle.mine.iter_mut().enumerate() {
                 if i != at && k.alive() {
                     k.hp = (k.hp - k.max_hp() / 10).max(1);
                 }
             }
-            if b.kin(0).alive() {
-                let d = b.kin(0).max_hp() / 5;
-                b.hurt(0, d);
-                b.afflict(0, Status::Chill, false);
+            if battle.kin(0).alive() {
+                let d = battle.kin(0).max_hp() / 5;
+                battle.hurt(0, d);
+                battle.afflict(0, Status::Chill, false);
             }
         }
     }
 }
 
 /// Eldergrove drinks from the ground each turn, unless flame or wind has just lifted its roots.
-fn drink(b: &mut Battle, _: &mut Rng) {
-    if !b.kin(1).alive() {
+fn drink(battle: &mut Battle, _: &mut Rng) {
+    if !battle.kin(1).alive() {
         return;
     }
-    b.notes[LIFTED] = (moved(b, &[Ty::Ember, Ty::Gale]) && b.took[1] > 0) as i32;
-    if b.notes[LIFTED] == 1 {
-        return b.say("Eldergrove lifts its roots out of the way. It can't drink like that.");
+    battle.notes[LIFTED] = (moved(battle, &[Ty::Ember, Ty::Gale]) && battle.took[1] > 0) as i32;
+    if battle.notes[LIFTED] == 1 {
+        return battle.say("Eldergrove lifts its roots out of the way. It can't drink like that.");
     }
-    let (hp, max) = (b.kin(1).hp, b.kin(1).max_hp());
+    let (hp, max) = (battle.kin(1).hp, battle.kin(1).max_hp());
     if hp < max {
-        b.mend(1, max / 9);
-        b.say("Eldergrove drinks from the ground, and mends.");
+        battle.mend(1, max / 9);
+        battle.say("Eldergrove drinks from the ground, and mends.");
     }
 }
 
@@ -2641,8 +2641,8 @@ pub(super) mod tests {
         }
     }
 
-    fn was_there(w: &Wood, i: usize) -> At {
-        *w.trees[i].iter().find(|t| Some(**t) != w.new[i]).unwrap()
+    fn was_there(wood: &Wood, i: usize) -> At {
+        *wood.trees[i].iter().find(|t| Some(**t) != wood.new[i]).unwrap()
     }
 
     /// Chasing never works, it never gets off its shelf, and waiting on the right stone always does.
@@ -3036,10 +3036,10 @@ pub(super) mod tests {
         )
     }
 
-    fn using(b: &mut Battle, m: u8) -> Action {
-        let k = b.sides[0].at;
-        b.mine[k].moves[0] = m;
-        b.sides[0].focus = 6;
+    fn using(battle: &mut Battle, m: u8) -> Action {
+        let k = battle.sides[0].at;
+        battle.mine[k].moves[0] = m;
+        battle.sides[0].focus = 6;
         Action::Move(0)
     }
 

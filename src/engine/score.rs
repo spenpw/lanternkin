@@ -57,8 +57,8 @@ static MOON: Band = Band { parts: [FLUTE, SOFT, BASS], drums: 0.6, echo: (4, 0.2
 static LAMP: Band = Band { parts: [LEAD, HARM, BASS], drums: 0.0, echo: (4, 0.22) };
 static SKY: Band = Band { parts: [BELL, HARM, BASS], drums: 0.0, echo: (6, 0.4) };
 
-pub(crate) fn song(t: Tune) -> Option<(Song, &'static Band)> {
-    Some(match t {
+pub(crate) fn song(tune: Tune) -> Option<(Song, &'static Band)> {
+    Some(match tune {
         // --- the villages: the Town tune, told the local way
         // A pond waltz in F.
         Tune::Mossmere => (
@@ -483,11 +483,11 @@ mod tests {
         assert!(bad.is_empty(), "{bad:#?}");
     }
 
-    fn render(t: Tune, veil: bool) -> Vec<f32> {
+    fn render(tune: Tune, veil: bool) -> Vec<f32> {
         let mut y = Synth::new();
-        y.play(t);
+        y.play(tune);
         y.veil(veil);
-        let mut v = vec![0i16; t.samples() * 2 + RATE as usize / 4];
+        let mut v = vec![0i16; tune.samples() * 2 + RATE as usize / 4];
         y.fill(&mut v);
         v.into_iter().map(|s| s as f32 / 32768.0).collect()
     }

@@ -203,16 +203,16 @@ impl Game {
             ));
         }
     }
-    pub(crate) fn wood_tick(&mut self, i: &mut Inside, p: &Pad) {
+    pub(crate) fn wood_tick(&mut self, i: &mut Inside, pad: &Pad) {
         let gains = match i {
             Inside::Book(b) => {
-                b.tick(p, &mut self.synth);
+                b.tick(pad, &mut self.synth);
                 if b.done {
                     self.fade_to(Go::Leave);
                 }
                 vec![]
             }
-            Inside::Walk(v) => v.tick(p, &mut self.wood, &mut self.synth),
+            Inside::Walk(v) => v.tick(pad, &mut self.wood, &mut self.synth),
         };
         for g in gains {
             match g {

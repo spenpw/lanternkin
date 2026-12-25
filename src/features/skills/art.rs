@@ -11,25 +11,25 @@ use crate::world::maps::*;
 use crate::world::tiles::{self, hash, P};
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
-fn painted(skill: usize, b: Biome) -> Rc<Sprite> {
+fn painted(skill: usize, biome: Biome) -> Rc<Sprite> {
     thread_local!(static C: RefCell<HashMap<(usize, u8), Rc<Sprite>>> = RefCell::new(HashMap::new()));
     C.with(|c| {
         c.borrow_mut()
-            .entry((skill, b as u8))
-            .or_insert_with(|| Rc::new(if skill == PRUNE { brambles(b) } else { cracked(b) }))
+            .entry((skill, biome as u8))
+            .or_insert_with(|| Rc::new(if skill == PRUNE { brambles(biome) } else { cracked(biome) }))
             .clone()
     })
 }
 
 /// A thicket of arching canes with thorns and a few stubborn flowers.
-pub(super) fn brambles(b: Biome) -> Sprite {
+pub(super) fn brambles(biome: Biome) -> Sprite {
     use S::*;
-    let leaf = region(b).tall;
+    let leaf = region(biome).tall;
     let pal = [
         mix(leaf[0], INK, 0.25),
         leaf[1],
         0x7a4a44,
-        if b == Biome::Snow { 0xf4faff } else { 0xf08fb0 },
+        if biome == Biome::Snow { 0xf4faff } else { 0xf08fb0 },
         0xffe9a0,
         leaf[2],
     ];
@@ -69,9 +69,9 @@ pub(super) fn brambles(b: Biome) -> Sprite {
 }
 
 /// A block of the local stone, split down the middle.
-pub(super) fn cracked(b: Biome) -> Sprite {
+pub(super) fn cracked(biome: Biome) -> Sprite {
     use S::*;
-    let base = match b {
+    let base = match biome {
         Biome::Cave => 0x9a8db0,
         Biome::Ash => 0x9a6a62,
         Biome::Foundry => 0xb08a70,
@@ -105,11 +105,11 @@ pub(super) fn cracked(b: Biome) -> Sprite {
 }
 
 /// Something in the way, with the origin at its tile.
-pub fn snag(c: &mut Canvas, a: Thing, b: Biome, t: i32) {
+pub fn snag(c: &mut Canvas, a: Thing, biome: Biome, t: i32) {
     let Thing::Snag(k) = a else { return };
     if k != SHINE {
         c.ellipse(8, 14, 10, 3, INK, 0.3);
-        return c.blit(&painted(k, b), -4, -7, false);
+        return c.blit(&painted(k, biome), -4, -7, false);
     }
 
     // Old dark, breathing, with somebody small looking out of it now and then.
@@ -144,12 +144,12 @@ pub(super) fn wing(c: &mut Canvas, x: i32, y: i32) {
 }
 
 /// Where a rider sits on a kin's picture: how far down its back is, in logical pixels.
-fn seat(s: &Sprite) -> i32 {
-    let mut tops: Vec<i32> = (s.w * 30 / 100..s.w * 54 / 100)
-        .map(|x| (0..s.h).find(|y| s.px[(y * s.w + x) as usize] != 0).unwrap_or(s.h / 2))
+fn seat(sprite: &Sprite) -> i32 {
+    let mut tops: Vec<i32> = (sprite.w * 30 / 100..sprite.w * 54 / 100)
+        .map(|x| (0..sprite.h).find(|y| sprite.px[(y * sprite.w + x) as usize] != 0).unwrap_or(sprite.h / 2))
         .collect();
     tops.sort();
-    (tops[tops.len() / 2]).clamp(s.h / 8, s.h * 6 / 10) / RES
+    (tops[tops.len() / 2]).clamp(sprite.h / 8, sprite.h * 6 / 10) / RES
 }
 
 impl Game {

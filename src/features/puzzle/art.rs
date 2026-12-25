@@ -371,7 +371,7 @@ pub(super) fn gate(m: usize, side: bool) -> Sprite {
 }
 
 /// The four gate marks differ in shape as well as colour.
-pub(crate) fn mark(s: &mut Sprite, cx: i32, cy: i32, m: usize) {
+pub(crate) fn mark(sprite: &mut Sprite, cx: i32, cy: i32, m: usize) {
     let c = MARK[m];
     for y in -6i32..=6 {
         for x in -6i32..=6 {
@@ -388,7 +388,7 @@ pub(crate) fn mark(s: &mut Sprite, cx: i32, cy: i32, m: usize) {
             };
             if on {
                 put(
-                    s,
+                    sprite,
                     cx + x,
                     cy + y,
                     if m == 0 && x.abs() <= 1 && (-1..=3).contains(&y) {
@@ -525,7 +525,7 @@ pub(super) fn chest(open: bool) -> Sprite {
 }
 
 /// Small carved signs, eleven pixels across.
-pub(super) fn emblem(s: &mut Sprite, cx: i32, cy: i32, e: Emblem) {
+pub(super) fn emblem(sprite: &mut Sprite, cx: i32, cy: i32, e: Emblem) {
     let pic: [&str; 9] = match e {
         Emblem::Sun => [
             "..........#",
@@ -609,8 +609,13 @@ pub(super) fn emblem(s: &mut Sprite, cx: i32, cy: i32, e: Emblem) {
     for (y, r) in pic.iter().enumerate() {
         for (x, b) in r.bytes().enumerate() {
             if b == b'#' && !(sun && y == 0) {
-                put(s, cx - 5 + x as i32, cy - 4 + y as i32, 0x443858);
-                put(s, cx - 5 + x as i32, cy - 3 + y as i32, if r_at(&pic, x, y + 1) { 0x443858 } else { 0xcfc6d8 });
+                put(sprite, cx - 5 + x as i32, cy - 4 + y as i32, 0x443858);
+                put(
+                    sprite,
+                    cx - 5 + x as i32,
+                    cy - 3 + y as i32,
+                    if r_at(&pic, x, y + 1) { 0x443858 } else { 0xcfc6d8 },
+                );
             }
         }
     }

@@ -387,24 +387,24 @@ impl Play {
         }
     }
 
-    pub fn tick(&mut self, p: &Pad, v: &mut Village, r: &mut Rng, s: &mut Synth) -> Vec<Gain> {
+    pub fn tick(&mut self, pad: &Pad, village: &mut Village, rng: &mut Rng, synth: &mut Synth) -> Vec<Gain> {
         // A moment's grace, so the press that ended one screen can't also answer the next.
         if self.hush > 0 {
             self.hush -= 1;
             return vec![];
         }
         if let Some(c) = &mut self.pause {
-            if p.hit(Pad::UP | Pad::DOWN) {
+            if pad.hit(Pad::UP | Pad::DOWN) {
                 *c = 1 - *c;
-                s.sfx(Sfx::Blip);
+                synth.sfx(Sfx::Blip);
             }
-            if p.hit(Pad::B | Pad::START | Pad::SELECT) {
+            if pad.hit(Pad::B | Pad::START | Pad::SELECT) {
                 self.pause = None;
-                s.sfx(Sfx::Back);
-            } else if p.hit(Pad::A) {
+                synth.sfx(Sfx::Back);
+            } else if pad.hit(Pad::A) {
                 let go = *c == 1;
                 self.pause = None;
-                s.sfx(Sfx::Ok);
+                synth.sfx(Sfx::Ok);
                 if go {
                     return vec![Gain::Leave];
                 }
@@ -412,25 +412,25 @@ impl Play {
             return vec![];
         }
         let busy = self.busy();
-        if p.hit(Pad::B | Pad::START | Pad::SELECT) {
+        if pad.hit(Pad::B | Pad::START | Pad::SELECT) {
             if let Kind::Fish(Fishing { st: st @ Cast::Meet(_), .. }) = &mut self.kind {
                 *st = Cast::Book;
-                s.sfx(Sfx::Splash);
+                synth.sfx(Sfx::Splash);
                 self.hush = 12;
                 return vec![];
             }
             if busy {
                 self.pause = Some(0);
-                s.sfx(Sfx::Ok);
+                synth.sfx(Sfx::Ok);
                 return vec![];
             }
-            s.sfx(Sfx::Back);
+            synth.sfx(Sfx::Back);
             return vec![Gain::Leave];
         }
         let out = match &mut self.kind {
-            Kind::Fish(f) => f.tick(p, v, r, s),
-            Kind::Race(g) => g.tick(p, v, r, s),
-            Kind::Glass(g) => g.tick(p, v, r, s),
+            Kind::Fish(f) => f.tick(pad, village, rng, synth),
+            Kind::Race(g) => g.tick(pad, village, rng, synth),
+            Kind::Glass(g) => g.tick(pad, village, rng, synth),
         };
         if busy != self.busy() {
             self.hush = 12;
@@ -438,12 +438,12 @@ impl Play {
         out
     }
 
-    pub fn draw(&self, c: &mut Canvas, v: &Village, hero: &Sprite, t: u64) {
+    pub fn draw(&self, c: &mut Canvas, village: &Village, hero: &Sprite, t: u64) {
         let t = t as i32;
         match &self.kind {
-            Kind::Fish(f) => f.draw(c, v, hero, t),
-            Kind::Race(r) => r.draw(c, v, t),
-            Kind::Glass(g) => g.draw(c, v, t),
+            Kind::Fish(f) => f.draw(c, village, hero, t),
+            Kind::Race(r) => r.draw(c, village, t),
+            Kind::Glass(g) => g.draw(c, village, t),
         }
         if let Some(cur) = self.pause {
             c.fade(INK, 0.35);

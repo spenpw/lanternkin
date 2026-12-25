@@ -36,9 +36,9 @@ pub fn grade(gift: u8) -> usize {
 }
 
 /// The whole flame in a sentence, and what this kin does best. Every one of them is good news.
-pub fn verdict(k: &Kin) -> (&'static str, &'static str) {
-    let sum: i32 = k.gift.iter().map(|g| *g as i32).sum();
-    let (least, most) = (*k.gift.iter().min().unwrap(), *k.gift.iter().max().unwrap());
+pub fn verdict(kin: &Kin) -> (&'static str, &'static str) {
+    let sum: i32 = kin.gift.iter().map(|g| *g as i32).sum();
+    let (least, most) = (*kin.gift.iter().min().unwrap(), *kin.gift.iter().max().unwrap());
     let all = match sum {
         46.. => "What a blaze! People will be telling stories about this flame for years.",
         36..=45 => "A strong, glad flame. The whole room is brighter for it.",
@@ -53,14 +53,14 @@ pub fn verdict(k: &Kin) -> (&'static str, &'static str) {
             "Its heart is in its Attack. It means every blow.",
             "Its heart is in its Guard. It would stand in front of you in any storm.",
             "Its heart is in its Speed. It's always first to the door.",
-        ][k.gift.iter().position(|g| *g == most).unwrap()]
+        ][kin.gift.iter().position(|g| *g == most).unwrap()]
     };
     (all, best)
 }
 
 /// What a temper raises and lowers.
-pub fn temper(k: &Kin) -> String {
-    match TEMPERS[k.temper as usize % TEMPERS.len()] {
+pub fn temper(kin: &Kin) -> String {
+    match TEMPERS[kin.temper as usize % TEMPERS.len()] {
         (n, up, down) if up < 3 && down < 3 => {
             format!("{n} temper: {} a tenth higher, {} a tenth lower.", STAT[up], STAT[down])
         }
@@ -128,32 +128,32 @@ impl Game {
     }
 
     /// One frame of a reading. True once it is over.
-    pub(crate) fn reading(&mut self, r: &mut Reading, p: &Pad) -> bool {
+    pub(crate) fn reading(&mut self, r: &mut Reading, pad: &Pad) -> bool {
         let Some(_) = r.who else {
             let n = self.party.len().max(1);
             let old = r.cur;
-            if p.hit(Pad::DOWN) {
+            if pad.hit(Pad::DOWN) {
                 r.cur = (r.cur + 1) % n;
             }
-            if p.hit(Pad::UP) {
+            if pad.hit(Pad::UP) {
                 r.cur = (r.cur + n - 1) % n;
             }
             if r.cur != old {
                 self.synth.sfx(Sfx::Blip);
             }
-            if p.hit(Pad::A) {
+            if pad.hit(Pad::A) {
                 match self.read_flame((false, r.cur)) {
                     Some(new) => *r = new,
                     None => return true,
                 }
             }
-            return p.hit(Pad::B);
+            return pad.hit(Pad::B);
         };
         r.t += 1;
         if (0..4).any(|i| r.t == START + i * EACH) {
             self.synth.sfx(Sfx::Flicker);
         }
-        if !p.hit(Pad::A | Pad::B) {
+        if !pad.hit(Pad::A | Pad::B) {
             return false;
         }
         if r.t < DONE {

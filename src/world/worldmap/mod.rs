@@ -438,19 +438,19 @@ impl Chart {
     }
 
     /// Moves the cursor; true if it went somewhere.
-    pub fn steer(&mut self, p: &Pad, v: &View) -> bool {
+    pub fn steer(&mut self, pad: &Pad, v: &View) -> bool {
         if self.turn.is_some() {
             return false;
         }
         for (b, d) in WAYS {
-            if !p.hit(b) {
+            if !pad.hit(b) {
                 continue;
             }
             let Some(n) = v.step(self.cur, d) else { return false };
             let (from, to) = (&PLACES[self.cur], &PLACES[n]);
             // Holding the button never turns the page, or it would flick back and forth.
             if from.page != to.page {
-                if p.repeating() {
+                if pad.repeating() {
                     return false;
                 }
                 self.turn = Some((0, from.page));

@@ -123,8 +123,8 @@ impl Game {
     }
 
     /// The same, for tests.
-    pub fn debug_flock(&mut self, k: Kin) -> Kin {
-        self.flock(k)
+    pub fn debug_flock(&mut self, kin: Kin) -> Kin {
+        self.flock(kin)
     }
 
     /// What people in the villages are saying about it.

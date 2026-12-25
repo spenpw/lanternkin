@@ -327,16 +327,17 @@ mod tests {
         )
     }
 
-    fn beat(b: &mut Battle) -> Vec<i32> {
-        let old: Vec<i32> = b.mine.iter().map(|k| k.xp).collect();
-        b.steps.clear();
-        b.kin_mut(FOE).hp = 0;
-        b.settle();
-        b.mine.iter().zip(old).map(|(k, x)| k.xp - x).collect()
+    fn beat(battle: &mut Battle) -> Vec<i32> {
+        let old: Vec<i32> = battle.mine.iter().map(|k| k.xp).collect();
+        battle.steps.clear();
+        battle.kin_mut(FOE).hp = 0;
+        battle.settle();
+        battle.mine.iter().zip(old).map(|(k, x)| k.xp - x).collect()
     }
 
-    fn said(b: &Battle) -> Vec<String> {
-        b.steps
+    fn said(battle: &Battle) -> Vec<String> {
+        battle
+            .steps
             .iter()
             .filter_map(|s| if let Step::Say(t) = s { t.contains("glow").then(|| t.clone()) } else { None })
             .collect()

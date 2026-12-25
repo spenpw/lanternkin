@@ -326,25 +326,25 @@ impl Kit {
 }
 
 /// The main surface of a kin, from its plan and type.
-pub fn body_stuff(r: &Row) -> Stuff {
-    let has = |n: &str| r.art.split(' ').any(|f| f == n);
-    let plan = r.art.split(' ').next().unwrap_or("");
+pub fn body_stuff(row: &Row) -> Stuff {
+    let has = |n: &str| row.art.split(' ').any(|f| f == n);
+    let plan = row.art.split(' ').next().unwrap_or("");
     match plan {
         _ if has("core") || has("cog") => Stuff::Metal,
-        "golem" if r.ty == Ty::Moss => Stuff::Leaf,
+        "golem" if row.ty == Ty::Moss => Stuff::Leaf,
         "golem" => Stuff::Rock,
         "bird" | "flyer" if !has("mouse") && !has("cat") && !has("bat") => Stuff::Feather,
         "drake" | "serp" | "fish" => Stuff::Scale,
         "bulb" => Stuff::Leaf,
         "quad" | "stag" | "prowl" | "hulk" | "imp" | "brute" | "moth" | "flyer" => {
-            if r.ty == Ty::Stone {
+            if row.ty == Ty::Stone {
                 Stuff::Rock
             } else {
                 Stuff::Fur
             }
         }
-        "blob" if r.ty == Ty::Stone => Stuff::Rock,
-        "blob" if r.ty == Ty::Gloom && !has("sleepy") && !has("one") => Stuff::Fur,
+        "blob" if row.ty == Ty::Stone => Stuff::Rock,
+        "blob" if row.ty == Ty::Gloom && !has("sleepy") && !has("one") => Stuff::Fur,
         _ => Stuff::Smooth,
     }
 }

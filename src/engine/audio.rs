@@ -102,8 +102,8 @@ fn score(t: Tune) -> Option<(Song, Option<&'static Band>)> {
     song(t).map(|s| (s, None)).or_else(|| crate::engine::score::song(t).map(|(s, b)| (s, Some(b))))
 }
 
-fn song(t: Tune) -> Option<Song> {
-    Some(match t {
+fn song(tune: Tune) -> Option<Song> {
+    Some(match tune {
         Tune::Title => Song {
             bpm: 84,
             looped: true,
@@ -377,16 +377,16 @@ impl Synth {
         }
     }
 
-    pub fn play(&mut self, t: Tune) {
-        if t == self.tune {
+    pub fn play(&mut self, tune: Tune) {
+        if tune == self.tune {
             return;
         }
-        self.resume = if t == Tune::Win { self.tune } else { Tune::Silence };
-        self.tune = t;
+        self.resume = if tune == Tune::Win { self.tune } else { Tune::Silence };
+        self.tune = tune;
         self.tracks = Default::default();
         self.band = None;
         self.echo.clear();
-        if let Some((s, band)) = score(t) {
+        if let Some((s, band)) = score(tune) {
             self.tracks = [parse(s.lead), parse(s.harm), parse(s.bass), parse(s.drum)];
             self.looped = s.looped;
             self.step_len = step_len(s.bpm);

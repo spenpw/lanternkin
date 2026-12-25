@@ -363,22 +363,22 @@ pub(super) fn paint(v: &View, page: usize) -> Sprite {
     s
 }
 
-fn stamp(s: &mut Sprite, a: &Sprite, x: i32, y: i32) {
+fn stamp(sprite: &mut Sprite, a: &Sprite, x: i32, y: i32) {
     for yy in 0..a.h {
         for xx in 0..a.w {
             let p = a.px[(yy * a.w + xx) as usize];
             if p != 0 {
-                put(s, x + xx, y + yy, p & 0xffffff);
+                put(sprite, x + xx, y + yy, p & 0xffffff);
             }
         }
     }
 }
 
-fn compass(s: &mut Sprite, cx: i32, cy: i32) {
+fn compass(sprite: &mut Sprite, cx: i32, cy: i32) {
     for r in [27.0f32, 22.0] {
         for i in 0..400 {
             let a = i as f32 * 0.0157;
-            put(s, cx + (a.cos() * r) as i32, cy + (a.sin() * r) as i32, 0xd8c08a);
+            put(sprite, cx + (a.cos() * r) as i32, cy + (a.sin() * r) as i32, 0xd8c08a);
         }
     }
     for (dir, long, light, dark) in [(0.785f32, 13.0f32, 0xd8c08a, 0xa8854f), (0.0, 25.0, 0xfdf3d8, 0xb9793f)] {
@@ -392,7 +392,7 @@ fn compass(s: &mut Sprite, cx: i32, cy: i32) {
                 }
                 let up = v < 0.0 && v.abs() > u.abs() && dir == 0.0;
                 put(
-                    s,
+                    sprite,
                     cx + x,
                     cy + y,
                     if (u * v > 0.0) ^ (u.abs() > v.abs()) {
@@ -443,8 +443,8 @@ const HOUSE: usize = 26;
 /// Village roofs that have their own little houses. Any other colour borrows the first.
 const ROOFS: [u32; 5] = [0xc65a45, 0x4f9a68, 0xd98a3f, 0x4a7fc0, 0x4f8f9a];
 
-pub(super) fn scenery(b: Biome, k: usize) -> Option<usize> {
-    let set: [Option<usize>; 4] = match b {
+pub(super) fn scenery(biome: Biome, k: usize) -> Option<usize> {
+    let set: [Option<usize>; 4] = match biome {
         Biome::Forest => [Some(TREE), Some(PINE), Some(PINE), Some(TREE)],
         Biome::Fell => [Some(PEAK), Some(ROCK), Some(PEAK), Some(PINE)],
         Biome::Cave => [Some(PEAK), Some(ROCK), Some(PINE), None],
@@ -463,8 +463,8 @@ pub(super) fn scenery(b: Biome, k: usize) -> Option<usize> {
 }
 
 /// What marks a place without houses, as (x, y, picture) around its middle.
-fn landmark(b: Biome, lit: bool) -> &'static [(i32, i32, usize)] {
-    match b {
+fn landmark(biome: Biome, lit: bool) -> &'static [(i32, i32, usize)] {
+    match biome {
         Biome::Cave => &[(0, 12, MOUTH)],
         Biome::Tower => {
             if lit {

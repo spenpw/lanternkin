@@ -205,25 +205,25 @@ impl Meeting {
         }
     }
 
-    fn spark(&mut self, s: &mut Synth) {
+    fn spark(&mut self, synth: &mut Synth) {
         if self.sparks < self.shy().need {
             self.sparks += 1;
             self.glint = 0;
-            s.sfx(Sfx::Chime);
+            synth.sfx(Sfx::Chime);
         }
     }
 
     /// One frame. `shaded` is the flame, which the whole visit shares.
-    pub fn tick(&mut self, p: &Pad, shaded: &mut bool, food: &mut [i32; 3], s: &mut Synth) {
+    pub fn tick(&mut self, pad: &Pad, shaded: &mut bool, food: &mut [i32; 3], synth: &mut Synth) {
         if self.done.is_some() {
             return;
         }
         self.t += 1;
         self.glint = (self.glint + 1).min(999);
         // Hands first: the flame, the pouch, the food.
-        if p.hit(Pad::A) {
+        if pad.hit(Pad::A) {
             *shaded = !*shaded;
-            s.sfx(if *shaded { Sfx::Puff } else { Sfx::Flicker });
+            synth.sfx(if *shaded { Sfx::Puff } else { Sfx::Flicker });
             if !*shaded && self.gap() < POOL {
                 if self.gap() <= REACH && self.mind == Mind::Look {
                     if self.sparks >= self.shy().need && self.fright < AFRAID {
@@ -242,12 +242,12 @@ impl Meeting {
                 }
             }
         }
-        let d = p.hit(Pad::DOWN) as usize + 2 * p.hit(Pad::UP) as usize;
+        let d = pad.hit(Pad::DOWN) as usize + 2 * pad.hit(Pad::UP) as usize;
         if d > 0 {
             self.pick = (self.pick + d) % 3;
-            s.sfx(Sfx::Blip);
+            synth.sfx(Sfx::Blip);
         }
-        if p.hit(Pad::B) {
+        if pad.hit(Pad::B) {
             // One helping at a time, set down where it won't have to come right up to you.
             if food[self.pick] > 0
                 && self.morsel.as_ref().is_none_or(|m| m.refused)
@@ -256,17 +256,17 @@ impl Meeting {
             {
                 food[self.pick] -= 1;
                 self.morsel = Some(Morsel { kind: self.pick, x: self.me + 34.0, refused: false });
-                s.sfx(Sfx::Thud);
+                synth.sfx(Sfx::Thud);
                 if self.mind == Mind::Look {
                     self.scare(22.0, Blame::Moved);
                     self.spoiled = true;
                 }
             } else {
-                s.sfx(Sfx::Bump);
+                synth.sfx(Sfx::Bump);
             }
         }
         // Then feet. In the dark you have to feel your way.
-        let dir = p.held(Pad::RIGHT) as i32 - p.held(Pad::LEFT) as i32;
+        let dir = pad.held(Pad::RIGHT) as i32 - pad.held(Pad::LEFT) as i32;
         let pace = if *shaded { 0.32 } else { 0.52 };
         let was = self.me;
         self.me = (self.me + dir as f32 * pace).clamp(22.0, (self.it - 46.0).max(22.0));
@@ -285,7 +285,7 @@ impl Meeting {
             Mind::Busy => {
                 if self.left <= 0 {
                     self.turn(Mind::Heed);
-                    s.sfx(Sfx::Blip);
+                    synth.sfx(Sfx::Blip);
                 } else {
                     self.smell(*shaded);
                 }
@@ -309,7 +309,7 @@ impl Meeting {
                     && self.span - self.left > self.span * 6 / 10
                 {
                     self.sparked = true;
-                    self.spark(s);
+                    self.spark(synth);
                 }
                 if self.left <= 0 {
                     self.again = !self.again && self.rng.pct(self.shy().twice);
@@ -323,10 +323,10 @@ impl Meeting {
                 // It won't walk into the light, and it stops if you stir.
                 if !*shaded && x + 30.0 - self.me < POOL {
                     self.turn(Mind::Heed);
-                    s.sfx(Sfx::Blip);
+                    synth.sfx(Sfx::Blip);
                 } else if moved {
                     self.turn(Mind::Heed);
-                    s.sfx(Sfx::Blip);
+                    synth.sfx(Sfx::Blip);
                 } else {
                     self.it = (self.it - 0.7).max(x + 30.0);
                     if self.it <= x + 30.0 {
@@ -338,19 +338,19 @@ impl Meeting {
                 self.fright -= 0.25;
                 if self.left == self.span / 2 && !self.ate {
                     self.ate = true;
-                    self.spark(s);
+                    self.spark(synth);
                 }
                 if self.left <= 0 {
                     self.morsel = None;
                     self.again = false;
                     self.turn(Mind::Heed);
-                    s.sfx(Sfx::Blip);
+                    synth.sfx(Sfx::Blip);
                 }
             }
         }
         if glare {
             if self.t % 16 == 0 {
-                s.sfx(Sfx::Flicker);
+                synth.sfx(Sfx::Flicker);
             }
             self.scare(0.5, Blame::Glare);
         } else if !(moved && self.mind == Mind::Look) {

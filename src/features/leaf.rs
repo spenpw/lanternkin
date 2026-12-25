@@ -168,16 +168,16 @@ impl Game {
     }
 
     /// One frame of the gold leaf page. The answers: the cursor moved, and the page should close, menus and all.
-    pub(crate) fn leaf_page(&mut self, cur: &mut usize, p: &Pad) -> (bool, bool) {
+    pub(crate) fn leaf_page(&mut self, cur: &mut usize, pad: &Pad) -> (bool, bool) {
         let old = *cur;
-        if p.hit(Pad::DOWN) {
+        if pad.hit(Pad::DOWN) {
             *cur = (*cur + 1) % N;
         }
-        if p.hit(Pad::UP) {
+        if pad.hit(Pad::UP) {
             *cur = (*cur + N - 1) % N;
         }
-        let took = p.hit(Pad::A) && self.leaf_take(*cur);
-        if p.hit(Pad::A) && !took {
+        let took = pad.hit(Pad::A) && self.leaf_take(*cur);
+        if pad.hit(Pad::A) && !took {
             self.synth.sfx(Sfx::Bump);
         }
         (old != *cur, took && *cur + 1 == N)

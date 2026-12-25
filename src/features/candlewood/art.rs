@@ -201,8 +201,8 @@ fn glints(kind: usize) -> Vec<(f32, f32)> {
 }
 
 /// How far down its square a kin's head begins, in logical pixels.
-fn crown(s: &Sprite) -> i32 {
-    s.px.iter().position(|p| *p != 0).unwrap_or(0) as i32 / s.w / RES
+fn crown(sprite: &Sprite) -> i32 {
+    sprite.px.iter().position(|p| *p != 0).unwrap_or(0) as i32 / sprite.w / RES
 }
 
 /// Paints one more mood while the curtain is down, so that no change of mood is ever held up by painting. True when all
@@ -528,16 +528,19 @@ fn plant(at: usize, th: &mut Things) -> [Sprite; 2] {
     })
 }
 
-fn draw_glade(c: &mut Canvas, v: &Visit, hero: &[[Sprite; 3]; 3], th: &mut Things, t: i32) {
-    let (at, m) = (v.lit.at, v.map());
+fn draw_glade(c: &mut Canvas, visit: &Visit, hero: &[[Sprite; 3]; 3], th: &mut Things, t: i32) {
+    let (at, m) = (visit.lit.at, visit.map());
     if th.ground.as_ref().is_none_or(|g| g.0 != at) {
         th.ground = Some((at, plant(at, th)));
     }
     if let Some((_, g)) = &th.ground {
         c.px.copy_from_slice(&g[(t / 32 % 2) as usize].px);
     }
-    let k = if v.stride > 0 { v.stride } else { 48 };
-    let (hx, hy) = (v.from.0 * P + (v.x - v.from.0) * P * k / 48, v.from.1 * P + (v.y - v.from.1) * P * k / 48);
+    let k = if visit.stride > 0 { visit.stride } else { 48 };
+    let (hx, hy) = (
+        visit.from.0 * P + (visit.x - visit.from.0) * P * k / 48,
+        visit.from.1 * P + (visit.y - visit.from.1) * P * k / 48,
+    );
     enum D {
         Bush(usize, bool),
         Ferns,
@@ -548,15 +551,15 @@ fn draw_glade(c: &mut Canvas, v: &Visit, hero: &[[Sprite; 3]; 3], th: &mut Thing
     for (ty, r) in m.rows.iter().enumerate() {
         for (tx, q) in r.char_indices() {
             let (x, y) = (tx as i32 * P, ty as i32 * P);
-            if let Some((f, ripe)) = v.bush(q) {
+            if let Some((f, ripe)) = visit.bush(q) {
                 list.push((y, x, y, D::Bush(f, ripe)));
             }
-            if let Some((_, false)) = v.mouth(q) {
+            if let Some((_, false)) = visit.mouth(q) {
                 list.push((y, x, y, D::Ferns));
             }
         }
     }
-    for (i, s) in v.stay.iter().enumerate() {
+    for (i, s) in visit.stay.iter().enumerate() {
         list.push((s.y * P, s.x * P, s.y * P, D::Stay(i)));
     }
     list.push((hy, hx, hy, D::Hero));
@@ -571,7 +574,7 @@ fn draw_glade(c: &mut Canvas, v: &Visit, hero: &[[Sprite; 3]; 3], th: &mut Thing
             }
             D::Ferns => c.blit(&th.ferns, -6, -12, false),
             D::Stay(i) => {
-                let s = &v.stay[i];
+                let s = &visit.stay[i];
                 let run = if s.flee > 0 { s.flee * 3 * if s.x * P < hx { -1 } else { 1 } } else { 0 };
                 off = run * RES;
                 let away = s.x * P >= hx; // it has its back to you
@@ -584,12 +587,12 @@ fn draw_glade(c: &mut Canvas, v: &Visit, hero: &[[Sprite; 3]; 3], th: &mut Thing
             }
             D::Hero => {
                 c.ellipse(8, 13, 6, 2, INK, 0.28);
-                let st = if v.stride > 0 && v.stride < 34 { 1 + v.steps % 2 } else { 0 };
-                c.blit(&hero[[0, 1, 2, 2][v.dir as usize]][st as usize], -4, -9, v.dir == LEFT);
-                let (lx, ly) = [(13, 5), (0, 6), (0, 6), (13, 6)][v.dir as usize];
+                let st = if visit.stride > 0 && visit.stride < 34 { 1 + visit.steps % 2 } else { 0 };
+                c.blit(&hero[[0, 1, 2, 2][visit.dir as usize]][st as usize], -4, -9, visit.dir == LEFT);
+                let (lx, ly) = [(13, 5), (0, 6), (0, 6), (13, 6)][visit.dir as usize];
                 c.fine(lx * RES - 1, ly * RES + 4, 6, 9, INK);
                 c.fine(lx * RES, ly * RES + 4, 4, 8, 0xfff0d0);
-                if v.shaded {
+                if visit.shaded {
                     c.ellipse(lx + 1, ly + 1, 2, 2, 0xe4a080, 1.0);
                 } else {
                     flame(c, lx * RES + 2, ly * RES + 3, 11, t);
@@ -611,10 +614,10 @@ fn draw_glade(c: &mut Canvas, v: &Visit, hero: &[[Sprite; 3]; 3], th: &mut Thing
         }
     }
     c.org = (0, 0);
-    gloom(c, hx + 16, hy + 12, v.glow(), t);
+    gloom(c, hx + 16, hy + 12, visit.glow(), t);
     // What gives off its own light shows through the dark.
-    let far = |x: i32, y: i32| (((x * P - hx).pow(2) + (y * P - hy).pow(2)) as f32).sqrt() / RES as f32 / v.glow();
-    for s in &v.stay {
+    let far = |x: i32, y: i32| (((x * P - hx).pow(2) + (y * P - hy).pow(2)) as f32).sqrt() / RES as f32 / visit.glow();
+    for s in &visit.stay {
         if s.flee > 0 || far(s.x, s.y) < 0.85 {
             continue;
         }
@@ -635,7 +638,7 @@ fn draw_glade(c: &mut Canvas, v: &Visit, hero: &[[Sprite; 3]; 3], th: &mut Thing
     }
     for ty in 0..m.h() {
         for tx in 0..m.w() {
-            if let Some((_, true)) = v.mouth(m.raw(tx, ty)) {
+            if let Some((_, true)) = visit.mouth(m.raw(tx, ty)) {
                 c.ellipse(tx * 16 + 8, ty * 16 + 8, 13, 10, GLOW, 0.13);
                 for n in 0..4 {
                     firefly(c, tx as f32 * 16.0 + 8.0, ty as f32 * 16.0 + 4.0, t, n + tx + ty * 3);
@@ -667,13 +670,13 @@ fn draw_glade(c: &mut Canvas, v: &Visit, hero: &[[Sprite; 3]; 3], th: &mut Thing
         }
         _ => {}
     }
-    hud(c, v, None, th, t);
+    hud(c, visit, None, th, t);
     if at != STUMP {
         let q = GLADES[at];
         c.text_center(160, 8, q, CREAM);
     }
-    if v.note.0 > 0 && v.pause.is_none() {
-        let lines = wrap(&v.note.1, 282);
+    if visit.note.0 > 0 && visit.pause.is_none() {
+        let lines = wrap(&visit.note.1, 282);
         let h = 14 + lines.len() as i32 * 15;
         c.panel(8, H - h - 4, W - 16, h);
         for (i, l) in lines.iter().enumerate() {
@@ -689,8 +692,8 @@ fn mark(c: &mut Canvas, x: i32, y: i32) {
 }
 
 /// The candle with what is left of it, and the pouch.
-fn hud(c: &mut Canvas, v: &Visit, pick: Option<usize>, th: &Things, t: i32) {
-    let k = v.lit.wax as f32 / WAX as f32;
+fn hud(c: &mut Canvas, visit: &Visit, pick: Option<usize>, th: &Things, t: i32) {
+    let k = visit.lit.wax as f32 / WAX as f32;
     let (x, foot) = (28, 108);
     let h = (k * 62.0) as i32 + 6;
     c.rounded(6, 6, 46, 114, 9, INK);
@@ -702,9 +705,9 @@ fn hud(c: &mut Canvas, v: &Visit, pick: Option<usize>, th: &Things, t: i32) {
     c.fine(x + 5, foot - h, 4, h, 0xd8bc90);
     c.fine(x - 8, foot - h, 17, 2, 0xffe9a0);
     c.fine(x, foot - h - 5, 2, 5, INK);
-    let low = v.lit.wax < WAX / 10;
+    let low = visit.lit.wax < WAX / 10;
     if !(low && t / 8 % 3 == 0) {
-        if v.shaded {
+        if visit.shaded {
             flame(c, x, foot - h - 4, 8, t);
         } else {
             flame(c, x, foot - h - 4, if low { 12 } else { 19 }, t);
@@ -723,8 +726,8 @@ fn hud(c: &mut Canvas, v: &Visit, pick: Option<usize>, th: &Things, t: i32) {
         if pick == Some(f) {
             c.rounded((x - 1) * RES, 12, 47, 26, 6, 0x6a4f9a);
         }
-        c.blit_fx(&th.food[f], x, 6, false, 0x2c2350, if v.lit.food[f] == 0 { 0.65 } else { 0.0 }, 12);
-        c.text(x + 14, 8, &v.lit.food[f].to_string(), if v.lit.food[f] == 0 { 0x7a6f98 } else { CREAM });
+        c.blit_fx(&th.food[f], x, 6, false, 0x2c2350, if visit.lit.food[f] == 0 { 0.65 } else { 0.0 }, 12);
+        c.text(x + 14, 8, &visit.lit.food[f].to_string(), if visit.lit.food[f] == 0 { 0x7a6f98 } else { CREAM });
     }
 }
 
@@ -835,17 +838,21 @@ fn scene(at: usize, th: &mut Things) -> Sprite {
 }
 
 /// Twice the size, keeping the corners round.
-pub(super) fn blow(s: &Sprite) -> Sprite {
+pub(super) fn blow(sprite: &Sprite) -> Sprite {
     let at = |x: i32, y: i32| {
-        if x < 0 || y < 0 || x >= s.w || y >= s.h {
+        if x < 0 || y < 0 || x >= sprite.w || y >= sprite.h {
             0
         } else {
-            s.px[(y * s.w + x) as usize]
+            sprite.px[(y * sprite.w + x) as usize]
         }
     };
-    let mut o = Sprite { w: s.w * 2, h: s.h * 2, px: vec![0; (s.w * s.h * 4) as usize] };
-    for y in 0..s.h {
-        for x in 0..s.w {
+    let mut o = Sprite {
+        w: sprite.w * 2,
+        h: sprite.h * 2,
+        px: vec![0; (sprite.w * sprite.h * 4) as usize],
+    };
+    for y in 0..sprite.h {
+        for x in 0..sprite.w {
             let (p, a, b, l, d) = (at(x, y), at(x, y - 1), at(x + 1, y), at(x - 1, y), at(x, y + 1));
             let q = if a != d && l != b {
                 [
@@ -867,8 +874,8 @@ pub(super) fn blow(s: &Sprite) -> Sprite {
 
 const SIZE: i32 = 84;
 
-fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3], th: &mut Things, t: i32) {
-    let at = v.lit.at;
+fn draw_meeting(c: &mut Canvas, visit: &Visit, meeting: &Meeting, hero: &[[Sprite; 3]; 3], th: &mut Things, t: i32) {
+    let at = visit.lit.at;
     if th.scene.as_ref().is_none_or(|s| s.0 != at) {
         th.scene = Some((at, scene(at, th)));
     }
@@ -878,13 +885,13 @@ fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3],
     if let Some((_, s)) = &th.scene {
         c.px.copy_from_slice(&s.px);
     }
-    let (me, it, mood) = (m.me as i32, m.it as i32, m.mood(v.shaded));
+    let (me, it, mood) = (meeting.me as i32, meeting.it as i32, meeting.mood(visit.shaded));
     let hand = me + 13;
     // Light: warm inside the circle, night outside it. The circle on the ground is exactly as wide as the rules say.
-    let r = if v.shaded { 20.0 } else { POOL };
+    let r = if visit.shaded { 20.0 } else { POOL };
     let fl = (t as f32 * 0.11).sin() * 1.5;
     let (cx, cy) = (me * RES, FLOOR * RES);
-    let (rr, tall) = (r * RES as f32, if v.shaded { 40.0 } else { 236.0 });
+    let (rr, tall) = (r * RES as f32, if visit.shaded { 40.0 } else { 236.0 });
     for y in 0..PANEL * RES {
         let up = if y < cy {
             (cy - y) as f32 / (tall + fl)
@@ -898,7 +905,7 @@ fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3],
             let (w, k) = if d < half {
                 let near = d * 100 / half.max(1);
                 (GLOW, 62 - near as u32 * 34 / 100)
-            } else if !v.shaded && d < half + 26 && half >= 0 {
+            } else if !visit.shaded && d < half + 26 && half >= 0 {
                 (NIGHT, 44)
             } else {
                 (NIGHT, 104)
@@ -918,16 +925,16 @@ fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3],
             }
         }
     };
-    if v.shaded {
+    if visit.shaded {
         ring(c, POOL, GLOW, 90, true);
     } else {
         ring(c, POOL, 0xfff0b0, 210, false);
     }
 
     // Close enough to touch: a ring of clover round the kin, once it knows you.
-    let ready = m.sparks >= m.shy().need;
-    if ready && m.done.is_none() {
-        let near = m.gap() <= REACH;
+    let ready = meeting.sparks >= meeting.shy().need;
+    if ready && meeting.done.is_none() {
+        let near = meeting.gap() <= REACH;
         for i in 0..26 {
             let a = i as f32 * std::f32::consts::TAU / 26.0;
             let (x, y) = (it as f32 + a.cos() * REACH, FLOOR as f32 + a.sin() * REACH * 0.24);
@@ -938,13 +945,13 @@ fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3],
     }
 
     // What it likes grows where it lives.
-    let fav = m.shy().food;
+    let fav = meeting.shy().food;
     let plant = blow(&th.bush[fav][1]);
     c.blit_fx(&plant, 276, FLOOR - 42, false, NIGHT, 0.30, 48);
-    if let Some(q) = &m.morsel {
+    if let Some(q) = &meeting.morsel {
         let x = q.x as i32;
         c.ellipse(x, FLOOR + 5, 8, 2, INK, 0.3);
-        if !(m.mind == Mind::Eat && m.left < m.span / 3) {
+        if !(meeting.mind == Mind::Eat && meeting.left < meeting.span / 3) {
             c.blit(&th.food[q.kind], x - 6, FLOOR - 6, false);
         }
         if q.refused {
@@ -962,16 +969,16 @@ fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3],
         _ => (0, 0),
     };
     let away = matches!(mood, Mood::Busy | Mood::Heed);
-    let gone = if m.done == Some(End::Bolted) {
-        v.veil.map_or(0, |q| (q.0 + 70).max(0)) * 4
+    let gone = if meeting.done == Some(End::Bolted) {
+        visit.veil.map_or(0, |q| (q.0 + 70).max(0)) * 4
     } else {
         0
     };
-    let inside = !v.shaded && m.gap() < POOL;
+    let inside = !visit.shaded && meeting.gap() < POOL;
     let x = it - SIZE / 2 + gone;
     c.ellipse(it + gone, FLOOR + 5, 26, 5, INK, 0.4);
     c.org = (fx * 2, 0);
-    let s = posed(m.kin.kind as usize, mood, SIZE, m.kin.gild);
+    let s = posed(meeting.kin.kind as usize, mood, SIZE, meeting.kin.gild);
     c.blit_fx(
         &s,
         x,
@@ -980,7 +987,7 @@ fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3],
         NIGHT,
         if inside || mood == Mood::Fond {
             0.0
-        } else if v.shaded {
+        } else if visit.shaded {
             0.26
         } else {
             0.12
@@ -1035,19 +1042,19 @@ fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3],
     }
 
     // How well it knows your light.
-    if m.done != Some(End::Bolted) && !matches!(mood, Mood::Heed | Mood::Fond) {
-        let n = m.shy().need;
+    if meeting.done != Some(End::Bolted) && !matches!(mood, Mood::Heed | Mood::Fond) {
+        let n = meeting.shy().need;
         for i in 0..n {
             let (x, y) = (it * RES - (n - 1) * 13 + i * 26, (top - 7) * RES);
-            let lit = i < m.sparks;
-            if lit && i == m.sparks - 1 && m.glint < 40 {
+            let lit = i < meeting.sparks;
+            if lit && i == meeting.sparks - 1 && meeting.glint < 40 {
                 c.ellipse(
                     x / RES,
                     y / RES - 3,
-                    5 + m.glint / 5,
-                    5 + m.glint / 5,
+                    5 + meeting.glint / 5,
+                    5 + meeting.glint / 5,
                     GLOW,
-                    0.4 * (1.0 - m.glint as f32 / 40.0),
+                    0.4 * (1.0 - meeting.glint as f32 / 40.0),
                 );
             }
             for (g, col) in [(1, INK), (0, if lit { 0xb9793f } else { 0x5a5080 })] {
@@ -1062,14 +1069,14 @@ fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3],
     }
 
     // You, with one candle.
-    let step = if m.moving > 0 { 1 + (m.moving / 11 % 2) as usize } else { 0 };
+    let step = if meeting.moving > 0 { 1 + (meeting.moving / 11 % 2) as usize } else { 0 };
     c.ellipse(me, FLOOR + 5, 13, 3, INK, 0.4);
-    c.blit_fx(&th.hero[step], me - 24, FLOOR - 40, false, NIGHT, if v.shaded { 0.30 } else { 0.0 }, 48);
+    c.blit_fx(&th.hero[step], me - 24, FLOOR - 40, false, NIGHT, if visit.shaded { 0.30 } else { 0.0 }, 48);
     let (gx, gy) = (hand * RES, (FLOOR - 15) * RES - (step > 0) as i32 * 2);
     c.fine(gx - 5, gy - 1, 11, 17, INK);
     c.fine(gx - 4, gy, 9, 15, 0xfff0d0);
     c.fine(gx + 2, gy, 3, 15, 0xd8bc90);
-    if v.shaded {
+    if visit.shaded {
         c.ellipse(hand, gy / RES - 5, 9, 9, 0xff8a3c, 0.22);
         flame(c, gx, gy - 1, 11, t);
         c.rounded(gx + 3, gy - 19, 12, 23, 5, INK);
@@ -1079,34 +1086,34 @@ fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3],
         flame(c, gx, gy - 1, 23, t);
     }
 
-    hud(c, v, Some(m.pick), th, t);
-    c.text_center(150, 8, m.kin.name(), CREAM);
+    hud(c, visit, Some(meeting.pick), th, t);
+    c.text_center(150, 8, meeting.kin.name(), CREAM);
     c.panel(2, PANEL, W - 4, H - PANEL - 1);
-    if m.done == Some(End::Bolted) {
-        c.text(14, PANEL + 8, &format!("{} bolts!", m.kin.name()), CREAM);
-        c.text(14, PANEL + 22, m.blame().why(), AMBER);
-    } else if m.done == Some(End::Won) {
+    if meeting.done == Some(End::Bolted) {
+        c.text(14, PANEL + 8, &format!("{} bolts!", meeting.kin.name()), CREAM);
+        c.text(14, PANEL + 22, meeting.blame().why(), AMBER);
+    } else if meeting.done == Some(End::Won) {
         c.text(14, PANEL + 8, "It leans into the light, and it isn't afraid of it at all.", AMBER);
     } else {
-        if v.teach {
-            let h = m.hint(v.shaded);
+        if visit.teach {
+            let h = meeting.hint(visit.shaded);
             c.text(14, PANEL + 7, h.0, CREAM);
             c.text(14, PANEL + 20, h.1, AMBER);
         } else {
-            for (i, l) in wrap(m.shy().note, 288).iter().take(2).enumerate() {
+            for (i, l) in wrap(meeting.shy().note, 288).iter().take(2).enumerate() {
                 c.text(14, PANEL + 7 + i as i32 * 13, l, CREAM);
             }
         }
-        c.text(14, PANEL + 35, &legend(v, m), DIM);
+        c.text(14, PANEL + 35, &legend(visit, meeting), DIM);
     }
 }
 
-fn legend(v: &Visit, m: &Meeting) -> String {
+fn legend(visit: &Visit, meeting: &Meeting) -> String {
     format!(
         "A: {}   B: {}   Up/Down: pouch",
-        if v.shaded { "uncover" } else { "shade" },
-        if v.lit.food[m.pick] > 0 {
-            ["leave berries", "leave nuts", "leave caps"][m.pick]
+        if visit.shaded { "uncover" } else { "shade" },
+        if visit.lit.food[meeting.pick] > 0 {
+            ["leave berries", "leave nuts", "leave caps"][meeting.pick]
         } else {
             "none left"
         }
@@ -1137,8 +1144,8 @@ fn choices(c: &mut Canvas, cur: usize, meeting: bool) {
     }
 }
 
-fn draw_friend(c: &mut Canvas, v: &Visit, who: usize, first: bool, t: i32) {
-    let k = v.kin(who);
+fn draw_friend(c: &mut Canvas, visit: &Visit, who: usize, first: bool, t: i32) {
+    let k = visit.kin(who);
     c.fade(NIGHT, 0.55);
     for r in (0..4).rev() {
         c.ellipse(160, 88, 40 + r * 16, 34 + r * 13, GLOW, 0.09);
@@ -1161,7 +1168,7 @@ fn draw_friend(c: &mut Canvas, v: &Visit, who: usize, first: bool, t: i32) {
     c.text_center(
         160,
         192,
-        if v.full {
+        if visit.full {
             "Your team is full. It will be at the lodge."
         } else {
             "It will be by the stove with the others."
@@ -1171,21 +1178,21 @@ fn draw_friend(c: &mut Canvas, v: &Visit, who: usize, first: bool, t: i32) {
     c.text_center(160, 212, "A: on you go", DIM);
 }
 
-fn draw_book(c: &mut Canvas, b: &Ledger, w: &Wood, th: &Things) {
+fn draw_book(c: &mut Canvas, b: &Ledger, wood: &Wood, th: &Things) {
     c.clear(0x352c63);
     for i in 0..15 {
         c.rect(0, i * 16, W, 8, 0x3a3069);
     }
     c.text(12, 6, "The Keeper's Book", AMBER);
-    c.text_right(308, 6, &format!("{} of {}", w.won.count_ones(), SHY.len()), CREAM);
-    let up = w.tonight();
+    c.text_right(308, 6, &format!("{} of {}", wood.won.count_ones(), SHY.len()), CREAM);
+    let up = wood.tonight();
     for (i, s) in SHY.iter().enumerate() {
         let (x, y) = (8 + (i as i32 % 4) * 77, 22 + (i as i32 / 4) * 50);
         c.panel(x, y, 73, 47);
         if i == b.cur {
             c.select(x + 4, y + 4, 65, 39);
         }
-        let (met, won) = (w.met >> i & 1 == 1, w.won >> i & 1 == 1);
+        let (met, won) = (wood.met >> i & 1 == 1, wood.won >> i & 1 == 1);
         c.blit_fx(
             &kin::art::sprite(s.kind, 38),
             x + 17,
@@ -1211,7 +1218,7 @@ fn draw_book(c: &mut Canvas, b: &Ledger, w: &Wood, th: &Things) {
     }
     c.panel(8, 174, 304, 50);
     let s = &SHY[b.cur];
-    let (met, fed) = (w.met >> b.cur & 1 == 1, (w.fed | w.won) >> b.cur & 1 == 1);
+    let (met, fed) = (wood.met >> b.cur & 1 == 1, (wood.fed | wood.won) >> b.cur & 1 == 1);
     c.text(18, 181, if met { SPECIES[s.kind].name } else { "Not met yet" }, AMBER);
     c.text_right(302, 181, GLADES[b.cur / 2], DIM);
     c.text(18, 194, if met { s.note } else { "Somebody lives here. Go and see." }, CREAM);
@@ -1224,13 +1231,13 @@ fn draw_book(c: &mut Canvas, b: &Ledger, w: &Wood, th: &Things) {
     c.text(12, 227, "Candles mark who is awake now.   B: close", DIM);
 }
 
-pub fn draw(c: &mut Canvas, i: &Inside, w: &Wood, hero: &[[Sprite; 3]; 3], t: u64) {
+pub fn draw(c: &mut Canvas, i: &Inside, wood: &Wood, hero: &[[Sprite; 3]; 3], t: u64) {
     let t = t as i32;
     THINGS.with(|th| {
         let mut th = th.borrow_mut();
         let th = th.get_or_insert_with(Things::new);
         let v = match i {
-            Inside::Book(b) => return draw_book(c, b, w, th),
+            Inside::Book(b) => return draw_book(c, b, wood, th),
             Inside::Walk(v) => v,
         };
         match &v.stage {

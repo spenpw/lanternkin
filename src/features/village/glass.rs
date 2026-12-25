@@ -60,41 +60,41 @@ impl Glass {
         }
     }
 
-    pub(super) fn tick(&mut self, p: &Pad, v: &mut Village, r: &mut Rng, s: &mut Synth) -> Vec<Gain> {
+    pub(super) fn tick(&mut self, pad: &Pad, village: &mut Village, rng: &mut Rng, synth: &mut Synth) -> Vec<Gain> {
         self.t += 1;
         match &mut self.st {
             Blow::Bench | Blow::Card(..) => {
-                if p.hit(Pad::A) {
+                if pad.hit(Pad::A) {
                     let mut pool: Vec<usize> = (0..SHAPES.len()).collect();
                     self.jobs = (0..3)
                         .map(|_| {
-                            (pool.remove(r.below(pool.len() as u32) as usize), r.below(TINTS.len() as u32) as usize)
+                            (pool.remove(rng.below(pool.len() as u32) as usize), rng.below(TINTS.len() as u32) as usize)
                         })
                         .collect();
                     self.marks.clear();
                     self.fresh();
-                    s.sfx(Sfx::Ok);
+                    synth.sfx(Sfx::Ok);
                 }
             }
             Blow::Work => {
-                if p.hit(Pad::DOWN) {
+                if pad.hit(Pad::DOWN) {
                     self.part = (self.part + 1) % 4;
-                    s.sfx(Sfx::Blip);
+                    synth.sfx(Sfx::Blip);
                 }
-                if p.hit(Pad::UP) {
+                if pad.hit(Pad::UP) {
                     self.part = (self.part + 3) % 4;
-                    s.sfx(Sfx::Blip);
+                    synth.sfx(Sfx::Blip);
                 }
-                self.fire = p.held(Pad::LEFT);
+                self.fire = pad.held(Pad::LEFT);
                 self.heat = (self.heat + if self.fire { 0.8 } else { -0.07 }).clamp(0.0, 100.0);
                 if self.fire && self.t % 20 == 0 {
-                    s.sfx(Sfx::Flicker);
+                    synth.sfx(Sfx::Flicker);
                 }
-                self.puff = p.held(Pad::A) && !self.fire && self.part < 3 && self.heat > 15.0;
+                self.puff = pad.held(Pad::A) && !self.fire && self.part < 3 && self.heat > 15.0;
                 if self.puff {
                     self.v[self.part] += 0.0145 * self.heat / 100.0;
                     if self.t % 14 == 0 {
-                        s.sfx(Sfx::Puff);
+                        synth.sfx(Sfx::Puff);
                     }
                 }
                 // Soft glass goes on swelling a little after you stop.
@@ -105,16 +105,16 @@ impl Glass {
                     }
                     self.r[i] = (self.r[i] + self.v[i]).min(46.0);
                 }
-                if self.part == 3 && p.hit(Pad::A) {
+                if self.part == 3 && pad.hit(Pad::A) {
                     let m = marks(&self.r, &SHAPES[self.jobs[self.marks.len()].0].1);
                     self.marks.push(m);
-                    s.sfx(if m >= 90 { Sfx::Catch } else { Sfx::Level });
+                    synth.sfx(if m >= 90 { Sfx::Catch } else { Sfx::Level });
                     self.st = Blow::Show(120);
                 }
             }
             Blow::Show(n) => {
                 *n -= 1;
-                if *n > 0 && !(p.hit(Pad::A) && *n < 90) {
+                if *n > 0 && !(pad.hit(Pad::A) && *n < 90) {
                     return vec![];
                 }
                 if self.marks.len() < 3 {
@@ -122,10 +122,10 @@ impl Glass {
                     return vec![];
                 }
                 let total: i32 = self.marks.iter().sum();
-                let new = total > v.glass;
-                v.glass = v.glass.max(total);
-                let first = v.paid(GLASS) == 0;
-                let paid = v.claim(GLASS);
+                let new = total > village.glass;
+                village.glass = village.glass.max(total);
+                let first = village.paid(GLASS) == 0;
+                let paid = village.claim(GLASS);
                 let coins = total / 12;
                 let extra = if first && total >= 270 {
                     Some(BRIGHT)
@@ -142,7 +142,7 @@ impl Glass {
                     out.push(Gain::Item(i));
                 }
                 out.push(Gain::Save);
-                s.sfx(if new { Sfx::Catch } else { Sfx::Coin });
+                synth.sfx(if new { Sfx::Catch } else { Sfx::Coin });
                 self.st = Blow::Card(new, purse(paid, coins, extra.map(|i| a(ITEMS[i].name)).as_deref()));
                 return out;
             }
@@ -181,7 +181,7 @@ impl Glass {
         }
     }
 
-    pub(super) fn draw(&self, c: &mut Canvas, v: &Village, t: i32) {
+    pub(super) fn draw(&self, c: &mut Canvas, village: &Village, t: i32) {
         // Workshop wall, shelf, kiln and bench.
         c.clear(0x4a3444);
         for r in 0..10 {
@@ -246,7 +246,7 @@ impl Glass {
             c.text(
                 14,
                 204,
-                &format!("Best batch {}/300   Paid today {}/{}", v.glass, v.paid(GLASS), PAID[GLASS]),
+                &format!("Best batch {}/300   Paid today {}/{}", village.glass, village.paid(GLASS), PAID[GLASS]),
                 AMBER,
             );
             c.text(14, 220, "A: light the furnace   B: home", DIM);

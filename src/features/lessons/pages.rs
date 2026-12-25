@@ -17,8 +17,8 @@ fn paper(c: &mut Canvas, title: &str) {
     c.text(12, 8, title, AMBER);
 }
 
-pub(super) fn power(m: &Move) -> String {
-    match (m.power, m.effect) {
+pub(super) fn power(mv: &Move) -> String {
+    match (mv.power, mv.effect) {
         (0, _) => "-".into(),
         (p, Effect::Spend) => format!("Pow {p} each"),
         (p, _) => format!("Pow {p}"),

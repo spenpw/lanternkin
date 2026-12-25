@@ -91,8 +91,8 @@ pub const CHARMS: &[Charm] = &[
 pub const MATS: [&str; 4] = ["Petal", "Cinder", "Shell", "Shard"];
 
 /// Which crafting material a type leaves behind.
-pub fn mat_of(t: Ty) -> usize {
-    match t {
+pub fn mat_of(ty: Ty) -> usize {
+    match ty {
         Moss | Glow | Plain => 0,
         Ember | Spark => 1,
         Tide | Gale => 2,

@@ -621,42 +621,42 @@ const BOIL: i32 = 10;
 const GUST: i32 = 3;
 
 /// These four meet a whole party alone, and are as strong as that takes: steps of attack and guard, from the start.
-fn great(b: &mut Battle, [attack, guard]: [i32; 2]) {
-    b.sides[1].stage = [attack, guard, 0];
+fn great(battle: &mut Battle, [attack, guard]: [i32; 2]) {
+    battle.sides[1].stage = [attack, guard, 0];
 }
 
 /// One turn in, and one turn out with all it has.
-fn inhale(b: &Battle, _: &mut Rng) -> Option<Action> {
-    if b.turns % 2 == 0 {
+fn inhale(battle: &Battle, _: &mut Rng) -> Option<Action> {
+    if battle.turns % 2 == 0 {
         return Some(Action::Flee);
     } // it does nothing else
-    let k = b.kin(1);
+    let k = battle.kin(1);
     (0..k.moves.len())
-        .filter(|i| b.affordable(1, *i))
-        .max_by_key(|i| b.estimate(1, &MOVES[k.moves[*i] as usize]) as i32)
+        .filter(|i| battle.affordable(1, *i))
+        .max_by_key(|i| battle.estimate(1, &MOVES[k.moves[*i] as usize]) as i32)
         .map(Action::Move)
 }
 
-fn gather(b: &mut Battle, _: Action, _: &mut Rng) -> bool {
-    if b.turns % 2 == 0 {
-        b.steps.push(Step::Aura(1, 0xa8ffff));
-        b.say("Thundraught breathes in. Every cloud on the Flats leans closer.");
+fn gather(battle: &mut Battle, _: Action, _: &mut Rng) -> bool {
+    if battle.turns % 2 == 0 {
+        battle.steps.push(Step::Aura(1, 0xa8ffff));
+        battle.say("Thundraught breathes in. Every cloud on the Flats leans closer.");
     } else {
-        b.sides[1].stage[0] += GUST;
-        b.say("Thundraught breathes out!");
+        battle.sides[1].stage[0] += GUST;
+        battle.say("Thundraught breathes out!");
     }
     true
 }
 
-fn exhale(b: &mut Battle, _: &mut Rng) {
-    if b.turns % 2 == 1 {
-        b.notes[SPENT] = 0;
+fn exhale(battle: &mut Battle, _: &mut Rng) {
+    if battle.turns % 2 == 1 {
+        battle.notes[SPENT] = 0;
         return;
     }
-    b.sides[1].stage[0] -= GUST;
-    if matches!(b.acts[0], Some(Action::Brace)) && b.kin(0).alive() && b.kin(1).alive() {
-        b.notes[SPENT] = 1;
-        b.say(
+    battle.sides[1].stage[0] -= GUST;
+    if matches!(battle.acts[0], Some(Action::Brace)) && battle.kin(0).alive() && battle.kin(1).alive() {
+        battle.notes[SPENT] = 1;
+        battle.say(
             "The storm breaks around you, and you're still there. Thundraught is quite out of breath, and rather \
             impressed.",
         );
@@ -664,75 +664,75 @@ fn exhale(b: &mut Battle, _: &mut Rng) {
 }
 
 /// Costly moves stir Calderon up, light ones cool it, and so does a moment's peace.
-fn simmer(b: &mut Battle, _: &mut Rng) {
-    if !b.kin(1).alive() {
+fn simmer(battle: &mut Battle, _: &mut Rng) {
+    if !battle.kin(1).alive() {
         return;
     }
-    let was = b.notes[HEAT];
-    let add = match b.used[0].map(|m| MOVES[m as usize].cost) {
+    let was = battle.notes[HEAT];
+    let add = match battle.used[0].map(|m| MOVES[m as usize].cost) {
         None | Some(1) => -1,
         Some(0) => -2,
         Some(2) => 2,
         Some(3) => 3,
         _ => 4,
     };
-    b.notes[HEAT] = (was + add).clamp(0, BOIL);
-    if b.notes[HEAT] == BOIL {
-        b.notes[HEAT] = 5;
-        b.say("Calderon's temper boils over. The whole mountain goes up with it!");
-        b.steps.push(Step::Strike(1, Ty::Ember));
-        if b.kin(0).alive() {
-            let d = b.kin(0).max_hp() / 2;
-            b.hurt(0, d);
-            b.afflict(0, Status::Scorch, false);
+    battle.notes[HEAT] = (was + add).clamp(0, BOIL);
+    if battle.notes[HEAT] == BOIL {
+        battle.notes[HEAT] = 5;
+        battle.say("Calderon's temper boils over. The whole mountain goes up with it!");
+        battle.steps.push(Step::Strike(1, Ty::Ember));
+        if battle.kin(0).alive() {
+            let d = battle.kin(0).max_hp() / 2;
+            battle.hurt(0, d);
+            battle.afflict(0, Status::Scorch, false);
         }
-        if b.kin(1).alive() {
-            b.say("It looks sorry about it at once.");
+        if battle.kin(1).alive() {
+            battle.say("It looks sorry about it at once.");
         }
-    } else if was < CROSS && b.notes[HEAT] >= CROSS {
-        b.steps.push(Step::Aura(1, 0xff6a3a));
-        b.say("Calderon paws the ground. Smoke pours out of its ears.");
-    } else if was > CALM && b.notes[HEAT] <= CALM {
-        b.steps.push(Step::Aura(1, 0x9fd0ff));
-        b.say("Calderon lets out a long breath. It looks quite gentle now.");
+    } else if was < CROSS && battle.notes[HEAT] >= CROSS {
+        battle.steps.push(Step::Aura(1, 0xff6a3a));
+        battle.say("Calderon paws the ground. Smoke pours out of its ears.");
+    } else if was > CALM && battle.notes[HEAT] <= CALM {
+        battle.steps.push(Step::Aura(1, 0x9fd0ff));
+        battle.say("Calderon lets out a long breath. It looks quite gentle now.");
     }
 
     // Calm it pulls its blows, and furious it doesn't.
-    let push = match b.notes[HEAT] {
+    let push = match battle.notes[HEAT] {
         0..=CALM => -1,
         h if h < CROSS => 0,
         _ => 2,
     };
-    b.sides[1].stage[0] += push - b.notes[PUSH];
-    b.notes[PUSH] = push;
+    battle.sides[1].stage[0] += push - battle.notes[PUSH];
+    battle.notes[PUSH] = push;
 }
 
 /// On the fifth turn, once, Chronocog is as well as it was on the second.
-fn rewind(b: &mut Battle, _: &mut Rng) {
-    if !b.kin(1).alive() {
+fn rewind(battle: &mut Battle, _: &mut Rng) {
+    if !battle.kin(1).alive() {
         return;
     }
-    match b.turns {
+    match battle.turns {
         2 => {
-            b.notes[THEN] = b.kin(1).hp;
-            b.say("Something in Chronocog goes click. It has made a note of this moment.");
+            battle.notes[THEN] = battle.kin(1).hp;
+            battle.say("Something in Chronocog goes click. It has made a note of this moment.");
         }
         4 => {
-            b.steps.push(Step::Aura(1, 0xa0ffff));
-            b.say("Chronocog's hands begin to tremble. They would like to go backwards.");
+            battle.steps.push(Step::Aura(1, 0xa0ffff));
+            battle.say("Chronocog's hands begin to tremble. They would like to go backwards.");
         }
         5 => {
-            b.notes[WOUND] = 1;
-            let back = b.notes[THEN] - b.kin(1).hp;
-            b.steps.push(Step::Aura(1, 0xffe08a));
+            battle.notes[WOUND] = 1;
+            let back = battle.notes[THEN] - battle.kin(1).hp;
+            battle.steps.push(Step::Aura(1, 0xffe08a));
             if back > 0 {
-                b.mend(1, back);
-                b.say(
+                battle.mend(1, back);
+                battle.say(
                     "The hands spin back. For Chronocog, it's the second turn again!\n\
                     Then the spring runs down with a sigh.",
                 );
             } else {
-                b.say(
+                battle.say(
                     "The hands spin back, and nothing has changed. Chronocog looks at them, puzzled, and its spring \
                     runs down.",
                 );
@@ -742,8 +742,8 @@ fn rewind(b: &mut Battle, _: &mut Rng) {
     }
 }
 
-fn costs(b: &Battle, slot: usize) -> Option<i32> {
-    b.kin(0).moves.get(slot).map(|m| MOVES[*m as usize].cost)
+fn costs(battle: &Battle, slot: usize) -> Option<i32> {
+    battle.kin(0).moves.get(slot).map(|m| MOVES[*m as usize].cost)
 }
 
 /// The moves of the player's kin that can be put out.
@@ -752,14 +752,18 @@ fn lights(b: &Battle) -> Vec<usize> {
 }
 
 /// Starwarden puts out the light it pointed at, and points at the next.
-fn dim(b: &mut Battle, r: &mut Rng) {
+fn dim(b: &mut Battle, rng: &mut Rng) {
     if !b.kin(1).alive() {
         return;
     }
     b.notes[SMALL] = b.used[0].is_some_and(|m| MOVES[m as usize].cost == 0) as i32;
     b.notes[DARK] = b.notes[NEXT];
     let can: Vec<usize> = lights(b).into_iter().filter(|s| *s as i32 != b.notes[DARK]).collect();
-    b.notes[NEXT] = if can.is_empty() { -1 } else { can[r.below(can.len() as u32) as usize] as i32 };
+    b.notes[NEXT] = if can.is_empty() {
+        -1
+    } else {
+        can[rng.below(can.len() as u32) as usize] as i32
+    };
     if !b.kin(0).alive() {
         return;
     }
@@ -776,25 +780,25 @@ fn dim(b: &mut Battle, r: &mut Rng) {
 }
 
 /// Whether a move would trouble someone who is only standing there.
-fn rude(m: &Move) -> bool {
-    m.power > 0 || matches!(m.effect, Effect::Inflict(..) | Effect::Lower(..) | Effect::Siphon)
+fn rude(mv: &Move) -> bool {
+    mv.power > 0 || matches!(mv.effect, Effect::Inflict(..) | Effect::Lower(..) | Effect::Siphon)
 }
 
 /// Stillwick never strikes. Strike at it, and it's a lamp post again before the blow lands.
-fn stand_still(b: &mut Battle, act: Action, _: &mut Rng) -> bool {
+fn stand_still(battle: &mut Battle, act: Action, _: &mut Rng) -> bool {
     match act {
-        Action::Move(i) if b.kin(0).moves.get(i).is_some_and(|m| rude(&MOVES[*m as usize])) => {
-            b.notes[STRUCK] = 1;
-            b.steps.push(Step::Aura(1, 0x8a7a9a));
-            b.say(
+        Action::Move(i) if battle.kin(0).moves.get(i).is_some_and(|m| rude(&MOVES[*m as usize])) => {
+            battle.notes[STRUCK] = 1;
+            battle.steps.push(Step::Aura(1, 0x8a7a9a));
+            battle.say(
                 "Before the blow can land, Stillwick takes one step back, into line. It's a lamp post. It has always \
                 been a lamp post.",
             );
-            b.over = Some(Outcome::Fled);
+            battle.over = Some(Outcome::Fled);
             false
         }
         Action::Item(BRIGHT, _) => {
-            b.say("Stillwick squints. That's a very bright lantern. It was thinking of something plainer.");
+            battle.say("Stillwick squints. That's a very bright lantern. It was thinking of something plainer.");
             true
         }
         _ => true,
@@ -887,11 +891,11 @@ impl Rods {
 }
 
 /// Everywhere that can be walked to in a lair, given what stands in the way there.
-fn flood(m: &Map, from: At, wall: &dyn Fn(At) -> bool) -> HashSet<At> {
+fn flood(map: &Map, from: At, wall: &dyn Fn(At) -> bool) -> HashSet<At> {
     let floor = |p: At| {
-        !solid(m.tile(p.0, p.1))
+        !solid(map.tile(p.0, p.1))
             && !matches!(
-                m.ent(p.0, p.1),
+                map.ent(p.0, p.1),
                 Some(Entity::Thing(Thing { solid: true, .. }) | Entity::Warp(..) | Entity::Sign(_) | Entity::Nook(..))
             )
     };
@@ -1364,8 +1368,8 @@ fn blocks(g: &Game, x: i32, y: i32) -> bool {
     }
 }
 
-fn ended(g: &mut Game, b: &Battle) -> bool {
-    if b.foe != Foe::Rare(STILL) || b.notes[STRUCK] == 0 {
+fn ended(g: &mut Game, battle: &Battle) -> bool {
+    if battle.foe != Foe::Rare(STILL) || battle.notes[STRUCK] == 0 {
         return false;
     }
     g.story.legends_b.shy = true;
@@ -2747,10 +2751,10 @@ mod tests {
         )
     }
 
-    fn using(b: &mut Battle, m: u8) -> Action {
-        let k = b.sides[0].at;
-        b.mine[k].moves[0] = m;
-        b.sides[0].focus = 6;
+    fn using(battle: &mut Battle, m: u8) -> Action {
+        let k = battle.sides[0].at;
+        battle.mine[k].moves[0] = m;
+        battle.sides[0].focus = 6;
         Action::Move(0)
     }
 

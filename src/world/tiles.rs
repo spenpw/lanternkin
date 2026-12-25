@@ -65,21 +65,21 @@ fn kind(c: char) -> K {
 }
 
 /// Prerender the whole map's ground in two frames, for moving water and fire.
-pub fn ground(m: &Map, flags: &[bool]) -> [Sprite; 2] {
-    let (w, h) = (m.w() * P, m.h() * P);
-    let rg = region(m.biome);
+pub fn ground(map: &Map, flags: &[bool]) -> [Sprite; 2] {
+    let (w, h) = (map.w() * P, map.h() * P);
+    let rg = region(map.biome);
     let kt = |tx: i32, ty: i32| {
-        let (tx, ty) = (tx.clamp(0, m.w() - 1), ty.clamp(0, m.h() - 1));
+        let (tx, ty) = (tx.clamp(0, map.w() - 1), ty.clamp(0, map.h() - 1));
         // Lamps, reeds and the like stand on whatever surrounds them.
-        match m.tile_in(tx, ty, flags) {
-            'L' if m.biome == crate::world::maps::Biome::Tower => K::Floor,
+        match map.tile_in(tx, ty, flags) {
+            'L' if map.biome == crate::world::maps::Biome::Tower => K::Floor,
             c => kind(c),
         }
     };
     // Pass 1: which terrain each pixel belongs to, with outer corners rounded off.
     let mut km = vec![K::Void; (w * h) as usize];
-    for ty in 0..m.h() {
-        for tx in 0..m.w() {
+    for ty in 0..map.h() {
+        for tx in 0..map.w() {
             let k = kt(tx, ty);
             let soft = |q: K| matches!(q, K::Grass | K::Sand) && q != k;
             let near = [kt(tx, ty - 1), kt(tx, ty + 1), kt(tx - 1, ty), kt(tx + 1, ty)];
@@ -242,7 +242,7 @@ pub fn ground(m: &Map, flags: &[bool]) -> [Sprite; 2] {
                     }
                 }
                 K::Rock | K::CaveWall => {
-                    let (top, side) = match (k, m.biome) {
+                    let (top, side) = match (k, map.biome) {
                         (K::CaveWall, _) => (0x4a4260, 0x635878),
                         (_, Biome::Ash) => (0x4f4048, 0x7a4a44),
                         (_, Biome::Foundry) => (0x7a6458, 0x8f5a42),
@@ -250,7 +250,7 @@ pub fn ground(m: &Map, flags: &[bool]) -> [Sprite; 2] {
                         (_, Biome::Snow) => (0xb4c6dc, 0x7f98ba),
                         _ => (0xa58f86, 0x7f6a6a),
                     };
-                    if kt(tx, ty + 1) != k && ty + 1 < m.h() {
+                    if kt(tx, ty + 1) != k && ty + 1 < map.h() {
                         // Cliff face: courses of rounded stones under a bright lip.
                         if iy < 5 {
                             if iy < 2 {
@@ -302,7 +302,7 @@ pub fn ground(m: &Map, flags: &[bool]) -> [Sprite; 2] {
                     }
                 }
                 K::Wall => {
-                    if kt(tx, ty + 1) != K::Wall && ty + 1 < m.h() {
+                    if kt(tx, ty + 1) != K::Wall && ty + 1 < map.h() {
                         if iy < 3 {
                             0x5a3f4a
                         } else if iy == 3 {
@@ -347,47 +347,47 @@ pub fn ground(m: &Map, flags: &[bool]) -> [Sprite; 2] {
         }
     }
     for (phase, s) in [&mut a, &mut b].into_iter().enumerate() {
-        for ty in 0..m.h() {
-            for tx in 0..m.w() {
-                detail(s, m, flags, tx, ty, phase as i32);
+        for ty in 0..map.h() {
+            for tx in 0..map.w() {
+                detail(s, map, flags, tx, ty, phase as i32);
             }
         }
-        houses::all(s, m, phase as i32, m.biome == Biome::Star && !flags[m.lit_by]);
+        houses::all(s, map, phase as i32, map.biome == Biome::Star && !flags[map.lit_by]);
     }
     [a, b]
 }
 
-pub fn put(s: &mut Sprite, x: i32, y: i32, c: u32) {
-    if x >= 0 && y >= 0 && x < s.w && y < s.h {
-        s.px[(y * s.w + x) as usize] = 0xff000000 | c;
+pub fn put(sprite: &mut Sprite, x: i32, y: i32, c: u32) {
+    if x >= 0 && y >= 0 && x < sprite.w && y < sprite.h {
+        sprite.px[(y * sprite.w + x) as usize] = 0xff000000 | c;
     }
 }
 
-pub fn rect(s: &mut Sprite, x: i32, y: i32, w: i32, h: i32, c: u32) {
+pub fn rect(sprite: &mut Sprite, x: i32, y: i32, w: i32, h: i32, c: u32) {
     for yy in y..y + h {
         for xx in x..x + w {
-            put(s, xx, yy, c);
+            put(sprite, xx, yy, c);
         }
     }
 }
 
 /// Bevelled box: outline, light top-left, dark bottom-right.
-pub fn block(s: &mut Sprite, x: i32, y: i32, w: i32, h: i32, c: u32) {
-    rect(s, x, y, w, h, mix(c, INK, 0.7));
-    rect(s, x + 1, y + 1, w - 2, h - 2, ramp(c, 1));
-    rect(s, x + 1, y + 1, w - 3, h - 3, ramp(c, 3));
-    rect(s, x + 2, y + 2, w - 4, h - 4, c);
+pub fn block(sprite: &mut Sprite, x: i32, y: i32, w: i32, h: i32, c: u32) {
+    rect(sprite, x, y, w, h, mix(c, INK, 0.7));
+    rect(sprite, x + 1, y + 1, w - 2, h - 2, ramp(c, 1));
+    rect(sprite, x + 1, y + 1, w - 3, h - 3, ramp(c, 3));
+    rect(sprite, x + 2, y + 2, w - 4, h - 4, c);
 }
 
 /// Small shaded pebble or leaf.
-pub fn blob(s: &mut Sprite, cx: i32, cy: i32, rx: i32, ry: i32, c: u32) {
+pub fn blob(sprite: &mut Sprite, cx: i32, cy: i32, rx: i32, ry: i32, c: u32) {
     for y in -ry - 1..=ry + 1 {
         for x in -rx - 1..=rx + 1 {
             let (u, v) = (x as f32 / (rx as f32 + 0.3), y as f32 / (ry as f32 + 0.3));
             let d = u * u + v * v;
             if d <= 1.0 {
                 put(
-                    s,
+                    sprite,
                     cx + x,
                     cy + y,
                     if u + v < -0.6 {
@@ -399,15 +399,15 @@ pub fn blob(s: &mut Sprite, cx: i32, cy: i32, rx: i32, ry: i32, c: u32) {
                     },
                 );
             } else if (x as f32 / (rx as f32 + 1.3)).powi(2) + (y as f32 / (ry as f32 + 1.3)).powi(2) <= 1.0 {
-                put(s, cx + x, cy + y, mix(c, INK, 0.6));
+                put(sprite, cx + x, cy + y, mix(c, INK, 0.6));
             }
         }
     }
 }
 
 /// One tile of tall grass or reeds, over transparent or painted ground.
-pub fn blades(s: &mut Sprite, x: i32, y: i32, reeds: bool, b: Biome) {
-    let g = region(b).tall;
+pub fn blades(sprite: &mut Sprite, x: i32, y: i32, reeds: bool, biome: Biome) {
+    let g = region(biome).tall;
     let (dark, body, tip) = if reeds { (0x7c7a44, 0xa8a452, 0xd6cc72) } else { (g[0], g[1], g[2]) };
     for row in 0..3 {
         for i in 0..5 {
@@ -427,7 +427,7 @@ pub fn blades(s: &mut Sprite, x: i32, y: i32, reeds: bool, b: Biome) {
                 };
                 for q in 0..wd {
                     put(
-                        s,
+                        sprite,
                         bx + off + q,
                         by - k,
                         if t > 0.72 {
@@ -442,19 +442,19 @@ pub fn blades(s: &mut Sprite, x: i32, y: i32, reeds: bool, b: Biome) {
             }
             if !reeds && (i * 3 + row) % 7 == 0 {
                 let t = bx + 4 * lean;
-                rect(s, t, by - len - 1, 2, 3, g[3]);
+                rect(sprite, t, by - len - 1, 2, 3, g[3]);
             }
             if reeds && (i + row) % 3 == 0 {
-                rect(s, bx + 2 * lean, by - len - 3, 2, 5, 0x9a6440);
+                rect(sprite, bx + 2 * lean, by - len - 3, 2, 5, 0x9a6440);
             }
         }
     }
 }
 
-fn detail(s: &mut Sprite, m: &Map, flags: &[bool], tx: i32, ty: i32, phase: i32) {
+fn detail(sprite: &mut Sprite, map: &Map, flags: &[bool], tx: i32, ty: i32, phase: i32) {
     let (x, y) = (tx * P, ty * P);
-    let c = m.tile_in(tx, ty, flags);
-    let n = |dx: i32, dy: i32| m.tile_in(tx + dx, ty + dy, flags);
+    let c = map.tile_in(tx, ty, flags);
+    let n = |dx: i32, dy: i32| map.tile_in(tx + dx, ty + dy, flags);
     let hs = hash(tx, ty);
     match c {
         '.' if kind(c) == K::Grass => {
@@ -468,23 +468,23 @@ fn detail(s: &mut Sprite, m: &Map, flags: &[bool], tx: i32, ty: i32, phase: i32)
                 for (dx, len) in [(-3, 3), (0, 5), (3, 4)] {
                     for k in 0..len {
                         put(
-                            s,
+                            sprite,
                             gx + dx + dx.signum() * (k / 2),
                             gy - k,
-                            if k + 1 == len { region(m.biome).tuft[1] } else { region(m.biome).tuft[0] },
+                            if k + 1 == len { region(map.biome).tuft[1] } else { region(map.biome).tuft[0] },
                         );
                     }
                 }
             }
         }
-        ',' if matches!(m.biome, Biome::Ash | Biome::Foundry) => {
+        ',' if matches!(map.biome, Biome::Ash | Biome::Foundry) => {
             // Nothing blooms here: a few stones, some still glowing.
             for (i, (fx, fy)) in [(8, 10), (21, 17), (12, 24)].into_iter().enumerate() {
-                blob(s, x + fx, y + fy + 1, 5, 3, 0x2f2430);
-                blob(s, x + fx, y + fy, 4, 3, 0x6f5f66);
+                blob(sprite, x + fx, y + fy + 1, 5, 3, 0x2f2430);
+                blob(sprite, x + fx, y + fy, 4, 3, 0x6f5f66);
                 if (hs as usize + i) % 3 == 0 {
-                    rect(s, x + fx - 1, y + fy - 1, 3, 1, 0xff9a4a);
-                    put(s, x + fx + 1, y + fy, 0xffd36b);
+                    rect(sprite, x + fx - 1, y + fy - 1, 3, 1, 0xff9a4a);
+                    put(sprite, x + fx + 1, y + fy, 0xffd36b);
                 }
             }
         }
@@ -492,16 +492,16 @@ fn detail(s: &mut Sprite, m: &Map, flags: &[bool], tx: i32, ty: i32, phase: i32)
             let col = [0xf6a5c0, 0xfff2a0, 0xc9b8ff][(hs % 3) as usize];
             for (fx, fy) in [(8, 10), (22, 17), (12, 25)] {
                 for k in 0..5 {
-                    put(s, x + fx, y + fy + 2 + k, 0x4a8a58);
+                    put(sprite, x + fx, y + fy + 2 + k, 0x4a8a58);
                 }
-                put(s, x + fx + 2, y + fy + 4, 0x67b066);
-                put(s, x + fx + 1, y + fy + 5, 0x67b066);
+                put(sprite, x + fx + 2, y + fy + 4, 0x67b066);
+                put(sprite, x + fx + 1, y + fy + 5, 0x67b066);
                 for (dx, dy) in [(0, -3), (3, -1), (2, 2), (-2, 2), (-3, -1)] {
-                    rect(s, x + fx + dx - 1, y + fy + dy - 1, 3, 3, ramp(col, 1));
-                    rect(s, x + fx + dx - 1, y + fy + dy - 1, 2, 2, col);
+                    rect(sprite, x + fx + dx - 1, y + fy + dy - 1, 3, 3, ramp(col, 1));
+                    rect(sprite, x + fx + dx - 1, y + fy + dy - 1, 2, 2, col);
                 }
-                rect(s, x + fx - 1, y + fy - 1, 3, 3, 0xf0a030);
-                put(s, x + fx - 1, y + fy - 1, 0xffd36b);
+                rect(sprite, x + fx - 1, y + fy - 1, 3, 3, 0xf0a030);
+                put(sprite, x + fx - 1, y + fy - 1, 0xffd36b);
             }
         }
         '"' => {
@@ -514,20 +514,20 @@ fn detail(s: &mut Sprite, m: &Map, flags: &[bool], tx: i32, ty: i32, phase: i32)
                         continue;
                     }
                     put(
-                        s,
+                        sprite,
                         x + xx,
                         y + yy,
                         if cloud(x + xx, y + yy, 14) > 0.55 {
-                            mix(region(m.biome).tall[1], region(m.biome).grass[1], 0.35)
+                            mix(region(map.biome).tall[1], region(map.biome).grass[1], 0.35)
                         } else {
-                            mix(region(m.biome).tall[1], region(m.biome).grass[0], 0.2)
+                            mix(region(map.biome).tall[1], region(map.biome).grass[0], 0.2)
                         },
                     );
                 }
             }
-            blades(s, x, y, false, m.biome)
+            blades(sprite, x, y, false, map.biome)
         }
-        'n' => blades(s, x, y, true, m.biome),
+        'n' => blades(sprite, x, y, true, map.biome),
         'V' => {
             for yy in 0..P {
                 for xx in 0..P {
@@ -537,12 +537,12 @@ fn detail(s: &mut Sprite, m: &Map, flags: &[bool], tx: i32, ty: i32, phase: i32)
                         dx * dx + dy * dy < r * r
                     };
                     if inside(9) {
-                        put(s, x + xx, y + yy, mix(0x0f0a20, 0x3a2f58, (yy as f32 / 32.0).powi(3)));
+                        put(sprite, x + xx, y + yy, mix(0x0f0a20, 0x3a2f58, (yy as f32 / 32.0).powi(3)));
                     } else if inside(14) {
                         let an = ((yy as f32 - 15.0).min(0.0)).atan2(xx as f32 - 16.0);
                         let seam = if yy > 15 { yy % 8 == 0 } else { (an * 5.0).fract().abs() < 0.12 };
                         put(
-                            s,
+                            sprite,
                             x + xx,
                             y + yy,
                             if seam {
@@ -564,7 +564,7 @@ fn detail(s: &mut Sprite, m: &Map, flags: &[bool], tx: i32, ty: i32, phase: i32)
                 let h = hash(tx * 9 + i, ty * 7);
                 let r = 2 + (h >> 16) as i32 % 3;
                 blob(
-                    s,
+                    sprite,
                     x + 4 + (h % 25) as i32,
                     y + 5 + ((h >> 8) % 24) as i32,
                     r + 1,
@@ -578,15 +578,15 @@ fn detail(s: &mut Sprite, m: &Map, flags: &[bool], tx: i32, ty: i32, phase: i32)
             for (on, x0) in [(side(n(-1, 0)), 0), (side(n(1, 0)), 16)] {
                 if on {
                     for k in [12, 20] {
-                        rect(s, x + x0, y + k, 16, 4, 0xc89c74);
-                        rect(s, x + x0, y + k, 16, 1, 0xf0cfa4);
-                        rect(s, x + x0, y + k + 4, 16, 1, 0x5f4030);
+                        rect(sprite, x + x0, y + k, 16, 4, 0xc89c74);
+                        rect(sprite, x + x0, y + k, 16, 1, 0xf0cfa4);
+                        rect(sprite, x + x0, y + k + 4, 16, 1, 0x5f4030);
                     }
                 }
             }
             for k in [5, 21] {
-                block(s, x + k, y + 7, 7, 23, 0xd8b088);
-                rect(s, x + k + 1, y + 6, 5, 1, 0xf0cfa4);
+                block(sprite, x + k, y + 7, 7, 23, 0xd8b088);
+                rect(sprite, x + k + 1, y + 6, 5, 1, 0xf0cfa4);
             }
         }
         'r' => {
@@ -615,21 +615,21 @@ fn detail(s: &mut Sprite, m: &Map, flags: &[bool], tx: i32, ty: i32, phase: i32)
                     } else {
                         0xa24156
                     };
-                    put(s, x + xx, y + yy, col);
+                    put(sprite, x + xx, y + yy, col);
                 }
             }
         }
         'x' => {
-            block(s, x + 2, y + 2, 28, 26, 0x5f8a6a);
+            block(sprite, x + 2, y + 2, 28, 26, 0x5f8a6a);
             for yy in 0..18 {
                 for xx in 0..20 {
-                    put(s, x + 6 + xx, y + 6 + yy, if (xx + yy) % 4 < 2 { 0x86b088 } else { 0x78a27c });
+                    put(sprite, x + 6 + xx, y + 6 + yy, if (xx + yy) % 4 < 2 { 0x86b088 } else { 0x78a27c });
                 }
             }
         }
         'k' => {
-            block(s, x, y - 12, P, 42, 0x7a5040);
-            rect(s, x + 3, y - 9, 26, 36, 0x3f2a30);
+            block(sprite, x, y - 12, P, 42, 0x7a5040);
+            rect(sprite, x + 3, y - 9, 26, 36, 0x3f2a30);
             for r in 0..3 {
                 let base = y - 9 + (r + 1) * 12;
                 let mut bx = x + 3;
@@ -638,39 +638,39 @@ fn detail(s: &mut Sprite, m: &Map, flags: &[bool], tx: i32, ty: i32, phase: i32)
                     let h = hash(tx * 16 + i, ty * 3 + r);
                     let (bw, bh) = (3 + (h % 2) as i32, 7 + (h >> 3) as i32 % 3);
                     let col = [0xc65a45, 0x4a7fc0, 0xe0b050, 0x5fa060, 0x9a70c0, 0xe8dcc0][(h >> 6) as usize % 6];
-                    rect(s, bx, base - bh, bw, bh, ramp(col, 1));
-                    rect(s, bx, base - bh, bw - 1, bh, col);
-                    rect(s, bx, base - bh + 2, bw - 1, 1, ramp(col, 4));
+                    rect(sprite, bx, base - bh, bw, bh, ramp(col, 1));
+                    rect(sprite, bx, base - bh, bw - 1, bh, col);
+                    rect(sprite, bx, base - bh + 2, bw - 1, 1, ramp(col, 4));
                     bx += bw;
                     i += 1;
                 }
-                rect(s, x + 2, base, 28, 2, 0xa87450);
+                rect(sprite, x + 2, base, 28, 2, 0xa87450);
             }
         }
         'h' => {
-            rect(s, x, y - 28, P, 58, 0x6a5f70);
+            rect(sprite, x, y - 28, P, 58, 0x6a5f70);
             for r in 0..8 {
                 for i in 0..3 {
                     let bx = x + i * 12 - (r % 2) * 6;
                     let (a, b) = (bx.max(x), (bx + 11).min(x + P));
                     let col = [0x9a8f9e, 0x8f8294, 0xa59aa6][(hash(tx * 3 + i, r) % 3) as usize];
-                    rect(s, a, y - 27 + r * 7, b - a, 6, ramp(col, 1));
-                    rect(s, a, y - 27 + r * 7, b - a, 5, col);
-                    rect(s, a, y - 27 + r * 7, b - a, 1, ramp(col, 3));
+                    rect(sprite, a, y - 27 + r * 7, b - a, 6, ramp(col, 1));
+                    rect(sprite, a, y - 27 + r * 7, b - a, 5, col);
+                    rect(sprite, a, y - 27 + r * 7, b - a, 1, ramp(col, 3));
                 }
             }
-            rect(s, x, y - 8, P, 5, 0x8a5a40);
-            rect(s, x, y - 8, P, 2, 0xb87850);
-            rect(s, x, y - 3, P, 1, INK);
-            rect(s, x, y - 2, P, 28, 0x2a1f30);
+            rect(sprite, x, y - 8, P, 5, 0x8a5a40);
+            rect(sprite, x, y - 8, P, 2, 0xb87850);
+            rect(sprite, x, y - 3, P, 1, INK);
+            rect(sprite, x, y - 2, P, 28, 0x2a1f30);
             for i in 0..2 {
-                blob(s, x + 8 + i * 16, y + 22, 7, 2, 0x7a4a38);
+                blob(sprite, x + 8 + i * 16, y + 22, 7, 2, 0x7a4a38);
             }
             for i in 0..P {
                 let f = (cloud((x + i) * 3, phase * 97 + 5, 17) * 19.0) as i32 + 4;
                 for k in 0..f {
                     put(
-                        s,
+                        sprite,
                         x + i,
                         y + 22 - k,
                         if k * 3 < f {
@@ -683,49 +683,49 @@ fn detail(s: &mut Sprite, m: &Map, flags: &[bool], tx: i32, ty: i32, phase: i32)
                     );
                 }
             }
-            rect(s, x, y + 25, P, 5, 0x8f8294);
-            rect(s, x, y + 25, P, 1, 0xc0b4c2);
-            rect(s, x, y + 30, P, 1, 0x4a4050);
+            rect(sprite, x, y + 25, P, 5, 0x8f8294);
+            rect(sprite, x, y + 25, P, 1, 0xc0b4c2);
+            rect(sprite, x, y + 30, P, 1, 0x4a4050);
         }
         'p' => {
             for (dx, dy, r) in [(9, 9, 5), (23, 8, 5), (16, 2, 6), (11, 0, 4), (22, 0, 4), (16, 11, 6)] {
-                blob(s, x + dx, y + dy, r - 1, r, 0x4f9f62);
-                put(s, x + dx, y + dy - 1, 0x8fd488);
-                put(s, x + dx, y + dy, 0x8fd488);
+                blob(sprite, x + dx, y + dy, r - 1, r, 0x4f9f62);
+                put(sprite, x + dx, y + dy - 1, 0x8fd488);
+                put(sprite, x + dx, y + dy, 0x8fd488);
             }
             for k in 0..12 {
-                rect(s, x + 8 + k / 4, y + 18 + k, 16 - k / 4 * 2, 1, if k == 11 { 0x7a3a2a } else { 0xb5603f });
-                rect(s, x + 9 + k / 4, y + 18 + k, 3, 1, 0xd98a66);
+                rect(sprite, x + 8 + k / 4, y + 18 + k, 16 - k / 4 * 2, 1, if k == 11 { 0x7a3a2a } else { 0xb5603f });
+                rect(sprite, x + 9 + k / 4, y + 18 + k, 3, 1, 0xd98a66);
             }
-            block(s, x + 6, y + 15, 20, 5, 0xd07f55);
+            block(sprite, x + 6, y + 15, 20, 5, 0xd07f55);
         }
         'b' => {
             let (l, r, u) = (n(-1, 0) != 'b', n(1, 0) != 'b', n(0, -1) != 'b');
-            rect(s, x, y, P, P, 0x5f8fd0);
+            rect(sprite, x, y, P, P, 0x5f8fd0);
             for yy in 0..P {
                 for xx in 0..P {
                     if (xx + yy) % 8 == 0 || (xx + 32 - yy) % 8 == 0 {
-                        put(s, x + xx, y + yy, 0x6f9edb);
+                        put(sprite, x + xx, y + yy, 0x6f9edb);
                     }
                 }
             }
             if u {
-                rect(s, x, y, P, 5, 0x8a5a40);
-                rect(s, x, y, P, 1, 0xb87850);
-                rect(s, x, y + 5, P, 15, 0xe4dfe8);
-                block(s, x + 5, y + 6, 22, 12, 0xfdf3e0);
-                rect(s, x, y + 20, P, 4, 0xa9c8f0);
-                rect(s, x, y + 24, P, 1, 0x4a76b0);
+                rect(sprite, x, y, P, 5, 0x8a5a40);
+                rect(sprite, x, y, P, 1, 0xb87850);
+                rect(sprite, x, y + 5, P, 15, 0xe4dfe8);
+                block(sprite, x + 5, y + 6, 22, 12, 0xfdf3e0);
+                rect(sprite, x, y + 20, P, 4, 0xa9c8f0);
+                rect(sprite, x, y + 24, P, 1, 0x4a76b0);
             }
             if l {
-                rect(s, x, y, 3, P, 0x6d4a35);
+                rect(sprite, x, y, 3, P, 0x6d4a35);
             }
             if r {
-                rect(s, x + 29, y, 3, P, 0x6d4a35);
+                rect(sprite, x + 29, y, 3, P, 0x6d4a35);
             }
             if n(0, 1) != 'b' {
-                rect(s, x, y + 27, P, 5, 0x8a5a40);
-                rect(s, x, y + 27, P, 1, 0xb87850);
+                rect(sprite, x, y + 27, P, 5, 0x8a5a40);
+                rect(sprite, x, y + 27, P, 1, 0xb87850);
             }
         }
         't' | 'c' => {
@@ -733,7 +733,7 @@ fn detail(s: &mut Sprite, m: &Map, flags: &[bool], tx: i32, ty: i32, phase: i32)
             for yy in 0..P {
                 for xx in 0..P {
                     put(
-                        s,
+                        sprite,
                         x + xx,
                         y + yy,
                         if open && yy > 22 {
@@ -751,27 +751,27 @@ fn detail(s: &mut Sprite, m: &Map, flags: &[bool], tx: i32, ty: i32, phase: i32)
                 }
             }
             if n(0, -1) != c {
-                rect(s, x, y, P, 2, 0xecc08c);
+                rect(sprite, x, y, P, 2, 0xecc08c);
             }
             if n(-1, 0) != c {
-                rect(s, x, y, 1, P, 0x6d4a35);
+                rect(sprite, x, y, 1, P, 0x6d4a35);
             }
             if n(1, 0) != c {
-                rect(s, x + 31, y, 1, P, 0x6d4a35);
+                rect(sprite, x + 31, y, 1, P, 0x6d4a35);
             }
             if open {
-                rect(s, x, y + 21, P, 1, 0xe6b27a);
-                rect(s, x, y + 22, P, 1, 0x6d4a35);
-                rect(s, x, y + 31, P, 1, 0x4f3428);
+                rect(sprite, x, y + 21, P, 1, 0xe6b27a);
+                rect(sprite, x, y + 22, P, 1, 0x6d4a35);
+                rect(sprite, x, y + 31, P, 1, 0x4f3428);
             }
             if hs % 2 == 0 {
-                blob(s, x + 13, y + 11, 5, 4, 0xfdf3e0);
-                blob(s, x + 13, y + 10, 3, 1, 0x8a5a40);
-                rect(s, x + 19, y + 10, 2, 3, 0xe4d6c0);
+                blob(sprite, x + 13, y + 11, 5, 4, 0xfdf3e0);
+                blob(sprite, x + 13, y + 10, 3, 1, 0x8a5a40);
+                rect(sprite, x + 19, y + 10, 2, 3, 0xe4d6c0);
             } else if hs % 5 == 1 {
-                blob(s, x + 16, y + 11, 8, 4, 0xe0a868);
+                blob(sprite, x + 16, y + 11, 8, 4, 0xe0a868);
                 for i in 0..3 {
-                    rect(s, x + 11 + i * 4, y + 9, 1, 4, 0xb07840);
+                    rect(sprite, x + 11 + i * 4, y + 9, 1, 4, 0xb07840);
                 }
             }
         }
@@ -781,9 +781,9 @@ fn detail(s: &mut Sprite, m: &Map, flags: &[bool], tx: i32, ty: i32, phase: i32)
 
 /// Standing props drawn in depth order with characters.
 /// Loose grass or reeds in a region's colours, drawn over feet that stand in it.
-pub fn tuft(reeds: bool, b: Biome) -> Sprite {
+pub fn tuft(reeds: bool, biome: Biome) -> Sprite {
     let mut s = Sprite { w: P, h: P, px: vec![0; (P * P) as usize] };
-    blades(&mut s, 0, 0, reeds, b);
+    blades(&mut s, 0, 0, reeds, biome);
     s
 }
 

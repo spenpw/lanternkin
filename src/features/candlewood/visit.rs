@@ -70,13 +70,13 @@ pub enum Next {
 }
 
 impl Visit {
-    pub fn new(w: &Wood, level: u8) -> Visit {
-        let lit = w.lit.unwrap_or(Lit { wax: WAX, at: STUMP, gone: 0, picked: 0, food: [1; 3], won: 0 });
+    pub fn new(wood: &Wood, level: u8) -> Visit {
+        let lit = wood.lit.unwrap_or(Lit { wax: WAX, at: STUMP, gone: 0, picked: 0, food: [1; 3], won: 0 });
         let mut v = Visit {
             lit,
-            awake: w.tonight(),
-            no: w.visits,
-            seed: w.seed,
+            awake: wood.tonight(),
+            no: wood.visits,
+            seed: wood.seed,
             x: 0,
             y: 0,
             dir: UP,
@@ -90,7 +90,7 @@ impl Visit {
             note: (0, String::new()),
             pause: None,
             veil: None,
-            teach: level == 0 || w.won.count_ones() < 3,
+            teach: level == 0 || wood.won.count_ones() < 3,
             difficulty: level,
             hush: 10,
             t: 0,
@@ -237,10 +237,10 @@ impl Visit {
         }
     }
 
-    pub fn tick(&mut self, p: &Pad, w: &mut Wood, s: &mut Synth) -> Vec<Gain> {
-        let out = self.frame(p, w, s);
+    pub fn tick(&mut self, pad: &Pad, wood: &mut Wood, synth: &mut Synth) -> Vec<Gain> {
+        let out = self.frame(pad, wood, synth);
         // The save always knows how much candle is left.
-        w.lit = if out.iter().any(|g| matches!(g, Gain::Home(_))) {
+        wood.lit = if out.iter().any(|g| matches!(g, Gain::Home(_))) {
             None
         } else {
             Some(self.lit)
@@ -248,13 +248,13 @@ impl Visit {
         out
     }
 
-    fn frame(&mut self, p: &Pad, w: &mut Wood, s: &mut Synth) -> Vec<Gain> {
+    fn frame(&mut self, pad: &Pad, wood: &mut Wood, synth: &mut Synth) -> Vec<Gain> {
         self.t += 1;
         self.note.0 = (self.note.0 - 1).max(0);
         if let Some((t, next)) = self.veil {
             self.veil = if t < 24 { Some((t + 1, next)) } else { None };
             if t == 12 {
-                return self.change(next, w);
+                return self.change(next, wood);
             }
             return vec![];
         }
@@ -263,19 +263,19 @@ impl Visit {
             return vec![];
         }
         if let Some(c) = &mut self.pause {
-            if p.hit(Pad::UP | Pad::DOWN) {
+            if pad.hit(Pad::UP | Pad::DOWN) {
                 *c = 1 - *c;
-                s.sfx(Sfx::Blip);
+                synth.sfx(Sfx::Blip);
             }
-            if p.hit(Pad::B | Pad::START | Pad::SELECT) {
+            if pad.hit(Pad::B | Pad::START | Pad::SELECT) {
                 self.pause = None;
-                s.sfx(Sfx::Back);
+                synth.sfx(Sfx::Back);
                 self.hush = 8;
-            } else if p.hit(Pad::A) {
+            } else if pad.hit(Pad::A) {
                 let go = *c == 1;
                 self.pause = None;
                 self.hush = 8;
-                s.sfx(Sfx::Ok);
+                synth.sfx(Sfx::Ok);
                 if go {
                     if let Stage::Meet(_) = self.stage {
                         self.veil = Some((0, Next::Back(End::Left)));
@@ -287,25 +287,25 @@ impl Visit {
             return vec![];
         }
         if let Stage::Friend(..) = self.stage {
-            if p.hit(Pad::A | Pad::B | Pad::START) {
-                s.sfx(Sfx::Ok);
+            if pad.hit(Pad::A | Pad::B | Pad::START) {
+                synth.sfx(Sfx::Ok);
                 self.veil = Some((0, Next::Walk));
             }
             return vec![];
         }
-        if p.hit(Pad::START | Pad::SELECT) {
+        if pad.hit(Pad::START | Pad::SELECT) {
             self.pause = Some(0);
-            s.sfx(Sfx::Ok);
+            synth.sfx(Sfx::Ok);
             return vec![];
         }
         // The candle burns only while you can do something about it.
-        let running = matches!(self.stage, Stage::Walk) && self.stride > 0 && p.held(Pad::B);
+        let running = matches!(self.stage, Stage::Walk) && self.stride > 0 && pad.held(Pad::B);
         self.lit.wax -= if running { DRAUGHT } else { 1 };
         if [WAX / 4, WAX / 10]
             .iter()
             .any(|l| (*l - if running { DRAUGHT } else { 1 }..*l).contains(&self.lit.wax))
         {
-            s.sfx(Sfx::Flicker);
+            synth.sfx(Sfx::Flicker);
             if let Stage::Walk = self.stage {
                 self.say(
                     if self.lit.wax > WAX / 6 {
@@ -319,49 +319,49 @@ impl Visit {
         }
         if self.lit.wax <= 0 {
             self.lit.wax = 0;
-            s.sfx(Sfx::Puff);
+            synth.sfx(Sfx::Puff);
             return vec![Gain::Home(Out::Burnt)];
         }
-        let Stage::Meet(m) = &mut self.stage else { return self.walk(p, s) };
-        m.tick(p, &mut self.shaded, &mut self.lit.food, s);
+        let Stage::Meet(m) = &mut self.stage else { return self.walk(pad, synth) };
+        m.tick(pad, &mut self.shaded, &mut self.lit.food, synth);
         if m.ate {
-            w.fed |= 1 << m.who;
+            wood.fed |= 1 << m.who;
         }
         match m.done {
             None => vec![],
             Some(End::Won) => {
-                s.sfx(Sfx::Catch);
+                synth.sfx(Sfx::Catch);
                 let (who, kin) = (m.who, m.kin.clone());
                 self.lit.gone |= 1 << who;
                 self.lit.won |= 1 << who;
-                let first = w.won >> who & 1 == 0;
-                w.won |= 1 << who;
-                w.lit = Some(self.lit);
+                let first = wood.won >> who & 1 == 0;
+                wood.won |= 1 << who;
+                wood.lit = Some(self.lit);
                 self.veil = Some((-80, Next::Friend(who, first)));
                 vec![Gain::Friend(kin)]
             }
             Some(e) => {
                 if e == End::Bolted {
-                    s.sfx(Sfx::Alert);
+                    synth.sfx(Sfx::Alert);
                     self.lit.gone |= 1 << m.who;
                 }
-                w.lit = Some(self.lit);
+                wood.lit = Some(self.lit);
                 self.veil = Some((if e == End::Bolted { -70 } else { 0 }, Next::Back(e)));
                 vec![Gain::Save]
             }
         }
     }
 
-    fn change(&mut self, next: Next, w: &mut Wood) -> Vec<Gain> {
+    fn change(&mut self, next: Next, wood: &mut Wood) -> Vec<Gain> {
         match next {
             Next::Glade(g) => {
                 let from = self.lit.at;
                 self.enter(g, Some(from));
-                w.lit = Some(self.lit);
+                wood.lit = Some(self.lit);
                 return vec![Gain::Save];
             }
             Next::Meet(who) => {
-                w.met |= 1 << who;
+                wood.met |= 1 << who;
                 self.stage = Stage::Meet(Box::new(Meeting::new(
                     who,
                     self.kin(who),
@@ -369,7 +369,7 @@ impl Visit {
                     self.difficulty,
                     self.dice(who).0 ^ 0x5bd1,
                 )));
-                w.lit = Some(self.lit);
+                wood.lit = Some(self.lit);
                 return vec![Gain::Save];
             }
             Next::Back(e) => {
@@ -402,7 +402,7 @@ impl Visit {
         vec![]
     }
 
-    fn walk(&mut self, p: &Pad, s: &mut Synth) -> Vec<Gain> {
+    fn walk(&mut self, pad: &Pad, synth: &mut Synth) -> Vec<Gain> {
         for k in &mut self.stay {
             if k.flee > 0 {
                 k.flee += 1;
@@ -410,23 +410,23 @@ impl Visit {
         }
         self.stay.retain(|k| k.flee < 60);
         if self.stride > 0 {
-            return self.stride(p, s);
+            return self.stride(pad, synth);
         }
-        if p.hit(Pad::A) {
+        if pad.hit(Pad::A) {
             let (dx, dy) = delta(self.dir);
             let c = self.map().raw(self.x + dx, self.y + dy);
             if let Some((f, ripe)) = self.bush(c) {
                 if !ripe {
                     self.say("You've had the best of this one.", 110);
-                    s.sfx(Sfx::Bump);
+                    synth.sfx(Sfx::Bump);
                 } else if self.lit.food[f] >= POUCH {
                     self.say(&format!("Your pouch won't hold any more {}.", FOODS[f].to_lowercase()), 110);
-                    s.sfx(Sfx::Bump);
+                    synth.sfx(Sfx::Bump);
                 } else {
                     self.lit.food[f] += 1;
                     self.lit.picked |= 1 << (self.lit.at * 2 + if c == '1' { 0 } else { 1 });
                     self.say(&format!("You pick some {}.", FOODS[f].to_lowercase()), 110);
-                    s.sfx(Sfx::Coin);
+                    synth.sfx(Sfx::Coin);
                 }
                 return vec![];
             }
@@ -446,18 +446,18 @@ impl Visit {
                 _ => {}
             }
             self.shaded = !self.shaded;
-            s.sfx(if self.shaded { Sfx::Puff } else { Sfx::Flicker });
+            synth.sfx(if self.shaded { Sfx::Puff } else { Sfx::Flicker });
             return vec![];
         }
-        let Some(d) = WAYS.iter().find(|b| p.held(b.0)).map(|b| b.1) else {
+        let Some(d) = WAYS.iter().find(|b| pad.held(b.0)).map(|b| b.1) else {
             self.steps = 0;
             return vec![];
         };
         self.dir = d;
         let (nx, ny) = (self.x + delta(d).0, self.y + delta(d).1);
         if self.blocked(nx, ny) {
-            if p.hit(15) {
-                s.sfx(Sfx::Bump);
+            if pad.hit(15) {
+                synth.sfx(Sfx::Bump);
                 if let Some((g, false)) = self.mouth(self.map().raw(nx, ny)) {
                     self.say(&format!("{} is asleep. The ferns are folded shut.", GLADES[g]), 150);
                 }
@@ -469,11 +469,11 @@ impl Visit {
         (self.x, self.y) = (nx, ny);
         self.steps += 1;
         self.stride = 1;
-        self.stride(p, s)
+        self.stride(pad, synth)
     }
 
-    fn stride(&mut self, p: &Pad, s: &mut Synth) -> Vec<Gain> {
-        let run = p.held(Pad::B);
+    fn stride(&mut self, pad: &Pad, synth: &mut Synth) -> Vec<Gain> {
+        let run = pad.held(Pad::B);
         self.stride += if run { 7 } else { 4 };
         if self.stride < 48 {
             return vec![];
@@ -486,15 +486,15 @@ impl Visit {
                 self.pause = Some(0);
                 (self.x, self.y, self.dir) = (self.x, self.y - 1, UP);
                 self.from = (self.x, self.y);
-                s.sfx(Sfx::Ok);
+                synth.sfx(Sfx::Ok);
             } else {
-                s.sfx(Sfx::Door);
+                synth.sfx(Sfx::Door);
                 self.veil = Some((0, Next::Glade(STUMP)));
             }
             return vec![];
         }
         if let Some((g, true)) = self.mouth(c) {
-            s.sfx(Sfx::Door);
+            synth.sfx(Sfx::Door);
             self.veil = Some((0, Next::Glade(g)));
             return vec![];
         }
@@ -508,14 +508,14 @@ impl Visit {
             if run && far <= 5 {
                 k.alarm += 1;
                 if k.alarm == 1 {
-                    s.sfx(Sfx::Alert);
+                    synth.sfx(Sfx::Alert);
                     self.note = (130, "Somebody heard that. Walk softly here.".into());
                 }
                 if k.alarm > 3 {
                     k.flee = 1;
                     self.lit.gone |= 1 << k.who;
                     self.note = (220, format!("{} ran off. {}", SPECIES[SHY[k.who].kind].name, Blame::Ran.why()));
-                    s.sfx(Sfx::Splash);
+                    synth.sfx(Sfx::Splash);
                     return vec![Gain::Save];
                 }
             }
@@ -526,7 +526,7 @@ impl Visit {
         if let Some(k) =
             self.stay.iter().find(|k| k.flee == 0 && !k.calm && (k.x - at.0).abs().max((k.y - at.1).abs()) <= 2)
         {
-            s.sfx(Sfx::Flicker);
+            synth.sfx(Sfx::Flicker);
             self.veil = Some((0, Next::Meet(k.who)));
         }
         vec![]
@@ -623,19 +623,19 @@ pub struct Ledger {
 }
 
 impl Ledger {
-    pub fn tick(&mut self, p: &Pad, s: &mut Synth) {
+    pub fn tick(&mut self, pad: &Pad, synth: &mut Synth) {
         let was = self.cur;
         for (b, n) in [(Pad::RIGHT, 1), (Pad::LEFT, 11), (Pad::DOWN, 4), (Pad::UP, 8)] {
-            if p.hit(b) {
+            if pad.hit(b) {
                 self.cur = (self.cur + n) % 12;
             }
         }
         if was != self.cur {
-            s.sfx(Sfx::Blip);
+            synth.sfx(Sfx::Blip);
         }
-        if p.hit(Pad::A | Pad::B | Pad::START) && !self.done {
+        if pad.hit(Pad::A | Pad::B | Pad::START) && !self.done {
             self.done = true;
-            s.sfx(Sfx::Back);
+            synth.sfx(Sfx::Back);
         }
     }
 }

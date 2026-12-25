@@ -133,28 +133,28 @@ impl Canvas {
         }
     }
 
-    pub fn blit(&mut self, s: &Sprite, x: i32, y: i32, flip: bool) {
-        self.blit_fx(s, x, y, flip, 0, 0.0, s.h)
+    pub fn blit(&mut self, sprite: &Sprite, x: i32, y: i32, flip: bool) {
+        self.blit_fx(sprite, x, y, flip, 0, 0.0, sprite.h)
     }
 
     /// Blit something tall that stands in front of whoever is at `who` (in real pixels on the screen), thinning it out
     /// around them so they can still be made out. The more of them it hides, the more it thins.
-    pub fn blit_thin(&mut self, s: &Sprite, lx: i32, ly: i32, who: (i32, i32)) {
+    pub fn blit_thin(&mut self, sprite: &Sprite, lx: i32, ly: i32, who: (i32, i32)) {
         let (x, y) = (lx * RES + self.org.0, ly * RES + self.org.1);
         let solid = |px: i32, py: i32| {
-            (0..s.w).contains(&(px - x))
-                && (0..s.h).contains(&(py - y))
-                && s.px[((py - y) * s.w + px - x) as usize] != 0
+            (0..sprite.w).contains(&(px - x))
+                && (0..sprite.h).contains(&(py - y))
+                && sprite.px[((py - y) * sprite.w + px - x) as usize] != 0
         };
         let hidden =
             (0..12).filter(|i| solid(who.0 + (i % 3 - 1) * 9, who.1 + (i / 3) * 10 - 16)).count() as f32 / 12.0;
         if hidden == 0.0 {
-            return self.blit(s, lx, ly, false);
+            return self.blit(sprite, lx, ly, false);
         }
         let r = 26.0f32;
-        for sy in (-y).max(0)..s.h.min(PH - y) {
-            for sx in (-x).max(0)..s.w.min(PW - x) {
-                let p = s.px[(sy * s.w + sx) as usize];
+        for sy in (-y).max(0)..sprite.h.min(PH - y) {
+            for sx in (-x).max(0)..sprite.w.min(PW - x) {
+                let p = sprite.px[(sy * sprite.w + sx) as usize];
                 if p == 0 {
                     continue;
                 }
@@ -172,14 +172,14 @@ impl Canvas {
 
     /// Blit with tint `c` at strength `t`, showing only the first `rows` logical rows.
     #[allow(clippy::too_many_arguments)]
-    pub fn blit_fx(&mut self, s: &Sprite, x: i32, y: i32, flip: bool, c: Rgb, t: f32, rows: i32) {
+    pub fn blit_fx(&mut self, sprite: &Sprite, x: i32, y: i32, flip: bool, c: Rgb, t: f32, rows: i32) {
         let (x, y, k) = (x * RES + self.org.0, y * RES + self.org.1, alpha(t));
-        let (sx0, sx1) = ((-x).clamp(0, s.w), (PW - x).clamp(0, s.w));
-        for sy in (-y).max(0)..(rows * RES).min(s.h).min(PH - y) {
-            let row = &s.px[(sy * s.w) as usize..((sy + 1) * s.w) as usize];
+        let (sx0, sx1) = ((-x).clamp(0, sprite.w), (PW - x).clamp(0, sprite.w));
+        for sy in (-y).max(0)..(rows * RES).min(sprite.h).min(PH - y) {
+            let row = &sprite.px[(sy * sprite.w) as usize..((sy + 1) * sprite.w) as usize];
             let out = ((y + sy) * PW + x) as isize;
             for sx in sx0..sx1 {
-                let p = row[if flip { s.w - 1 - sx } else { sx } as usize];
+                let p = row[if flip { sprite.w - 1 - sx } else { sx } as usize];
                 if p != 0 {
                     self.px[(out + sx as isize) as usize] =
                         if k > 0 { lerp(p & 0xffffff, c, k) | 0xff000000 } else { p };

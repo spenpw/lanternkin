@@ -106,8 +106,8 @@ impl Pen {
     }
 
     /// Lay a painted figure over what is here.
-    fn over(&mut self, s: &Sprite) {
-        for (o, p) in self.0.px.iter_mut().zip(&s.px) {
+    fn over(&mut self, sprite: &Sprite) {
+        for (o, p) in self.0.px.iter_mut().zip(&sprite.px) {
             if *p != 0 {
                 *o = *p;
             }
@@ -296,9 +296,12 @@ fn art() -> Rc<Art> {
 }
 
 /// First and last row of a picture with anything on it, in units.
-fn extent(s: &Sprite) -> (i32, i32) {
-    let full = |y: &i32| s.px[(y * s.w) as usize..((y + 1) * s.w) as usize].iter().any(|p| *p != 0);
-    (((0..s.h).find(full).unwrap_or(0)) / RES, ((0..s.h).rev().find(full).unwrap_or(s.h - 1) + 1) / RES)
+fn extent(sprite: &Sprite) -> (i32, i32) {
+    let full = |y: &i32| sprite.px[(y * sprite.w) as usize..((y + 1) * sprite.w) as usize].iter().any(|p| *p != 0);
+    (
+        ((0..sprite.h).find(full).unwrap_or(0)) / RES,
+        ((0..sprite.h).rev().find(full).unwrap_or(sprite.h - 1) + 1) / RES,
+    )
 }
 
 /// The lamp on its hook: position in real pixels, and how brightly it burns.

@@ -1893,12 +1893,12 @@ const PAGE: Page = Page {
 };
 
 /// A sprite at twice its size, centred on a point.
-fn big(c: &mut Canvas, s: &Sprite, x: i32, y: i32) {
-    for sy in 0..s.h {
-        for sx in 0..s.w {
-            let p = s.px[(sy * s.w + sx) as usize];
+fn big(c: &mut Canvas, sprite: &Sprite, x: i32, y: i32) {
+    for sy in 0..sprite.h {
+        for sx in 0..sprite.w {
+            let p = sprite.px[(sy * sprite.w + sx) as usize];
             if p != 0 {
-                c.fine(x * 2 + (sx * 2 - s.w), y * 2 + (sy * 2 - s.h), 2, 2, p & 0xffffff);
+                c.fine(x * 2 + (sx * 2 - sprite.w), y * 2 + (sy * 2 - sprite.h), 2, 2, p & 0xffffff);
             }
         }
     }

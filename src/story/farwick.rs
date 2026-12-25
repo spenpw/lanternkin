@@ -605,12 +605,12 @@ fn lift(g: &mut Game) {
 /// How often the lid has to be loosened.
 const TURNS: i32 = 6;
 /// Whether the player's turn was a kind one: bracing, resting, mending, or anything out of the bag.
-fn gentle(b: &Battle) -> bool {
-    b.took[1] == 0
-        && match b.acts[0] {
+fn gentle(battle: &Battle) -> bool {
+    battle.took[1] == 0
+        && match battle.acts[0] {
             Some(Action::Brace | Action::Item(..)) => true,
             Some(Action::Move(_)) => {
-                b.used[0].is_some_and(|m| matches!(MOVES[m as usize].effect, Effect::Mend(_) | Effect::Cleanse))
+                battle.used[0].is_some_and(|m| matches!(MOVES[m as usize].effect, Effect::Mend(_) | Effect::Cleanse))
             }
             _ => false,
         }
@@ -667,11 +667,11 @@ const BASKET: Trick = Trick {
     ..Trick::PLAIN
 };
 
-fn ended(g: &mut Game, b: &Battle) -> bool {
-    if b.foe != Foe::Rare(LIT) {
+fn ended(g: &mut Game, battle: &Battle) -> bool {
+    if battle.foe != Foe::Rare(LIT) {
         return false;
     }
-    match b.over {
+    match battle.over {
         Some(Outcome::Won) => {
             g.flags[LIT] = true;
             for k in &mut g.party {
@@ -2385,11 +2385,11 @@ mod tests {
         ((won + 3) / 6, turns as f32 / 600.0)
     }
 
-    fn hit(b: &Battle) -> Action {
-        let k = b.kin(0);
+    fn hit(battle: &Battle) -> Action {
+        let k = battle.kin(0);
         (0..k.moves.len())
-            .filter(|&i| b.affordable(0, i))
-            .max_by_key(|&i| b.estimate(0, &MOVES[k.moves[i] as usize]) as i32)
+            .filter(|&i| battle.affordable(0, i))
+            .max_by_key(|&i| battle.estimate(0, &MOVES[k.moves[i] as usize]) as i32)
             .map_or(Action::Brace, Action::Move)
     }
 

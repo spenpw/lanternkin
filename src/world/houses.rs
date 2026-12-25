@@ -13,9 +13,9 @@ pub struct Region {
     pub path: [u32; 3],
 }
 
-pub fn region(b: Biome) -> Region {
+pub fn region(biome: Biome) -> Region {
     let path = [0xd4aa78, 0xdcb482, 0xe3bd8c];
-    match b {
+    match biome {
         Biome::Forest => Region {
             grass: [0x4f8a5a, 0x589662, 0x64a26a],
             tuft: [0x3f7450, 0x7fbc78],
@@ -113,7 +113,7 @@ enum Style {
 
 /// Finds every building on the map and draws it whole.
 /// With `empty`, nobody is home: no smoke, and no light in any window.
-pub fn all(s: &mut Sprite, m: &Map, phase: i32, empty: bool) {
+pub fn all(sprite: &mut Sprite, m: &Map, phase: i32, empty: bool) {
     for ty in 0..m.h() {
         for tx in 0..m.w() {
             let r = |x: i32, y: i32| m.tile(x, y) == 'R';
@@ -142,7 +142,7 @@ pub fn all(s: &mut Sprite, m: &Map, phase: i32, empty: bool) {
             let door = (0..w).find(|i| m.tile(tx + i, ty + h + walls - 1) == 'D').unwrap_or(w / 2);
             let hearth = |map: &usize| MAPS[*map].all().any(|e| matches!(e, Entity::Host(_) | Entity::Starter(_)));
             let inn = matches!(m.ent(tx + door, ty + h + walls - 1), Some(Entity::Warp(to, ..)) if hearth(to));
-            house(s, tx * P, ty * P, w * P, h * P, walls * P, door * P + P / 2, style, inn, m.roof, phase, empty);
+            house(sprite, tx * P, ty * P, w * P, h * P, walls * P, door * P + P / 2, style, inn, m.roof, phase, empty);
         }
     }
 }
@@ -271,17 +271,17 @@ fn wall(style: Style, x: i32, y: i32, wy: i32) -> u32 {
     }
 }
 
-fn window(s: &mut Sprite, x: i32, y: i32, w: i32, h: i32, frame: u32, shutter: Option<u32>) {
+fn window(sprite: &mut Sprite, x: i32, y: i32, w: i32, h: i32, frame: u32, shutter: Option<u32>) {
     if let Some(c) = shutter {
         for sx in [x - 9, x + w + 1] {
-            block(s, sx, y - 1, 8, h + 2, c);
+            block(sprite, sx, y - 1, 8, h + 2, c);
             for k in 0..(h - 2) / 4 {
-                rect(s, sx + 2, y + 2 + k * 4, 4, 1, ramp(c, 0));
+                rect(sprite, sx + 2, y + 2 + k * 4, 4, 1, ramp(c, 0));
             }
         }
     }
-    rect(s, x - 1, y - 1, w + 2, h + 2, mix(frame, INK, 0.7));
-    rect(s, x, y, w, h, frame);
+    rect(sprite, x - 1, y - 1, w + 2, h + 2, mix(frame, INK, 0.7));
+    rect(sprite, x, y, w, h, frame);
     for yy in 2..h - 2 {
         for xx in 2..w - 2 {
             let c = if xx + yy < w / 2 {
@@ -291,23 +291,23 @@ fn window(s: &mut Sprite, x: i32, y: i32, w: i32, h: i32, frame: u32, shutter: O
             } else {
                 0xffdc82
             };
-            put(s, x + xx, y + yy, c);
+            put(sprite, x + xx, y + yy, c);
         }
     }
-    rect(s, x + w / 2 - 1, y + 1, 2, h - 2, frame);
-    rect(s, x + 1, y + h / 2 - 1, w - 2, 2, frame);
-    rect(s, x - 2, y + h, w + 4, 3, ramp(frame, 3));
-    rect(s, x - 2, y + h + 3, w + 4, 1, mix(frame, INK, 0.6));
+    rect(sprite, x + w / 2 - 1, y + 1, 2, h - 2, frame);
+    rect(sprite, x + 1, y + h / 2 - 1, w - 2, 2, frame);
+    rect(sprite, x - 2, y + h, w + 4, 3, ramp(frame, 3));
+    rect(sprite, x - 2, y + h + 3, w + 4, 1, mix(frame, INK, 0.6));
 }
 
-fn planter(s: &mut Sprite, x: i32, y: i32, w: i32, seed: i32) {
-    block(s, x, y, w, 7, 0x9a5a40);
+fn planter(sprite: &mut Sprite, x: i32, y: i32, w: i32, seed: i32) {
+    block(sprite, x, y, w, 7, 0x9a5a40);
     for i in 0..w / 4 {
         let h = hash(seed + i, 4);
-        blob(s, x + 2 + i * 4, y - 1 - (h % 2) as i32, 2, 2, 0x4f9a5c);
+        blob(sprite, x + 2 + i * 4, y - 1 - (h % 2) as i32, 2, 2, 0x4f9a5c);
         if h % 3 != 0 {
             rect(
-                s,
+                sprite,
                 x + 1 + i * 4,
                 y - 4 - (h % 3) as i32,
                 3,
@@ -319,16 +319,16 @@ fn planter(s: &mut Sprite, x: i32, y: i32, w: i32, seed: i32) {
 }
 
 /// A beam between two points.
-fn beam(s: &mut Sprite, a: (i32, i32), b: (i32, i32), w: i32, c: u32) {
+fn beam(sprite: &mut Sprite, a: (i32, i32), b: (i32, i32), w: i32, c: u32) {
     let n = (b.0 - a.0).abs().max((b.1 - a.1).abs()).max(1);
     for pass in 0..2 {
         for i in 0..=n {
             let (x, y) = (a.0 + (b.0 - a.0) * i / n, a.1 + (b.1 - a.1) * i / n);
             if pass == 0 {
-                rect(s, x - 1, y - 1, w + 2, w + 2, mix(c, INK, 0.62));
+                rect(sprite, x - 1, y - 1, w + 2, w + 2, mix(c, INK, 0.62));
             } else {
-                rect(s, x, y, w, w, c);
-                put(s, x, y, ramp(c, 3));
+                rect(sprite, x, y, w, w, c);
+                put(sprite, x, y, ramp(c, 3));
             }
         }
     }
@@ -336,7 +336,7 @@ fn beam(s: &mut Sprite, a: (i32, i32), b: (i32, i32), w: i32, c: u32) {
 
 #[allow(clippy::too_many_arguments)]
 fn house(
-    s: &mut Sprite,
+    sprite: &mut Sprite,
     x: i32,
     y: i32,
     w: i32,
@@ -360,9 +360,9 @@ fn house(
     for yy in 0..10 {
         for xx in 0..w + 14 {
             let (px, py) = (x + xx, foot - 2 + yy);
-            if px < s.w && py < s.h && px >= 0 && yy < 8 - (xx < 4) as i32 * 3 {
-                let c = s.px[(py * s.w + px) as usize];
-                put(s, px, py, mix(c & 0xffffff, 0x1f2a48, 0.24));
+            if px < sprite.w && py < sprite.h && px >= 0 && yy < 8 - (xx < 4) as i32 * 3 {
+                let c = sprite.px[(py * sprite.w + px) as usize];
+                put(sprite, px, py, mix(c & 0xffffff, 0x1f2a48, 0.24));
             }
         }
     }
@@ -374,14 +374,14 @@ fn house(
         Style::Clap => 0xc8d0d8,
         _ => 0x948a98,
     };
-    rect(s, cx - 1, y - 27, 20, 50, mix(stone, INK, 0.7));
+    rect(sprite, cx - 1, y - 27, 20, 50, mix(stone, INK, 0.7));
     for yy in 0..48 {
         for xx in 0..18 {
             let row = yy / 6;
             let q = xx + (row & 1) * 4;
             let c = [stone, ramp(stone, 1), mix(stone, 0xffffff, 0.12)][(hash(q / 8, row) % 3) as usize];
             put(
-                s,
+                sprite,
                 cx + xx,
                 y - 26 + yy,
                 if yy % 6 == 5 || q % 8 == 0 {
@@ -394,13 +394,13 @@ fn house(
             );
         }
     }
-    block(s, cx - 3, y - 30, 24, 6, ramp(stone, 1));
-    rect(s, cx + 3, y - 32, 12, 3, 0x3a2a30);
+    block(sprite, cx - 3, y - 30, 24, 6, ramp(stone, 1));
+    rect(sprite, cx + 3, y - 32, 12, 3, 0x3a2a30);
     if !empty {
         for i in 0..4 {
             let r = 3 + i;
             blob(
-                s,
+                sprite,
                 cx + 9 + i * 3 + (phase * 2 - 1) * (i & 1),
                 y - 38 - i * 8 - phase * 2,
                 r,
@@ -423,37 +423,37 @@ fn house(
             } else {
                 c
             };
-            put(s, x + xx, wt + yy, c);
+            put(sprite, x + xx, wt + yy, c);
         }
     }
     if style == Style::Thatch {
         // Half-timbering.
         let bays = w / 32;
-        rect(s, x, wt + 28, w, 1, mix(trim, INK, 0.6));
-        rect(s, x, wt + 29, w, 4, trim);
-        rect(s, x, wt + 33, w, 1, mix(trim, INK, 0.6));
+        rect(sprite, x, wt + 28, w, 1, mix(trim, INK, 0.6));
+        rect(sprite, x, wt + 29, w, 4, trim);
+        rect(sprite, x, wt + 33, w, 1, mix(trim, INK, 0.6));
         for i in 0..=bays {
             let bx = (x + i * 32 - 2).clamp(x, x + w - 5);
-            beam(s, (bx, wt + 2), (bx, foot - 9), 4, trim);
+            beam(sprite, (bx, wt + 2), (bx, foot - 9), 4, trim);
         }
-        beam(s, (x + 6, foot - 12), (x + 26, wt + 36), 3, trim);
-        beam(s, (x + w - 9, foot - 12), (x + w - 30, wt + 36), 3, trim);
+        beam(sprite, (x + 6, foot - 12), (x + 26, wt + 36), 3, trim);
+        beam(sprite, (x + w - 9, foot - 12), (x + w - 30, wt + 36), 3, trim);
     } else {
         for bx in [x, x + w - 7] {
-            block(s, bx, wt, 7, wh - 4, if style == Style::Brick { 0xe0c8a8 } else { trim });
+            block(sprite, bx, wt, 7, wh - 4, if style == Style::Brick { 0xe0c8a8 } else { trim });
         }
         if style == Style::Brick {
             for k in 0..5 {
                 for bx in [x, x + w - 11] {
-                    block(s, bx, wt + 4 + k * 12, 11, 6, 0xe0c8a8);
+                    block(sprite, bx, wt + 4 + k * 12, 11, 6, 0xe0c8a8);
                 }
             }
         }
         if style == Style::Log {
             for k in 0..5 {
                 for bx in [x - 3, x + w - 4] {
-                    blob(s, bx + 3, wt + 6 + k * 11, 4, 4, 0xb8875c);
-                    put(s, bx + 3, wt + 6 + k * 11, 0x6d4630);
+                    blob(sprite, bx + 3, wt + 6 + k * 11, 4, 4, 0xb8875c);
+                    put(sprite, bx + 3, wt + 6 + k * 11, 0x6d4630);
                 }
             }
         }
@@ -465,9 +465,9 @@ fn house(
         let c = [0x9a8f98, 0x8f8490, 0xa89ea6][(hash(i, x) % 3) as usize];
         let e = (bx + 11).min(x + w);
         if bx < e {
-            rect(s, bx, foot - 9, e - bx, 9, 0x5a5060);
-            rect(s, bx, foot - 8, e - bx - 1, 7, c);
-            rect(s, bx, foot - 8, e - bx - 1, 1, ramp(c, 3));
+            rect(sprite, bx, foot - 9, e - bx, 9, 0x5a5060);
+            rect(sprite, bx, foot - 8, e - bx - 1, 7, c);
+            rect(sprite, bx, foot - 8, e - bx - 1, 1, ramp(c, 3));
         }
     }
 
@@ -483,7 +483,7 @@ fn house(
             continue;
         }
         window(
-            s,
+            sprite,
             wx,
             wt + 17,
             20,
@@ -497,7 +497,7 @@ fn house(
             },
             shutter,
         );
-        planter(s, wx - 3, wt + 41, 26, wx);
+        planter(sprite, wx - 3, wt + 41, 26, wx);
     }
 
     // Roof: overhanging slopes, a lit ridge and a deep eave.
@@ -529,17 +529,17 @@ fn house(
             } else {
                 c
             };
-            put(s, xx, yy, c);
+            put(sprite, xx, yy, c);
         }
     }
     if style != Style::Thatch {
-        rect(s, x - over, drop - 4, w + over * 2, 1, ramp(trim, 3));
-        rect(s, x - over, drop - 3, w + over * 2, 4, trim);
-        rect(s, x - over, drop + 1, w + over * 2, 2, mix(trim, INK, 0.7));
+        rect(sprite, x - over, drop - 4, w + over * 2, 1, ramp(trim, 3));
+        rect(sprite, x - over, drop - 3, w + over * 2, 4, trim);
+        rect(sprite, x - over, drop + 1, w + over * 2, 2, mix(trim, INK, 0.7));
     } else {
         for xx in x - over + 1..x + w + over - 1 {
             let sag = (cloud(xx, 1, 9) * 4.0) as i32;
-            rect(s, xx, drop - 5 + sag, 1, 2, 0x6d4a28);
+            rect(sprite, xx, drop - 5 + sag, 1, 2, 0x6d4a28);
         }
     }
 
@@ -557,7 +557,7 @@ fn house(
         let half = (yy - gt) * gw / (gb - gt);
         for xx in -half..=half {
             let c = wall(style, gx + xx, yy, yy - gt);
-            put(s, gx + xx, yy, if (yy - gt) < 14 { mix(c, 0x2f2258, 0.25) } else { c });
+            put(sprite, gx + xx, yy, if (yy - gt) < 14 { mix(c, 0x2f2258, 0.25) } else { c });
         }
     }
     for side in [-1, 1] {
@@ -573,18 +573,18 @@ fn house(
                     ramp(c, 1)
                 };
                 if e * side + k >= 0 {
-                    put(s, gx + e + k * side, yy, c);
+                    put(sprite, gx + e + k * side, yy, c);
                 }
             }
         }
     }
     if style == Style::Thatch {
-        beam(s, (gx - gw + 12, gb - 4), (gx + gw - 14, gb - 4), 3, trim);
+        beam(sprite, (gx - gw + 12, gb - 4), (gx + gw - 14, gb - 4), 3, trim);
     }
     if style == Style::Clap && !inn {
         for r in (0..8).rev() {
             blob(
-                s,
+                sprite,
                 gx,
                 gb - 13,
                 r,
@@ -593,7 +593,7 @@ fn house(
             );
         }
     } else {
-        window(s, gx - 7, gb - 23, 15, 15, if style == Style::Brick { 0xf0e0c8 } else { trim }, None);
+        window(sprite, gx - 7, gb - 23, 15, 15, if style == Style::Brick { 0xf0e0c8 } else { trim }, None);
     }
 
     // Door, step and porch lamp.
@@ -611,7 +611,7 @@ fn house(
             let rim = xx < -9 + arch || xx >= 9 - arch || yy < 4;
             let wood = [0xa8583f, 0x5f8a6a, 0x6a4a3a, 0x3f6f9f][style as usize];
             put(
-                s,
+                sprite,
                 dx + xx,
                 foot - 40 + yy,
                 if xx == -13 + arch || xx == 12 - arch || yy == 0 {
@@ -628,17 +628,17 @@ fn house(
             );
         }
     }
-    block(s, dx - 5, foot - 32, 10, 9, 0x5a3a30);
-    rect(s, dx - 4, foot - 31, 8, 7, 0xffd977);
-    rect(s, dx - 4, foot - 31, 8, 2, 0xfff2b8);
-    rect(s, dx - 1, foot - 31, 1, 7, 0x5a3a30);
-    blob(s, dx + 6, foot - 16, 1, 1, 0xffd977);
-    rect(s, dx - 16, foot - 3, 32, 6, 0x5a5060);
-    rect(s, dx - 15, foot - 3, 30, 2, 0xd0c6cc);
-    rect(s, dx - 15, foot - 1, 30, 3, 0xa89ea6);
-    beam(s, (dx + 15, foot - 36), (dx + 20, foot - 36), 2, 0x4a3f66);
-    block(s, dx + 17, foot - 33, 8, 10, 0x4a3f66);
-    rect(s, dx + 19, foot - 31, 4, 6, 0xffe89a);
+    block(sprite, dx - 5, foot - 32, 10, 9, 0x5a3a30);
+    rect(sprite, dx - 4, foot - 31, 8, 7, 0xffd977);
+    rect(sprite, dx - 4, foot - 31, 8, 2, 0xfff2b8);
+    rect(sprite, dx - 1, foot - 31, 1, 7, 0x5a3a30);
+    blob(sprite, dx + 6, foot - 16, 1, 1, 0xffd977);
+    rect(sprite, dx - 16, foot - 3, 32, 6, 0x5a5060);
+    rect(sprite, dx - 15, foot - 3, 30, 2, 0xd0c6cc);
+    rect(sprite, dx - 15, foot - 1, 30, 3, 0xa89ea6);
+    beam(sprite, (dx + 15, foot - 36), (dx + 20, foot - 36), 2, 0x4a3f66);
+    block(sprite, dx + 17, foot - 33, 8, 10, 0x4a3f66);
+    rect(sprite, dx + 19, foot - 31, 4, 6, 0xffe89a);
     if inn {
         // Striped awning and a hanging lantern sign.
         let c = if style == Style::Brick { 0x4f8a7a } else { roof };
@@ -649,7 +649,7 @@ fn house(
                 let hem = 10 + if ((xx + 60) % 8 - 4).abs() < 3 { 2 } else { 0 };
                 if yy <= hem {
                     put(
-                        s,
+                        sprite,
                         dx + xx,
                         foot - 52 + yy,
                         if yy == 0 || yy == hem {
@@ -670,23 +670,23 @@ fn house(
             }
         }
         let sx = x + if door > w / 2 { 4 } else { w - 20 };
-        beam(s, (sx, wt + 12), (sx + 16, wt + 12), 2, 0x4a3f66);
-        block(s, sx, wt + 17, 18, 20, 0xc89c5a);
-        rect(s, sx + 6, wt + 20, 6, 2, 0x5a3a30);
-        blob(s, sx + 9, wt + 27, 4, 5, 0xffb347);
-        blob(s, sx + 9, wt + 28, 1, 2, 0xfffbe0);
+        beam(sprite, (sx, wt + 12), (sx + 16, wt + 12), 2, 0x4a3f66);
+        block(sprite, sx, wt + 17, 18, 20, 0xc89c5a);
+        rect(sprite, sx + 6, wt + 20, 6, 2, 0x5a3a30);
+        blob(sprite, sx + 9, wt + 27, 4, 5, 0xffb347);
+        blob(sprite, sx + 9, wt + 28, 1, 2, 0xfffbe0);
     }
     if empty {
         for yy in y..foot {
             for xx in x..x + w {
                 if xx >= 0
                     && yy >= 0
-                    && xx < s.w
-                    && yy < s.h
+                    && xx < sprite.w
+                    && yy < sprite.h
                     && [0xfff6cc, 0xffc95e, 0xffdc82, 0xffd977, 0xfff2b8, 0xffe89a]
-                        .contains(&(s.px[(yy * s.w + xx) as usize] & 0xffffff))
+                        .contains(&(sprite.px[(yy * sprite.w + xx) as usize] & 0xffffff))
                 {
-                    put(s, xx, yy, if (xx + yy) % 23 < 4 { 0x4a4a70 } else { 0x33325a });
+                    put(sprite, xx, yy, if (xx + yy) % 23 < 4 { 0x4a4a70 } else { 0x33325a });
                 }
             }
         }
@@ -701,7 +701,7 @@ fn house(
             let sp = 15 - up / 5;
             let ox = (h >> 8) as i32 % sp.max(3);
             blob(
-                s,
+                sprite,
                 if left { x + 1 + ox } else { x + w - 2 - ox },
                 foot - 8 - up,
                 2,
@@ -714,30 +714,30 @@ fn house(
     match style {
         Style::Brick => {
             for (i, j) in [(0, 0), (9, 0), (18, 0), (4, 1), (13, 1)] {
-                blob(s, bx - 10 + i, foot - 4 - j * 8, 4, 4, 0xb8875c);
-                put(s, bx - 10 + i, foot - 4 - j * 8, 0x7a4e36);
+                blob(sprite, bx - 10 + i, foot - 4 - j * 8, 4, 4, 0xb8875c);
+                put(sprite, bx - 10 + i, foot - 4 - j * 8, 0x7a4e36);
             }
         }
         Style::Clap => {
-            block(s, bx - 6, foot - 15, 16, 16, 0xb0825a);
-            beam(s, (bx - 4, foot - 13), (bx + 5, foot - 4), 1, 0x7a5040);
+            block(sprite, bx - 6, foot - 15, 16, 16, 0xb0825a);
+            beam(sprite, (bx - 4, foot - 13), (bx + 5, foot - 4), 1, 0x7a5040);
         }
         _ => {
             for yy in 0..17 {
                 let bul = if (3..14).contains(&yy) { 1 } else { 0 };
                 rect(
-                    s,
+                    sprite,
                     bx - 6 - bul,
                     foot - 16 + yy,
                     13 + bul * 2,
                     1,
                     if yy == 3 || yy == 12 { 0x5a5060 } else { 0x9a6a48 },
                 );
-                rect(s, bx - 5 - bul, foot - 16 + yy, 3, 1, 0xc8946a);
-                rect(s, bx - 7 - bul, foot - 16 + yy, 1, 1, 0x3a2430);
-                rect(s, bx + 7 + bul, foot - 16 + yy, 1, 1, 0x3a2430);
+                rect(sprite, bx - 5 - bul, foot - 16 + yy, 3, 1, 0xc8946a);
+                rect(sprite, bx - 7 - bul, foot - 16 + yy, 1, 1, 0x3a2430);
+                rect(sprite, bx + 7 + bul, foot - 16 + yy, 1, 1, 0x3a2430);
             }
-            rect(s, bx - 6, foot - 17, 13, 2, 0x5a3a30);
+            rect(sprite, bx - 6, foot - 17, 13, 2, 0x5a3a30);
         }
     }
 }

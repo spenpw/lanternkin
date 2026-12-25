@@ -112,8 +112,8 @@ impl Game {
     }
 
     /// One frame of the name screen. True once it is finished.
-    pub(crate) fn naming(&mut self, n: &mut Naming, p: &Pad) -> bool {
-        match n.tick(p) {
+    pub(crate) fn naming(&mut self, n: &mut Naming, pad: &Pad) -> bool {
+        match n.tick(pad) {
             Did::Nothing => return false,
             Did::Sound(s) => {
                 self.synth.sfx(s);
@@ -162,8 +162,8 @@ const WIDE: [(usize, usize); 5] = [(0, 2), (2, 2), (4, 2), (6, 2), (8, 2)];
 impl Naming {
     /// For a new friend the cursor waits on Done, so a single press moves on. For a kin with a history it waits on the
     /// letters.
-    pub fn new(who: Who, k: &Kin, fresh: bool, flame: bool) -> Self {
-        let text = k.nick.unwrap_or("").to_string();
+    pub fn new(who: Who, kin: &Kin, fresh: bool, flame: bool) -> Self {
+        let text = kin.nick.unwrap_or("").to_string();
         Naming {
             who,
             sheet: !text.is_empty() as usize,
@@ -213,22 +213,22 @@ impl Naming {
         }
     }
 
-    fn tick(&mut self, p: &Pad) -> Did {
+    fn tick(&mut self, pad: &Pad) -> Did {
         // One way at a time, so a joystick between two directions doesn't skip a letter.
         if let Some(d) = [(Pad::LEFT, LEFT), (Pad::RIGHT, RIGHT), (Pad::UP, UP), (Pad::DOWN, DOWN)]
             .iter()
-            .find(|b| p.hit(b.0))
+            .find(|b| pad.hit(b.0))
         {
             self.step(d.1);
             return Did::Sound(Sfx::Blip);
         }
-        if p.hit(Pad::START) {
+        if pad.hit(Pad::START) {
             return Did::Done;
         }
-        if p.hit(Pad::B) {
+        if pad.hit(Pad::B) {
             return if self.text.is_empty() { Did::Done } else { self.rub() };
         }
-        if !p.hit(Pad::A) {
+        if !pad.hit(Pad::A) {
             return Did::Nothing;
         }
         match (self.row, self.key()) {

@@ -33,16 +33,16 @@ pub mod look {
     }
 
     /// A look's cut and its plain colours.
-    pub(crate) fn cut(l: Look) -> (u32, Look) {
-        let old = match l {
+    pub(crate) fn cut(look: Look) -> (u32, Look) {
+        let old = match look {
             SAILOR => CAP,
             MINER => HARD,
             INDIGO => HOOD,
             ROSE => LONG,
             ELDER => BUN,
-            _ => l[0] >> 24,
+            _ => look[0] >> 24,
         };
-        (old, [l[0] & 0xffffff, l[1], l[2], l[3]])
+        (old, [look[0] & 0xffffff, look[1], look[2], look[3]])
     }
 
     /// The coloured band on a Peck's basket.

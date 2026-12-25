@@ -823,31 +823,31 @@ const KEEPSAKES: [(&str, &str, &str); 6] = [
     ),
 ];
 
-fn ready(g: &mut Game, b: &mut Battle) {
-    if b.foe == Foe::Wild || matches!(b.foe, Foe::Rare(_)) {
+fn ready(g: &mut Game, battle: &mut Battle) {
+    if battle.foe == Foe::Wild || matches!(battle.foe, Foe::Rare(_)) {
         if g.flags[SCARF] {
-            b.reveal = true;
+            battle.reveal = true;
         }
         if g.flags[COAL] {
-            b.warmth = b.warmth * 115 / 100;
+            battle.warmth = battle.warmth * 115 / 100;
         }
     }
 
     // Some battles bring their own sky, and no glass can argue with those.
-    let own = b.trick.is_some() || b.foe.flag().and_then(super::duel).is_some_and(|d| d.sky.is_some());
+    let own = battle.trick.is_some() || battle.foe.flag().and_then(super::duel).is_some_and(|d| d.sky.is_some());
     let s = &mut g.story.trials_home;
     if g.flags[GLASS] && s.sky > 0 && !own {
-        b.set_sky(SKIES[s.sky as usize - 1]);
+        battle.set_sky(SKIES[s.sky as usize - 1]);
         (s.sky, s.spent) = (0, true);
     }
 }
 
 const SKIES: [Weather; 5] = [Weather::Clear, Weather::Sun, Weather::Rain, Weather::Gale, Weather::Fog];
-fn sky_name(w: Weather) -> &'static str {
-    if w == Weather::Clear {
+fn sky_name(sky: Weather) -> &'static str {
+    if sky == Weather::Clear {
         "Clear"
     } else {
-        w.name()
+        sky.name()
     }
 }
 
@@ -859,15 +859,15 @@ fn rings(g: &Game) -> bool {
         && g.in_world()
 }
 
-fn page_keys(g: &mut Game, p: &Pad) {
+fn page_keys(g: &mut Game, pad: &Pad) {
     let n = KEEPSAKES.len();
     let row = g.story.trials_home.row;
-    let to = (row + n + p.hit(Pad::DOWN) as usize - p.hit(Pad::UP) as usize) % n;
+    let to = (row + n + pad.hit(Pad::DOWN) as usize - pad.hit(Pad::UP) as usize) % n;
     if to != row {
         g.story.trials_home.row = to;
         g.synth.sfx(Sfx::Blip);
     }
-    if !p.hit(Pad::A) {
+    if !pad.hit(Pad::A) {
         return;
     }
     if !g.flags[F_KEEPSAKE + to] {

@@ -275,7 +275,7 @@ impl Game {
     }
 
     /// Every frame that the player is free to move: buttons, lamp, view and the buns' clock.
-    pub(crate) fn wheels_frame(&mut self, p: &Pad) {
+    pub(crate) fn wheels_frame(&mut self, pad: &Pad) {
         let free = self.events.is_empty();
         let w = &mut self.wheels;
         if w.seen + 1 != self.ticks {
@@ -283,7 +283,7 @@ impl Game {
         }
         w.seen = self.ticks;
         for (b, d) in WAYS {
-            if !p.held(b) {
+            if !pad.held(b) {
                 w.held.retain(|h| *h != d);
             } else if !w.held.contains(&d) {
                 w.held.push(d);
@@ -299,10 +299,10 @@ impl Game {
             *t += 1;
         }
         let mut tapped = false;
-        if p.hit(Pad::B) {
+        if pad.hit(Pad::B) {
             w.press = 1;
         } else if w.press > 0 {
-            if p.held(Pad::B) {
+            if pad.held(Pad::B) {
                 w.press += 1;
             } else {
                 tapped = w.press <= TAP;
@@ -358,8 +358,8 @@ impl Game {
     }
 
     /// How much of a tile, in 48ths, the next frame covers.
-    pub(crate) fn pace(&mut self, p: &Pad) -> i32 {
-        let b = p.held(Pad::B);
+    pub(crate) fn pace(&mut self, pad: &Pad) -> i32 {
+        let b = pad.held(Pad::B);
         if !self.cycling() {
             self.wheels.run = 0;
             return if b != self.wheels.always { 7 } else { 4 };

@@ -146,9 +146,9 @@ impl Fishing {
         }
     }
 
-    fn spawn(&self, r: &mut Rng, anywhere: bool) -> Swim {
-        let kin = self.wild && !self.shoal.iter().any(|s| s.kind == KIN) && r.pct(5);
-        let mut n = r.below(CATCHES[self.place * 5..self.place * 5 + 5].iter().map(|c| c.weight).sum());
+    fn spawn(&self, rng: &mut Rng, anywhere: bool) -> Swim {
+        let kin = self.wild && !self.shoal.iter().any(|s| s.kind == KIN) && rng.pct(5);
+        let mut n = rng.below(CATCHES[self.place * 5..self.place * 5 + 5].iter().map(|c| c.weight).sum());
         let kind = if kin {
             KIN
         } else {
@@ -166,16 +166,16 @@ impl Fishing {
         };
         let mm = {
             let (a, b) = self.fish(kind).mm;
-            a + (r.below((b - a) as u32 + 1) + r.below((b - a) as u32 + 1)) as i32 / 2
+            a + (rng.below((b - a) as u32 + 1) + rng.below((b - a) as u32 + 1)) as i32 / 2
         };
         let depth = if kin {
-            0.2 + r.below(70) as f32 / 100.0
+            0.2 + rng.below(70) as f32 / 100.0
         } else {
-            (self.fish(kind).depth + (r.below(30) as f32 - 15.0) / 100.0).clamp(0.05, 1.0)
+            (self.fish(kind).depth + (rng.below(30) as f32 - 15.0) / 100.0).clamp(0.05, 1.0)
         };
-        let v = (0.35 + r.below(40) as f32 / 100.0) * if r.pct(50) { 1.0 } else { -1.0 };
+        let v = (0.35 + rng.below(40) as f32 / 100.0) * if rng.pct(50) { 1.0 } else { -1.0 };
         let x = if anywhere {
-            r.below(320) as f32
+            rng.below(320) as f32
         } else if v > 0.0 {
             -24.0
         } else {
@@ -192,11 +192,11 @@ impl Fishing {
         }
     }
 
-    pub(super) fn tick(&mut self, p: &Pad, v: &mut Village, r: &mut Rng, s: &mut Synth) -> Vec<Gain> {
+    pub(super) fn tick(&mut self, pad: &Pad, village: &mut Village, rng: &mut Rng, synth: &mut Synth) -> Vec<Gain> {
         self.t += 1;
         if self.shoal.is_empty() {
             for _ in 0..6 {
-                let f = self.spawn(r, true);
+                let f = self.spawn(rng, true);
                 self.shoal.push(f);
             }
         }
@@ -215,21 +215,21 @@ impl Fishing {
             }
             f.x += f.v * if f.shy > 0 { 1.6 } else { 1.0 };
             if !(-30.0..350.0).contains(&f.x) {
-                self.shoal[i] = self.spawn(r, false);
+                self.shoal[i] = self.spawn(rng, false);
             }
         }
         match &mut self.st {
             Cast::Book => {
-                if p.hit(Pad::A) {
+                if pad.hit(Pad::A) {
                     self.st = Cast::Lure;
-                    s.sfx(Sfx::Splash);
+                    synth.sfx(Sfx::Splash);
                 }
             }
             Cast::Lure => {
-                if p.held(Pad::UP) {
+                if pad.held(Pad::UP) {
                     self.hook = (self.hook - 1.0).max(TOP);
                 }
-                if p.held(Pad::DOWN) {
+                if pad.held(Pad::DOWN) {
                     self.hook = (self.hook + 1.0).min(DEEP);
                 }
                 for i in 0..self.shoal.len() {
@@ -240,8 +240,8 @@ impl Fishing {
                     }
                     f.heed += 1;
                     if f.heed > 24 {
-                        s.sfx(Sfx::Blip);
-                        self.st = Cast::Nibble(i, 60 + r.below(70) as i32);
+                        synth.sfx(Sfx::Blip);
+                        self.st = Cast::Nibble(i, 60 + rng.below(70) as i32);
                         break;
                     }
                 }
@@ -249,24 +249,24 @@ impl Fishing {
             Cast::Nibble(i, left) => {
                 let i = *i;
                 *left -= 1;
-                if p.hit(Pad::A) {
+                if pad.hit(Pad::A) {
                     self.spook(i);
-                    s.sfx(Sfx::Splash);
+                    synth.sfx(Sfx::Splash);
                 } else if *left <= 0 {
-                    s.sfx(Sfx::Alert);
+                    synth.sfx(Sfx::Alert);
                     self.st = Cast::Bite(i, if self.gentle { 260 } else { 170 });
                 }
             }
             Cast::Bite(i, left) => {
                 let i = *i;
                 *left -= 1;
-                if p.hit(Pad::A) {
-                    s.sfx(Sfx::Splash);
+                if pad.hit(Pad::A) {
+                    synth.sfx(Sfx::Splash);
                     let f = &self.shoal[i];
                     self.st = Cast::Reel { kind: f.kind, mm: f.mm, far: 100.0, tense: 20.0, hot: 0, beat: 0 };
                 } else if *left <= 0 {
                     self.spook(i);
-                    s.sfx(Sfx::Splash);
+                    synth.sfx(Sfx::Splash);
                 }
             }
             Cast::Reel { kind, mm, far, tense, hot, beat } => {
@@ -274,14 +274,14 @@ impl Fishing {
                 let (warn, pull) = tug(*kind, *beat, vig);
                 *beat += 1;
                 if warn && !tug(*kind, *beat - 2, vig).0 {
-                    s.sfx(Sfx::Flicker);
+                    synth.sfx(Sfx::Flicker);
                 }
                 let soft = if self.gentle { 0.65 } else { 1.0 };
-                if p.held(Pad::A) {
+                if pad.held(Pad::A) {
                     *far -= if pull { 0.12 } else { 0.42 };
                     *tense += soft * if pull { 1.3 + vig * 0.4 } else { 0.45 };
                     if *beat % 12 == 0 {
-                        s.sfx(Sfx::Reel);
+                        synth.sfx(Sfx::Reel);
                     }
                 } else {
                     *tense -= 1.1;
@@ -293,30 +293,30 @@ impl Fishing {
                 *hot = if *tense >= 100.0 { *hot + 1 } else { 0 };
                 let (kind, mm) = (*kind, *mm);
                 if *hot > 50 {
-                    s.sfx(Sfx::Splash);
+                    synth.sfx(Sfx::Splash);
                     self.shoal.retain(|f| f.kind != kind || f.mm != mm);
-                    let f = self.spawn(r, false);
+                    let f = self.spawn(rng, false);
                     self.shoal.push(f);
                     self.st = Cast::Slip(110);
                 } else if *far <= 0.0 {
                     self.shoal.clear();
                     if kind == KIN {
                         let w = &WATERS[self.place];
-                        s.sfx(Sfx::Catch);
+                        synth.sfx(Sfx::Catch);
                         self.st = Cast::Meet(Kin::wild(
-                            w.kin[r.below(w.kin.len() as u32) as usize],
-                            w.lvls.0 + r.below((w.lvls.1 - w.lvls.0 + 1) as u32) as u8,
-                            r,
+                            w.kin[rng.below(w.kin.len() as u32) as usize],
+                            w.lvls.0 + rng.below((w.lvls.1 - w.lvls.0 + 1) as u32) as u8,
+                            rng,
                         ));
                         return vec![];
                     }
-                    let best = &mut v.fish[self.place * 5 + kind];
+                    let best = &mut village.fish[self.place * 5 + kind];
                     let new = mm > *best;
                     *best = mm.max(*best);
-                    s.sfx(if new { Sfx::Catch } else { Sfx::Level });
-                    let (paid, mut out) = (v.claim(FISH), vec![]);
+                    synth.sfx(if new { Sfx::Catch } else { Sfx::Level });
+                    let (paid, mut out) = (village.claim(FISH), vec![]);
                     let mat = [0, 2, 2][self.place];
-                    let extra = paid && r.pct(35);
+                    let extra = paid && rng.pct(35);
                     let coins = self.fish(kind).coins;
                     if paid {
                         out.push(Gain::Coins(coins));
@@ -336,14 +336,14 @@ impl Fishing {
                 }
             }
             Cast::Card(..) => {
-                if p.hit(Pad::A) {
+                if pad.hit(Pad::A) {
                     self.hook = TOP + 20.0;
                     self.st = Cast::Lure;
-                    s.sfx(Sfx::Splash);
+                    synth.sfx(Sfx::Splash);
                 }
             }
             Cast::Meet(k) => {
-                if p.hit(Pad::A) {
+                if pad.hit(Pad::A) {
                     return vec![Gain::Wild(k.clone())];
                 }
             }
@@ -407,14 +407,14 @@ impl Fishing {
         }
     }
 
-    pub(super) fn draw(&self, c: &mut Canvas, v: &Village, hero: &Sprite, t: i32) {
+    pub(super) fn draw(&self, c: &mut Canvas, village: &Village, hero: &Sprite, t: i32) {
         let w = &WATERS[self.place];
         if let Cast::Book = self.st {
             page(c, w.name);
-            c.text_right(308, 8, &format!("Paid today {}/{}", v.paid(FISH), PAID[FISH]), CREAM);
+            c.text_right(308, 8, &format!("Paid today {}/{}", village.paid(FISH), PAID[FISH]), CREAM);
             c.panel(8, 24, 304, 176);
             for k in 0..5 {
-                let (fish, y, mm) = (self.fish(k), 34 + k as i32 * 32, v.fish[self.place * 5 + k]);
+                let (fish, y, mm) = (self.fish(k), 34 + k as i32 * 32, village.fish[self.place * 5 + k]);
                 c.rounded(20 * RES, y * RES, 52 * RES, 26 * RES, 8, mix(w.sea[0], w.sea[1], 0.6));
                 draw_fish(
                     c,

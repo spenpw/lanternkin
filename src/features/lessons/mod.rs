@@ -263,12 +263,12 @@ pub fn suits(kind: &Species, m: u8) -> Can {
     Can::Yes
 }
 
-pub fn can(k: &Kin, m: u8) -> Can {
-    if k.known().contains(&m) {
+pub fn can(kin: &Kin, m: u8) -> Can {
+    if kin.known().contains(&m) {
         return Can::Knows;
     }
-    match suits(k.species(), m) {
-        Can::Yes if k.level < level_for(m) => Can::Later(level_for(m)),
+    match suits(kin.species(), m) {
+        Can::Yes if kin.level < level_for(m) => Can::Later(level_for(m)),
         c => c,
     }
 }
@@ -528,11 +528,11 @@ pub fn order(have: &[bool; N]) -> Vec<usize> {
     (0..N).filter(|i| have[*i]).chain((0..N).filter(|i| !have[*i])).collect()
 }
 
-fn slots(k: &Kin) -> usize {
-    if k.moves.len() < 4 {
+fn slots(kin: &Kin) -> usize {
+    if kin.moves.len() < 4 {
         2
     } else {
-        k.moves.len() + 1
+        kin.moves.len() + 1
     }
 }
 
@@ -546,28 +546,28 @@ impl Game {
             }
         }
     }
-    pub(crate) fn lesson_page(&mut self, page: &mut Page, p: &Pad) -> Turn {
-        let mut t = Turn { close: p.hit(Pad::B), ..Default::default() };
+    pub(crate) fn lesson_page(&mut self, page: &mut Page, pad: &Pad) -> Turn {
+        let mut t = Turn { close: pad.hit(Pad::B), ..Default::default() };
         let mut steer = |cur: &mut usize, n: usize| {
             let old = *cur;
-            if p.hit(Pad::DOWN) {
+            if pad.hit(Pad::DOWN) {
                 *cur = (*cur + 1) % n;
             }
-            if p.hit(Pad::UP) {
+            if pad.hit(Pad::UP) {
                 *cur = (*cur + n - 1) % n;
             }
             t.moved = old != *cur;
         };
-        let a = p.hit(Pad::A) && !t.close;
+        let a = pad.hit(Pad::A) && !t.close;
         let mut bump = false;
         match page {
             Page::Book(cur, kin) => {
                 steer(cur, N);
-                if p.hit(Pad::RIGHT) {
+                if pad.hit(Pad::RIGHT) {
                     *cur = (*cur + 8).min(N - 1);
                     t.moved = true;
                 }
-                if p.hit(Pad::LEFT) {
+                if pad.hit(Pad::LEFT) {
                     *cur = cur.saturating_sub(8);
                     t.moved = true;
                 }

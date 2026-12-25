@@ -332,11 +332,11 @@ fn down(g: &mut Game) {
 const ASK_DOWN: &str =
     "Go down? It costs nothing, and you get back what you used. But the climb starts again from dusk.";
 
-fn ready(g: &mut Game, b: &mut Battle) {
+fn ready(g: &mut Game, battle: &mut Battle) {
     if !g.flags[CLIMB] {
         return;
     }
-    b.ration = Some(g.story.watch.left());
+    battle.ration = Some(g.story.watch.left());
     g.story.watch.before = Some(g.bag);
 }
 
@@ -346,12 +346,10 @@ fn used(g: &mut Game, it: usize) {
     }
 }
 
-fn ended(g: &mut Game, b: &Battle) -> bool {
-    let Some(k) = b
-        .foe
-        .flag()
-        .filter(|k| g.flags[CLIMB] && matches!(b.foe, Foe::Keeper(_)) && ((MASTER..CLIMB).contains(k) || *k == WON))
-    else {
+fn ended(g: &mut Game, battle: &Battle) -> bool {
+    let Some(k) = battle.foe.flag().filter(|k| {
+        g.flags[CLIMB] && matches!(battle.foe, Foe::Keeper(_)) && ((MASTER..CLIMB).contains(k) || *k == WON)
+    }) else {
         return false;
     };
     if let Some(was) = g.story.watch.before.take() {
@@ -360,7 +358,7 @@ fn ended(g: &mut Game, b: &Battle) -> bool {
         }
     }
     let Some(d) = super::duel(k) else { return false };
-    match b.over {
+    match battle.over {
         Some(Outcome::Won) if k == WON => won(g, d),
         Some(Outcome::Won) => {
             g.flags[k] = true;
@@ -1017,10 +1015,10 @@ fn wall_lantern(c: &mut Canvas) {
 }
 
 /// Which tiles of the current map are on the screen: columns, then rows.
-fn view(c: &Canvas, m: &Map) -> (std::ops::Range<i32>, std::ops::Range<i32>) {
+fn view(c: &Canvas, map: &Map) -> (std::ops::Range<i32>, std::ops::Range<i32>) {
     (
-        (-c.org.0 / P).max(0)..((PW - c.org.0 + P - 1) / P).min(m.w()),
-        (-c.org.1 / P).max(0)..((PH - c.org.1 + P - 1) / P).min(m.h()),
+        (-c.org.0 / P).max(0)..((PW - c.org.0 + P - 1) / P).min(map.w()),
+        (-c.org.1 / P).max(0)..((PH - c.org.1 + P - 1) / P).min(map.h()),
     )
 }
 
@@ -1071,9 +1069,9 @@ fn door(g: &Game, c: &mut Canvas, t: i32) {
 }
 
 /// The tower from outside, with the night all round it.
-fn stairs(m: &Map, c: &mut Canvas, t: i32) {
-    let (xs, ys) = view(c, m);
-    let wall = |x: i32, y: i32| m.raw(x, y) == '|' || m.raw(x, y) == ' ';
+fn stairs(map: &Map, c: &mut Canvas, t: i32) {
+    let (xs, ys) = view(c, map);
+    let wall = |x: i32, y: i32| map.raw(x, y) == '|' || map.raw(x, y) == ' ';
     let shaft = |x: i32| (6..14).contains(&x);
     for y in ys.start * P..ys.end * P {
         c.fine(0, y, 4 * P, 1, sky_at(y));
@@ -1125,10 +1123,10 @@ fn stairs(m: &Map, c: &mut Canvas, t: i32) {
     }
     for ty in ys {
         for tx in xs.clone() {
-            let ch = m.raw(tx, ty);
+            let ch = map.raw(tx, ty);
             if ch == 'x'
-                || matches!(m.ent(tx, ty), Some(Entity::Warp(..)))
-                || !solid(m.tile(tx, ty)) && shaft(tx) && wall(tx - 1 - (tx + 1) % 2, ty) && wall(tx + 1 + tx % 2, ty)
+                || matches!(map.ent(tx, ty), Some(Entity::Warp(..)))
+                || !solid(map.tile(tx, ty)) && shaft(tx) && wall(tx - 1 - (tx + 1) % 2, ty) && wall(tx + 1 + tx % 2, ty)
             {
                 at_tile(c, tx, ty, |c| steps(c, tx));
                 continue;
