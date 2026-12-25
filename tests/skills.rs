@@ -147,8 +147,9 @@ fn old_ground_is_untouched() {
 // ------------------------------------------------------------ in the game itself
 fn run(g: &mut Game, b: u16, n: usize) { for _ in 0..n { g.tick(b); } }
 fn tap(g: &mut Game, b: u16) { run(g, b, 2); run(g, 0, 3); }
+/// Corrie has been met, so no letter interrupts: see src/story/corrie.rs for that.
 fn boot(save: &str) -> Game {
-    let mut g = Game::new(5, Some(save));
+    let mut g = Game::new(5, Some(&format!("{save}\ncorrie 1\n")));
     g.drawing = false;
     run(&mut g, 0, 5); tap(&mut g, Pad::A); run(&mut g, 0, 200);
     assert!(g.idle(), "{}", g.debug());

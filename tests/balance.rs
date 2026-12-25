@@ -8,33 +8,33 @@ const FAIR: &[(usize, u32, u32)] = &[
     (8, 55, 75),   // Marlo
     (15, 50, 75),  // Nerith
     (20, 55, 75),  // Frith
-    // The fog on his causeway helps his Gloom kin a great deal. Nobody had measured that before: 89 without it, 21 with it.
-    (9, 15, 100),  // Lost Lamplighter [75, 100]
-    // Waiting for their new teams (docs/STORY.md section 8, fix 2). The range to aim for then is in brackets.
-    (2, 85, 100),  // Brindle [85, 95]
-    (5, 55, 100),  // Sable [55, 75]
-    (24, 35, 75),  // Tolla [55, 75]
-    (26, 55, 100), // Cole [55, 75]
-    (30, 55, 100), // Ansel [55, 80]
-    (31, 65, 100), // Wyn [65, 90]
-    (32, 75, 100), // Ilex [75, 95]
-    (33, 45, 75),  // Maren [50, 75]
+    (2, 85, 95),   // Brindle
+    (5, 55, 75),   // Sable
+    (24, 55, 75),  // Tolla
+    (26, 55, 75),  // Cole
+    (30, 55, 80),  // Ansel
+    (31, 65, 90),  // Wyn
+    (32, 75, 95),  // Ilex
+    (33, 50, 75),  // Maren
 ];
 const UMBRAHART: (u32, u32) = (65, 90);
 
 /// A well-grown kin of this level.
 fn grown(lvl: u8, pick: usize) -> (u16, u8) { (story::grown([50, 59, 65, 68, 71, 56, 62, 98][pick % 8], lvl), lvl) }
 
-/// Plays 200 battles simply: always the strongest move, two healing items, no swapping by choice. Win rate and turns.
-fn play(foe: Foe, sky: Weather, theirs: &[(u16, u8)], teams: &[Vec<(u16, u8)>], heal: usize, r: &mut Rng) -> (u32, f32) {
+const ROUNDS: usize = 1000;
+/// Plays many battles simply: always the strongest move, two healing items, no swapping by choice. Win rate and turns.
+/// Everyone starts from the same dice, so a new keeper elsewhere changes nobody's result.
+fn play(foe: Foe, sky: Weather, theirs: &[(u16, u8)], teams: &[Vec<(u16, u8)>], heal: usize) -> (u32, f32) {
+    let r = &mut Rng(77);
     let make = |t: &[(u16, u8)]| t.iter().map(|t| Kin::new(t.0, t.1)).collect::<Vec<_>>();
     let (mut wins, mut turns) = (0, 0);
-    for round in 0..200 {
+    for round in 0..ROUNDS {
         let mut b = Battle::under(sky, foe, make(&teams[round % teams.len()]), make(theirs));
         let mut heals = 2;
         while b.over.is_none() {
             turns += 1;
-            assert!(turns < 200 * 200, "endless battle vs {foe:?}");
+            assert!(turns < 200 * ROUNDS, "endless battle vs {foe:?}");
             if b.need_swap { let i = b.mine.iter().position(|k| k.alive()).unwrap(); b.send_in(i); continue; }
             let me = b.kin(0);
             if me.hp * 3 < me.max_hp() && heals > 0 { heals -= 1; let i = b.side[0].at; b.turn(Action::Item(heal, i), r); continue; }
@@ -42,9 +42,9 @@ fn play(foe: Foe, sky: Weather, theirs: &[(u16, u8)], teams: &[Vec<(u16, u8)>], 
             b.turn(best.map_or(Action::Brace, Action::Move), r);
             b.steps.clear();
         }
-        wins += (b.over == Some(Outcome::Won)) as u32;
+        wins += (b.over == Some(Outcome::Won)) as usize;
     }
-    (wins / 2, turns as f32 / 200.0)
+    (((wins * 100 + ROUNDS / 2) / ROUNDS) as u32, turns as f32 / ROUNDS as f32)
 }
 
 #[test]
@@ -56,7 +56,6 @@ fn balance_report() {
     let peers = |top: u8, n: usize| -> Vec<Vec<(u16, u8)>> { (0..8).map(|p| (0..n).map(|j| grown(top - (j as u8 + 1) / 2, p + j * 3)).collect()).collect() };
     let place = |k: usize| MAPS.iter().position(|m| m.all().any(|e| matches!(e, Ent::Keeper(f, _) if *f == k)));
     let sky = |k: usize| place(k).map_or(Weather::Clear, story::sky);
-    let mut r = Rng(77);
     let mut off = vec![];
     let mut tell = |id: String, name: &str, sky: Weather, lvl: u8, (win, turns): (u32, f32), fair: (u32, u32)| {
         let ok = (fair.0..=fair.1).contains(&win);
@@ -65,11 +64,11 @@ fn balance_report() {
     };
     for (k, kp) in KEEPERS.iter().enumerate() {
         let lvl = top(kp.team);
-        let teams = if k < 10 { vec![party[k].to_vec()] } else { peers(lvl, if lvl < 7 { 2 } else { 4 }) };
+        let teams = if k < 10 && k != 5 { vec![party[k].to_vec()] } else { peers(lvl, if lvl < 7 { 2 } else { 4 }) };
         let fair = FAIR.iter().find(|f| f.0 == k).map_or((75, 100), |f| (f.1, f.2));
-        tell(k.to_string(), kp.name, sky(k), lvl, play(Foe::Keeper(k), sky(k), kp.team, &teams, if k > 5 { HONEY } else { DEW }, &mut r), fair);
+        tell(k.to_string(), kp.name, sky(k), lvl, play(Foe::Keeper(k), sky(k), kp.team, &teams, if k > 4 { HONEY } else { DEW }), fair);
     }
-    tell("-".into(), "Umbrahart", story::sky(TALLOW), 24, play(Foe::Boss, story::sky(TALLOW), &[(24, 24)], &[party[10].to_vec()], HONEY, &mut r), UMBRAHART);
+    tell("-".into(), "Umbrahart", story::sky(TALLOW), 24, play(Foe::Boss, story::sky(TALLOW), &[(24, 24)], &[party[10].to_vec()], HONEY), UMBRAHART);
     // The new story. Someone whose team depends on the player's first kin is met with each of the three, and that kin comes along.
     for d in story::duels() {
         let firsts: &[u16] = if d.team.is_some() { &[0, 2, 4] } else { &[0] };
@@ -78,11 +77,12 @@ fn balance_report() {
             g.story.first = Some(first);
             let team = d.line_up(&g);
             let lvl = top(&team);
-            let mut teams = peers(lvl, match lvl { 0..=6 => 2, 7..=13 => 3, _ => 4 });
-            if d.team.is_some() { for t in &mut teams { t[0] = (story::grown(first, lvl), lvl); } }
+            let mut teams = peers(lvl, match lvl { 0..=6 => 2, 7..=13 => 3, _ if team.len() > 5 => 6, _ => 4 });
+            // The first bout with Corrie comes minutes into the game, when there is only the one kin.
+            if d.flag == 190 { teams = vec![vec![(first, 5)]]; } else if d.team.is_some() { for t in &mut teams { t[0] = (story::grown(first, lvl), lvl); } }
             let w = d.sky.unwrap_or(sky(d.flag));
             let id = if firsts.len() > 1 { format!("{}{}", d.flag, ['a', 'b', 'c'][first as usize / 2]) } else { d.flag.to_string() };
-            tell(id, d.who.name, w, lvl, play(Foe::Keeper(d.flag), w, &team, &teams, if lvl > 18 { HONEY } else { DEW }, &mut r), d.target);
+            tell(id, d.who.name, w, lvl, play(Foe::Keeper(d.flag), w, &team, &teams, if lvl > 18 { HONEY } else { DEW }), d.target);
         }
     }
     assert!(off.is_empty(), "outside the fair range: {off:#?}");
