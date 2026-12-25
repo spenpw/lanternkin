@@ -4,8 +4,10 @@ use crate::data::{keeper, KEEPERS};
 use crate::game::Game;
 use crate::maps::*;
 use crate::skills::{F_GAP, ROADS, SKILLS};
-use crate::story;
+use crate::story::{self, bushel};
 
+/// Farwick has its lamp back, and the Bushel's story is over.
+const FARWICK_LIT: usize = 232;
 /// How wide the line may be in the menu.
 pub const WIDTH: i32 = 190;
 
@@ -39,6 +41,7 @@ pub fn next_step(g: &Game) -> String {
     if !f(F_END) { return "Climb the old Tallow Light, at the end of the causeway.".into(); }
     match ISLES.iter().find(|i| !f(i.0)) {
         Some((k, isle)) => format!("Take the ferry from Saltspire. {} waits at {isle}.", KEEPERS[*k].name),
+        None if !f(FARWICK_LIT) => bushel::lead(g).into(),
         None => "Fill your journal, and see what the isles still hide.".into(),
     }
 }
@@ -67,6 +70,13 @@ mod tests {
         g.flags[F_GAP] = false; look(&g);
         g.flags[F_END] = true; look(&g);
         for i in ISLES { g.flags[i.0] = true; look(&g); }
+        g.flags[FARWICK_LIT] = true; look(&g);
         assert!(said.len() > 18, "{said:#?}");
+    }
+
+    #[test]
+    fn every_lead_on_the_bushel_fits_too() {
+        let mut g = Game::new(1, None);
+        for f in 190..FARWICK_LIT { assert!(wrap(bushel::lead(&g), WIDTH).len() <= 2, "{}", bushel::lead(&g)); g.flags[f] = true; }
     }
 }
