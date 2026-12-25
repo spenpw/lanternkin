@@ -107,6 +107,7 @@ pub const GALLERY: usize = 32;
 pub const HALL: usize = 33;
 pub const LOFT: usize = 34;
 pub const BAKERY: usize = 35;
+pub const CANDLEWOOD: usize = 36;
 
 const HEARTH: &[&str] = &[
     "||||||||||||||",
@@ -480,6 +481,7 @@ pub static MAPS: &[Map] = &[
         ents: &[('1', 'x', Warp(KILN, 'O', DOWN)),
             ('2', '_', Npc(look::ELDER, LEFT, &[(F_ALWAYS, "Three ovens, cut into the hill by my great-grandmother. Only one stays lit since the Hush came."), (F_BEACON + 1, "All three ovens, roaring! I've had to open a window, and we don't have a window."), (F_END, "Folk are walking here from Wickhollow for a bun. A bun! It's four days if you stop to chat.")])),
             ('3', '_', Npc(look::INDIGO, RIGHT, &[(F_ALWAYS, "I sweep the ash. Sometimes the ash looks back. That's how you get an Ashlet."), (F_BEACON + 1, "The glazier down the hill lets you blow your own lanterns. Slow breaths, she says. Slower than that."), (F_BEACON + 2, "We send a crate of buns to Saltspire every morning. They send back a crate of fish. We've asked them to stop.")]))] },
+    crate::candlewood::GATE_MAP,
 ];
 
 impl Map {

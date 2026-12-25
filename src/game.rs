@@ -14,6 +14,7 @@ use crate::puzzle::{self, Live};
 use crate::puzzle_art;
 use crate::skills;
 use crate::tiles::{self, Props, P};
+use crate::{candle_art, candlewood};
 use crate::village::{self, Gain, Good, Play, Village};
 use crate::worldmap;
 use std::collections::VecDeque;
@@ -72,11 +73,13 @@ pub enum Ev {
     /// Receive a lesson, or see what a tutor teaches.
     Lesson(usize),
     Tutor(usize),
+    /// Something the keeper of Candlewood offers.
+    Wood(candlewood::Act),
 }
 
 struct Dialog { pages: Vec<Vec<String>>, page: usize, typed: usize, yes: Option<Vec<Ev>>, cur: usize }
 
-pub(crate) enum Go { Warp(usize, i32, i32, u8), Fight(Foe, Vec<Kin>), EndFight, Ending, Title, Play(usize), Leave }
+pub(crate) enum Go { Warp(usize, i32, i32, u8), Fight(Foe, Vec<Kin>), EndFight, Ending, Title, Play(usize), Leave, Wood(candlewood::Act) }
 
 enum Menu {
     Main(usize),
@@ -99,7 +102,7 @@ enum Menu {
     Lesson(lessons::Page),
 }
 
-enum Mode { Title(usize), World, Battle(Box<Arena>), Ending(i32), Play(Box<Play>) }
+enum Mode { Title(usize), World, Battle(Box<Arena>), Ending(i32), Play(Box<Play>), Wood(Box<candlewood::Inside>) }
 
 pub struct Game {
     pub cv: Canvas,
@@ -125,6 +128,7 @@ pub struct Game {
     /// Best round reached in the endless trial.
     pub trial: u32,
     pub village: Village,
+    pub wood: candlewood::Wood,
     /// Lessons owned.
     pub lessons: [bool; lessons::N],
     /// 0 gentle, 1 standard, 2 fierce.
@@ -215,7 +219,7 @@ impl Game {
     pub fn new(seed: u64, save: Option<&str>) -> Self {
         let mut g = Game {
             cv: Canvas::new(), synth: Synth::new(), save_out: None, host: Host::default(), quit: false, drawing: true, flags: [false; N_FLAGS], map: WICK, x: 6, y: 9, dir: DOWN,
-            party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, village: Village::new(seed), lessons: [false; lessons::N], level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()], been: (0..MAPS.len()).map(|m| m == WICK).collect(),
+            party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, village: Village::new(seed), wood: Default::default(), lessons: [false; lessons::N], level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()], been: (0..MAPS.len()).map(|m| m == WICK).collect(),
             rng: Rng(seed | 1), ticks: 0, puzzle: Live::default(), cleared: vec![false; skills::N_NOOKS], home: (LODGE, 7, 7), from: (6, 9), prog: 0, step: 0, turn_wait: 0, tail: (6, 9, DOWN), tail_from: (6, 9), grace: 6,
             fast_text: false, pad: Pad::default(), mode: Mode::Title(0), menu: vec![], ev: VecDeque::new(), dlg: None, fade: None, banner: 0,
             toast: (0, String::new()), saved: save.map(|s| s.to_string()),
@@ -239,6 +243,7 @@ impl Game {
         s += &format!("charms {}\nmats {}\nquests {}\nmore {} {}\n", self.charms.map(|b| b.to_string()).join(" "), self.mats.map(|b| b.to_string()).join(" "),
             self.quests.map(|q| format!("{} {}", q.0, q.1)).join(" "), self.trial, self.level);
         s += &self.village.to_save();
+        s += &self.wood.to_save();
         s += &format!("been {}\ncleared {}\n", bits(&self.been), bits(&self.cleared));
         for k in &self.party { s += &format!("party {}\n", kin(k)); }
         for k in &self.lodge { s += &format!("lodge {}\n", kin(k)); }
@@ -251,6 +256,7 @@ impl Game {
         // Zero bytes are what a power cut leaves in a half-written file.
         if lines.next() != Some("lanternkin 1") || s.contains('\0') { return false; }
         let (mut party, mut lodge, mut counted) = (vec![], vec![], false);
+        self.wood = Default::default();
         self.village = Village::new(0); // what a save from before village life gets
         for l in lines {
             let Some((key, val)) = l.split_once(' ') else { continue };
@@ -292,6 +298,7 @@ impl Game {
                     k.moves = moves;
                     if key == "party" { party.push(k) } else { lodge.push(k) }
                 }
+                "candlewood" => self.wood.load(&n),
                 _ => self.village.load(key, &n),
             }
         }
@@ -316,7 +323,7 @@ impl Game {
         match self.mode {
             Mode::Title(_) => true,
             // The world stands still behind a pastime, and prizes are banked as they are won.
-            Mode::Play(_) => { self.autosave(); true }
+            Mode::Play(_) | Mode::Wood(_) => { self.autosave(); true }
             Mode::World if self.flags[F_START] && self.ev.is_empty() && self.dlg.is_none() && self.fade.is_none() => { self.autosave(); true }
             _ => false,
         }
@@ -355,6 +362,7 @@ impl Game {
     pub fn debug_event(&mut self, e: Ev) { self.ev.push_back(e); }
     pub fn arena(&self) -> Option<&Arena> { if let Mode::Battle(a) = &self.mode { Some(a) } else { None } }
     pub fn pastime(&self) -> Option<&Play> { if let Mode::Play(a) = &self.mode { Some(a) } else { None } }
+    pub fn in_wood(&self) -> Option<&candlewood::Inside> { if let Mode::Wood(i) = &self.mode { Some(i) } else { None } }
     pub fn in_world(&self) -> bool { matches!(self.mode, Mode::World) }
     pub fn idle(&self) -> bool { self.in_world() && self.menu.is_empty() && self.ev.is_empty() && self.dlg.is_none() && self.fade.is_none() && self.prog == 0 }
     /// Which entities currently stand on the map and block the way.
@@ -388,7 +396,7 @@ impl Game {
             return;
         }
         let p = self.pad.clone();
-        let was = match &self.mode { Mode::Title(_) => 0, Mode::World => 1, Mode::Battle(_) => 2, Mode::Ending(_) => 3, Mode::Play(_) => 4 };
+        let was = match &self.mode { Mode::Title(_) => 0, Mode::World => 1, Mode::Battle(_) => 2, Mode::Ending(_) => 3, Mode::Play(_) => 4, Mode::Wood(_) => 5 };
         match was {
             0 => self.title(&p),
             2 => {
@@ -409,6 +417,7 @@ impl Game {
                 let got = if let Mode::Play(a) = &mut self.mode { a.tick(&p, &mut self.village, &mut self.rng, &mut self.synth) } else { vec![] };
                 for g in got { self.gain(g); }
             }
+            5 => if let Mode::Wood(mut i) = std::mem::replace(&mut self.mode, Mode::World) { self.wood_tick(&mut i, &p); self.mode = Mode::Wood(i); },
             _ => self.world(&p),
         }
         self.veil();
@@ -467,6 +476,7 @@ impl Game {
                 self.synth.play(self.m().tune);
                 if new { self.banner = 130; }
                 self.arrived(new);
+                self.wood_arrived();
                 if self.flags[F_START] { self.autosave(); }
             }
             Go::Fight(foe, theirs) => {
@@ -492,6 +502,7 @@ impl Game {
                 self.mode = Mode::Play(Box::new(a));
             }
             Go::Leave => { self.mode = Mode::World; self.synth.play(self.m().tune); self.autosave(); }
+            Go::Wood(a) => if let Some(i) = self.wood_open(a) { self.mode = Mode::Wood(Box::new(i)); },
             Go::Ending => { self.mode = Mode::Ending(0); self.synth.play(Tune::Dawn); }
             Go::Title => {
                 self.saved = Some(self.to_save());
@@ -781,6 +792,7 @@ impl Game {
         let (dx, dy) = delta(self.dir);
         let (x, y) = (self.x + dx, self.y + dy);
         if self.puzzle.solid(x, y) { return self.poke(x, y); }
+        if self.wood_meet(x, y) { return; }
         if let Some(s) = lessons::at(self.map, x, y, &self.lessons) { return self.lesson_meet(s); }
         if self.field_skill(x, y) { return; }
         let m = self.m();
@@ -964,6 +976,7 @@ impl Game {
             Ev::Skill(a) => self.skill_act(a, p.hit(Pad::A | Pad::B)),
             Ev::Ending => self.fade_to(Go::Ending),
             Ev::Play(n) => self.fade_to(Go::Play(n)),
+            Ev::Wood(a) => self.wood_event(a),
             Ev::Market(i) => self.menu.push(Menu::Market(i, 0)),
             Ev::Lesson(i) => self.lesson_get(i),
             Ev::Tutor(i) => self.menu.push(Menu::Lesson(lessons::Page::Tutor(i, 0))),
@@ -1165,6 +1178,7 @@ impl Game {
             Mode::Title(c) => { self.draw_title(c); self.mode = Mode::Title(c); }
             Mode::Ending(e) => { self.draw_ending(e); self.mode = Mode::Ending(e); }
             Mode::Play(a) => { let i = self.person(look::HERO); a.draw(&mut self.cv, &self.village, &self.people[i].1[2][0], t); self.mode = Mode::Play(a); }
+            Mode::Wood(a) => { let i = self.person(look::HERO); candle_art::draw(&mut self.cv, &a, &self.wood, &self.people[i].1, t); self.mode = Mode::Wood(a); }
             Mode::Battle(a) => { a.draw(&mut self.cv, &self.bag, t); self.mode = Mode::Battle(a); }
             Mode::World => {
                 self.draw_world();
