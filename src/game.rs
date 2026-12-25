@@ -240,7 +240,7 @@ fn recipe(i: usize) -> (&'static str, i32, [i32; 4]) {
 }
 /// Where to look for a kin, for the journal.
 fn habitat(sp: usize) -> String {
-    let at: Vec<&str> = MAPS.iter().enumerate().filter(|(i, m)| skills::lives_in_water(*i, sp) || m.wild.iter().any(|w| w.0 as usize == sp) || m.ents.iter().any(|e| matches!(e.2, Ent::Guardian(s, ..) if s as usize == sp))).map(|(_, m)| m.name).collect();
+    let at: Vec<&str> = MAPS.iter().enumerate().filter(|(i, m)| skills::lives_in_water(*i, sp) || m.wild.iter().any(|w| w.0 as usize == sp) || m.ents.iter().any(|e| matches!(e.2.core(), Ent::Guardian(s, ..) if *s as usize == sp))).map(|(_, m)| m.name).collect();
     if !at.is_empty() { return format!("Found: {}", at.join(", ")); }
     for s in SPECIES.iter() {
         if let Some((l, to)) = s.evo { if to as usize == sp { return format!("From {} at level {l}", s.name); } }

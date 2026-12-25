@@ -146,7 +146,7 @@ mod tests {
             for (n, m) in MAPS.iter().enumerate() {
                 for w in m.wild { got[w.0 as usize] = true; }
                 for (sp, g) in got.iter_mut().enumerate() { *g |= crate::skills::lives_in_water(n, sp); }
-                for e in m.ents { if let Ent::Guardian(sp, ..) = e.2 { got[sp as usize] = true; } }
+                for e in m.ents { if let Ent::Guardian(sp, ..) = e.2.core() { got[*sp as usize] = true; } }
             }
             for _ in 0..5 { for (i, s) in SPECIES.iter().enumerate() { if got[i] { for to in s.evo.iter().map(|e| e.1).chain(s.alt.iter().map(|a| a.1)) { got[to as usize] = true; } } } }
             let missing: Vec<_> = (0..total()).filter(|&i| !got[i]).map(|i| SPECIES[i].name).collect();
