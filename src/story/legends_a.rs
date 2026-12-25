@@ -6,8 +6,8 @@
 //! befriended it. Each puzzle has rules of its own without any drawing (`Shelf`, `Pools`, `Ice`, `Wood`), so tests can search
 //! them. Puzzles are never saved: leaving puts everything back, and a save made inside wakes up at the door.
 //!
-//! For whoever builds the last four (legends_b.rs):
-//! - Fill in `LEGENDS` there. `id` is the row in the journal and the place in the save: Dawnhart is 0, flags 92 to 99 are 1 to
+//! To add another (legends_b.rs has five more):
+//! - Add it to `LEGENDS` there. `id` is the row in the journal and the place in the save: Dawnhart is 0, flags 92 to 99 are 1 to
 //!   8, Wickerlorn is 9 and Stillwick 10. One in the open, without a lair, has `room` and `door` of no use: see Dawnhart.
 //! - Draw the lair with `G` where the legend waits: `('G', '.', waits(&Ent::Guardian(kin, level, flag)))`. It is there from the
 //!   start if `seat` is `HOME`. For one that moves, or hides until the puzzle is done, write your own `seat`.
@@ -1531,7 +1531,7 @@ pub(super) mod tests {
         }
         // The journal.
         let mut g = at(LODGE, (7, 6), UP, &[93]);
-        g.story.legends_a.clues = [1, 2, 0, 7, 3, 0, 0, 0, 0, 0, 0, 0];
+        g.story.legends_a.clues = [1, 2, 0, 7, 3, 7, 7, 7, 7, 0, 7, 0];
         g.been[FROSTLIGHT] = true;
         for i in 0..legends().count() {
             g.story.legends_a.cur = i;

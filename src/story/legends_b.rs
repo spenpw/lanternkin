@@ -161,28 +161,28 @@ const ELEVEN_MAP: Map = Map { name: "Eleven Minutes Past", biome: Biome::Foundry
         ('Q', '.', Ent::Sign("It stopped at eleven minutes past. Below that, a verse:\n'THE SHORT HAND COUNTS THE LAMPS ALONG THE WALL.\nTHE LONG HAND FACES RIGHT AWAY FROM IT.\nTHE THIN HAND STANDS HALF-WAY BETWEEN THE TWO, ON THE SIDE THAT'S NEARER NOON.'\nEach wheel turns one hand. When they're set, pull the cord by the door, and ask."))] };
 #[rustfmt::skip]
 const STAR_LAIR: Map = Map { name: "The First Star", biome: Biome::Star, tune: Tune::Star, roof: 0, lit_by: F_ALWAYS, dark: false, wild: &[], lvls: (0, 0), rows: &[
-    "###################",
-    "#######.....#######",
-    "######...G...######",
-    "#######....S#######",
-    "#########.#########",
-    "###...........#####",
-    "###.#...........###",
-    "###.............###",
-    "###.............###",
-    "###.....#.......###",
-    "###.............###",
-    "###...........#.###",
-    "#########.#########",
-    "####...........####",
-    "####...........####",
-    "####...........####",
-    "####..#........####",
-    "####..#.......#####",
-    "#########.#########",
-    "#####.........#####",
-    "#####,..Q....,#####",
-    "#########1#########"],
+    "####################",
+    "#######.....########",
+    "######...G...#######",
+    "#######....S########",
+    "#########.##########",
+    "###...........######",
+    "###.#...........####",
+    "###.............####",
+    "###.............####",
+    "###.....#.......####",
+    "###.............####",
+    "###...........#.####",
+    "#########.##########",
+    "####...........#####",
+    "####...........#####",
+    "####...........#####",
+    "####..#........#####",
+    "####..#.......######",
+    "#########.##########",
+    "#####.........######",
+    "#####,..Q....,######",
+    "#########1##########"],
     ents: &[('1', '.', Ent::Warp(STAR, '-', DOWN)), ('G', '.', waits(&Ent::Guardian(255, 45, STARWARDEN))), ('S', '.', Ent::Thing(&STONE)),
         ('Q', '.', Ent::Sign("THE FIRST STAR\nWalk the old pictures, from the bright star along the lines to the last. Your lantern leaves a thread behind you.\nDon't walk over your thread, and don't take the stars out of turn, or it snaps. You may go back the way you came, and wind it up again."))] };
 
@@ -200,13 +200,13 @@ pub static CHUNK: Chunk = Chunk {
     ],
     skies: &[(BREATHROCK, Weather::Rain), (TEMPER, Weather::Sun)],
     tricks: &[
-        Trick { flag: THUNDRAUGHT, choose: inhale, before: gather, after: exhale, bond: |b, _, c| if b.notes[SPENT] == 1 { (c * 2).min(95) } else { c },
+        Trick { flag: THUNDRAUGHT, start: |b| great(b, [1, 1]), choose: inhale, before: gather, after: exhale, bond: |b, _, c| if b.notes[SPENT] == 1 { (c * 2).min(95) } else { c },
             gauge: |b| Some((if b.notes[SPENT] == 1 { "Out of breath" } else if b.turns % 2 == 0 { "Breathing in" } else { "About to breathe out!" }.into(), -1.0)), ..Trick::PLAIN },
-        Trick { flag: CALDERON, start: |b| b.notes[HEAT] = 4, after: simmer, bond: |b, _, c| if b.notes[HEAT] <= CALM { (c * 2).min(95) } else if b.notes[HEAT] >= CROSS { c / 2 } else { c },
+        Trick { flag: CALDERON, start: |b| { great(b, [3, 3]); b.notes[HEAT] = 4; }, after: simmer, bond: |b, _, c| if b.notes[HEAT] <= CALM { (c * 2).min(95) } else if b.notes[HEAT] >= CROSS { c / 2 } else { c },
             gauge: |b| Some((match b.notes[HEAT] { 0..=CALM => "Temper: calm", h if h < CROSS => "Temper: warm", _ => "Temper: furious!" }.into(), b.notes[HEAT] as f32 / BOIL as f32)), ..Trick::PLAIN },
-        Trick { flag: CHRONOCOG, after: rewind, bond: |b, _, c| if b.notes[WOUND] == 1 { (c * 2).min(95) } else { c },
+        Trick { flag: CHRONOCOG, start: |b| great(b, [2, 1]), after: rewind, bond: |b, _, c| if b.notes[WOUND] == 1 { (c * 2).min(95) } else { c },
             gauge: |b| Some(if b.notes[WOUND] == 1 { ("Wound down".into(), -1.0) } else { (format!("Turn {} of 5", (b.turns + 1).min(5)), (b.turns + 1).min(5) as f32 / 5.0) }), ..Trick::PLAIN },
-        Trick { flag: STARWARDEN, start: |b| { b.notes[DARK] = -1; b.notes[NEXT] = lights(b).first().map_or(-1, |s| *s as i32); }, after: dim, allowed: |b, s, slot| s == 1 || b.notes[DARK] != slot as i32 || costs(b, slot) == Some(0),
+        Trick { flag: STARWARDEN, start: |b| { great(b, [1, 1]); b.notes[DARK] = -1; b.notes[NEXT] = lights(b).first().map_or(-1, |s| *s as i32); }, after: dim, allowed: |b, s, slot| s == 1 || b.notes[DARK] != slot as i32 || costs(b, slot) == Some(0),
             bond: |b, _, c| if b.notes[SMALL] == 1 { (c * 2).min(95) } else { c }, gauge: |b| costs(b, b.notes[NEXT].max(0) as usize).filter(|c| *c > 0).map(|_| (format!("Next dark: {}", MOVES[b.kin(0).moves[b.notes[NEXT].max(0) as usize] as usize].name), -1.0)), ..Trick::PLAIN },
         Trick { flag: STILL, start: |b| b.say("It doesn't move. It doesn't do anything at all. It just stands there, very straight, and hopes."), choose: |_, _| Some(Action::Flee), before: stand_still,
             bond: |_, i, _| if i == LANTERN { 100 } else { 0 }, gauge: |_| Some(("Standing very still".into(), -1.0)), ..Trick::PLAIN },
@@ -232,8 +232,10 @@ const STRUCK: usize = 0;
 const CALM: i32 = 2;
 const CROSS: i32 = 7;
 const BOIL: i32 = 10;
-const GUST: i32 = 2;
+const GUST: i32 = 3;
 
+/// These four meet a whole party alone, and are as strong as that takes: steps of attack and guard, from the start.
+fn great(b: &mut Battle, [attack, guard]: [i32; 2]) { b.side[1].stage = [attack, guard, 0]; }
 /// One turn in, and one turn out with all it has.
 fn inhale(b: &Battle, _: &mut Rng) -> Option<Action> {
     if b.turns % 2 == 0 { return Some(Action::Flee); } // it does nothing else
@@ -263,12 +265,12 @@ fn simmer(b: &mut Battle, _: &mut Rng) {
         b.notes[HEAT] = 5;
         b.say("Calderon's temper boils over. The whole mountain goes up with it!");
         b.steps.push(Step::Strike(1, Ty::Ember));
-        if b.kin(0).alive() { let d = b.kin(0).max_hp() * 2 / 5; b.hurt(0, d); b.afflict(0, Status::Scorch, false); }
+        if b.kin(0).alive() { let d = b.kin(0).max_hp() / 2; b.hurt(0, d); b.afflict(0, Status::Scorch, false); }
         if b.kin(1).alive() { b.say("It looks sorry about it at once."); }
     } else if was < CROSS && b.notes[HEAT] >= CROSS { b.steps.push(Step::Aura(1, 0xff6a3a)); b.say("Calderon paws the ground. Smoke pours out of its ears."); }
     else if was > CALM && b.notes[HEAT] <= CALM { b.steps.push(Step::Aura(1, 0x9fd0ff)); b.say("Calderon lets out a long breath. It looks quite gentle now."); }
     // Calm it pulls its blows, and furious it doesn't.
-    let push = match b.notes[HEAT] { 0..=CALM => -1, h if h < CROSS => 0, _ => 1 };
+    let push = match b.notes[HEAT] { 0..=CALM => -1, h if h < CROSS => 0, _ => 2 };
     b.side[1].stage[0] += push - b.notes[PUSH];
     b.notes[PUSH] = push;
 }
@@ -302,6 +304,8 @@ fn dim(b: &mut Battle, r: &mut Rng) {
     if let Some(s) = Some(b.notes[DARK]).filter(|s| *s >= 0 && costs(b, *s as usize).is_some_and(|c| c > 0)) {
         let n = MOVES[b.kin(0).moves[s as usize] as usize].name;
         b.say(format!("Starwarden cups a paw around {n}, and it goes dark for a turn."));
+        let k = b.kin(1);
+        if k.hp < k.max_hp() { let n = k.max_hp() / 10; b.mend(1, n); b.say("It warms itself on the light it's minding."); }
     }
 }
 /// Whether a move would trouble someone who is only standing there.
@@ -374,8 +378,13 @@ const VENTS: [Vent; 6] = [Vent { at: (8, 6), d: DOWN, sparks: 1 }, Vent { at: (1
 const TEN: i32 = 10;
 /// Which vents are eased. Steam comes out of those, all the way to the next wall.
 #[derive(Clone, PartialEq, Debug)]
-struct Vents { eased: [bool; 6], puff: [i32; 6] }
-impl Default for Vents { fn default() -> Vents { let eased = [false, false, true, false, true, false]; Vents { eased, puff: eased.map(|e| e as i32 * 12) } } }
+struct Vents {
+    eased: [bool; 6],
+    puff: [i32; 6],
+    /// Someone has got past the gate. The mountain is at peace, and there is no more steam in the way back.
+    calm: bool,
+}
+impl Default for Vents { fn default() -> Vents { let eased = [false, false, true, false, true, false]; Vents { eased, puff: eased.map(|e| e as i32 * 12), calm: false } } }
 fn jet(i: usize) -> Vec<At> {
     let mut v = vec![];
     let mut p = step(VENTS[i].at, VENTS[i].d);
@@ -385,8 +394,9 @@ fn jet(i: usize) -> Vec<At> {
 static JETS: LazyLock<Vec<Vec<At>>> = LazyLock::new(|| (0..VENTS.len()).map(jet).collect());
 impl Vents {
     fn out(&self) -> i32 { VENTS.iter().zip(self.eased).filter(|v| v.1).map(|v| v.0.sparks).sum() }
-    fn steam(&self, p: At) -> bool { (0..VENTS.len()).any(|i| self.eased[i] && JETS[i].contains(&p)) }
-    fn shut(&self, p: At) -> bool { self.steam(p) || p == GATE && self.out() != TEN }
+    fn steam(&self, p: At) -> bool { !self.calm && (0..VENTS.len()).any(|i| self.eased[i] && JETS[i].contains(&p)) }
+    fn shut(&self, p: At) -> bool { self.steam(p) || p == GATE && !self.settled() }
+    fn settled(&self) -> bool { self.calm || self.out() == TEN }
     /// Eases or closes a vent. False if whoever does it stands where the steam would come out.
     fn turn(&mut self, i: usize, me: At) -> bool {
         if !self.eased[i] && JETS[i].contains(&me) { return false; }
@@ -495,6 +505,11 @@ fn lamp_post(g: &mut Game, i: usize) -> bool {
 // ---------------------------------------------------------------- how it all meets the game
 fn arrive(g: &mut Game) { g.story.legends_b = State::default(); }
 fn tread(g: &mut Game) -> bool {
+    if g.map == TEMPER && (g.x, g.y) == GATE && !g.story.legends_b.vents.calm {
+        g.story.legends_b.vents.calm = true;
+        g.synth.sfx(Sfx::Puff);
+        g.toast = (150, "The steam dies down behind you".into());
+    }
     if g.map != FIRSTSTAR { return false; }
     let s = &mut g.story.legends_b.thread;
     let (was, now) = (s.done, s.tread((g.x, g.y)));
@@ -510,7 +525,7 @@ fn tread(g: &mut Game) -> bool {
 /// Whether the way to the legend is open.
 fn solved(g: &Game) -> bool {
     let s = &g.story.legends_b;
-    match g.map { BREATHROCK => s.rods.done, TEMPER => s.vents.out() == TEN, ELEVEN => s.clock.asked, FIRSTSTAR => s.thread.done == SKIES.len(), _ => false }
+    match g.map { BREATHROCK => s.rods.done, TEMPER => s.vents.settled(), ELEVEN => s.clock.asked, FIRSTSTAR => s.thread.done == SKIES.len(), _ => false }
 }
 fn tick(g: &mut Game) {
     let open = solved(g);
@@ -529,7 +544,7 @@ fn tick(g: &mut Game) {
                 g.toast = (150, "The wire sings, and the gate slides open!".into());
             }
         }
-        TEMPER => for i in 0..VENTS.len() { let to = s.vents.eased[i] as i32 * 12; s.vents.puff[i] += (to - s.vents.puff[i]).signum(); },
+        TEMPER => for i in 0..VENTS.len() { let to = (s.vents.eased[i] && !s.vents.calm) as i32 * 12; s.vents.puff[i] += (to - s.vents.puff[i]).signum(); },
         ELEVEN => for i in 0..3 {
             let k = &mut s.clock;
             k.turn[i] = (k.turn[i] - 1).max(0);
@@ -625,7 +640,7 @@ static MAST: Thing = Thing { solid: true, draw: |g, c, _, _| {
 static GATE_ROD: Thing = Thing { solid: true, draw: |g, c, _, _| { c.blit(&art().rod[1][1], -4, -11, false); if g.story.legends_b.rods.done { c.ellipse(8, -6, 9, 8, 0xffe08a, 0.45); } }, act: |g, _| g.say("A gold rod, set into the rock. A copper wire runs from it, all along the wall to the gate.") };
 static VENT: Thing = Thing { solid: true, draw: |g, c, at, t| {
     let Some(i) = VENTS.iter().position(|v| v.at == at) else { return };
-    let on = g.story.legends_b.vents.eased[i];
+    let on = g.story.legends_b.vents.eased[i] || g.story.legends_b.vents.calm;
     let shake = if on { 0 } else { (t / 5 + i as i32 * 3) % 16 / 15 };
     c.ellipse(8, 13, 9, 3, INK, 0.35);
     c.blit(&art().vent[on as usize], -4 + shake, -8, false);
@@ -636,6 +651,7 @@ static VENT: Thing = Thing { solid: true, draw: |g, c, at, t| {
     let Some(i) = VENTS.iter().position(|v| v.at == at) else { return };
     let me = (g.x, g.y);
     let s = &mut g.story.legends_b.vents;
+    if s.calm { return g.say("The vent breathes in and out, very softly. It's asleep."); }
     let was = s.out();
     if !s.turn(i, me) { return g.say("You're standing right where the steam would come out. Best not."); }
     let now = s.out();
@@ -861,7 +877,7 @@ fn stand(g: &Game, c: &mut Canvas, t: i32, front: bool) {
     match g.map {
         // The trees around would hide these, so they're drawn last, unless the player stands right in front.
         FLATS if front != (me.1 > 20 * TILE && me.0 >= 24 * TILE) => arch(c, (25, 20), false),
-        STAR if front != (me.0 == 5 * TILE && me.1 >= 8 * TILE) => arch(c, (5, 8), false),
+        STAR if front != ((me.0 - 5 * TILE).abs() < TILE && me.1 < 10 * TILE) => arch(c, (5, 8), false),
         BREATHROCK => {
             let beat = s.rods.beat();
             let since = s.rods.clock % BREATH;
@@ -883,6 +899,8 @@ fn stand(g: &Game, c: &mut Canvas, t: i32, front: bool) {
         for (j, p) in JETS[i].iter().enumerate() { if here(p.1 * TILE) { tile(c, *p, |c| for k in 0..3 {
             let a = (t * 2 + k * 11 + j as i32 * 7) % 33;
             let (dx, dy) = delta(VENTS[i].d);
+            // It stops at the wall.
+            if j + 1 == JETS[i].len() && a > 14 { continue; }
             let f = n as f32 / 12.0;
             c.ellipse(8 + dx * (a / 2 - 8), 7 + dy * (a / 2 - 8) - a / 9, 5 + a / 10, 4 + a / 12, 0xf4eef4, 0.42 * f);
         }); } }
@@ -902,7 +920,7 @@ fn above(g: &Game, c: &mut Canvas, t: i32) {
             }
             breeze(c, t, k % 2 == 1);
         }
-        TEMPER => studs(c, s.vents.out(), t),
+        TEMPER if !s.vents.calm => studs(c, s.vents.out(), t),
         ELEVEN => c.fade(0x2a2050, 0.10),
         FIRSTSTAR => c.fade(0x14144a, 0.16),
         WICK if s.hum.left > 0 => notes(g, c),
@@ -1238,13 +1256,14 @@ mod tests {
         let took = |brace: bool| {
             let (mut b, mut r) = bout(THUNDRAUGHT, &[1, 3], 40);
             b.theirs[0].moves = vec![0];
+            let usual = b.side[1].stage[0];
             b.turn(Action::Brace, &mut r);
             assert_eq!(b.took[0], 0, "it only breathes in");
             let calm = b.bond_chance(BRIGHT);
             let a = if brace { Action::Brace } else { using(&mut b, 2) };
             b.turn(a, &mut r);
             assert!(b.took[0] > 0);
-            assert_eq!((b.side[1].stage[0], b.bond_chance(BRIGHT) > calm), (0, brace));
+            assert_eq!((b.side[1].stage[0], b.bond_chance(BRIGHT) > calm), (usual, brace));
             let hit = b.took[0];
             b.turn(Action::Brace, &mut r);
             assert_eq!(b.bond_chance(BRIGHT), calm);
@@ -1256,11 +1275,11 @@ mod tests {
     fn calderon_minds_what_a_move_costs() {
         let (mut b, mut r) = bout(CALDERON, &[1, 3], 40);
         b.theirs[0].moves = vec![2];
-        let warm = b.bond_chance(BRIGHT);
+        let (warm, usual) = (b.bond_chance(BRIGHT), b.side[1].stage[0]);
         let a = using(&mut b, 0);
         b.turn(a, &mut r);
         b.theirs[0].heal_full();
-        assert!(b.notes[HEAT] == 2 && b.side[1].stage[0] == -1 && b.bond_chance(BRIGHT) > warm);
+        assert!(b.notes[HEAT] == 2 && b.side[1].stage[0] == usual - 1 && b.bond_chance(BRIGHT) > warm);
         for n in 0..2 { b.theirs[0].heal_full(); let a = using(&mut b, 25); b.turn(a, &mut r); assert_eq!(b.notes[HEAT], [6, 5][n]); }
         // The second one went over the edge.
         assert!(b.mine[0].hp < b.mine[0].max_hp() && b.mine[0].status == Status::Scorch);
@@ -1328,11 +1347,12 @@ mod tests {
             let mut g = at(m, out, d, &[]); shot(&mut g, &format!("{i}_out"));
             let mut g = at(m, p, d, &[]); shot(&mut g, &format!("{i}_door"));
             let mut g = v.enter(&[]); wait(&mut g, 140); shot(&mut g, &format!("{i}_in"));
-            walk(&mut g, [(7, 11), (9, 15), (10, 16), (10, 16)][i]); wait(&mut g, 60); shot(&mut g, &format!("{i}_a"));
+            walk(&mut g, [(7, 11), (9, 15), (10, 15), (9, 16)][i]); wait(&mut g, 60); shot(&mut g, &format!("{i}_a"));
             if i == 3 { let w = thread_answer(0); walk(&mut g, w[0]); for q in w[1..].iter().take(9) { let d = (0..4).find(|d| step((g.x, g.y), *d) == *q).unwrap(); go(&mut g, d); } shot(&mut g, "3_b"); let mut h = v.enter(&[]); walk_first(&mut h); shot(&mut h, "3_c"); g = v.enter(&[]); }
             (v.solve)(&mut g);
             if i == 0 { g.story.legends_b.rods.done = false; g.story.legends_b.rods.clock = BREATH * 3; g.story.legends_b.open = 0; shot(&mut g, "0_strike"); g.story.legends_b.rods.done = true; }
             wait(&mut g, 60); shot(&mut g, &format!("{i}_open"));
+            if i == 1 { walk(&mut g, (9, 5)); let mut h = v.enter(&[]); (h.x, h.y) = (9, 5); (h.from, h.prog) = ((9, 5), 0); wait(&mut h, 30); shot(&mut h, "1_fire"); h.story.legends_b.vents.eased = [true; 6]; wait(&mut h, 30); shot(&mut h, "1_cold"); }
             let l = v.l;
             let p = super::super::legends_a::seat(&g).unwrap();
             let near = [DOWN, LEFT, RIGHT, UP].into_iter().map(|d| step(p, d)).find(|q| way(&g, *q).is_some()).unwrap();
