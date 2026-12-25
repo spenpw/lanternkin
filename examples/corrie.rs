@@ -82,7 +82,7 @@ fn main() {
         }
         let mut n = 0;
         let mut shot = |g: &Game| {
-            save_ppm(&g.cv, &format!("{}/{name}_{n:02}.ppm", a[1]));
+            save_ppm(&g.canvas, &format!("{}/{name}_{n:02}.ppm", a[1]));
             n += 1;
         };
         if *name == "1b" {

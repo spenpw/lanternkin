@@ -11,7 +11,7 @@ use bindings::{rows, Pads};
 
 fn main() {
     std::fs::create_dir_all("shots").unwrap();
-    let shot = |g: &Game, n: &str| save_ppm(&g.cv, &format!("shots/hs_{n}.ppm"));
+    let shot = |g: &Game, n: &str| save_ppm(&g.canvas, &format!("shots/hs_{n}.ppm"));
     for (n, hand, pads) in [
         ("keyboard", false, Pads::None),
         ("gamepad", false, Pads::Mapped),

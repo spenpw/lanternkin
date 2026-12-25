@@ -36,7 +36,7 @@ pub(super) fn keys(g: &mut Game, cursor: &mut usize, pad: &Pad, turn: &mut Turn)
         Row::Music => g.synth.music_vol = volume(g.synth.music_vol),
         Row::Sounds => g.synth.sfx_vol = volume(g.synth.sfx_vol),
         Row::TextSpeed => g.fast_text ^= turned,
-        Row::Challenge => g.level = (g.level as i32 + side + chosen as i32).rem_euclid(3) as u8,
+        Row::Challenge => g.difficulty = (g.difficulty as i32 + side + chosen as i32).rem_euclid(3) as u8,
         Row::AlwaysRun => g.wheels.always ^= turned,
         Row::Controls => turn.open = chosen.then_some(Menu::Controls),
         Row::ReturnToTitle => {
@@ -61,7 +61,7 @@ pub(super) fn draw(g: &Game, c: &mut Canvas, cursor: usize) {
             Row::Music => ("Music", volume(g.synth.music_vol)),
             Row::Sounds => ("Sounds", volume(g.synth.sfx_vol)),
             Row::TextSpeed => ("Text speed", either(g.fast_text, "Fast", "Normal")),
-            Row::Challenge => ("Challenge", format!("< {} >", ["Gentle", "Standard", "Fierce"][g.level as usize])),
+            Row::Challenge => ("Challenge", format!("< {} >", ["Gentle", "Standard", "Fierce"][g.difficulty as usize])),
             Row::AlwaysRun => ("Always run", either(g.wheels.always, "Yes", "No")),
             Row::Controls => ("Controls", String::new()),
             Row::ReturnToTitle => ("Return to title", String::new()),

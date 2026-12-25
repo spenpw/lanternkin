@@ -41,8 +41,8 @@ pub struct Visit {
     pub y: i32,
     pub dir: u8,
     pub from: (i32, i32),
-    pub prog: i32,
-    pub step: i32,
+    pub stride: i32,
+    pub steps: i32,
     pub shaded: bool,
     /// The last kin won over went to the lodge, because the team was full.
     pub full: bool,
@@ -55,7 +55,7 @@ pub struct Visit {
     pub veil: Option<(i32, Next)>,
     /// Show words as well as moods: until three kin have been won over, or on the gentle setting.
     pub teach: bool,
-    level: u8,
+    difficulty: u8,
     hush: i32,
     pub t: i32,
 }
@@ -81,8 +81,8 @@ impl Visit {
             y: 0,
             dir: UP,
             from: (0, 0),
-            prog: 0,
-            step: 0,
+            stride: 0,
+            steps: 0,
             shaded: false,
             full: false,
             stay: vec![],
@@ -91,7 +91,7 @@ impl Visit {
             pause: None,
             veil: None,
             teach: level == 0 || w.won.count_ones() < 3,
-            level,
+            difficulty: level,
             hush: 10,
             t: 0,
         };
@@ -137,7 +137,7 @@ impl Visit {
     pub fn kin(&self, who: usize) -> Kin {
         let mut r = self.dice(who);
         let l = LVLS.0 + r.below((LVLS.1 - LVLS.0 + 1) as u32) as u8;
-        Kin::wild(SHY[who].sp as _, l, &mut r)
+        Kin::wild(SHY[who].kind as _, l, &mut r)
     }
 
     fn enter(&mut self, at: usize, from: Option<usize>) {
@@ -161,7 +161,7 @@ impl Visit {
                 (x, y - 3, UP)
             }
         };
-        (self.x, self.y, self.dir, self.from, self.prog) = (x, y, d, (x, y), 0);
+        (self.x, self.y, self.dir, self.from, self.stride) = (x, y, d, (x, y), 0);
         self.stay = if at == STUMP {
             vec![]
         } else {
@@ -299,7 +299,7 @@ impl Visit {
             return vec![];
         }
         // The candle burns only while you can do something about it.
-        let running = matches!(self.stage, Stage::Walk) && self.prog > 0 && p.held(Pad::B);
+        let running = matches!(self.stage, Stage::Walk) && self.stride > 0 && p.held(Pad::B);
         self.lit.wax -= if running { DRAUGHT } else { 1 };
         if [WAX / 4, WAX / 10]
             .iter()
@@ -366,7 +366,7 @@ impl Visit {
                     who,
                     self.kin(who),
                     self.shaded,
-                    self.level,
+                    self.difficulty,
                     self.dice(who).0 ^ 0x5bd1,
                 )));
                 w.lit = Some(self.lit);
@@ -409,7 +409,7 @@ impl Visit {
             }
         }
         self.stay.retain(|k| k.flee < 60);
-        if self.prog > 0 {
+        if self.stride > 0 {
             return self.stride(p, s);
         }
         if p.hit(Pad::A) {
@@ -450,7 +450,7 @@ impl Visit {
             return vec![];
         }
         let Some(d) = WAYS.iter().find(|b| p.held(b.0)).map(|b| b.1) else {
-            self.step = 0;
+            self.steps = 0;
             return vec![];
         };
         self.dir = d;
@@ -462,23 +462,23 @@ impl Visit {
                     self.say(&format!("{} is asleep. The ferns are folded shut.", GLADES[g]), 150);
                 }
             }
-            self.step = 0;
+            self.steps = 0;
             return vec![];
         }
         self.from = (self.x, self.y);
         (self.x, self.y) = (nx, ny);
-        self.step += 1;
-        self.prog = 1;
+        self.steps += 1;
+        self.stride = 1;
         self.stride(p, s)
     }
 
     fn stride(&mut self, p: &Pad, s: &mut Synth) -> Vec<Gain> {
         let run = p.held(Pad::B);
-        self.prog += if run { 7 } else { 4 };
-        if self.prog < 48 {
+        self.stride += if run { 7 } else { 4 };
+        if self.stride < 48 {
             return vec![];
         }
-        self.prog = 0;
+        self.stride = 0;
         self.from = (self.x, self.y);
         let c = self.map().raw(self.x, self.y);
         if c == 'E' {
@@ -514,7 +514,7 @@ impl Visit {
                 if k.alarm > 3 {
                     k.flee = 1;
                     self.lit.gone |= 1 << k.who;
-                    self.note = (220, format!("{} ran off. {}", SPECIES[SHY[k.who].sp].name, Blame::Ran.why()));
+                    self.note = (220, format!("{} ran off. {}", SPECIES[SHY[k.who].kind].name, Blame::Ran.why()));
                     s.sfx(Sfx::Splash);
                     return vec![Gain::Save];
                 }
@@ -576,7 +576,7 @@ impl Visit {
             Stage::Friend(..) => return tap(Pad::A),
             Stage::Walk => self.map(),
         };
-        if self.prog > 0 || self.veil.is_some() {
+        if self.stride > 0 || self.veil.is_some() {
             return 0;
         }
         if self.shaded {

@@ -2,10 +2,10 @@
 use crate::battle::Foe;
 use crate::data::{a, keeper, QUESTS, SPECIES};
 use crate::features::{hooks, puzzle};
-use crate::game::{Ev, Game};
+use crate::game::{Event, Game};
 use crate::kin::Kin;
 use crate::story;
-use crate::world::maps::{delta, item_flag, Ent, Lines, F_BEACON, F_START};
+use crate::world::maps::{delta, item_flag, Entity, Lines, F_BEACON, F_START};
 
 /// The kin that waits at the top of the tower.
 const LAST_KIN: (u16, u8) = (24, 24);
@@ -21,7 +21,7 @@ impl Game {
         }
         let tile = self.tile(self.map, x, y);
         // A thing that lies flat can be looked at too.
-        let near = self.here(self.map, x, y).filter(|ent| self.present(ent) || matches!(ent, Ent::Thing(_)));
+        let near = self.here(self.map, x, y).filter(|ent| self.present(ent) || matches!(ent, Entity::Thing(_)));
         if let Some(ent) = near {
             self.meet(ent, (x, y));
         } else if let Some(ent) = self.here(self.map, x + dx, y + dy).filter(|_| tile == 'c') {
@@ -36,7 +36,7 @@ impl Game {
         match tile {
             'h' => {
                 self.say("The hearth is warm. You and your kin rest a while.");
-                self.ev.push_back(Ev::Heal);
+                self.events.push_back(Event::Heal);
             }
             'k' => self.say("Rows of well-loved books. One is titled 'Moths: A Defence'."),
             '~' => self.say("The water is cold and clear."),
@@ -46,27 +46,29 @@ impl Game {
     }
 
     /// Meets whoever or whatever stands at this spot.
-    fn meet(&mut self, ent: &'static Ent, (x, y): (i32, i32)) {
+    fn meet(&mut self, ent: &'static Entity, (x, y): (i32, i32)) {
         if hooks::greet(self, ent) {
             return;
         }
         // Someone from the old story may have something new to say.
-        let news = story::line(self.map, self.m().raw(x, y), &self.flags);
+        let news = story::line(self.map, self.this_map().raw(x, y), &self.flags);
         match *ent {
-            Ent::Npc(..) | Ent::Later(..) | Ent::Sign(_) if news.is_some() => self.say(news.unwrap_or_default()),
-            Ent::Npc(_, _, words) | Ent::Later(_, _, _, words) => {
+            Entity::Npc(..) | Entity::Later(..) | Entity::Sign(_) if news.is_some() => {
+                self.say(news.unwrap_or_default())
+            }
+            Entity::Npc(_, _, words) | Entity::Later(_, _, _, words) => {
                 self.say(self.latest(words));
                 hooks::chat(self, x, y);
             }
-            Ent::Sign(words) | Ent::Mist(_, words) => self.say(words),
-            Ent::Actor(_, _, act) => act(self, (x, y)),
-            Ent::Thing(thing) => (thing.act)(self, (x, y)),
-            Ent::Fog(until) => self.meet_fog(until),
-            Ent::Item(number, item, count) => {
-                self.ev.extend([Ev::Flag(item_flag(number)), Ev::Give(item, count)]);
+            Entity::Sign(words) | Entity::Mist(_, words) => self.say(words),
+            Entity::Actor(_, _, act) => act(self, (x, y)),
+            Entity::Thing(thing) => (thing.act)(self, (x, y)),
+            Entity::Fog(until) => self.meet_fog(until),
+            Entity::Item(number, item, count) => {
+                self.events.extend([Event::Flag(item_flag(number)), Event::Give(item, count)]);
             }
-            Ent::Keeper(number, _) => self.meet_keeper(number, news),
-            Ent::Beacon(n) => {
+            Entity::Keeper(number, _) => self.meet_keeper(number, news),
+            Entity::Beacon(n) => {
                 self.say(if self.flags[F_BEACON + n] {
                     "The beacon burns steadily. Moths and small kin circle the glow."
                 } else {
@@ -74,23 +76,23 @@ impl Game {
                 });
                 self.say(puzzle::BEACON_STONES[n]);
             }
-            Ent::Host(_) => self.meet_host(),
-            Ent::Shop(_) => {
+            Entity::Host(_) => self.meet_host(),
+            Entity::Shop(_) => {
                 self.say("Lamp oil, honey, lanterns! What'll it be?");
-                self.ev.push_back(Ev::Shop);
+                self.events.push_back(Event::Shop);
             }
-            Ent::Starter(kind) => self.meet_starter(kind),
-            Ent::Boss => {
+            Entity::Starter(kind) => self.meet_starter(kind),
+            Entity::Boss => {
                 self.say("The great lamp is dark. The fog in the room breathes in...\n...and turns to look at you.");
                 let team = self.rivals(&[LAST_KIN]);
-                self.ev.push_back(Ev::Fight(Foe::Boss, team));
+                self.events.push_back(Event::Fight(Foe::Boss, team));
             }
-            Ent::Guardian(kind, level, flag) => self.meet_guardian(kind, level, flag),
-            Ent::Asker(quest, ..) => self.meet_asker(quest),
-            Ent::Trial => self.meet_trial(),
-            Ent::Pastime(pastime, _, _, words) => self.pastime_meet(pastime, words),
-            Ent::Stall(cart, ..) => self.market_meet(cart),
-            Ent::Warp(..) | Ent::Piece(_) | Ent::If(..) | Ent::Nook(..) => {}
+            Entity::Guardian(kind, level, flag) => self.meet_guardian(kind, level, flag),
+            Entity::Asker(quest, ..) => self.meet_asker(quest),
+            Entity::Trial => self.meet_trial(),
+            Entity::Pastime(pastime, _, _, words) => self.pastime_meet(pastime, words),
+            Entity::Stall(cart, ..) => self.market_meet(cart),
+            Entity::Warp(..) | Entity::Piece(_) | Entity::If(..) | Entity::Nook(..) => {}
         }
     }
 
@@ -131,10 +133,10 @@ impl Game {
         if let Some(gossip) = self.gossip() {
             self.say(&gossip);
         }
-        self.ev.push_back(Ev::Heal);
+        self.events.push_back(Event::Heal);
         if !self.lodge.is_empty() || self.party.len() > 1 {
-            self.ev
-                .push_back(Ev::Ask("Would you like to visit the kin lodge out back?".into(), vec![Ev::Lodge]));
+            self.events
+                .push_back(Event::Ask("Would you like to visit the kin lodge out back?".into(), vec![Event::Lodge]));
         }
     }
 
@@ -151,8 +153,8 @@ impl Game {
             Strong moves spend it, and every turn brings a little back. Brace to gather more.\n\
             Go north through Fernway to Mossmere. Find Warden Brindle, and wake the Moss Light. I'll \
             keep the fire in.";
-        let yes = vec![Ev::Flag(F_START), Ev::Join(kind, 5), Ev::Say(words.into())];
-        self.ev.push_back(Ev::Ask(question, yes));
+        let yes = vec![Event::Flag(F_START), Event::Join(kind, 5), Event::Say(words.into())];
+        self.events.push_back(Event::Ask(question, yes));
     }
 
     fn meet_guardian(&mut self, kind: u16, level: u8, flag: usize) {
@@ -161,16 +163,16 @@ impl Game {
         }
         self.say(&format!("{} looks up. It doesn't seem afraid of you at all.", SPECIES[kind as usize].name));
         let kin = Kin::wild(kind, level, &mut self.rng).gifted(RARE_GIFT);
-        self.ev.push_back(Ev::Fight(Foe::Rare(flag), vec![kin]));
+        self.events.push_back(Event::Fight(Foe::Rare(flag), vec![kin]));
     }
 
     fn meet_asker(&mut self, quest: usize) {
         let (have, need) = self.progress(quest);
         match self.quests[quest].0 {
-            0 => self.ev.push_back(Ev::Ask(QUESTS[quest].ask.into(), vec![Ev::Accept(quest)])),
+            0 => self.events.push_back(Event::Ask(QUESTS[quest].ask.into(), vec![Event::Accept(quest)])),
             1 if have >= need => {
                 self.say(QUESTS[quest].done);
-                self.ev.push_back(Ev::Reward(quest));
+                self.events.push_back(Event::Reward(quest));
             }
             1 => self.say(&format!("Any luck?\n{}.", self.goal_line(quest))),
             _ => self.say("Hello again! I still tell everyone about the lamplighter who helped me."),
@@ -188,7 +190,7 @@ impl Game {
         }
         self.say(&words);
         let question = "Your kin are rested and ready. Begin the trial?";
-        self.ev.push_back(Ev::Ask(question.into(), vec![Ev::Fight(Foe::Trial(1), team)]));
+        self.events.push_back(Event::Ask(question.into(), vec![Event::Fight(Foe::Trial(1), team)]));
     }
 
     /// A keeper's words and then their battle, wherever they are and whether or not they stand on the map.
@@ -199,6 +201,6 @@ impl Game {
         }
         let team = story::duel(number).map_or_else(|| keeper.team.to_vec(), |duel| duel.line_up(self));
         let team = self.rivals(&team);
-        self.ev.push_back(Ev::Fight(Foe::Keeper(number), team));
+        self.events.push_back(Event::Fight(Foe::Keeper(number), team));
     }
 }

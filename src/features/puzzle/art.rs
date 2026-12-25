@@ -904,11 +904,11 @@ impl Live {
                 shade(cv, 8);
                 cv.blit(&a.chest[self.gone(i) as usize], 0, -4, false);
             }
-            Friend(sp, ..) => {
+            Friend(kind, ..) => {
                 let bob = (t / 28) % 2;
                 cv.ellipse(8, 13, 22, 8, 0xffe9a0, 0.18 + 0.05 * (t as f32 * 0.06).sin());
                 cv.ellipse(8, 13, 14, 4, INK, 0.35);
-                cv.blit(&kin::art::finish(sp as usize, 46, true), -15, -31 - bob, false);
+                cv.blit(&kin::art::finish(kind as usize, 46, true), -15, -31 - bob, false);
             }
             Boulder | Plate | Pit => {}
         }

@@ -21,7 +21,7 @@ use crate::flags::{
     nooks::watch as nooks,
     watch::*,
 };
-use crate::game::{Ev, Game};
+use crate::game::{Event, Game};
 use crate::kin;
 use crate::world::maps::*;
 use crate::world::tiles::{self, hash, P};
@@ -237,13 +237,13 @@ fn master(g: &mut Game, at: (i32, i32)) {
         return g.say(&format!("{}: {}", d.who.name, d.who.after));
     }
     g.story.watch.next = k;
-    g.ev.push_back(Ev::Ask(
+    g.events.push_back(Event::Ask(
         format!(
             "{} is keeping {}. Are your kin ready?",
             d.who.name,
             ["the dusk", "midnight", "the small hours", "the first grey"][k - MASTER]
         ),
-        vec![Ev::Do(face)],
+        vec![Event::Do(face)],
     ));
 }
 
@@ -259,12 +259,12 @@ fn nana(g: &mut Game, _: (i32, i32)) {
         return tin(g);
     }
     g.story.watch.next = WON;
-    g.ev.push_back(Ev::Ask(
+    g.events.push_back(Event::Ask(
         "Somebody is sitting in front of the great lamp, in a chair, under a blanket. She looks up, and holds out a \
         biscuit.\n\
         Take the biscuit?"
             .into(),
-        vec![Ev::Do(face)],
+        vec![Event::Do(face)],
     ));
 }
 
@@ -282,14 +282,14 @@ fn rope(g: &mut Game, _: (i32, i32)) {
         g.say("A rope hangs across the stairs, with a card on it.");
         g.say(RULES);
     }
-    g.ev.push_back(Ev::Ask(
+    g.events.push_back(Event::Ask(
         if g.flags[WON] {
             "The rope is up again, and the flasks are full. Watch another night through?"
         } else {
             "Untie the rope, and begin the Long Watch?"
         }
         .into(),
-        vec![Ev::Do(begin)],
+        vec![Event::Do(begin)],
     ));
 }
 
@@ -324,7 +324,7 @@ fn down(g: &mut Game) {
         "You take the stairs down, with a hand on the wall. Somebody calls 'Mind how you go!' from every landing.\n\
         What you used is back in your bag, and everyone is mended.",
     );
-    g.ev.push_back(Ev::Go(m, x, y, DOWN));
+    g.events.push_back(Event::Go(m, x, y, DOWN));
     g.autosave();
 }
 
@@ -412,9 +412,9 @@ fn won(g: &mut Game, d: &Duel) {
     g.synth.play(Tune::Dawn);
     g.say(&format!("{}: {}", d.who.name, d.who.beaten));
     if first {
-        g.ev.extend([Ev::Pay(5000), Ev::Charm(LAST_WICK), Ev::Give(HONEY, 5)]);
+        g.events.extend([Event::Pay(5000), Event::Charm(LAST_WICK), Event::Give(HONEY, 5)]);
     } else {
-        g.ev.extend([Ev::Pay(1500), Ev::Give(HONEY, 2)]);
+        g.events.extend([Event::Pay(1500), Event::Give(HONEY, 2)]);
     }
     tin(g);
 }
@@ -449,7 +449,7 @@ fn tin(g: &mut Game) {
         );
         g.say("You put Nana Tallow's letter inside your coat, next to the lantern.");
     }
-    g.ev.extend([Ev::Show(&MORNING), Ev::Do(seen), Ev::Go(TALLOW, 6, 3, DOWN)]);
+    g.events.extend([Event::Show(&MORNING), Event::Do(seen), Event::Go(TALLOW, 6, 3, DOWN)]);
 }
 
 fn seen(g: &mut Game) {
@@ -524,7 +524,7 @@ fn step(g: &mut Game) -> bool {
         return false;
     }
     if g.y == WAY_DOWN {
-        g.ev.push_back(Ev::Ask(ASK_DOWN.into(), vec![Ev::Do(|g| down(g))]));
+        g.events.push_back(Event::Ask(ASK_DOWN.into(), vec![Event::Do(|g| down(g))]));
         return true;
     }
     hour(g, watch_at(g.y));
@@ -585,9 +585,9 @@ static BELL: Thing = Thing {
             return g.say("A bell rope, going all the way down.");
         }
         g.say("A bell rope. 'RING IF YOU'VE HAD ENOUGH. NOBODY WILL MIND. EVERYBODY HAS.'");
-        g.ev.push_back(Ev::Ask(
+        g.events.push_back(Event::Ask(
             ASK_DOWN.into(),
-            vec![Ev::Do(|g| {
+            vec![Event::Do(|g| {
                 g.synth.sfx(Sfx::Bell);
                 down(g)
             })],
@@ -655,9 +655,9 @@ static IN_HER_CHAIR: Thing = Thing { solid: true, draw: |_, c, _, _| armchair(c)
 static THIRD: Thing = Thing {
     solid: true,
     draw: |g, c, _, t| {
-        let sp = grown(third_kin(first_kin(g)), 50) as usize;
+        let kind = grown(third_kin(first_kin(g)), 50) as usize;
         c.ellipse(8, 14, 9, 2, INK, 0.3);
-        c.blit(&kin::art::sprite(sp, 28), -6, -13 - t / 32 % 2, true);
+        c.blit(&kin::art::sprite(kind, 28), -6, -13 - t / 32 % 2, true);
     },
     act: |g, _| {
         let n = SPECIES[grown(third_kin(first_kin(g)), 50) as usize].name;
@@ -1026,7 +1026,7 @@ fn view(c: &Canvas, m: &Map) -> (std::ops::Range<i32>, std::ops::Range<i32>) {
 fn floor(g: &Game, c: &mut Canvas, t: i32) {
     match g.map {
         TALLOW => door(g, c, t),
-        LONGWATCH => stairs(g.m(), c, t),
+        LONGWATCH => stairs(g.this_map(), c, t),
         LAMPROOM => lamp_room(g, c, t),
         _ => {}
     }
@@ -1126,7 +1126,7 @@ fn stairs(m: &Map, c: &mut Canvas, t: i32) {
         for tx in xs.clone() {
             let ch = m.raw(tx, ty);
             if ch == 'x'
-                || matches!(m.ent(tx, ty), Some(Ent::Warp(..)))
+                || matches!(m.ent(tx, ty), Some(Entity::Warp(..)))
                 || !solid(m.tile(tx, ty)) && shaft(tx) && wall(tx - 1 - (tx + 1) % 2, ty) && wall(tx + 1 + tx % 2, ty)
             {
                 at_tile(c, tx, ty, |c| steps(c, tx));
@@ -1208,7 +1208,7 @@ fn rail(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32) {
 
 /// The room at the top, all glass, with the sun behind it.
 fn lamp_room(g: &Game, c: &mut Canvas, t: i32) {
-    let m = g.m();
+    let m = g.this_map();
     let night = g.flags[CLIMB];
     let sun = if night { 128 } else { 84 };
     let w = m.w() * P;
@@ -1395,8 +1395,8 @@ fn morning(g: &mut Game, t: i32) {
         .into_iter()
         .map(|(l, x, y, d)| (g.figure(l)[if t > 760 && l == look::HERO { 1 } else { d }][0].clone(), x, y))
         .collect();
-    let lead = g.party.first().map(|k| k.sp);
-    let c = &mut g.cv;
+    let lead = g.party.first().map(|k| k.kind);
+    let c = &mut g.canvas;
     c.org = (0, 0);
     let up = k(40, 620);
     for y in 0..262 {
@@ -1504,9 +1504,9 @@ fn morning(g: &mut Game, t: i32) {
         c.ellipse(x / 2 + 4, y / 2 + 1, 7, 2, INK, 0.3);
         c.blit(s, x / 2 - s.w / 4 + 4, y / 2 + 3 - s.h / 2, false);
     }
-    if let Some(sp) = lead {
+    if let Some(kind) = lead {
         c.ellipse(200, 217, 8, 2, INK, 0.3);
-        c.blit(&kin::art::sprite(sp as usize, 26), 188, 194 - t / 24 % 2, false);
+        c.blit(&kin::art::sprite(kind as usize, 26), 188, 194 - t / 24 % 2, false);
     }
     if t < 24 {
         c.fade(0xfff6e0, 1.0 - t as f32 / 24.0);
@@ -1526,7 +1526,7 @@ fn morning(g: &mut Game, t: i32) {
 }
 
 // ---------------------------------------------------------------- everything
-use Ent::{Actor, If, Nook, Thing as It, Warp};
+use Entity::{Actor, If, Nook, Thing as It, Warp};
 
 /// Every Warden has a light, and so has Farwick.
 const OPEN: When = When::after(&[F_END, FARWICK_LIT, 2, 5, 8, 20, 24, 26]);
@@ -1590,7 +1590,7 @@ pub static FEATURE: Feature = Feature {
                 "|||||||||xx|||||||||",
                 "|||||||||11|||||||||",
             ],
-            ents: &[
+            entities: &[
                 ('1', 'x', Warp(TALLOW, '*', DOWN)),
                 ('2', 'x', Warp(LAMPROOM, '1', UP)),
                 ('0', 'x', If(When::before(&[CLIMB]), 'x', &It(&ROPE))),
@@ -1650,7 +1650,7 @@ pub static FEATURE: Feature = Feature {
                 "|||||||||11|||||||||",
                 "||||||||||||||||||||",
             ],
-            ents: &[
+            entities: &[
                 ('1', 'x', Warp(LONGWATCH, '2', DOWN)),
                 ('L', 'q', It(&GREAT_LAMP)),
                 ('N', 'q', It(&IN_HER_CHAIR)),
@@ -1709,7 +1709,7 @@ mod tests {
     // ------------------------------------------------------------ how hard it is
     /// Plays whole climbs simply: the strongest move every time, five things from the bag, no swapping by choice.
     /// Returns how many of a hundred reach the sunrise and win, and how many get past each master.
-    fn climbs(lvl: u8, trained: bool, first: u16) -> [u32; 5] {
+    fn climbs(level: u8, trained: bool, first: u16) -> [u32; 5] {
         const ROUNDS: usize = 800;
         let r = &mut Rng(77);
         let mut g = Game::new(1, None);
@@ -1720,14 +1720,14 @@ mod tests {
         for round in 0..ROUNDS {
             let mut mine: Vec<Kin> = (0..6)
                 .map(|i| {
-                    let sp = if i == 0 {
+                    let kind = if i == 0 {
                         first
                     } else {
                         [50, 59, 65, 68, 71, 56, 62, 98][(round + i * 3) % 8]
                     };
-                    let mut k = Kin::new(grown(sp, lvl), lvl);
+                    let mut k = Kin::new(grown(kind, level), level);
                     if trained {
-                        k.train = [20, 20, lvl.saturating_sub(40).min(20), 0];
+                        k.train = [20, 20, level.saturating_sub(40).min(20), 0];
                         k.charm = [WHETSTONE, OAK_BUTTON, WARM_STONE, LAST_WICK, PRISM, FOCUS_KNOT][i];
                         k.hp = k.max_hp();
                     }
@@ -1778,14 +1778,14 @@ mod tests {
 
     #[test]
     fn the_whole_watch_is_a_fair_night() {
-        for (lvl, trained) in [(48, false), (46, true), (48, true), (50, true)] {
+        for (level, trained) in [(48, false), (46, true), (48, true), (50, true)] {
             for first in [0, 2, 4] {
-                let p = climbs(lvl, trained, first);
+                let p = climbs(level, trained, first);
                 eprintln!(
-                    "Long Watch, level {lvl}, {}, first kin {first}: past each watch {p:?}",
+                    "Long Watch, level {level}, {}, first kin {first}: past each watch {p:?}",
                     if trained { "trained" } else { "untrained" }
                 );
-                if (lvl, trained) == (48, true) {
+                if (level, trained) == (48, true) {
                     assert!((35..=55).contains(&p[4]), "first kin {first}: {}% see the sun, not 35 to 55", p[4]);
                 }
             }
@@ -1982,7 +1982,7 @@ mod tests {
         while g.map == map && (g.x, g.y) != to {
             let d = region(g)
                 .get(&to)
-                .unwrap_or_else(|| panic!("no way to {to:?} from {},{} on {}", g.x, g.y, g.m().name))[0];
+                .unwrap_or_else(|| panic!("no way to {to:?} from {},{} on {}", g.x, g.y, g.this_map().name))[0];
             let was = (g.x, g.y);
             for _ in 0..40 {
                 g.tick(BUTTONS[d as usize]);
@@ -2003,7 +2003,7 @@ mod tests {
             .iter()
             .filter(|(p, _)| near(**p, to).is_some())
             .min_by_key(|(p, v)| (v.len(), **p))
-            .unwrap_or_else(|| panic!("can't get to {to:?} on {}", g.m().name));
+            .unwrap_or_else(|| panic!("can't get to {to:?} on {}", g.this_map().name));
         walk(g, *p);
         let d = near((g.x, g.y), to).unwrap();
         for _ in 0..6 {
@@ -2151,7 +2151,7 @@ mod tests {
             let b = if g.asked() { Pad::START } else { Pad::A };
             press(&mut g, b);
         }
-        assert!(g.flags[crate::flags::farwick::FRIEND] && g.party.iter().any(|k| k.sp == WICKERLORN));
+        assert!(g.flags[crate::flags::farwick::FRIEND] && g.party.iter().any(|k| k.kind == WICKERLORN));
         assert!(!crate::menus::guide::next_step(&g).contains("Ada"));
         // And another night, any time, for a smaller prize.
         let mut g = resume(&moved(&g.to_save(), LONGWATCH, 9, 41, UP), 9, 40);
@@ -2382,7 +2382,7 @@ mod tests {
             let mut party = champions();
             if seed % 2 == 0 {
                 for k in &mut party {
-                    *k = Kin::new(k.sp, 44);
+                    *k = Kin::new(k.kind, 44);
                 }
             }
             let mut g = at(LONGWATCH, 9, 41, UP, party, &[READY]);

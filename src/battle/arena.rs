@@ -16,7 +16,7 @@ struct Shown {
     focus: i32,
     mood: Status,
     vis: bool,
-    lvl: u8,
+    level: u8,
     xp: f32,
     spr: Rc<Sprite>,
     flash: i32,
@@ -271,9 +271,9 @@ impl Arena {
                 focus: 2,
                 mood: k.status,
                 vis: false,
-                lvl: k.lvl,
+                level: k.level,
                 xp: k.xp as f32 / k.xp_need() as f32,
-                spr: kin::art::finish(k.sp as usize, SIZE[s], k.gild),
+                spr: kin::art::finish(k.kind as usize, SIZE[s], k.gild),
                 flash: 0,
                 aura: (0, 0),
                 lunge: 0,
@@ -368,13 +368,13 @@ impl Arena {
             }
             Step::Enter(s, at) => {
                 self.sh[s].at = at;
-                let (hp, st, lvl, xp, sp, gild) = {
+                let (hp, st, level, xp, kind, gild) = {
                     let k = self.kin(s);
-                    (k.hp as f32, k.status, k.lvl, k.xp as f32 / k.xp_need() as f32, k.sp, k.gild)
+                    (k.hp as f32, k.status, k.level, k.xp as f32 / k.xp_need() as f32, k.kind, k.gild)
                 };
                 let o = &mut self.sh[s];
-                (o.hp, o.goal, o.mood, o.lvl, o.xp, o.vis, o.sink, o.enter) = (hp, hp, st, lvl, xp, true, 0, 20);
-                o.spr = kin::art::finish(sp as usize, SIZE[s], gild);
+                (o.hp, o.goal, o.mood, o.level, o.xp, o.vis, o.sink, o.enter) = (hp, hp, st, level, xp, true, 0, 20);
+                o.spr = kin::art::finish(kind as usize, SIZE[s], gild);
                 if gild {
                     o.aura = (24, 0xffe9a0);
                 }
@@ -395,7 +395,7 @@ impl Arena {
                 self.wait = 14;
             }
             Step::Level(l) => {
-                self.sh[0].lvl = l;
+                self.sh[0].level = l;
                 self.sh[0].xp = 0.0;
                 self.sh[0].aura = (30, 0xffc14d);
                 a.sfx(Sfx::Level);
@@ -720,7 +720,7 @@ impl Arena {
             let (x, y, w, h) = if s == 0 { (172, 132, 144, 45) } else { (6, 8, 144, 38) };
             c.panel(x, y, w, h);
             c.text(x + 8, y + 5, k.name(), CREAM);
-            c.text_right(x + w - 8, y + 5, &format!("Lv{}", o.lvl), AMBER);
+            c.text_right(x + w - 8, y + 5, &format!("Lv{}", o.level), AMBER);
             c.hp_bar(x + 9, y + 19, w - 18, o.hp / k.max_hp() as f32);
             for i in 0..6 {
                 c.pip(x + 11 + i * 7, y + 29, if i < o.focus { AMBER } else { 0x4a3f70 });
@@ -788,8 +788,8 @@ impl Arena {
                 }
                 let m = &MOVES[k.moves[self.cur] as usize];
                 c.text(12, 222, m.desc, DIM);
-                if m.pow > 0 {
-                    c.text_right(310, 222, &format!("Pow {}", m.pow), AMBER);
+                if m.power > 0 {
+                    c.text_right(310, 222, &format!("Pow {}", m.power), AMBER);
                     // How it will land: the match-up, a status reaction, and the weather.
                     let foe = self.b.kin(1);
                     let (e, sky) = (foe.species().takes(m.ty), self.b.sky.boost(m.ty));

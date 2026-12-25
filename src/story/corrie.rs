@@ -14,7 +14,7 @@ use crate::flags::{
     farwick::LIT as FARWICK_LIT,
     watch::WON as WATCH_WON,
 };
-use crate::game::{Ev, Game};
+use crate::game::{Event, Game};
 use crate::kin;
 use crate::world::maps::*;
 use crate::world::tiles;
@@ -260,10 +260,10 @@ fn begin(g: &mut Game, bout: usize, spot: (i32, i32)) {
     }
     let q = if new { first } else { again };
     // Only the very first bout starts by itself. After that nobody has to.
-    g.ev.push_back(if q.is_empty() {
-        Ev::Do(fight)
+    g.events.push_back(if q.is_empty() {
+        Event::Do(fight)
     } else {
-        Ev::Ask(q.into(), vec![Ev::Do(fight)])
+        Event::Ask(q.into(), vec![Event::Do(fight)])
     });
 }
 
@@ -292,9 +292,9 @@ fn waiting(g: &Game) -> Option<(usize, (i32, i32))> {
     }
     ['a', 'd']
         .into_iter()
-        .filter_map(|c| g.m().find(c))
+        .filter_map(|c| g.this_map().find(c))
         .find(
-            |p| matches!(g.here(g.map, p.0, p.1), Some(Ent::Actor(_, _, f)) if std::ptr::fn_addr_eq(*f, meet as Deed)),
+            |p| matches!(g.here(g.map, p.0, p.1), Some(Entity::Actor(_, _, f)) if std::ptr::fn_addr_eq(*f, meet as Deed)),
         )
         .map(|p| (bout, p))
 }
@@ -370,7 +370,7 @@ fn chase(g: &mut Game) -> bool {
     let me = (g.x, g.y);
     let back = (g.tail.0, g.tail.1);
     let side = [(1, 0), (-1, 0), (0, 1), (0, -1)].map(|d| (me.0 + d.0, me.1 + d.1));
-    let Some(door) = g.m().find('1') else { return false };
+    let Some(door) = g.this_map().find('1') else { return false };
     let Some(mut route) =
         side.iter().filter(|p| **p != back).find_map(|&p| way(g, door, |x, y| (x, y) == p, &[me, back]))
     else {
@@ -395,13 +395,13 @@ fn chase(g: &mut Game) -> bool {
     (g.story.corrie.stage, g.story.corrie.spot) = (Some(s), end);
     g.synth.sfx(Sfx::Alert);
     g.say("???: Wait! Wait! Stop! ...Hang on, it's my shoe again. WAIT!");
-    g.ev.push_back(Ev::Do(|g| {
+    g.events.push_back(Event::Do(|g| {
         if let Some(s) = &mut g.story.corrie.stage {
             s.prog = 0;
         }
     }));
-    g.ev.push_back(Ev::Wait(len * 16 / PACE + 14));
-    g.ev.push_back(Ev::Do(|g| {
+    g.events.push_back(Event::Wait(len * 16 / PACE + 14));
+    g.events.push_back(Event::Do(|g| {
         let at = g.story.corrie.spot;
         face(g, at);
         begin(g, FERNWAY, at);
@@ -442,7 +442,7 @@ fn linger(g: &mut Game, look: Look) {
 
 /// And then runs off, to whatever is next on the list.
 fn leave(g: &mut Game) {
-    g.ev.push_back(Ev::Do(|g| {
+    g.events.push_back(Event::Do(|g| {
         let Some(s) = g.story.corrie.stage.clone() else { return };
         let (out, on) = match g.map {
             MOSS => ('3', RIGHT),
@@ -450,13 +450,13 @@ fn leave(g: &mut Game) {
             FERN => ('1', DOWN),
             _ => ('1', LEFT),
         };
-        let to = |x: i32, y: i32| g.m().raw(x, y) == out;
+        let to = |x: i32, y: i32| g.this_map().raw(x, y) == out;
         let me = (g.x, g.y);
         let mut route = way(g, (s.x, s.y), to, &[me]).or_else(|| way(g, (s.x, s.y), to, &[])).unwrap_or_default();
         route.push_back(on); // and over the edge
         g.story.corrie.stage = Some(Stage { route, off: true, ..s });
     }));
-    g.ev.push_back(Ev::Wait(40));
+    g.events.push_back(Event::Wait(40));
 }
 
 fn tick(g: &mut Game) {
@@ -497,8 +497,8 @@ fn draw(g: &Game, c: &mut Canvas, front: bool) {
     };
     let (dx, dy) = if s.route.is_empty() { (0, 0) } else { delta(s.dir) };
     let (x, y) = (s.x * 16 + dx * s.prog.max(0), s.y * 16 + dy * s.prog.max(0));
-    let me = if g.prog > 0 {
-        g.from.1 * 16 + (g.y - g.from.1) * 16 * g.prog / 48
+    let me = if g.stride > 0 {
+        g.from.1 * 16 + (g.y - g.from.1) * 16 * g.stride / 48
     } else {
         g.y * 16
     };
@@ -537,7 +537,7 @@ fn step(g: &mut Game) -> bool {
     // Asked once, then left in peace until the player has been elsewhere.
     g.story.rested.push(bout);
     g.synth.sfx(Sfx::Alert);
-    g.ev.push_back(Ev::Emote(at.0, at.1, 0));
+    g.events.push_back(Event::Emote(at.0, at.1, 0));
     face(g, at);
     begin(g, bout, at);
     true
@@ -558,7 +558,7 @@ fn arrive(g: &mut Game) {
         Meet me on the pier at Saltspire. I'll be the one who's early, for once.\n\
         Corrie Lantry\"",
     );
-    g.ev.push_back(Ev::Do(|g| {
+    g.events.push_back(Event::Do(|g| {
         g.flags[LETTER] = true;
         g.autosave();
     }));
@@ -630,28 +630,36 @@ pub static FEATURE: Feature = Feature {
             &[(8, 2)],
             'a',
             '_',
-            Ent::If(When::after(&[FERNWAY]).until(&[F_BEACON]), '_', &Ent::Actor(look::CORRIE, LEFT, meet)),
+            Entity::If(When::after(&[FERNWAY]).until(&[F_BEACON]), '_', &Entity::Actor(look::CORRIE, LEFT, meet)),
         ),
         Patch::Add(
             LODGE,
             &[(4, 1), (7, 1)],
             'd',
             '_',
-            Ent::If(When::after(&[F_START]), '_', &Ent::Thing(&BY_THE_HEARTH)),
+            Entity::If(When::after(&[F_START]), '_', &Entity::Thing(&BY_THE_HEARTH)),
         ),
         Patch::Add(
             MOSS,
             &[(10, 7)],
             'a',
             '.',
-            Ent::If(When::after(&[F_BEACON]).until(&[LAKE, F_BEACON + 1]), '.', &Ent::Actor(look::CORRIE, RIGHT, meet)),
+            Entity::If(
+                When::after(&[F_BEACON]).until(&[LAKE, F_BEACON + 1]),
+                '.',
+                &Entity::Actor(look::CORRIE, RIGHT, meet),
+            ),
         ),
         Patch::Add(
             KILN,
             &[(14, 1)],
             'a',
             '.',
-            Ent::If(When::after(&[F_BEACON]).until(&[OVENS, F_BEACON + 1]), '.', &Ent::Actor(look::CORRIE, DOWN, meet)),
+            Entity::If(
+                When::after(&[F_BEACON]).until(&[OVENS, F_BEACON + 1]),
+                '.',
+                &Entity::Actor(look::CORRIE, DOWN, meet),
+            ),
         ),
         // Out on the pier once Skerry is beaten, or a little nearer the beach for someone who came because of the
         // letter.
@@ -660,17 +668,21 @@ pub static FEATURE: Feature = Feature {
             &[(13, 14)],
             'a',
             '=',
-            Ent::If(When::after(&[F_BEACON + 2, SKERRY]).until(&[PIER]), '=', &Ent::Actor(look::CORRIE, LEFT, meet)),
+            Entity::If(
+                When::after(&[F_BEACON + 2, SKERRY]).until(&[PIER]),
+                '=',
+                &Entity::Actor(look::CORRIE, LEFT, meet),
+            ),
         ),
         Patch::Add(
             SALT,
             &[(13, 13)],
             'd',
             '=',
-            Ent::If(
+            Entity::If(
                 When::after(&[F_BEACON + 2, LETTER]).until(&[PIER, SKERRY]),
                 '=',
-                &Ent::Actor(look::CORRIE, LEFT, meet),
+                &Entity::Actor(look::CORRIE, LEFT, meet),
             ),
         ),
         Patch::Add(
@@ -678,14 +690,18 @@ pub static FEATURE: Feature = Feature {
             &[(10, 10)],
             'a',
             '.',
-            Ent::If(When::after(&[PIER, SKERRY]).until(&[BASKET]), '.', &Ent::Actor(look::CORRIE_BASKET, DOWN, meet)),
+            Entity::If(
+                When::after(&[PIER, SKERRY]).until(&[BASKET]),
+                '.',
+                &Entity::Actor(look::CORRIE_BASKET, DOWN, meet),
+            ),
         ),
         Patch::Add(
             FLATS,
             &[(11, 10), (12, 10)],
             'd',
             '.',
-            Ent::If(When::after(&[PIER, SKERRY]).until(&[BASKET]), '.', &Ent::Thing(&JAR)),
+            Entity::If(When::after(&[PIER, SKERRY]).until(&[BASKET]), '.', &Entity::Thing(&JAR)),
         ),
         // Corrie moves over by a tile during the bout, and minds the path from there until Farwick is lit.
         Patch::Add(
@@ -693,10 +709,10 @@ pub static FEATURE: Feature = Feature {
             &[(30, 11)],
             'a',
             '.',
-            Ent::If(
+            Entity::If(
                 When::after(&[F_END, SKERRY_AGAIN, SPRAKE_FIRST, BASKET]).until(&[LANDING]),
                 '.',
-                &Ent::Actor(look::CORRIE, DOWN, meet),
+                &Entity::Actor(look::CORRIE, DOWN, meet),
             ),
         ),
         Patch::Add(
@@ -704,7 +720,7 @@ pub static FEATURE: Feature = Feature {
             &[(29, 11)],
             'd',
             '.',
-            Ent::If(When::after(&[LANDING]).until(&[FARWICK_LIT]), '.', &Ent::Actor(look::CORRIE, DOWN, meet)),
+            Entity::If(When::after(&[LANDING]).until(&[FARWICK_LIT]), '.', &Entity::Actor(look::CORRIE, DOWN, meet)),
         ),
         // Every Warden: the same as for the Long Watch.
         Patch::Add(
@@ -712,10 +728,10 @@ pub static FEATURE: Feature = Feature {
             &[(5, 2)],
             'a',
             '_',
-            Ent::If(
+            Entity::If(
                 When::after(&[F_END, LANDING, FARWICK_LIT, 2, 5, 8, 20, 24, 26]),
                 '_',
-                &Ent::Actor(look::CORRIE, DOWN, meet),
+                &Entity::Actor(look::CORRIE, DOWN, meet),
             ),
         ),
     ],
@@ -735,7 +751,7 @@ pub static FEATURE: Feature = Feature {
                     good at catching up. I get a lot of practice.\n\
                     Here, for the road. I packed eleven of everything.",
                 );
-                g.ev.push_back(Ev::Give(DEW, 2));
+                g.events.push_back(Event::Give(DEW, 2));
                 g.say("Corrie: I'll see you at the Moss Light! I'll be the one who's already there! ...Probably!");
                 leave(g);
             },
@@ -755,7 +771,7 @@ pub static FEATURE: Feature = Feature {
                     "Corrie: Look at {n}, though. It had a lovely time. It doesn't even know it lost.\n\
                     Take some honey. I packed eleven of those too."
                 ));
-                g.ev.push_back(Ev::Give(HONEY, 1));
+                g.events.push_back(Event::Give(HONEY, 1));
                 g.say(
                     "Corrie: Right. Kilnrow. I'm going to run ahead and be there first. Don't run. Please don't run.",
                 );
@@ -776,7 +792,7 @@ pub static FEATURE: Feature = Feature {
                     anywhere else to put it.\n\
                     Sorry. Have a biscuit. No, that's a lantern. Have that instead.",
                 );
-                g.ev.push_back(Ev::Give(BRIGHT, 1));
+                g.events.push_back(Event::Give(BRIGHT, 1));
                 g.say("Corrie: Good luck in there. I mean it. I've written it down, so it must be true.");
                 leave(g);
             },
@@ -797,7 +813,7 @@ pub static FEATURE: Feature = Feature {
                     Take the honey. I'm not hungry. And don't follow me, I know the way! I've got the map!\n\
                     ...It's upside down. I know it's upside down!",
                 );
-                g.ev.push_back(Ev::Give(HONEY, 2));
+                g.events.push_back(Event::Give(HONEY, 2));
                 leave(g);
             },
         ),
@@ -825,7 +841,7 @@ pub static FEATURE: Feature = Feature {
                     "Corrie: Have this. It isn't Bushel stock, it's mine. I packed it myself, back when I was \
                     packing for something else.",
                 );
-                g.ev.push_back(Ev::Give(EMBERSEED, 1));
+                g.events.push_back(Event::Give(EMBERSEED, 1));
                 leave(g);
             },
         ),
@@ -842,7 +858,7 @@ pub static FEATURE: Feature = Feature {
                     "Corrie: I'll stay on the path and keep it lit behind you. Take these. Eleven was always too \
                     many for one person.",
                 );
-                g.ev.push_back(Ev::Give(EMBERSEED, 2));
+                g.events.push_back(Event::Give(EMBERSEED, 2));
             },
         ),
         bout(
@@ -858,7 +874,7 @@ pub static FEATURE: Feature = Feature {
                     And have these. No, all of them. I packed them for the top of the stairs, three years ago. They \
                     ought to get there.",
                 );
-                g.ev.push_back(Ev::Give(HONEY, 3));
+                g.events.push_back(Event::Give(HONEY, 3));
                 g.say("Corrie: Go on, lamplighter. I'll mind the door.");
             },
         ),
@@ -952,7 +968,7 @@ mod tests {
     }
 
     fn foes(g: &Game) -> Vec<(u16, u8)> {
-        g.arena().unwrap().b.theirs.iter().map(|k| (k.sp, k.lvl)).collect()
+        g.arena().unwrap().b.theirs.iter().map(|k| (k.kind, k.level)).collect()
     }
 
     const DONE: &[usize] = &[2, 5, 8, 20, 24, 26, 81, 82, 83, 84, 190, 191, 192, 193, 194, 226, 227, 228];
@@ -1053,7 +1069,7 @@ mod tests {
         for (bout, map, (x, y), b, flags) in meetings() {
             for first in [0u16, 2, 4] {
                 let mut g = at(map, x, y, DOWN, first, &[12, 11], &flags, true);
-                g.level = 1;
+                g.difficulty = 1;
                 for k in &mut g.party {
                     k.hp = 1;
                 }
@@ -1152,7 +1168,7 @@ mod tests {
                 let (w, h) = (MAPS[map].w(), MAPS[map].h());
                 let mut q: Vec<_> = (0..w * h)
                     .map(|i| (i % w, i / w))
-                    .filter(|p| matches!(g.here(map, p.0, p.1), Some(Ent::Warp(..))))
+                    .filter(|p| matches!(g.here(map, p.0, p.1), Some(Entity::Warp(..))))
                     .take(1)
                     .collect();
                 while let Some(p) = q.pop() {

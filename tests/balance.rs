@@ -81,7 +81,7 @@ fn balance_report() {
     let peers = |top: u8, n: usize| -> Vec<Vec<(u16, u8)>> {
         (0..8).map(|p| (0..n).map(|j| grown(top - (j as u8 + 1) / 2, p + j * 3)).collect()).collect()
     };
-    let place = |k: usize| MAPS.iter().position(|m| m.all().any(|e| matches!(e, Ent::Keeper(f, _) if *f == k)));
+    let place = |k: usize| MAPS.iter().position(|m| m.all().any(|e| matches!(e, Entity::Keeper(f, _) if *f == k)));
     let sky = |k: usize| place(k).map_or(Weather::Clear, story::sky);
     let mut off = vec![];
     let mut tell = |id: String, name: &str, sky: Weather, lvl: u8, (win, turns): (u32, f32), fair: (u32, u32)| {
@@ -129,8 +129,8 @@ fn balance_report() {
             l.flag.to_string(),
             SPECIES[l.kin as usize].name,
             w,
-            l.lvl,
-            play(Foe::Rare(l.flag), w, &[(l.kin, l.lvl)], &peers(l.lvl, 4), HONEY),
+            l.level,
+            play(Foe::Rare(l.flag), w, &[(l.kin, l.level)], &peers(l.level, 4), HONEY),
             l.target,
         );
     }

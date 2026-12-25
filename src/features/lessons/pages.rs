@@ -18,9 +18,9 @@ fn paper(c: &mut Canvas, title: &str) {
 }
 
 pub(super) fn power(m: &Move) -> String {
-    match (m.pow, m.fx) {
+    match (m.power, m.effect) {
         (0, _) => "-".into(),
-        (p, Fx::Spend) => format!("Pow {p} each"),
+        (p, Effect::Spend) => format!("Pow {p} each"),
         (p, _) => format!("Pow {p}"),
     }
 }
@@ -150,7 +150,7 @@ pub fn draw(c: &mut Canvas, page: &Page, v: &View) {
                 }
                 let st = can(k, s.mv());
                 c.blit_fx(
-                    &kin::art::finish(k.sp as usize, 22, k.gild),
+                    &kin::art::finish(k.kind as usize, 22, k.gild),
                     15,
                     y,
                     false,
@@ -160,7 +160,7 @@ pub fn draw(c: &mut Canvas, page: &Page, v: &View) {
                 );
                 c.text(42, y + 3, k.name(), CREAM);
                 draw_types(c, 42, y + 13, k.species());
-                c.text(142, y + 8, &format!("Lv{}", k.lvl), DIM);
+                c.text(142, y + 8, &format!("Lv{}", k.level), DIM);
                 c.text_right(302, y + 8, &st.text(), st.color());
             }
             let hint = match s {

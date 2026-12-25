@@ -4,7 +4,7 @@ use crate::data::*;
 use crate::engine::audio::Tune;
 pub use crate::flags::puzzle::*;
 use crate::world::maps::*;
-use Ent::{Piece as Pc, Warp};
+use Entity::{Piece as Pc, Warp};
 
 pub(super) const RUINS: &[Room] = &[
     Room { map: TUMBLE, area: [3, 28, 11, 36], flag: F_TUMBLE },
@@ -33,7 +33,7 @@ const fn ruin(
     name: &'static str,
     lit_by: usize,
     rows: &'static [&'static str],
-    ents: &'static [(char, char, Ent)],
+    entities: &'static [(char, char, Entity)],
 ) -> Map {
     Map {
         name,
@@ -45,7 +45,7 @@ const fn ruin(
         wild: &[],
         lvls: (0, 0),
         rows,
-        ents,
+        entities,
     }
 }
 

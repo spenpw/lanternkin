@@ -16,7 +16,7 @@ fn at(map: usize, x: i32, y: i32, d: u8, lead: u8, flags: &[usize]) -> Game {
 }
 
 fn main() {
-    let shot = |g: &Game, n: &str| save_ppm(&g.cv, &format!("shots/b_{n}.ppm"));
+    let shot = |g: &Game, n: &str| save_ppm(&g.canvas, &format!("shots/b_{n}.ppm"));
     let own = [F_BIKE];
     let mut g = at(MOSS, 17, 8, RIGHT, 0, &[]);
     shot(&g, "hesper");

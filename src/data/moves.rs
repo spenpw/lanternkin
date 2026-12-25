@@ -6,7 +6,7 @@ use super::types::{
 };
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Fx {
+pub enum Effect {
     None,
     Inflict(Status, u32),
     Raise(usize, i32),
@@ -26,123 +26,131 @@ pub enum Fx {
 pub struct Move {
     pub name: &'static str,
     pub ty: Ty,
-    pub pow: i32,
+    pub power: i32,
     pub cost: i32,
-    pub acc: u32,
-    pub fx: Fx,
+    pub accuracy: u32,
+    pub effect: Effect,
     pub desc: &'static str,
 }
 
-const fn m(name: &'static str, ty: Ty, pow: i32, cost: i32, acc: u32, fx: Fx, desc: &'static str) -> Move {
-    Move { name, ty, pow, cost, acc, fx, desc }
+const fn m(
+    name: &'static str,
+    ty: Ty,
+    power: i32,
+    cost: i32,
+    accuracy: u32,
+    effect: Effect,
+    desc: &'static str,
+) -> Move {
+    Move { name, ty, power, cost, accuracy, effect, desc }
 }
 
 #[rustfmt::skip]
 pub const MOVES: &[Move] = &[
-    m("Nudge", Plain, 30, 0, 100, Fx::None, "A friendly but firm shove."), // 0
-    m("Scurry", Plain, 25, 0, 100, Fx::First, "Darts in before anyone else acts."),
-    m("Hunker", Plain, 0, 1, 100, Fx::Raise(1, 1), "Tucks in tight. Raises Guard."),
-    m("Rally", Plain, 0, 1, 100, Fx::Raise(0, 1), "Stokes the inner light. Raises Attack."),
-    m("Barrel Bump", Plain, 62, 2, 95, Fx::None, "Rolls in with full weight."),
-    m("Thorn Flick", Moss, 32, 0, 100, Fx::None, "Flicks a sharp little thorn."), // 5
-    m("Vine Lash", Moss, 56, 2, 100, Fx::None, "A long green swipe."),
-    m("Sap Sip", Moss, 42, 2, 100, Fx::Drain, "Heals by half the harm dealt."),
-    m("Thicket Surge", Moss, 92, 4, 90, Fx::None, "The whole hedge comes along."),
-    m("Drowse Dust", Moss, 0, 2, 80, Fx::Inflict(Status::Snooze, 100), "Lulls the foe into a snooze."),
-    m("Sunbask", Moss, 0, 3, 100, Fx::Mend(45), "Drinks in light to mend wounds."), // 10
-    m("Cinder Spit", Ember, 31, 0, 100, Fx::Inflict(Status::Scorch, 10), "May leave the foe scorched."),
-    m("Flame Rush", Ember, 58, 2, 95, Fx::Inflict(Status::Scorch, 15), "A blazing charge."),
-    m("Kiln Blast", Ember, 95, 4, 90, Fx::None, "Opens the kiln door. Stand back."),
-    m("Smother Ash", Ember, 0, 1, 90, Fx::Inflict(Status::Scorch, 100), "Hot ash that scorches each turn."),
-    m("Splashlet", Tide, 32, 0, 100, Fx::None, "A cold slap of water."), // 15
-    m("Undertow", Tide, 52, 2, 100, Fx::Lower(2, 1), "Drags at the feet. Lowers Speed."),
-    m("Breaker", Tide, 93, 4, 90, Fx::None, "A towering wave."),
-    m("Brook Chill", Tide, 38, 1, 95, Fx::Inflict(Status::Chill, 50), "Icy water that may chill."),
-    m("Gust Peck", Gale, 27, 0, 100, Fx::First, "Strikes first on a quick breeze."),
-    m("Cyclone Kick", Gale, 57, 2, 95, Fx::None, "A spinning kick."), // 20
-    m("Skyfall", Gale, 94, 4, 88, Fx::None, "Drops out of the clouds."),
-    m("Updraft", Gale, 0, 1, 100, Fx::Raise(2, 2), "Catches the wind. Speed way up."),
-    m("Pebble Toss", Stone, 32, 0, 100, Fx::None, "Small rock, good aim."),
-    m("Rockroll", Stone, 58, 2, 95, Fx::None, "Tumbles over the foe."),
-    m("Cairnfall", Stone, 96, 4, 88, Fx::None, "Topples a whole cairn."), // 25
-    m("Static Nip", Spark, 30, 0, 100, Fx::Inflict(Status::Daze, 10), "A crackling bite. May daze."),
-    m("Arc Leap", Spark, 56, 2, 95, Fx::None, "Jumps like lightning."),
-    m("Storm Toll", Spark, 90, 4, 88, Fx::Inflict(Status::Daze, 30), "Rings like a struck bell."),
-    m("Wind Up", Spark, 0, 0, 100, Fx::Gather(3), "Gathers 3 extra Focus."),
-    m("Shade Swipe", Gloom, 32, 0, 100, Fx::None, "A claw of cool shadow."), // 30
-    m("Long Stare", Gloom, 0, 1, 100, Fx::Lower(0, 2), "Unsettling. Attack way down."),
-    m("Nightfall", Gloom, 90, 4, 92, Fx::None, "All the lamps go out."),
-    m("Snuff", Gloom, 42, 1, 100, Fx::Siphon, "Steals 1 Focus from the foe."),
-    m("Glimmer", Glow, 32, 0, 100, Fx::None, "A gentle flash."),
-    m("Prism Flash", Glow, 48, 2, 100, Fx::Inflict(Status::Daze, 40), "Dazing coloured light."), // 35
-    m("Dawnburst", Glow, 94, 4, 90, Fx::None, "Sunrise, all at once."),
-    m("Hearthsong", Glow, 0, 3, 100, Fx::Mend(50), "A warm tune that mends wounds."),
-    m("Call Sun", Glow, 0, 2, 100, Fx::Sky(Weather::Sun), "Parts the clouds. Helps Ember and Glow."),
-    m("Call Rain", Tide, 0, 2, 100, Fx::Sky(Weather::Rain), "Brings rain. Helps Tide and Spark."),
-    m("Call Wind", Gale, 0, 2, 100, Fx::Sky(Weather::Gale), "Whips up wind. Helps Gale and Moss."), // 40
-    m("Call Fog", Gloom, 0, 2, 100, Fx::Sky(Weather::Fog), "Hides the field. Helps Gloom, hurts aim."),
-    m("Ripple Jab", Tide, 36, 1, 100, Fx::First, "A quick splash that lands first."),
-    m("Kindle Nip", Ember, 37, 1, 100, Fx::First, "A quick hot nip that lands first."),
-    m("Bell Toll", Spark, 0, 2, 90, Fx::Inflict(Status::Daze, 100), "A ringing note that dazes."),
-    m("Frost Breath", Tide, 60, 3, 95, Fx::Inflict(Status::Chill, 45), "Bitter spray. Often chills."), // 45
-    m("Mudslide", Stone, 54, 2, 95, Fx::Lower(2, 1), "Heavy mud. Lowers Speed."),
-    m("Root Snare", Moss, 48, 2, 100, Fx::Lower(2, 1), "Roots grab hold. Lowers Speed."),
-    m("Featherstorm", Gale, 60, 3, 95, Fx::Raise(2, 1), "A whirl of wings. Raises own Speed."),
-    m("Ember Dance", Ember, 48, 2, 100, Fx::Raise(0, 1), "Burns brighter each time. Raises Attack."),
-    m("Stonehide", Stone, 0, 2, 100, Fx::Raise(1, 2), "Hardens all over. Guard way up."), // 50
-    m("Moonlull", Gloom, 0, 2, 80, Fx::Inflict(Status::Snooze, 100), "A soft dark hum brings sleep."),
-    m("Clear Light", Glow, 0, 1, 100, Fx::Cleanse, "Cures own status, restores lowered stats."),
-    m("Reckless Rush", Plain, 88, 2, 95, Fx::Recoil, "All in. The user is hurt too."),
-    m("Ink Veil", Gloom, 42, 1, 100, Fx::Lower(0, 1), "Splashes ink. Lowers Attack."),
-    m("Static Field", Spark, 48, 2, 100, Fx::Inflict(Status::Daze, 35), "Crackling air that may daze."), // 55
-    m("Gem Glint", Glow, 50, 2, 100, Fx::Lower(1, 1), "Finds the weak spot. Lowers Guard."),
-    m("Thorn Volley", Moss, 68, 3, 95, Fx::None, "A hail of thorns."),
-    m("Tidal Pull", Tide, 40, 1, 100, Fx::Siphon, "Drags 1 Focus from the foe."),
-    m("Grand Finale", Plain, 23, 1, 95, Fx::Spend, "Spends all Focus. Stronger for each."),
-    m("Bramble Hug", Moss, 40, 1, 100, Fx::Drain, "A prickly cuddle. Heals by half."), // 60
-    m("Petal Gale", Moss, 74, 3, 95, Fx::Lower(1, 1), "A storm of petals. Lowers Guard."),
-    m("Spore Cloud", Moss, 0, 1, 85, Fx::Inflict(Status::Daze, 100), "Tickly spores that daze."),
-    m("Old Growth", Moss, 104, 5, 88, Fx::Drain, "The forest itself. Heals by half."),
-    m("Hot Coals", Ember, 46, 1, 95, Fx::Inflict(Status::Scorch, 20), "Scatters live coals."),
-    m("Backdraft", Ember, 72, 3, 95, Fx::Lower(1, 1), "Sucks the air away. Lowers Guard."), // 65
-    m("Stoke", Ember, 0, 1, 100, Fx::Raise(0, 2), "Feeds the inner fire. Attack way up."),
-    m("Eruption", Ember, 118, 5, 85, Fx::Recoil, "The whole mountain. Hurts the user."),
-    m("Bubble Barrage", Tide, 48, 1, 95, Fx::None, "More bubbles than expected."),
-    m("Riptide", Tide, 70, 3, 95, Fx::Lower(0, 1), "Tears at the footing. Lowers Attack."),
-    m("Soothing Rill", Tide, 0, 3, 100, Fx::Mend(50), "Cool water mends wounds."), // 70
-    m("Maelstrom", Tide, 106, 5, 88, Fx::Lower(2, 1), "Drags the whole field down."),
-    m("Wing Buffet", Gale, 46, 1, 100, Fx::None, "Two quick beats of the wing."),
-    m("Slipstream", Gale, 52, 2, 100, Fx::First, "Strikes before the wind arrives."),
-    m("Feather Rest", Gale, 0, 3, 100, Fx::Mend(45), "Settles down to mend wounds."),
-    m("Hurricane", Gale, 108, 5, 85, Fx::Inflict(Status::Daze, 30), "Everything goes sideways."), // 75
-    m("Flint Jab", Stone, 44, 1, 100, Fx::First, "A chip of flint, very fast."),
-    m("Crystal Lance", Stone, 74, 3, 95, Fx::None, "A spear of clear stone."),
-    m("Gravel Spray", Stone, 38, 1, 100, Fx::Lower(1, 1), "Stings the eyes. Lowers Guard."),
-    m("Landslide", Stone, 112, 5, 85, Fx::None, "The hill has had enough."),
-    m("Quick Charge", Spark, 40, 1, 100, Fx::First, "There and back before the blink."), // 80
-    m("Chain Arc", Spark, 72, 3, 95, Fx::Inflict(Status::Daze, 20), "Leaps from foe to foe."),
-    m("Overclock", Spark, 0, 2, 100, Fx::Raise(2, 2), "Runs far too fast. Speed way up."),
-    m("Skybreaker", Spark, 114, 5, 85, Fx::Recoil, "One enormous bolt. Hurts the user."),
-    m("Creeping Dusk", Gloom, 48, 1, 95, Fx::None, "Evening, but closer."),
-    m("Dream Sip", Gloom, 58, 2, 100, Fx::Drain, "Drinks a dream. Heals by half."), // 85
-    m("Dread Howl", Gloom, 0, 2, 100, Fx::Lower(1, 2), "Chills the spine. Guard way down."),
-    m("Eclipse", Gloom, 108, 5, 88, Fx::Lower(0, 1), "The sun looks away."),
-    m("Warm Ray", Glow, 46, 1, 100, Fx::None, "Morning light, pointed."),
-    m("Halo Ring", Glow, 70, 3, 95, Fx::Raise(1, 1), "A ring of light. Raises own Guard."),
-    m("Inspire", Glow, 0, 2, 100, Fx::Raise(0, 2), "Sudden courage. Attack way up."), // 90
-    m("Noonday", Glow, 110, 5, 88, Fx::Inflict(Status::Scorch, 30), "No shadows anywhere."),
-    m("Tail Sweep", Plain, 42, 1, 100, Fx::Lower(2, 1), "Sweeps the legs. Lowers Speed."),
-    m("Headlong", Plain, 70, 3, 100, Fx::None, "Lowers head. Does not stop."),
-    m("Second Wind", Plain, 0, 2, 100, Fx::Mend(35), "A deep breath mends wounds."),
-    m("Stampede", Plain, 104, 5, 90, Fx::None, "Sounds like many. Is one."), // 95
+    m("Nudge", Plain, 30, 0, 100, Effect::None, "A friendly but firm shove."), // 0
+    m("Scurry", Plain, 25, 0, 100, Effect::First, "Darts in before anyone else acts."),
+    m("Hunker", Plain, 0, 1, 100, Effect::Raise(1, 1), "Tucks in tight. Raises Guard."),
+    m("Rally", Plain, 0, 1, 100, Effect::Raise(0, 1), "Stokes the inner light. Raises Attack."),
+    m("Barrel Bump", Plain, 62, 2, 95, Effect::None, "Rolls in with full weight."),
+    m("Thorn Flick", Moss, 32, 0, 100, Effect::None, "Flicks a sharp little thorn."), // 5
+    m("Vine Lash", Moss, 56, 2, 100, Effect::None, "A long green swipe."),
+    m("Sap Sip", Moss, 42, 2, 100, Effect::Drain, "Heals by half the harm dealt."),
+    m("Thicket Surge", Moss, 92, 4, 90, Effect::None, "The whole hedge comes along."),
+    m("Drowse Dust", Moss, 0, 2, 80, Effect::Inflict(Status::Snooze, 100), "Lulls the foe into a snooze."),
+    m("Sunbask", Moss, 0, 3, 100, Effect::Mend(45), "Drinks in light to mend wounds."), // 10
+    m("Cinder Spit", Ember, 31, 0, 100, Effect::Inflict(Status::Scorch, 10), "May leave the foe scorched."),
+    m("Flame Rush", Ember, 58, 2, 95, Effect::Inflict(Status::Scorch, 15), "A blazing charge."),
+    m("Kiln Blast", Ember, 95, 4, 90, Effect::None, "Opens the kiln door. Stand back."),
+    m("Smother Ash", Ember, 0, 1, 90, Effect::Inflict(Status::Scorch, 100), "Hot ash that scorches each turn."),
+    m("Splashlet", Tide, 32, 0, 100, Effect::None, "A cold slap of water."), // 15
+    m("Undertow", Tide, 52, 2, 100, Effect::Lower(2, 1), "Drags at the feet. Lowers Speed."),
+    m("Breaker", Tide, 93, 4, 90, Effect::None, "A towering wave."),
+    m("Brook Chill", Tide, 38, 1, 95, Effect::Inflict(Status::Chill, 50), "Icy water that may chill."),
+    m("Gust Peck", Gale, 27, 0, 100, Effect::First, "Strikes first on a quick breeze."),
+    m("Cyclone Kick", Gale, 57, 2, 95, Effect::None, "A spinning kick."), // 20
+    m("Skyfall", Gale, 94, 4, 88, Effect::None, "Drops out of the clouds."),
+    m("Updraft", Gale, 0, 1, 100, Effect::Raise(2, 2), "Catches the wind. Speed way up."),
+    m("Pebble Toss", Stone, 32, 0, 100, Effect::None, "Small rock, good aim."),
+    m("Rockroll", Stone, 58, 2, 95, Effect::None, "Tumbles over the foe."),
+    m("Cairnfall", Stone, 96, 4, 88, Effect::None, "Topples a whole cairn."), // 25
+    m("Static Nip", Spark, 30, 0, 100, Effect::Inflict(Status::Daze, 10), "A crackling bite. May daze."),
+    m("Arc Leap", Spark, 56, 2, 95, Effect::None, "Jumps like lightning."),
+    m("Storm Toll", Spark, 90, 4, 88, Effect::Inflict(Status::Daze, 30), "Rings like a struck bell."),
+    m("Wind Up", Spark, 0, 0, 100, Effect::Gather(3), "Gathers 3 extra Focus."),
+    m("Shade Swipe", Gloom, 32, 0, 100, Effect::None, "A claw of cool shadow."), // 30
+    m("Long Stare", Gloom, 0, 1, 100, Effect::Lower(0, 2), "Unsettling. Attack way down."),
+    m("Nightfall", Gloom, 90, 4, 92, Effect::None, "All the lamps go out."),
+    m("Snuff", Gloom, 42, 1, 100, Effect::Siphon, "Steals 1 Focus from the foe."),
+    m("Glimmer", Glow, 32, 0, 100, Effect::None, "A gentle flash."),
+    m("Prism Flash", Glow, 48, 2, 100, Effect::Inflict(Status::Daze, 40), "Dazing coloured light."), // 35
+    m("Dawnburst", Glow, 94, 4, 90, Effect::None, "Sunrise, all at once."),
+    m("Hearthsong", Glow, 0, 3, 100, Effect::Mend(50), "A warm tune that mends wounds."),
+    m("Call Sun", Glow, 0, 2, 100, Effect::Sky(Weather::Sun), "Parts the clouds. Helps Ember and Glow."),
+    m("Call Rain", Tide, 0, 2, 100, Effect::Sky(Weather::Rain), "Brings rain. Helps Tide and Spark."),
+    m("Call Wind", Gale, 0, 2, 100, Effect::Sky(Weather::Gale), "Whips up wind. Helps Gale and Moss."), // 40
+    m("Call Fog", Gloom, 0, 2, 100, Effect::Sky(Weather::Fog), "Hides the field. Helps Gloom, hurts aim."),
+    m("Ripple Jab", Tide, 36, 1, 100, Effect::First, "A quick splash that lands first."),
+    m("Kindle Nip", Ember, 37, 1, 100, Effect::First, "A quick hot nip that lands first."),
+    m("Bell Toll", Spark, 0, 2, 90, Effect::Inflict(Status::Daze, 100), "A ringing note that dazes."),
+    m("Frost Breath", Tide, 60, 3, 95, Effect::Inflict(Status::Chill, 45), "Bitter spray. Often chills."), // 45
+    m("Mudslide", Stone, 54, 2, 95, Effect::Lower(2, 1), "Heavy mud. Lowers Speed."),
+    m("Root Snare", Moss, 48, 2, 100, Effect::Lower(2, 1), "Roots grab hold. Lowers Speed."),
+    m("Featherstorm", Gale, 60, 3, 95, Effect::Raise(2, 1), "A whirl of wings. Raises own Speed."),
+    m("Ember Dance", Ember, 48, 2, 100, Effect::Raise(0, 1), "Burns brighter each time. Raises Attack."),
+    m("Stonehide", Stone, 0, 2, 100, Effect::Raise(1, 2), "Hardens all over. Guard way up."), // 50
+    m("Moonlull", Gloom, 0, 2, 80, Effect::Inflict(Status::Snooze, 100), "A soft dark hum brings sleep."),
+    m("Clear Light", Glow, 0, 1, 100, Effect::Cleanse, "Cures own status, restores lowered stats."),
+    m("Reckless Rush", Plain, 88, 2, 95, Effect::Recoil, "All in. The user is hurt too."),
+    m("Ink Veil", Gloom, 42, 1, 100, Effect::Lower(0, 1), "Splashes ink. Lowers Attack."),
+    m("Static Field", Spark, 48, 2, 100, Effect::Inflict(Status::Daze, 35), "Crackling air that may daze."), // 55
+    m("Gem Glint", Glow, 50, 2, 100, Effect::Lower(1, 1), "Finds the weak spot. Lowers Guard."),
+    m("Thorn Volley", Moss, 68, 3, 95, Effect::None, "A hail of thorns."),
+    m("Tidal Pull", Tide, 40, 1, 100, Effect::Siphon, "Drags 1 Focus from the foe."),
+    m("Grand Finale", Plain, 23, 1, 95, Effect::Spend, "Spends all Focus. Stronger for each."),
+    m("Bramble Hug", Moss, 40, 1, 100, Effect::Drain, "A prickly cuddle. Heals by half."), // 60
+    m("Petal Gale", Moss, 74, 3, 95, Effect::Lower(1, 1), "A storm of petals. Lowers Guard."),
+    m("Spore Cloud", Moss, 0, 1, 85, Effect::Inflict(Status::Daze, 100), "Tickly spores that daze."),
+    m("Old Growth", Moss, 104, 5, 88, Effect::Drain, "The forest itself. Heals by half."),
+    m("Hot Coals", Ember, 46, 1, 95, Effect::Inflict(Status::Scorch, 20), "Scatters live coals."),
+    m("Backdraft", Ember, 72, 3, 95, Effect::Lower(1, 1), "Sucks the air away. Lowers Guard."), // 65
+    m("Stoke", Ember, 0, 1, 100, Effect::Raise(0, 2), "Feeds the inner fire. Attack way up."),
+    m("Eruption", Ember, 118, 5, 85, Effect::Recoil, "The whole mountain. Hurts the user."),
+    m("Bubble Barrage", Tide, 48, 1, 95, Effect::None, "More bubbles than expected."),
+    m("Riptide", Tide, 70, 3, 95, Effect::Lower(0, 1), "Tears at the footing. Lowers Attack."),
+    m("Soothing Rill", Tide, 0, 3, 100, Effect::Mend(50), "Cool water mends wounds."), // 70
+    m("Maelstrom", Tide, 106, 5, 88, Effect::Lower(2, 1), "Drags the whole field down."),
+    m("Wing Buffet", Gale, 46, 1, 100, Effect::None, "Two quick beats of the wing."),
+    m("Slipstream", Gale, 52, 2, 100, Effect::First, "Strikes before the wind arrives."),
+    m("Feather Rest", Gale, 0, 3, 100, Effect::Mend(45), "Settles down to mend wounds."),
+    m("Hurricane", Gale, 108, 5, 85, Effect::Inflict(Status::Daze, 30), "Everything goes sideways."), // 75
+    m("Flint Jab", Stone, 44, 1, 100, Effect::First, "A chip of flint, very fast."),
+    m("Crystal Lance", Stone, 74, 3, 95, Effect::None, "A spear of clear stone."),
+    m("Gravel Spray", Stone, 38, 1, 100, Effect::Lower(1, 1), "Stings the eyes. Lowers Guard."),
+    m("Landslide", Stone, 112, 5, 85, Effect::None, "The hill has had enough."),
+    m("Quick Charge", Spark, 40, 1, 100, Effect::First, "There and back before the blink."), // 80
+    m("Chain Arc", Spark, 72, 3, 95, Effect::Inflict(Status::Daze, 20), "Leaps from foe to foe."),
+    m("Overclock", Spark, 0, 2, 100, Effect::Raise(2, 2), "Runs far too fast. Speed way up."),
+    m("Skybreaker", Spark, 114, 5, 85, Effect::Recoil, "One enormous bolt. Hurts the user."),
+    m("Creeping Dusk", Gloom, 48, 1, 95, Effect::None, "Evening, but closer."),
+    m("Dream Sip", Gloom, 58, 2, 100, Effect::Drain, "Drinks a dream. Heals by half."), // 85
+    m("Dread Howl", Gloom, 0, 2, 100, Effect::Lower(1, 2), "Chills the spine. Guard way down."),
+    m("Eclipse", Gloom, 108, 5, 88, Effect::Lower(0, 1), "The sun looks away."),
+    m("Warm Ray", Glow, 46, 1, 100, Effect::None, "Morning light, pointed."),
+    m("Halo Ring", Glow, 70, 3, 95, Effect::Raise(1, 1), "A ring of light. Raises own Guard."),
+    m("Inspire", Glow, 0, 2, 100, Effect::Raise(0, 2), "Sudden courage. Attack way up."), // 90
+    m("Noonday", Glow, 110, 5, 88, Effect::Inflict(Status::Scorch, 30), "No shadows anywhere."),
+    m("Tail Sweep", Plain, 42, 1, 100, Effect::Lower(2, 1), "Sweeps the legs. Lowers Speed."),
+    m("Headlong", Plain, 70, 3, 100, Effect::None, "Lowers head. Does not stop."),
+    m("Second Wind", Plain, 0, 2, 100, Effect::Mend(35), "A deep breath mends wounds."),
+    m("Stampede", Plain, 104, 5, 90, Effect::None, "Sounds like many. Is one."), // 95
     // Only ever taught, by the tutors in lessons.rs.
-    m("Burr Dart", Moss, 37, 1, 100, Fx::First, "Stuck on before you see it leave."),
-    m("Fresh Air", Gale, 0, 1, 100, Fx::Cleanse, "Cures own status, restores lowered stats."),
-    m("Rattlestone", Stone, 50, 2, 100, Fx::Inflict(Status::Daze, 35), "Clatters about the ears. May daze."),
-    m("Tiptoe", Gloom, 38, 1, 100, Fx::First, "Arrives a step ahead of its shadow."),
-    m("Hearth Nap", Ember, 0, 3, 100, Fx::Mend(45), "Dozes by its own warmth to mend."), // 100
-    m("Wink", Glow, 36, 1, 100, Fx::First, "Gone and back in a twinkle."),
-    m("Trickle Charge", Spark, 0, 3, 100, Fx::Mend(45), "Tops itself up to mend wounds."),
-    m("Kettle Steam", Tide, 52, 2, 95, Fx::Inflict(Status::Scorch, 40), "Whistling steam that often scorches."),
-    m("Bedrock", Stone, 0, 3, 100, Fx::Mend(45), "Sits very still to mend wounds."),
+    m("Burr Dart", Moss, 37, 1, 100, Effect::First, "Stuck on before you see it leave."),
+    m("Fresh Air", Gale, 0, 1, 100, Effect::Cleanse, "Cures own status, restores lowered stats."),
+    m("Rattlestone", Stone, 50, 2, 100, Effect::Inflict(Status::Daze, 35), "Clatters about the ears. May daze."),
+    m("Tiptoe", Gloom, 38, 1, 100, Effect::First, "Arrives a step ahead of its shadow."),
+    m("Hearth Nap", Ember, 0, 3, 100, Effect::Mend(45), "Dozes by its own warmth to mend."), // 100
+    m("Wink", Glow, 36, 1, 100, Effect::First, "Gone and back in a twinkle."),
+    m("Trickle Charge", Spark, 0, 3, 100, Effect::Mend(45), "Tops itself up to mend wounds."),
+    m("Kettle Steam", Tide, 52, 2, 95, Effect::Inflict(Status::Scorch, 40), "Whistling steam that often scorches."),
+    m("Bedrock", Stone, 0, 3, 100, Effect::Mend(45), "Sits very still to mend wounds."),
 ];

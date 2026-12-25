@@ -3,10 +3,10 @@
 use crate::features::puzzle::Live;
 use crate::features::{hooks, skills};
 use crate::game::Game;
-use crate::world::maps::{delta, item_flag, solid, Ent, Map, F_END, F_START, MAPS};
+use crate::world::maps::{delta, item_flag, solid, Entity, Map, F_END, F_START, MAPS};
 
 impl Game {
-    pub fn m(&self) -> &'static Map {
+    pub fn this_map(&self) -> &'static Map {
         &MAPS[self.map]
     }
 
@@ -16,9 +16,9 @@ impl Game {
     }
 
     /// Who or what is at this spot at this point in the story, seen through any condition.
-    pub fn here(&self, m: usize, x: i32, y: i32) -> Option<&'static Ent> {
+    pub fn here(&self, m: usize, x: i32, y: i32) -> Option<&'static Entity> {
         let mut e = MAPS[m].ent(x, y)?;
-        while let Ent::If(w, _, inner) = e {
+        while let Entity::If(w, _, inner) = e {
             if !w.holds(&self.flags) {
                 return None;
             }
@@ -28,20 +28,20 @@ impl Game {
     }
 
     /// Which entities currently stand on the map and block the way.
-    pub(crate) fn present(&self, e: &Ent) -> bool {
+    pub(crate) fn present(&self, e: &Entity) -> bool {
         match e {
-            Ent::Fog(f) => !self.flags[*f],
-            Ent::Item(i, ..) => !self.flags[item_flag(*i)],
-            Ent::Nook(i, _) => !self.cleared[*i],
-            Ent::Guardian(_, _, f) => !self.flags[*f],
-            Ent::Trial => self.flags[F_END],
-            Ent::Starter(_) => !self.flags[F_START],
-            Ent::Boss => !self.flags[F_END],
-            Ent::Later(f, ..) | Ent::Stall(_, _, f) => self.flags[*f],
-            Ent::If(w, _, e) => w.holds(&self.flags) && self.present(e),
-            Ent::Mist(w, _) => !w.holds(&self.flags),
-            Ent::Thing(t) => t.solid,
-            Ent::Warp(..) | Ent::Piece(_) => false,
+            Entity::Fog(f) => !self.flags[*f],
+            Entity::Item(i, ..) => !self.flags[item_flag(*i)],
+            Entity::Nook(i, _) => !self.cleared[*i],
+            Entity::Guardian(_, _, f) => !self.flags[*f],
+            Entity::Trial => self.flags[F_END],
+            Entity::Starter(_) => !self.flags[F_START],
+            Entity::Boss => !self.flags[F_END],
+            Entity::Later(f, ..) | Entity::Stall(_, _, f) => self.flags[*f],
+            Entity::If(w, _, e) => w.holds(&self.flags) && self.present(e),
+            Entity::Mist(w, _) => !w.holds(&self.flags),
+            Entity::Thing(t) => t.solid,
+            Entity::Warp(..) | Entity::Piece(_) => false,
             _ => true,
         }
     }
@@ -71,7 +71,7 @@ impl Game {
         // Everywhere that someone coming in through a door could walk to.
         let mut q: Vec<(i32, i32)> = (0..w * h)
             .map(|i| (i % w, i / w))
-            .filter(|p| open(p.0, p.1) && matches!(self.here(m, p.0, p.1), Some(Ent::Warp(..))))
+            .filter(|p| open(p.0, p.1) && matches!(self.here(m, p.0, p.1), Some(Entity::Warp(..))))
             .collect();
         let mut seen = q.clone();
         let mut new = vec![true; (w * h) as usize];
@@ -88,7 +88,7 @@ impl Game {
             }
         }
         seen.into_iter()
-            .filter(|p| !matches!(self.here(m, p.0, p.1), Some(Ent::Warp(..))))
+            .filter(|p| !matches!(self.here(m, p.0, p.1), Some(Entity::Warp(..))))
             .min_by_key(|p| ((p.0 - x).pow(2) + (p.1 - y).pow(2), p.1, p.0))
     }
 
@@ -102,6 +102,6 @@ impl Game {
         self.from = (self.x, self.y);
         self.tail = (self.x, self.y, self.dir);
         self.tail_from = (self.x, self.y);
-        self.prog = 0;
+        self.stride = 0;
     }
 }

@@ -110,7 +110,7 @@ fn main() {
                         .unwrap();
                     o.s(
                         &format!("map{m:02}{}{i}", if lit { "b" } else { "a" }),
-                        &load(m, spot.0, spot.1, DOWN, &fl).cv,
+                        &load(m, spot.0, spot.1, DOWN, &fl).canvas,
                     );
                     i += 1;
                     cx += 18;
@@ -137,12 +137,12 @@ fn menus(o: &Out) {
     let g0 = || load(HMOSS, 6, 4, UP, &[F_START, F_BEACON]);
     let mut g = g0();
     tap(&mut g, Pad::START);
-    o.s("ui00_main", &g.cv);
+    o.s("ui00_main", &g.canvas);
     tap(&mut g, Pad::A);
     run(&mut g, 0, 10);
-    o.s("ui01_party", &g.cv);
+    o.s("ui01_party", &g.canvas);
     tap(&mut g, Pad::A);
-    o.s("ui02_act", &g.cv);
+    o.s("ui02_act", &g.canvas);
     {
         let mut g = g0();
         tap(&mut g, Pad::START);
@@ -151,7 +151,7 @@ fn menus(o: &Out) {
         tap(&mut g, Pad::DOWN);
         tap(&mut g, Pad::A);
         tap(&mut g, Pad::DOWN);
-        o.s("ui24_train", &g.cv);
+        o.s("ui24_train", &g.canvas);
     }
     {
         let mut g = g0();
@@ -162,19 +162,19 @@ fn menus(o: &Out) {
         tap(&mut g, Pad::DOWN);
         tap(&mut g, Pad::A);
         tap(&mut g, Pad::DOWN);
-        o.s("ui25_charm", &g.cv);
+        o.s("ui25_charm", &g.canvas);
     }
     tap(&mut g, Pad::A);
-    o.s("ui03_info", &g.cv);
+    o.s("ui03_info", &g.canvas);
     for _ in 0..4 {
         tap(&mut g, Pad::DOWN);
     }
-    o.s("ui26_trait", &g.cv);
+    o.s("ui26_trait", &g.canvas);
     for _ in 0..4 {
         tap(&mut g, Pad::UP);
     }
     tap(&mut g, Pad::A);
-    o.s("ui04_teach", &g.cv);
+    o.s("ui04_teach", &g.canvas);
     for (k, n) in [
         (1, "ui05_bag"),
         (5, "ui06_journal"),
@@ -191,23 +191,23 @@ fn menus(o: &Out) {
         }
         tap(&mut g, Pad::A);
         tap(&mut g, Pad::DOWN);
-        o.s(n, &g.cv);
+        o.s(n, &g.canvas);
         if k == 1 {
             tap(&mut g, Pad::UP);
             tap(&mut g, Pad::A);
-            o.s("ui08_use", &g.cv);
+            o.s("ui08_use", &g.canvas);
         }
         if k == 2 {
             for _ in 0..9 {
                 tap(&mut g, Pad::DOWN);
             }
-            o.s("ui22_craftcharm", &g.cv);
+            o.s("ui22_craftcharm", &g.canvas);
         }
         if k == 5 {
             for _ in 0..9 {
                 tap(&mut g, Pad::RIGHT);
             }
-            o.s("ui23_page", &g.cv);
+            o.s("ui23_page", &g.canvas);
             let mut g = g0();
             tap(&mut g, Pad::START);
             for _ in 0..k {
@@ -217,52 +217,52 @@ fn menus(o: &Out) {
             for _ in 0..16 {
                 tap(&mut g, Pad::DOWN);
             }
-            o.s("ui09_unknown", &g.cv);
+            o.s("ui09_unknown", &g.canvas);
         }
     }
     let mut g = load(HMOSS, 11, 4, UP, &[F_START]);
     tap(&mut g, Pad::A);
     run(&mut g, 0, 80);
-    o.s("ui10_talk", &g.cv);
+    o.s("ui10_talk", &g.canvas);
     tap(&mut g, Pad::A);
     run(&mut g, 0, 20);
-    o.s("ui11_shop", &g.cv);
+    o.s("ui11_shop", &g.canvas);
     let mut g = load(HMOSS, 5, 3, UP, &[F_START]);
     for i in 0..14 {
         tap(&mut g, Pad::A);
         run(&mut g, 0, 14);
         if i == 6 {
-            o.s("ui12_host", &g.cv);
+            o.s("ui12_host", &g.canvas);
         }
     }
-    o.s("ui13_lodge", &g.cv);
+    o.s("ui13_lodge", &g.canvas);
     let mut g = load(LODGE, 6, 4, UP, &[]);
     tap(&mut g, Pad::A);
     run(&mut g, 0, 200);
-    o.s("ui14_starter", &g.cv);
+    o.s("ui14_starter", &g.canvas);
     tap(&mut g, Pad::A);
     run(&mut g, 0, 200);
-    o.s("ui15_ask", &g.cv);
+    o.s("ui15_ask", &g.canvas);
     for e in [30, 118, 190] {
         let mut g = load(FERN, 10, 14, UP, &[F_START]);
         g.party[0] = Kin::new(10, 16);
-        g.debug_event(Ev::Evolve(0, 0, 11, false));
+        g.debug_event(Event::Evolve(0, 0, 11, false));
         run(&mut g, 0, e);
-        o.s(&format!("ui16_evolve{e:03}"), &g.cv);
+        o.s(&format!("ui16_evolve{e:03}"), &g.canvas);
     }
     for (i, n) in [120usize, 800, 1500].iter().enumerate() {
         let mut g = load(TALLOW, 7, 8, UP, &[F_START]);
-        g.debug_event(Ev::Ending);
+        g.debug_event(Event::Ending);
         run(&mut g, 0, *n + 40);
-        o.s(&format!("ui17_end{i}"), &g.cv);
+        o.s(&format!("ui17_end{i}"), &g.canvas);
     }
     let mut g = load(MOSS, 13, 5, UP, &[F_START]);
-    g.debug_event(Ev::Light(0, 0));
+    g.debug_event(Event::Light(0, 0));
     run(&mut g, 0, 92);
-    o.s("ui18_light", &g.cv);
+    o.s("ui18_light", &g.canvas);
     let mut g = Game::new(3, None);
     run(&mut g, 0, 50);
-    o.s("ui19_title", &g.cv);
+    o.s("ui19_title", &g.canvas);
 }
 
 fn fights(o: &Out) {

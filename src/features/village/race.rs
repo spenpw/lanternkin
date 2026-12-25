@@ -47,7 +47,7 @@ pub fn footing(ty: [Ty; 2], g: char) -> f32 {
 }
 
 struct Runner {
-    sp: usize,
+    kind: usize,
     gild: bool,
     ty: [Ty; 2],
     pace: f32,
@@ -76,7 +76,7 @@ impl Runner {
     fn new(k: &Kin, lane: i32, wit: u32, scale: f32) -> Self {
         let (pace, push, wind) = gait(k);
         Runner {
-            sp: k.sp as usize,
+            kind: k.kind as usize,
             gild: k.gild,
             ty: k.species().types(),
             pace: pace * scale,
@@ -179,11 +179,11 @@ impl Race {
         let field: [&[u16]; 3] = [&[6, 10, 40, 59, 26], &[110, 22, 41, 60, 20, 68], &[149, 146, 60, 18, 31, 41]];
         let mut pool = field[self.cup].to_vec();
         for i in 0..3 {
-            let sp = pool.remove(r.below(pool.len() as u32) as usize);
+            let kind = pool.remove(r.below(pool.len() as u32) as usize);
             let scale = [0.94, 0.965, 0.935][self.cup]
                 * if self.gentle { 0.95 } else { 1.0 }
                 * (0.985 + r.below(31) as f32 / 1000.0);
-            self.run.push(Runner::new(&Kin::new(sp, me.lvl), i, [40, 55, 60][self.cup], scale));
+            self.run.push(Runner::new(&Kin::new(kind, me.level), i, [40, 55, 60][self.cup], scale));
         }
         (self.st, self.eaten, self.t) = (Heat::Count(150), 0, 0);
     }
@@ -462,7 +462,7 @@ impl Race {
                     c.fine((x - 20 - q * 7 - t % 5) * RES, (y - 6 + q * 6) * RES, 16, 2, 0xffffff);
                 }
             }
-            c.blit(&kin::art::finish(k.sp, 30, k.gild), x - 15, y - 20 - hop, false);
+            c.blit(&kin::art::finish(k.kind, 30, k.gild), x - 15, y - 20 - hop, false);
             if k.puff > 0 {
                 c.text(x + 8, y - 28, "..", CREAM);
             }
@@ -564,7 +564,7 @@ impl Race {
                 c.select(12, y, 132, 24);
             }
             c.blit(
-                &kin::art::finish(k.sp as usize, 22, k.gild),
+                &kin::art::finish(k.kind as usize, 22, k.gild),
                 16,
                 y + 1 - if i == self.cur { t / 12 % 2 } else { 0 },
                 false,

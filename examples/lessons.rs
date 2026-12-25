@@ -12,7 +12,7 @@ fn taps(g: &mut Game, b: u16, n: usize) {
 }
 
 fn shot(g: &Game, n: &str) {
-    save_ppm(&g.cv, &format!("shots/l_{n}.ppm"));
+    save_ppm(&g.canvas, &format!("shots/l_{n}.ppm"));
 }
 
 fn go(m: usize, x: i32, y: i32, d: u8, have: usize) -> Game {

@@ -10,7 +10,7 @@ const CAP: usize = 2;
 
 /// How one kind of kin behaves. Times are in frames.
 pub struct Shy {
-    pub sp: usize,
+    pub kind: usize,
     /// Shortest and longest time it looks away.
     pub busy: (i32, i32),
     /// How long its head is up before it looks round, and how long it looks.
@@ -28,7 +28,7 @@ pub struct Shy {
 
 #[allow(clippy::too_many_arguments)]
 pub(super) const fn shy(
-    sp: usize,
+    kind: usize,
     busy: (i32, i32),
     warn: i32,
     look: (i32, i32),
@@ -38,7 +38,7 @@ pub(super) const fn shy(
     food: usize,
     note: &'static str,
 ) -> Shy {
-    Shy { sp, busy, warn, look, nerve, need, twice, food, note }
+    Shy { kind, busy, warn, look, nerve, need, twice, food, note }
 }
 
 /// Two to a glade, the easier one first.
@@ -62,7 +62,7 @@ pub const SHY: [Shy; 12] = [
 pub const GLADES: [&str; 6] =
     ["Fern Hollow", "The Still Pool", "The Bell Stones", "The Hollow Oak", "Cricket Bank", "Moonpatch"];
 /// Where things stand: people and doors are letters here only so that `Map::tile` knows what lies under them.
-const SPOTS: &[(char, char, Ent)] = &[
+const SPOTS: &[(char, char, Entity)] = &[
     ('A', '.', Sign("")),
     ('B', '.', Sign("")),
     ('1', '.', Sign("")),
@@ -90,7 +90,7 @@ pub(super) const fn glade(biome: Biome, rows: &'static [&'static str]) -> Map {
         wild: &[],
         lvls: (0, 0),
         rows,
-        ents: SPOTS,
+        entities: SPOTS,
     }
 }
 

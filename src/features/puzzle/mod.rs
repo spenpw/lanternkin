@@ -1,6 +1,6 @@
 //! Puzzle rooms: boulders, plates and pits, levers and gates, mirrors and light, lamps lit in order.
 //!
-//! To add a room, draw it in a map and mark its parts with `Ent::Piece(..)` in the map's entity list, then add a `Room`
+//! To add a room, draw it in a map and mark its parts with `Entity::Piece(..)` in the map's entity list, then add a `Room`
 //! giving its bounds and the story flag that remembers it. A room is solved once every plate is weighed down, every pit
 //! filled, every crystal lit, every bowl burning in the right order and every wheel turned, whichever of those it has.
 //! Then its gates open for good. Rules that keep rooms fair, all checked by `tests/puzzles.rs`:
@@ -13,7 +13,7 @@ mod ruins;
 use crate::data::Prize;
 use crate::features::Feature;
 use crate::game::{Figure, Game, What};
-use crate::world::maps::{delta, solid, Ent, DOWN, F_NONE, LEFT, MAPS, RIGHT, UP};
+use crate::world::maps::{delta, solid, Entity, DOWN, F_NONE, LEFT, MAPS, RIGHT, UP};
 pub use {play::*, ruins::*};
 pub mod art;
 use std::sync::LazyLock;
@@ -37,7 +37,7 @@ pub static FEATURE: Feature = Feature {
     stand: |g, figures| {
         let step = g.step_done();
         for (depth, x, y, piece) in g.puzzle.standing(step) {
-            let draw = move |g: &mut Game, t| g.puzzle.draw(&mut g.cv, piece, step, t);
+            let draw = move |g: &mut Game, t| g.puzzle.draw(&mut g.canvas, piece, step, t);
             figures.push(Figure { depth, x, y, what: What::Own(Box::new(draw)) });
         }
     },
@@ -173,12 +173,12 @@ impl Live {
     pub fn new(map: usize, flags: &[bool]) -> Self {
         let m = &MAPS[map];
         let mut l = Live { map, grid: vec![NONE; (m.w() * m.h()) as usize], ..Default::default() };
-        if !m.ents.iter().any(|e| matches!(e.2, Ent::Piece(_))) {
+        if !m.entities.iter().any(|e| matches!(e.2, Entity::Piece(_))) {
             return l;
         }
         for y in 0..m.h() {
             for x in 0..m.w() {
-                if let Some(Ent::Piece(p)) = m.ent(x, y) {
+                if let Some(Entity::Piece(p)) = m.ent(x, y) {
                     if !matches!(p, Boulder) {
                         l.grid[(y * m.w() + x) as usize] = l.parts.len() as u8;
                     }
@@ -308,7 +308,7 @@ impl Live {
             && self.room_at(x, y) == self.room_at(t.0, t.1)
             && !self.st.at.contains(&t)
             && match (m.ent(t.0, t.1), self.part_at(t.0, t.1).map(|i| self.parts[i].2)) {
-                (None | Some(Ent::Piece(Boulder)), _) | (_, Some(Plate | Pit)) => true,
+                (None | Some(Entity::Piece(Boulder)), _) | (_, Some(Plate | Pit)) => true,
                 _ => false,
             }
     }
@@ -419,7 +419,7 @@ impl Live {
                 if self.room_at(n.0, n.1) != self.room_at(r.x, r.y)
                     || (solid(c) && c != '~')
                     || self.st.at.contains(&n)
-                    || matches!(m.ent(n.0, n.1), Some(e) if !matches!(e, Ent::Piece(_) | Ent::Warp(..)))
+                    || matches!(m.ent(n.0, n.1), Some(e) if !matches!(e, Entity::Piece(_) | Entity::Warp(..)))
                 {
                     continue;
                 }

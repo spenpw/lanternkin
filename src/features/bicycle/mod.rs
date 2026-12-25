@@ -14,7 +14,7 @@ use crate::features::skills;
 use crate::features::{hooks, Feature};
 pub use crate::flags::bicycle::*;
 use crate::game::Figure;
-use crate::game::{Ev, Game, Pad, WAYS};
+use crate::game::{Event, Game, Pad, WAYS};
 use crate::world::maps::*;
 
 pub static FEATURE: Feature = Feature {
@@ -37,7 +37,7 @@ pub static FEATURE: Feature = Feature {
     stand: |g, figures| {
         for (x, y, spot) in standing(g.map, &g.flags) {
             let Spot::Who(who) = spot else {
-                figures.push(Figure::own(x, y, |g, _| art::parked(&mut g.cv)));
+                figures.push(Figure::own(x, y, |g, _| art::parked(&mut g.canvas)));
                 continue;
             };
             if g.wants_word(who) {
@@ -252,7 +252,7 @@ fn trial(map: usize) -> bool {
 }
 
 fn why_not(map: usize) -> &'static str {
-    if trial(map) || MAPS[map].ents.iter().any(|e| matches!(e.2, Ent::Piece(_))) {
+    if trial(map) || MAPS[map].entities.iter().any(|e| matches!(e.2, Entity::Piece(_))) {
         return "These old stones want careful feet.";
     }
     match MAPS[map].biome {
@@ -276,7 +276,7 @@ impl Game {
 
     /// Every frame that the player is free to move: buttons, lamp, view and the buns' clock.
     pub(crate) fn wheels_frame(&mut self, p: &Pad) {
-        let free = self.ev.is_empty();
+        let free = self.events.is_empty();
         let w = &mut self.wheels;
         if w.seen + 1 != self.ticks {
             (w.press, w.still) = (0, 0);
@@ -291,7 +291,7 @@ impl Game {
         }
         w.bell = (w.bell - 1).max(0);
         w.hop = (w.hop - 1).max(0);
-        w.still = if self.prog == 0 && w.held.is_empty() { w.still + 1 } else { 0 };
+        w.still = if self.stride == 0 && w.held.is_empty() { w.still + 1 } else { 0 };
         if w.still > 0 {
             (w.run, w.coast) = (0, 0);
         }
@@ -317,7 +317,7 @@ impl Game {
 
     /// The lamp follows the speed, and the view slides ahead of it.
     fn look_ahead(&mut self) {
-        let (riding, moving) = (self.cycling(), self.prog > 0);
+        let (riding, moving) = (self.cycling(), self.stride > 0);
         let (dx, dy) = delta(self.dir);
         let w = &mut self.wheels;
         let quick = if !riding || !moving { 0.0 } else { (w.run as f32 / 6.0).min(1.0) };
@@ -364,14 +364,14 @@ impl Game {
             self.wheels.run = 0;
             return if b != self.wheels.always { 7 } else { 4 };
         }
-        let tile = self.m().tile(self.x, self.y);
+        let tile = self.this_map().tile(self.x, self.y);
         let stones = self
             .wheels
             .streak
             .is_some_and(|s| s.n > 3 && ROADS[s.road].map == self.map && ROADS[s.road].holds(self.x, self.y));
         let w = &mut self.wheels;
         // The first call of each step.
-        if self.prog == 1 {
+        if self.stride == 1 {
             w.run = (w.run + 1).min(99);
             if w.run > 4 && w.run % 2 == 0 {
                 self.synth.sfx(Sfx::Spoke);
@@ -408,7 +408,7 @@ impl Game {
         }
         let (q, on) = (delta(want), delta(self.dir));
         let (ahead, next) = ((self.x + on.0, self.y + on.1), (self.x + q.0, self.y + q.1));
-        let m = self.m();
+        let m = self.this_map();
         // Stop for people and things worth facing, and never roll through a door nobody asked for.
         let company = m.ent(next.0, next.1).is_some() || hooks::fixed(self, self.map, next.0, next.1);
         if want >> 1 != self.dir >> 1
@@ -504,7 +504,7 @@ impl Game {
 
     fn hail(&mut self, who: usize) {
         self.synth.sfx(Sfx::Alert);
-        self.ev.push_back(Ev::Emote(FOLK[who].x, FOLK[who].y, 0));
+        self.events.push_back(Event::Emote(FOLK[who].x, FOLK[who].y, 0));
     }
 
     fn stones(&mut self) {
@@ -559,11 +559,11 @@ impl Game {
             "Tansy: Wait, wait! You can run, you know. Everybody walks everywhere, looking worried.\n\
             Hold down the button you'd use to say no, and off you go. Me, I never stop.",
         );
-        self.ev.push_back(Ev::Ask(
+        self.events.push_back(Event::Ask(
             "Shall we say you ALWAYS run? Then holding that button walks instead.\n\
             You can change your mind in the menu, under Options."
                 .into(),
-            vec![Ev::Wheels(Act::Always)],
+            vec![Event::Wheels(Act::Always)],
         ));
     }
 
@@ -574,7 +574,7 @@ impl Game {
             and left me the bicycle.\n\
             My knees have retired. She hasn't. A lamp like hers ought to be going somewhere, so take her.",
         );
-        self.ev.push_back(Ev::Wheels(Act::Own));
+        self.events.push_back(Event::Wheels(Act::Own));
     }
 
     /// A in front of somebody from here, or their bicycle.
@@ -631,9 +631,9 @@ impl Game {
                     walk before they cool.\n\
                     Old Hesper in Mossmere could have done it, on that bicycle of hers."
                 });
-                self.ev.push_back(Ev::Ask(
+                self.events.push_back(Event::Ask(
                     "Barm: Buns, straight from the oven! Will you race them to Tansy, before they go cold?".into(),
-                    vec![Ev::Wheels(Act::Buns)],
+                    vec![Event::Wheels(Act::Buns)],
                 ));
             }
         }
@@ -664,7 +664,7 @@ impl Game {
         self.toast = (150, format!("+{pay} coins"));
         if t <= HOT && !self.flags[F_BUNS] {
             self.say("Tansy: You should have this. It fell off a cart. I'm far too fast to need it.");
-            self.ev.extend([Ev::Flag(F_BUNS), Ev::Charm(SWIFT_BELL)]);
+            self.events.extend([Event::Flag(F_BUNS), Event::Charm(SWIFT_BELL)]);
         }
         self.autosave();
     }
@@ -697,7 +697,7 @@ impl Game {
     /// Called on every arrival, before anything else hears of it.
     pub(crate) fn wheels_arrive(&mut self) {
         self.wheels.streak = None;
-        let flew = matches!(self.ev.front(), Some(Ev::Skill(skills::Act::Fly(..))));
+        let flew = matches!(self.events.front(), Some(Event::Skill(skills::Act::Fly(..))));
         if self.wheels.errand.is_some() && (flew || !ROUTE.contains(&self.map)) {
             self.wheels.errand = None;
             self.toast = (

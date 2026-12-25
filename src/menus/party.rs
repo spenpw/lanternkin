@@ -7,7 +7,7 @@ use crate::engine::gfx::*;
 use crate::engine::pad::Pad;
 use crate::features::hooks;
 use crate::features::{lessons, names::Naming};
-use crate::game::{Ev, Game};
+use crate::game::{Event, Game};
 
 pub(super) fn keys(g: &mut Game, cursor: &mut usize, item: Option<usize>, pad: &Pad, turn: &mut Turn) {
     turn.moved = choose(cursor, g.party.len(), pad);
@@ -25,7 +25,7 @@ fn use_item(g: &mut Game, item: usize, kin: usize, turn: &mut Turn) {
         g.bag[item] -= 1;
         hooks::used(g, item);
         turn.leave = true;
-        g.ev.push_front(Ev::Evolve(kin, 0, form, true));
+        g.events.push_front(Event::Evolve(kin, 0, form, true));
     } else if g.bag[item] > 0 && g.party[kin].can_use(item) {
         g.bag[item] -= 1;
         g.party[kin].apply(item);

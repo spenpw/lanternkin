@@ -291,8 +291,8 @@ impl Naming {
             if fits(&format!("{}i", self.text)) { DIM } else { AMBER },
         );
         c.ellipse(48, 90, 24, 5, INK, 0.4);
-        c.blit(&kin::art::finish(k.sp as usize, 64, k.gild), 16, 27 - (t / 28 % 2) as i32, false);
-        c.text_center(48, 98, &format!("{}  Lv{}", k.species().name, k.lvl), CREAM);
+        c.blit(&kin::art::finish(k.kind as usize, 64, k.gild), 16, 27 - (t / 28 % 2) as i32, false);
+        c.text_center(48, 98, &format!("{}  Lv{}", k.species().name, k.level), CREAM);
         lantern(c, 204, 63, t);
         if self.text.is_empty() {
             c.text_flat(204, 58, k.species().name, 0xc08a50);

@@ -55,5 +55,5 @@ fn main() {
     for _ in 0..n(6) {
         g.tick(0)
     }
-    save_ppm(&g.cv, &a[1]);
+    save_ppm(&g.canvas, &a[1]);
 }

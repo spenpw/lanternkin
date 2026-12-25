@@ -46,7 +46,7 @@ pub struct Gathering {
 impl Gathering {
     pub fn to_save(self) -> String {
         match self.at {
-            Some((m, sp)) => format!("gather {} {m} {sp}\n", self.round),
+            Some((m, kind)) => format!("gather {} {m} {kind}\n", self.round),
             None => format!("gather {}\n", self.round),
         }
     }
@@ -54,9 +54,9 @@ impl Gathering {
     /// Anything that makes no sense any more, such as a kin that has moved away, counts as nobody having come.
     pub fn load(&mut self, n: &[i32]) {
         let Some(&round) = n.first() else { return };
-        let at = if let [_, m, sp, ..] = *n {
-            Some((m as usize, sp as usize))
-                .filter(|&(m, sp)| m < MAPS.len() && open(m) && MAPS[m].wild.iter().any(|w| w.0 as usize == sp))
+        let at = if let [_, m, kind, ..] = *n {
+            Some((m as usize, kind as usize))
+                .filter(|&(m, kind)| m < MAPS.len() && open(m) && MAPS[m].wild.iter().any(|w| w.0 as usize == kind))
         } else {
             None
         };
@@ -107,11 +107,11 @@ impl Game {
 
     /// A wild kin about to step out of the grass. Where kin are gathering it is usually one of them.
     pub(crate) fn flock(&mut self, k: Kin) -> Kin {
-        let Some((m, sp)) = self.gathered() else { return k };
+        let Some((m, kind)) = self.gathered() else { return k };
         if m != self.map || !self.rng.pct(SHARE) {
             return k;
         }
-        let mut k = Kin::wild(sp as _, k.lvl, &mut self.rng);
+        let mut k = Kin::wild(kind as _, k.level, &mut self.rng);
         if !k.gild && self.rng.below(GILDED) == 0 {
             k.gild = true;
             for g in &mut k.gift {
@@ -129,15 +129,15 @@ impl Game {
 
     /// What people in the villages are saying about it.
     pub fn gossip(&self) -> Option<String> {
-        let (m, sp) = self.gathered()?;
-        let (n, at) = (SPECIES[sp].name, MAPS[m].name);
+        let (m, kind) = self.gathered()?;
+        let (n, at) = (SPECIES[kind].name, MAPS[m].name);
         let left = LASTS - self.village.day() % EVERY;
         let end = if left > 1 {
             "They'll stay a day or two yet."
         } else {
             "They'll be off again by tomorrow."
         };
-        Some(match (sp + m) % 3 {
+        Some(match (kind + m) % 3 {
             0 => format!("Have you heard? {n} are gathering at {at}, round a light nobody can explain. {end}"),
             1 => format!("There's a strange glow over {at}, and every {n} for miles has gone to look. {end}"),
             _ => format!("Somebody saw a whole crowd of {n} at {at}. Even a gilded one, they swear! {end}"),
@@ -146,19 +146,22 @@ impl Game {
 
     /// Hearth keepers always pass it on, and so do some of the people about the villages.
     pub(crate) fn hears_gossip(&self, x: i32, y: i32) -> bool {
-        self.m().wild.is_empty() && self.map != LODGE && !self.m().dark && hash(x + self.gathering.round, y) % 3 == 0
+        self.this_map().wild.is_empty()
+            && self.map != LODGE
+            && !self.this_map().dark
+            && hash(x + self.gathering.round, y) % 3 == 0
     }
     pub(crate) fn gather_news(&mut self) {
-        if let Some((m, sp)) = self.gathered() {
+        if let Some((m, kind)) = self.gathered() {
             if m == self.map && self.toast.0 == 0 {
-                self.toast = (170, format!("{} are gathering here!", SPECIES[sp].name));
+                self.toast = (170, format!("{} are gathering here!", SPECIES[kind].name));
             }
         }
     }
 
     /// Lights drifting over the grass, and a few of them peeping out of it until you come close.
     pub(crate) fn draw_gathering(&self, c: &mut Canvas, t: i32) {
-        let Some((m, sp)) = self.gathered() else { return };
+        let Some((m, kind)) = self.gathered() else { return };
         if m != self.map {
             return;
         }
@@ -177,7 +180,7 @@ impl Game {
                     let up = (k.min(150 - k) * 2 / 3).clamp(0, 15);
                     if up > 0 {
                         c.org = (tx * P - cx, ty * P - cy);
-                        let s = kin::art::finish(sp, 22, false);
+                        let s = kin::art::finish(kind, 22, false);
                         c.blit_fx(&s, -3, 12 - up, n >> 7 & 1 == 0, INK, 0.0, up);
                     }
                 }
@@ -213,7 +216,7 @@ fn mote(c: &mut Canvas, x: i32, y: i32, k: f32) {
 }
 
 /// The mark on the map screen: one of them, in a ring of light. (x, y) is its middle in real pixels.
-pub fn draw_mark(c: &mut Canvas, x: i32, y: i32, sp: usize, t: i32) {
+pub fn draw_mark(c: &mut Canvas, x: i32, y: i32, kind: usize, t: i32) {
     for i in 0..6 {
         let a = t as f32 * 0.03 + i as f32 * 1.047;
         mote(c, x + (a.cos() * 25.0) as i32, y + (a.sin() * 25.0) as i32, 0.8);
@@ -221,7 +224,7 @@ pub fn draw_mark(c: &mut Canvas, x: i32, y: i32, sp: usize, t: i32) {
     for (r, col) in [(21, INK), (19, 0xffd86a), (16, 0x4a3f7c)] {
         c.rounded(x - r, y - r, r * 2, r * 2, r, col);
     }
-    let s = kin::art::finish(sp, 14, false);
+    let s = kin::art::finish(kind, 14, false);
     let org = c.org;
     c.org = (org.0 + x - s.w / 2, org.1 + y - s.h / 2);
     c.blit(&s, 0, 0, false);

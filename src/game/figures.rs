@@ -5,7 +5,7 @@ use crate::engine::gfx::{Canvas, Sprite, CREAM, INK, RES};
 use crate::features::{hooks, skills, village};
 use crate::kin;
 use crate::world::houses::region;
-use crate::world::maps::{delta, wild_tile, Ent, Thing, DOWN, F_BEACON, LEFT, WICK};
+use crate::world::maps::{delta, wild_tile, Entity, Thing, DOWN, F_BEACON, LEFT, WICK};
 use crate::world::tiles::{hash, P};
 
 /// One of them. Depth and place are in real pixels from the map's corner, and whoever is deeper is drawn later.
@@ -73,7 +73,7 @@ impl Game {
     /// The player is talking, and faces this tile.
     pub(crate) fn talking_to(&self, x: i32, y: i32) -> bool {
         let (dx, dy) = delta(self.dir);
-        self.dlg.is_some() && (self.x + dx, self.y + dy) == (x, y)
+        self.dialog.is_some() && (self.x + dx, self.y + dy) == (x, y)
     }
 
     /// Which way somebody here looks. Townsfolk turn to face you while you talk to them.
@@ -95,7 +95,7 @@ impl Game {
         for y in rows {
             for x in columns.clone() {
                 let scenery = match self.tile(self.map, x, y) {
-                    'T' => Some(What::Tree(region(self.m().biome).trees[(hash(x, y) % 4 == 0) as usize])),
+                    'T' => Some(What::Tree(region(self.this_map().biome).trees[(hash(x, y) % 4 == 0) as usize])),
                     'L' => Some(What::Lamp),
                     '^' => Some(What::Crystal),
                     _ => None,
@@ -113,8 +113,8 @@ impl Game {
         figures
     }
 
-    fn add_ent(&self, figures: &mut Vec<Figure>, ent: &'static Ent, x: i32, y: i32) {
-        if let Ent::Thing(thing) = ent {
+    fn add_ent(&self, figures: &mut Vec<Figure>, ent: &'static Entity, x: i32, y: i32) {
+        if let Entity::Thing(thing) = ent {
             let lying = Figure::at(x, y, What::Thing(thing, (x, y)));
             let depth = if thing.solid { lying.depth } else { i32::MIN };
             return figures.push(Figure { depth, ..lying });
@@ -126,15 +126,15 @@ impl Game {
             figures.push(Figure::mark(x, y, false));
         }
         let person = |look: Look, dir: u8| What::Person(look, self.facing_of(x, y, dir));
-        let m = self.m();
+        let m = self.this_map();
         let what = match *ent {
-            Ent::Actor(look, dir, _)
-            | Ent::Npc(look, dir, _)
-            | Ent::Pastime(_, look, dir, _)
-            | Ent::Later(_, look, dir, _) => person(look, dir),
-            Ent::Host(look) | Ent::Shop(look) => person(look, DOWN),
-            Ent::Trial => person(look::INDIGO, DOWN),
-            Ent::Asker(quest, look, dir) => {
+            Entity::Actor(look, dir, _)
+            | Entity::Npc(look, dir, _)
+            | Entity::Pastime(_, look, dir, _)
+            | Entity::Later(_, look, dir, _) => person(look, dir),
+            Entity::Host(look) | Entity::Shop(look) => person(look, DOWN),
+            Entity::Trial => person(look::INDIGO, DOWN),
+            Entity::Asker(quest, look, dir) => {
                 let (have, need) = self.progress(quest);
                 let state = self.quests[quest].0;
                 if state == 0 || (state == 1 && have >= need) {
@@ -143,19 +143,19 @@ impl Game {
                 person(look, dir)
             }
             // Keepers never look round for a bell: where they look is where they'd see you.
-            Ent::Keeper(number, dir) => What::Person(
+            Entity::Keeper(number, dir) => What::Person(
                 keeper(number).map_or(look::HERO, |k| k.look),
                 if self.talking_to(x, y) { self.dir ^ 1 } else { dir },
             ),
-            Ent::Stall(cart, look, _) if m.raw(x - 1, y) != m.raw(x, y) => What::Stall(cart, look),
-            Ent::Fog(_) | Ent::Mist(..) => What::Fog,
-            Ent::Item(..) | Ent::Nook(_, skills::Thing::Find(_)) => What::Item,
-            Ent::Nook(_, thing) => What::Nook(thing, hash(x, y) as i32 & 63),
-            Ent::Sign(_) if self.tile(self.map, x, y) != 'r' => What::Sign,
-            Ent::Beacon(n) => What::Beacon(self.flags[F_BEACON + n]),
-            Ent::Starter(kind) => What::Kin(kind, DOWN, (self.ticks as i32 / 18 + x) % 2, false),
-            Ent::Guardian(kind, ..) => What::Great(kind),
-            Ent::Boss if m.raw(x - 1, y) != '3' && m.raw(x, y + 1) == '3' => What::Boss,
+            Entity::Stall(cart, look, _) if m.raw(x - 1, y) != m.raw(x, y) => What::Stall(cart, look),
+            Entity::Fog(_) | Entity::Mist(..) => What::Fog,
+            Entity::Item(..) | Entity::Nook(_, skills::Thing::Find(_)) => What::Item,
+            Entity::Nook(_, thing) => What::Nook(thing, hash(x, y) as i32 & 63),
+            Entity::Sign(_) if self.tile(self.map, x, y) != 'r' => What::Sign,
+            Entity::Beacon(n) => What::Beacon(self.flags[F_BEACON + n]),
+            Entity::Starter(kind) => What::Kin(kind, DOWN, (self.ticks as i32 / 18 + x) % 2, false),
+            Entity::Guardian(kind, ..) => What::Great(kind),
+            Entity::Boss if m.raw(x - 1, y) != '3' && m.raw(x, y + 1) == '3' => What::Boss,
             _ => return,
         };
         figures.push(Figure::at(x, y, what));
@@ -166,20 +166,20 @@ impl Game {
         let step = self.step_done();
         let (x, y) = slide(self.from, (self.x, self.y), step);
         let (tail_x, tail_y, tail_dir) = self.tail;
-        let left_behind = (tail_x, tail_y) != (self.x, self.y) || self.prog > 0;
+        let left_behind = (tail_x, tail_y) != (self.x, self.y) || self.stride > 0;
         if let Some(lead) = self.party.first() {
             if left_behind && !hooks::alone(self) && self.tile(self.map, tail_x, tail_y) != '~' {
                 let (kin_x, kin_y) = slide(self.tail_from, (tail_x, tail_y), step);
                 if (kin_x, kin_y) != (x, y) {
-                    let bob = if self.prog > 0 { self.prog / 12 % 2 } else { self.ticks as i32 / 24 % 2 };
-                    let what = What::Kin(lead.sp, tail_dir, bob, lead.gild);
+                    let bob = if self.stride > 0 { self.stride / 12 % 2 } else { self.ticks as i32 / 24 % 2 };
+                    let what = What::Kin(lead.kind, tail_dir, bob, lead.gild);
                     figures.push(Figure { depth: kin_y - 1, x: kin_x, y: kin_y, what });
                 }
             }
         }
         let what = match hooks::hero(self) {
             Some(draw) => What::Own(Box::new(draw)),
-            None => What::Hero(if self.prog > 0 && self.prog < 34 { 1 + self.step % 2 } else { 0 }),
+            None => What::Hero(if self.stride > 0 && self.stride < 34 { 1 + self.steps % 2 } else { 0 }),
         };
         figures.push(Figure { depth: y, x, y, what });
     }
@@ -190,32 +190,32 @@ impl Game {
         let t = self.ticks as i32;
         match figure.what {
             What::Tree(kind) => {
-                self.cv.ellipse(8, 14, 11, 4, INK, 0.25);
+                self.canvas.ellipse(8, 14, 11, 4, INK, 0.25);
                 let tree = &self.props.tree[kind];
                 if front {
-                    self.cv.blit_thin(tree, -12, -30, hero)
+                    self.canvas.blit_thin(tree, -12, -30, hero)
                 } else {
-                    self.cv.blit(tree, -12, -30, false)
+                    self.canvas.blit(tree, -12, -30, false)
                 }
             }
             What::Lamp => {
-                let on = self.flags[self.m().lit_by] || self.map == WICK;
-                self.cv.blit(&self.props.lamp[on as usize], -6, -13, false);
+                let on = self.flags[self.this_map().lit_by] || self.map == WICK;
+                self.canvas.blit(&self.props.lamp[on as usize], -6, -13, false);
                 if on {
-                    self.cv.ellipse(8, -5, 11, 11, 0xffe08a, 0.22);
+                    self.canvas.ellipse(8, -5, 11, 11, 0xffe08a, 0.22);
                 }
             }
-            What::Crystal => self.cv.blit(&self.props.crystal, -3, -6, false),
-            What::Sign => self.cv.blit(&self.props.sign, -2, -5, false),
+            What::Crystal => self.canvas.blit(&self.props.crystal, -3, -6, false),
+            What::Sign => self.canvas.blit(&self.props.sign, -2, -5, false),
             What::Item => {
-                self.cv.ellipse(8, 13, 6, 2, INK, 0.25);
-                self.cv.blit(&self.props.item, 0, -((t / 20) % 2), false);
+                self.canvas.ellipse(8, 13, 6, 2, INK, 0.25);
+                self.canvas.blit(&self.props.item, 0, -((t / 20) % 2), false);
             }
             What::Beacon(on) => {
                 let picture = if on { 1 + (t / 10 % 2) as usize } else { 0 };
-                self.cv.blit(&self.props.beacon[picture], -12, -25, false);
+                self.canvas.blit(&self.props.beacon[picture], -12, -25, false);
                 if on {
-                    self.cv.ellipse(8, -10, 30, 28, 0xffc860, 0.18);
+                    self.canvas.ellipse(8, -10, 30, 28, 0xffc860, 0.18);
                 }
             }
             What::Person(look, dir) => self.draw_person(look, dir, 0),
@@ -225,28 +225,28 @@ impl Game {
             }
             What::Stall(cart, look) => {
                 let i = self.person(look);
-                village::stall(&mut self.cv, &self.people[i].1[1][0], cart, t);
+                village::stall(&mut self.canvas, &self.people[i].1[1][0], cart, t);
             }
             What::Thing(thing, at) => self.lend(|g, c| (thing.draw)(g, c, at, t)),
             What::Nook(thing, shift) => {
-                let biome = self.m().biome;
-                skills::art::snag(&mut self.cv, thing, biome, t + shift);
+                let biome = self.this_map().biome;
+                skills::art::snag(&mut self.canvas, thing, biome, t + shift);
             }
             What::Great(kind) => {
                 let bob = (t / 28) % 2;
-                self.cv.ellipse(8, 13, 26, 9, 0xffe9a0, 0.16 + 0.05 * (t as f32 * 0.06).sin());
-                self.cv.ellipse(8, 13, 16, 4, INK, 0.35);
-                self.cv.blit(&kin::art::sprite(kind as usize, 46), -15, -31 - bob, false);
+                self.canvas.ellipse(8, 13, 26, 9, 0xffe9a0, 0.16 + 0.05 * (t as f32 * 0.06).sin());
+                self.canvas.ellipse(8, 13, 16, 4, INK, 0.35);
+                self.canvas.blit(&kin::art::sprite(kind as usize, 46), -15, -31 - bob, false);
             }
-            What::Mark(ready) => draw_mark(&mut self.cv, ready, t),
+            What::Mark(ready) => draw_mark(&mut self.canvas, ready, t),
             What::Kin(kind, dir, bob, gilded) => {
-                self.cv.ellipse(8, 13, 7, 2, INK, 0.28);
-                self.cv.blit(&kin::art::finish(kind as usize, 24, gilded), -4, -8 - bob, dir == LEFT);
+                self.canvas.ellipse(8, 13, 7, 2, INK, 0.28);
+                self.canvas.blit(&kin::art::finish(kind as usize, 24, gilded), -4, -8 - bob, dir == LEFT);
             }
-            What::Fog => draw_fog(&mut self.cv, t, figure.x / RES),
+            What::Fog => draw_fog(&mut self.canvas, t, figure.x / RES),
             What::Boss => {
-                self.cv.ellipse(16, 47, 30, 6, INK, 0.5);
-                self.cv.blit(&kin::art::sprite(24, 60), -14, -10 + (t / 30) % 2, false);
+                self.canvas.ellipse(16, 47, 30, 6, INK, 0.5);
+                self.canvas.blit(&kin::art::sprite(24, 60), -14, -10 + (t / 30) % 2, false);
             }
             What::Own(draw) => draw(self, t),
         }
@@ -254,14 +254,14 @@ impl Game {
 
     fn draw_person(&mut self, look: Look, dir: u8, stride: i32) {
         let i = self.person(look);
-        self.cv.ellipse(8, 13, 6, 2, INK, 0.28);
+        self.canvas.ellipse(8, 13, 6, 2, INK, 0.28);
         let side = [0, 1, 2, 2][dir as usize];
-        self.cv.blit(&self.people[i].1[side][stride as usize], -4, -9, dir == LEFT);
+        self.canvas.blit(&self.people[i].1[side][stride as usize], -4, -9, dir == LEFT);
     }
 
     /// The player's lantern, and the grass round their feet.
     fn draw_lantern(&mut self) {
-        let c = &mut self.cv;
+        let c = &mut self.canvas;
         let (x, y) = [(14, 6), (-1, 6), (0, 7), (12, 7)][self.dir as usize];
         c.ellipse(x + 1, y + 2, 6, 6, 0xffe08a, 0.25);
         let (x, y) = (x * RES - 1, y * RES);
@@ -270,10 +270,10 @@ impl Game {
         c.fine(x + 1, y + 1, 6, 8, 0xffc14d);
         c.fine(x + 2, y + 2, 4, 6, 0xfff6c0);
         let under = self.tile(self.map, self.x, self.y);
-        if wild_tile(under) && self.prog == 0 && under != 'u' {
+        if wild_tile(under) && self.stride == 0 && under != 'u' {
             let tuft = if under == 'n' { &self.props.reeds } else { &self.props.grass };
             let low = Sprite { w: P, h: 12, px: tuft.px[(P * 20) as usize..].to_vec() };
-            self.cv.blit(&low, 0, 10, false);
+            self.canvas.blit(&low, 0, 10, false);
         }
     }
 }

@@ -9,7 +9,7 @@
 //! stand on ground that used to be open, so for a beacon that was lit before there were any, `settle` clears them on
 //! loading.
 //!
-//! To add something to open: draw a marker over a wall, tree or water tile and give it an `Ent::Nook` with the next
+//! To add something to open: draw a marker over a wall, tree or water tile and give it an `Entity::Nook` with the next
 //! free number. Rules, all checked by `tests/skills.rs`:
 //! - Only solid tiles may become nooks or new ground, so an old save never wakes up inside a hedge.
 //! - Nothing a skill opens may lead past fog, a Warden or a keeper's line of sight that the road would not lead past.
@@ -25,7 +25,7 @@ use crate::battle::{Foe, Kin};
 use crate::data::*;
 use crate::engine::audio::Sfx;
 pub use crate::flags::{skills::*, N_NOOKS};
-use crate::game::{Ev, Game, Go};
+use crate::game::{Event, Game, Go};
 use crate::world::maps::*;
 
 pub static FEATURE: Feature = Feature {
@@ -132,9 +132,9 @@ pub const VILLAGES: [(usize, char); 5] = [(WICK, '2'), (MOSS, '2'), (KILN, '2'),
 
 // ---------------------------------------------------------------- who can do what
 /// Whether a kin suits a skill, from its types and the way it is built.
-pub fn suits(sp: usize, skill: usize) -> bool {
-    let s = &SPECIES[sp];
-    let (recipe, size) = crate::kin::art::build_of(sp);
+pub fn suits(kind: usize, skill: usize) -> bool {
+    let s = &SPECIES[kind];
+    let (recipe, size) = crate::kin::art::build_of(kind);
     let plan = recipe.split(' ').next().unwrap_or("");
     let has = |l: &[&str]| recipe.split(' ').any(|f| l.contains(&f));
     let is = |t: Ty| s.types().contains(&t);
@@ -164,14 +164,14 @@ pub fn suits(sp: usize, skill: usize) -> bool {
     }
 }
 
-pub fn skills_of(sp: usize) -> Vec<usize> {
-    (0..N_SKILLS).filter(|&k| suits(sp, k)).collect()
+pub fn skills_of(kind: usize) -> Vec<usize> {
+    (0..N_SKILLS).filter(|&k| suits(kind, k)).collect()
 }
 
 // ---------------------------------------------------------------- places
 /// Water, or somewhere that is water for part of the story. `Game::wet` knows which it is now.
 pub fn swimmable(map: usize, x: i32, y: i32) -> bool {
-    (MAPS[map].tile(x, y) == '~' || matches!(MAPS[map].ent(x, y), Some(Ent::If(_, '~', _))))
+    (MAPS[map].tile(x, y) == '~' || matches!(MAPS[map].ent(x, y), Some(Entity::If(_, '~', _))))
         && WATERS.iter().any(|w| w.0 == map)
 }
 
@@ -180,8 +180,8 @@ pub fn stands(map: usize, x: i32, y: i32) -> bool {
     !solid(MAPS[map].tile(x, y)) || swimmable(map, x, y)
 }
 
-pub fn lives_in_water(map: usize, sp: usize) -> bool {
-    WATERS.iter().any(|w| w.0 == map && w.1.iter().any(|k| k.0 == sp))
+pub fn lives_in_water(map: usize, kind: usize) -> bool {
+    WATERS.iter().any(|w| w.0 == map && w.1.iter().any(|k| k.0 == kind))
 }
 
 pub fn landing(map: usize) -> Option<(i32, i32)> {
@@ -191,5 +191,5 @@ pub fn landing(map: usize) -> Option<(i32, i32)> {
 /// Nobody takes off under a roof, underground, or from the middle of a puzzle.
 pub fn open_sky(map: usize) -> bool {
     !matches!(MAPS[map].biome, Biome::Indoor | Biome::Cave | Biome::Tower)
-        && !MAPS[map].ents.iter().any(|e| matches!(e.2, Ent::Piece(_)))
+        && !MAPS[map].entities.iter().any(|e| matches!(e.2, Entity::Piece(_)))
 }

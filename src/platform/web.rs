@@ -76,7 +76,7 @@ pub extern "C" fn frame() -> *const u8 {
     with(|h| {
         let Some(g) = &h.game else { return std::ptr::null() };
         h.rgba.clear();
-        h.rgba.extend(g.cv.px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8, 255]));
+        h.rgba.extend(g.canvas.px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8, 255]));
         h.rgba.as_ptr()
     })
 }

@@ -40,7 +40,7 @@ fn main() {
     let (mut open, mut q) = (vec![WICK], vec![WICK]);
     while let Some(m) = q.pop() {
         for e in MAPS[m].all() {
-            if let Ent::Warp(to, ..) = e {
+            if let Entity::Warp(to, ..) = e {
                 if !open.contains(to) {
                     open.push(*to);
                     q.push(*to);

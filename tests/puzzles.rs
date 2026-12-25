@@ -20,7 +20,7 @@ fn step(p: At, d: u8) -> At {
 
 fn walkable(l: &Live, p: At) -> bool {
     let m = &MAPS[l.map];
-    !solid(m.tile(p.0, p.1)) && !l.solid(p.0, p.1) && !matches!(m.ent(p.0, p.1), Some(Ent::Warp(..)))
+    !solid(m.tile(p.0, p.1)) && !l.solid(p.0, p.1) && !matches!(m.ent(p.0, p.1), Some(Entity::Warp(..)))
 }
 
 fn region(l: &Live, from: At) -> HashSet<At> {
@@ -232,7 +232,7 @@ fn rooms_are_well_made() {
         // Nobody arrives in the middle of a room.
         for other in MAPS.iter() {
             for e in other.all() {
-                if let Ent::Warp(to, c, d) = *e {
+                if let Entity::Warp(to, c, d) = *e {
                     if to == mi {
                         let p = step(m.find(c).unwrap(), d);
                         assert!(l.room_at(p.0, p.1).is_none(), "{}", m.name);
@@ -335,9 +335,13 @@ impl Bot {
         self.g.tick(b);
         self.frames += 1;
         let p = (self.g.x, self.g.y);
-        assert!(!self.g.blocked(self.g.map, p.0, p.1), "standing inside something at {p:?} in {}", self.g.m().name);
+        assert!(
+            !self.g.blocked(self.g.map, p.0, p.1),
+            "standing inside something at {p:?} in {}",
+            self.g.this_map().name
+        );
         if self.shots && self.frames % 11 == 0 {
-            lanternkin::engine::gfx::save_ppm(&self.g.cv, &format!("shots/p{}_{:04}.ppm", self.g.map, self.n));
+            lanternkin::engine::gfx::save_ppm(&self.g.canvas, &format!("shots/p{}_{:04}.ppm", self.g.map, self.n));
             self.n += 1;
         }
     }
@@ -369,7 +373,7 @@ impl Bot {
                 goal = Some(p);
                 break;
             }
-            if matches!(self.g.m().ent(p.0, p.1), Some(Ent::Warp(..))) && p != self.at() {
+            if matches!(self.g.this_map().ent(p.0, p.1), Some(Entity::Warp(..))) && p != self.at() {
                 continue;
             }
             for d in 0..4 {
@@ -380,7 +384,7 @@ impl Bot {
                 }
             }
         }
-        let mut p = goal.unwrap_or_else(|| panic!("no way there from {:?} in {}", self.at(), self.g.m().name));
+        let mut p = goal.unwrap_or_else(|| panic!("no way there from {:?} in {}", self.at(), self.g.this_map().name));
         let mut dirs = vec![];
         while p != self.at() {
             let (a, d) = from[&p];
@@ -538,7 +542,7 @@ fn play(door: usize, mark: char, map: usize) {
             c.g.tick(if i % 2 == 0 { Pad::A } else { 0 });
         }
         let k = c.g.arena().expect("a meeting").b.kin(1);
-        assert!(k.sp == sp && k.gild);
+        assert!(k.kind == sp && k.gild);
         // Once befriended it leaves the hall for good.
         b.g.flags[flag] = true;
         b.t(0);

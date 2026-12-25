@@ -3,7 +3,7 @@ use crate::data::{Goal, QUESTS};
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::{CREAM, DIM, W};
 use crate::engine::pad::Pad;
-use crate::game::{Ev, Game};
+use crate::game::{Event, Game};
 use crate::kin;
 
 /// The frame on which it changes, and from which on it can no longer be stopped.
@@ -29,13 +29,13 @@ impl Game {
         if frame > 200 && (pad.hit(Pad::A) || frame > 420) {
             return self.autosave();
         }
-        self.ev.push_front(Ev::Evolve(kin, frame + 1, form, heartstone));
+        self.events.push_front(Event::Evolve(kin, frame + 1, form, heartstone));
     }
 
     fn change_form(&mut self, kin: usize, form: u16) {
         let kin = &mut self.party[kin];
         let (old, max_hp, knew) = (kin.name(), kin.max_hp(), kin.known());
-        kin.sp = form;
+        kin.kind = form;
         kin.keep(&knew);
         kin.hp += kin.max_hp() - max_hp;
         self.toast = (0, format!("{old} blazed up into {}!", kin.species().name));
@@ -50,7 +50,7 @@ impl Game {
 
     pub(super) fn draw_evolve(&mut self, kin: usize, frame: i32, form: u16, heartstone: bool) {
         let Some(kin) = self.party.get(kin) else { return };
-        let c = &mut self.cv;
+        let c = &mut self.canvas;
         let changing = frame < CHANGE;
         c.clear(0x1f1a3a);
         let pulse = ((frame as f32 * 0.12).sin() * 6.0) as i32;
@@ -64,7 +64,7 @@ impl Game {
         } else {
             1.0 - ((frame - CHANGE) as f32 / 30.0).min(1.0)
         };
-        let picture = kin::art::finish(if new { form } else { kin.sp } as usize, 112, kin.gild);
+        let picture = kin::art::finish(if new { form } else { kin.kind } as usize, 112, kin.gild);
         c.blit_fx(&picture, 104, 48, false, 0xfff6d8, white, 112);
         c.panel(0, 186, W, 54);
         if changing {

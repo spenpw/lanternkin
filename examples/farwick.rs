@@ -28,7 +28,7 @@ fn at(map: usize, x: i32, y: i32, d: u8, flags: &[usize], done: u8) -> Game {
 
 fn main() {
     let only = std::env::args().nth(1).unwrap_or_default();
-    let shot = |g: &Game, n: &str| save_ppm(&g.cv, &format!("shots/f_{n}.ppm"));
+    let shot = |g: &Game, n: &str| save_ppm(&g.canvas, &format!("shots/f_{n}.ppm"));
     let scene = |n: &str, m, x, y, d, fl: &[usize], done| {
         if n.starts_with(&only) {
             let g = at(m, x, y, d, fl, done);
@@ -76,7 +76,7 @@ fn main() {
     if "e".starts_with(&only) {
         let mut g = at(FARWICK, 15, 13, UP, &lit, 7);
         let s = f::dawn_for_pictures();
-        g.debug_event(Ev::Show(s));
+        g.debug_event(Event::Show(s));
         run(&mut g, 0, 33);
         let mut t = 0;
         for (i, n) in [20, 90, 150, 250, 340, 440, 560, 700].into_iter().enumerate() {
@@ -87,7 +87,7 @@ fn main() {
     }
     if "w".starts_with(&only) {
         let mut g = at(GRANARY, 10, 4, UP, &[222, 223, 229, 230, 224, 231], 7);
-        g.debug_event(Ev::Fight(Foe::Rare(232), vec![Kin::new(256, 44)]));
+        g.debug_event(Event::Fight(Foe::Rare(232), vec![Kin::new(256, 44)]));
         let mut n = 0;
         for i in 0..6000 {
             let play = g.arena().is_some_and(|a| a.screen().0 == 1);

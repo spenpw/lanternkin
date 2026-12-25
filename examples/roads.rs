@@ -25,7 +25,7 @@ fn at((map, x, y, d): (usize, i32, i32, u8), team: &[u16], flags: &[usize], taug
 }
 
 fn shot(g: &Game, n: &str) {
-    save_ppm(&g.cv, &format!("shots/r_{n}.ppm"));
+    save_ppm(&g.canvas, &format!("shots/r_{n}.ppm"));
 }
 
 fn main() {

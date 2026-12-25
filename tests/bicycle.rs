@@ -63,7 +63,7 @@ fn path(g: &Game, goal: impl Fn(i32, i32) -> bool) -> Option<Vec<u8>> {
             v.reverse();
             return Some(v);
         }
-        if p != start && matches!(MAPS[m].ent(p.0, p.1), Some(Ent::Warp(..))) {
+        if p != start && matches!(MAPS[m].ent(p.0, p.1), Some(Entity::Warp(..))) {
             continue;
         }
         for d in 0..4u8 {
@@ -95,7 +95,7 @@ fn a_tap_gets_on_and_off_and_nothing_else_does() {
     g.tick(Pad::B);
     run(&mut g, 0, 6);
     assert!(g.idle() && !g.cycling());
-    g.debug_event(Ev::Say("Hello.".into()));
+    g.debug_event(Event::Say("Hello.".into()));
     run(&mut g, 0, 60);
     g.tick(Pad::B);
     g.tick(Pad::B);
@@ -172,13 +172,13 @@ fn speeds_are_as_promised() {
 fn speed_never_skips_a_tile_or_a_keeper() {
     let mut r = Rng(11);
     let mut spotted = 0;
-    for map in (0..MAPS.len()).filter(|m| rides(*m) && !MAPS[*m].ents.is_empty()) {
+    for map in (0..MAPS.len()).filter(|m| rides(*m) && !MAPS[*m].entities.is_empty()) {
         let m = &MAPS[map];
         for (k, e) in m
-            .ents
+            .entities
             .iter()
-            .filter_map(|e| if let Ent::Keeper(k, _) = e.2 { Some((k, e)) } else { None })
-            .chain([(99, &m.ents[0])])
+            .filter_map(|e| if let Entity::Keeper(k, _) = e.2 { Some((k, e)) } else { None })
+            .chain([(99, &m.entities[0])])
         {
             // From somewhere near the keeper, unbeaten, or anywhere at all.
             let (kx, ky) = m.find(e.0).unwrap();
@@ -228,8 +228,8 @@ fn speed_never_skips_a_tile_or_a_keeper() {
                 last = (g.map, g.x, g.y);
                 // Settled on a tile that a keeper watches? Then they have spoken.
                 if g.prog() == 0 && g.idle_but_moving() && (g.x, g.y) != (x, y) {
-                    for (c, _, e) in m.ents {
-                        if let Ent::Keeper(j, d) = e {
+                    for (c, _, e) in m.entities {
+                        if let Entity::Keeper(j, d) = e {
                             if !g.flags[*j] && lanternkin::story::waits(*j, &g.flags).is_none() {
                                 let (kx, ky) = m.find(*c).unwrap();
                                 for n in 1..=4 {
@@ -306,7 +306,7 @@ fn wild_kin_still_turn_up_and_you_ride_on_afterwards() {
 #[test]
 fn the_bicycle_waits_where_it_cannot_go() {
     for (i, m) in MAPS.iter().enumerate() {
-        let puzzle = m.ents.iter().any(|e| matches!(e.2, Ent::Piece(_)))
+        let puzzle = m.entities.iter().any(|e| matches!(e.2, Entity::Piece(_)))
             || (FROGWALK..=STAIR).contains(&i)
             || (FROSTLIGHT..=FIRSTSTAR).contains(&i);
         assert_eq!(
@@ -461,7 +461,7 @@ fn folk_and_stones_are_well_placed() {
         let flood = |stop: &dyn Fn(i32, i32) -> bool| {
             let mut q: Vec<(i32, i32)> = (0..m.h())
                 .flat_map(|y| (0..m.w()).map(move |x| (x, y)))
-                .filter(|&(x, y)| matches!(m.ent(x, y), Some(Ent::Warp(..))))
+                .filter(|&(x, y)| matches!(m.ent(x, y), Some(Entity::Warp(..))))
                 .take(1)
                 .collect();
             let mut seen: HashSet<(i32, i32)> = q.iter().copied().collect();
@@ -469,7 +469,7 @@ fn folk_and_stones_are_well_placed() {
                 for d in 0..4 {
                     let n = (x + delta(d).0, y + delta(d).1);
                     if !solid(m.tile(n.0, n.1))
-                        && !m.ent(n.0, n.1).is_some_and(|e| !matches!(e, Ent::Warp(..) | Ent::Fog(_)))
+                        && !m.ent(n.0, n.1).is_some_and(|e| !matches!(e, Entity::Warp(..) | Entity::Fog(_)))
                         && !stop(n.0, n.1)
                         && seen.insert(n)
                     {
@@ -578,7 +578,7 @@ fn deliver(bike: bool) -> (i32, Game) {
         assert_eq!(g.map, map, "{}", g.debug());
         let next = ROUTE.get(i + 1).copied();
         let goal = |x: i32, y: i32| match next {
-            Some(n) => matches!(MAPS[map].ent(x, y), Some(Ent::Warp(to, ..)) if *to == n),
+            Some(n) => matches!(MAPS[map].ent(x, y), Some(Entity::Warp(to, ..)) if *to == n),
             None => (x, y) == (11, 3),
         };
         for _ in 0..6000 {
@@ -606,7 +606,7 @@ fn deliver(bike: bool) -> (i32, Game) {
         }
         run(&mut g, 0, 40);
     }
-    assert!(g.wheels.errand.is_none() && g.wheels.best > 0, "{} {}", g.m().name, g.debug());
+    assert!(g.wheels.errand.is_none() && g.wheels.best > 0, "{} {}", g.this_map().name, g.debug());
     talk_out(&mut g);
     eprintln!("bicycle {bike}: {} tiles in {} seconds", tiles, clock(g.wheels.best));
     (g.wheels.best, g)
@@ -627,7 +627,7 @@ fn buns_stay_hot_only_on_wheels() {
 fn flying_or_stepping_indoors_spoils_the_buns() {
     let mut g = rider(KILN, 11, 9, DOWN);
     g.wheels.errand = Some(5);
-    let s = path(&g, |x, y| matches!(MAPS[KILN].ent(x, y), Some(Ent::Warp(HKILN, ..)))).unwrap();
+    let s = path(&g, |x, y| matches!(MAPS[KILN].ent(x, y), Some(Entity::Warp(HKILN, ..)))).unwrap();
     for d in s {
         let at = (g.x, g.y);
         for _ in 0..40 {

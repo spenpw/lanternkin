@@ -84,7 +84,7 @@ pub const GATE_MAP: Map = Map {
         "TTTTTTTTT.::.TTTTTTTTT",
         "TTTTTTTTTT11TTTTTTTTTT",
     ],
-    ents: &[
+    entities: &[
         ('1', ':', Warp(WHISPER, '2', DOWN)),
         ('G', 'f', Later(F_NONE, KEEPER, DOWN, &[(F_ALWAYS, "The wicket is on the latch.")])),
         ('B', '.', Sign("")),
@@ -98,11 +98,11 @@ impl Game {
         if self.map != CANDLEWOOD {
             return false;
         }
-        match self.m().raw(x, y) {
+        match self.this_map().raw(x, y) {
             'B' => {
-                self.ev.push_back(Ev::Ask(
+                self.events.push_back(Event::Ask(
                     "The keeper's book lies open on its stand. Have a look?".into(),
-                    vec![Ev::Wood(Act::Book)],
+                    vec![Event::Wood(Act::Book)],
                 ));
                 return true;
             }
@@ -122,21 +122,21 @@ impl Game {
             'K' => {
                 if !self.flags[F_TOLD] {
                     self.say(TOLD);
-                    self.ev.push_back(Ev::Flag(F_TOLD));
+                    self.events.push_back(Event::Flag(F_TOLD));
                 } else {
                     let s = HELLO.iter().rev().find(|t| self.flags[t.0]).map_or("", |t| t.1);
                     self.say(s);
                 }
                 if self.wood.all_won() && !self.flags[F_KEEPSAKE] {
-                    self.ev.push_back(Ev::Wood(Act::Gift));
+                    self.events.push_back(Event::Wood(Act::Gift));
                 }
             }
             _ => return false,
         }
         if let Some(l) = self.wood.lit {
-            self.ev.push_back(Ev::Ask(
+            self.events.push_back(Event::Ask(
                 format!("Your candle is still burning on its hook, with {} left. Back in you go?", part(l.wax)),
-                vec![Ev::Wood(Act::Resume)],
+                vec![Event::Wood(Act::Resume)],
             ));
             return true;
         }
@@ -150,13 +150,13 @@ impl Game {
             ));
             return true;
         }
-        self.ev.push_back(Ev::Ask(
+        self.events.push_back(Event::Ask(
             if fee == 0 {
                 "The first candle is on the house. Leave your lantern and your kin by the stove, and go in?".into()
             } else {
                 format!("Leave your lantern and your kin by the stove, and take a candle for {fee} coins?")
             },
-            vec![Ev::Wood(Act::Enter)],
+            vec![Event::Wood(Act::Enter)],
         ));
         true
     }
@@ -169,7 +169,7 @@ impl Game {
             "All twelve. I've kept this gate for thirty years, and I've only ever managed nine.\n\
             This is the end of the first candle I ever took in there. It never did go out.",
         );
-        self.ev.push_back(Ev::Charm(LAST_WICK));
+        self.events.push_back(Event::Charm(LAST_WICK));
         self.autosave();
     }
 
@@ -188,18 +188,18 @@ impl Game {
         }
         self.synth.play(Tune::Night);
         self.autosave();
-        Some(Inside::Walk(Visit::new(&self.wood, self.level)))
+        Some(Inside::Walk(Visit::new(&self.wood, self.difficulty)))
     }
 
     /// Coming back to the gate, or to the game, with a candle still burning.
     pub(crate) fn wood_arrived(&mut self) {
-        if self.map != CANDLEWOOD || !self.ev.is_empty() {
+        if self.map != CANDLEWOOD || !self.events.is_empty() {
             return;
         }
         if let Some(l) = self.wood.lit {
-            self.ev.push_back(Ev::Ask(
+            self.events.push_back(Event::Ask(
                 format!("Your candle is still burning in Candlewood, with {} left. Go back in?", part(l.wax)),
-                vec![Ev::Wood(Act::Resume)],
+                vec![Event::Wood(Act::Resume)],
             ));
         }
     }
@@ -218,8 +218,8 @@ impl Game {
             match g {
                 Gain::Save => self.autosave(),
                 Gain::Friend(k) => {
-                    let sp = k.sp as usize;
-                    (self.seen[sp], self.friend[sp]) = (true, true);
+                    let kind = k.kind as usize;
+                    (self.seen[kind], self.friend[kind]) = (true, true);
                     let full = self.party.len() >= 6;
                     if full {
                         self.lodge.push(k);
@@ -235,7 +235,7 @@ impl Game {
                     let Inside::Walk(v) = i else { continue };
                     self.wood.lit = None;
                     let names: Vec<&str> =
-                        (0..SHY.len()).filter(|k| v.lit.won >> k & 1 == 1).map(|k| SPECIES[SHY[k].sp].name).collect();
+                        (0..SHY.len()).filter(|k| v.lit.won >> k & 1 == 1).map(|k| SPECIES[SHY[k].kind].name).collect();
                     self.say(match why {
                         Out::Burnt => {
                             "The candle gutters and goes out. A stove door opens somewhere, and you follow the glow \

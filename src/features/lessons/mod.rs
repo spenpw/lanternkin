@@ -9,7 +9,7 @@ use crate::engine::gfx::*;
 use crate::features::Feature;
 pub use crate::flags::lessons::*;
 use crate::game::Figure;
-use crate::game::{Ev, Game, Pad};
+use crate::game::{Event, Game, Pad};
 use crate::kin;
 use crate::menus::draw_types;
 use crate::world::maps::*;
@@ -27,13 +27,13 @@ pub static FEATURE: Feature = Feature {
     greet: Game::lesson_gift,
     beaten: |g, keeper, first| {
         if first {
-            g.lesson_gift(&Ent::Keeper(keeper, 0));
+            g.lesson_gift(&Entity::Keeper(keeper, 0));
         }
     },
     stand: |g, figures| {
         for (x, y, spot) in standing(g.map, &g.lessons) {
             figures.push(match spot {
-                Spot::Scroll(i) => Figure::own(x, y, move |g, t| draw_scroll(&mut g.cv, i, t)),
+                Spot::Scroll(i) => Figure::own(x, y, move |g, t| draw_scroll(&mut g.canvas, i, t)),
                 Spot::Tutor(i) => {
                     let dir = if g.talking_to(x, y) { g.dir ^ 1 } else { TUTORS[i].dir };
                     Figure::person(x, y, TUTORS[i].look, dir)
@@ -231,16 +231,16 @@ pub fn level_for(m: u8) -> u8 {
 const HEFTY: [u8; 7] = [4, 25, 53, 79, 93, 95, 98];
 
 /// Can this kind of kin ever learn a move? Worked out from its types and its build. `Yes` or the reason why not.
-pub fn suits(sp: &Species, m: u8) -> Can {
+pub fn suits(kind: &Species, m: u8) -> Can {
     use Ty::*;
     let mv = &MOVES[m as usize];
-    let own = sp.types();
+    let own = kind.types();
     if mv.ty != Plain && !own.contains(&mv.ty) {
         // Neighbours borrow from each other, as long as both of its types get along with the move. Plain gets along
         // with all.
         for t in own {
             if t != Plain && !akin(t, mv.ty) {
-                return if sp.ty2.is_some() && (t.against(mv.ty) > 1.0 || mv.ty.against(t) > 1.0) {
+                return if kind.ty2.is_some() && (t.against(mv.ty) > 1.0 || mv.ty.against(t) > 1.0) {
                     Can::AtOdds(t)
                 } else {
                     Can::NotItsKind
@@ -253,11 +253,11 @@ pub fn suits(sp: &Species, m: u8) -> Can {
     }
 
     // Then its build: a slow kin can't dart in first, and a slight one has nothing to shove with.
-    let all: i32 = sp.base.iter().sum();
-    if matches!(mv.fx, Fx::First | Fx::Raise(2, _)) && sp.base[3] * 16 < all * 3 {
+    let all: i32 = kind.base.iter().sum();
+    if matches!(mv.effect, Effect::First | Effect::Raise(2, _)) && kind.base[3] * 16 < all * 3 {
         return Can::TooSlow;
     }
-    if HEFTY.contains(&m) && (sp.base[0] + sp.base[2]) * 20 < all * 9 {
+    if HEFTY.contains(&m) && (kind.base[0] + kind.base[2]) * 20 < all * 9 {
         return Can::TooLight;
     }
     Can::Yes
@@ -268,7 +268,7 @@ pub fn can(k: &Kin, m: u8) -> Can {
         return Can::Knows;
     }
     match suits(k.species(), m) {
-        Can::Yes if k.lvl < level_for(m) => Can::Later(level_for(m)),
+        Can::Yes if k.level < level_for(m) => Can::Later(level_for(m)),
         c => c,
     }
 }
@@ -398,7 +398,7 @@ pub fn about(i: usize, party: &[Kin]) -> String {
         "{}\n{}, {}. {}",
         m.desc,
         m.ty.name(),
-        if m.pow > 0 { power(m) } else { format!("Focus {}", m.cost) },
+        if m.power > 0 { power(m) } else { format!("Focus {}", m.cost) },
         takers(party, LESSONS[i].mv)
     )
 }
@@ -426,7 +426,7 @@ impl Game {
     /// Walked up to a scroll or a tutor and pressed A.
     pub(crate) fn lesson_meet(&mut self, s: Spot) {
         match s {
-            Spot::Scroll(i) => self.ev.push_back(Ev::Lesson(i)),
+            Spot::Scroll(i) => self.events.push_back(Event::Lesson(i)),
             Spot::Tutor(i) => {
                 self.say(TUTORS[i].talk);
                 if !self.flags[F_TOLD_TUTOR] {
@@ -436,18 +436,18 @@ impl Game {
                         Kin take to Plain moves and their own types, and borrow from types that get along: Moss and \
                         Stone, Ember and Spark, Tide and Gale.",
                     );
-                    self.ev.push_back(Ev::Flag(F_TOLD_TUTOR));
+                    self.events.push_back(Event::Flag(F_TOLD_TUTOR));
                 }
-                self.ev.push_back(Ev::Tutor(i));
+                self.events.push_back(Event::Tutor(i));
             }
         }
     }
 
     /// A beaten keeper, or the host of the trial, may have a lesson waiting. True if they did.
-    pub(crate) fn lesson_gift(&mut self, e: &Ent) -> bool {
+    pub(crate) fn lesson_gift(&mut self, e: &Entity) -> bool {
         let due = |l: &Lesson| match (l.from, e) {
-            (Gift(k, _), Ent::Keeper(j, _)) => k == *j && self.flags[k],
-            (Trial(r), Ent::Trial) => self.trial >= r,
+            (Gift(k, _), Entity::Keeper(j, _)) => k == *j && self.flags[k],
+            (Trial(r), Entity::Trial) => self.trial >= r,
             _ => false,
         };
         let Some(i) = (0..N).find(|&i| !self.lessons[i] && due(&LESSONS[i])) else {
@@ -460,7 +460,7 @@ impl Game {
                 self.trial
             )),
         }
-        self.ev.push_back(Ev::Lesson(i));
+        self.events.push_back(Event::Lesson(i));
         true
     }
     pub(crate) fn lesson_get(&mut self, i: usize) {

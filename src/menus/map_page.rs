@@ -35,8 +35,8 @@ pub(super) fn keys(g: &mut Game, pad: &Pad, turn: &mut Turn) {
 
 pub(super) fn draw(g: &mut Game) {
     let view = view(g);
-    g.chart.draw(&mut g.cv, &view, g.ticks as i32);
+    g.chart.draw(&mut g.canvas, &view, g.ticks as i32);
     if let Some(hint) = g.fly_hint(PLACES[g.chart.cur].map) {
-        skills::art::hint(&mut g.cv, hint);
+        skills::art::hint(&mut g.canvas, hint);
     }
 }

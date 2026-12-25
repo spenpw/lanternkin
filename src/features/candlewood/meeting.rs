@@ -100,7 +100,7 @@ pub struct Meeting {
     edge: i32,
     blame: [f32; 5],
     /// 0 gentle, 1 standard, 2 fierce.
-    level: u8,
+    difficulty: u8,
     rng: Rng,
 }
 
@@ -132,7 +132,7 @@ impl Meeting {
             again: false,
             edge: 0,
             blame: [0.0; 5],
-            level,
+            difficulty: level,
             rng,
         };
         m.turn(Mind::Busy);
@@ -148,11 +148,11 @@ impl Meeting {
     }
 
     fn nerve(&self) -> f32 {
-        self.shy().nerve * [0.7, 1.0, 1.2][self.level.min(2) as usize]
+        self.shy().nerve * [0.7, 1.0, 1.2][self.difficulty.min(2) as usize]
     }
 
     fn warn(&self) -> i32 {
-        self.shy().warn * [14, 10, 9][self.level.min(2) as usize] / 10
+        self.shy().warn * [14, 10, 9][self.difficulty.min(2) as usize] / 10
     }
 
     fn turn(&mut self, m: Mind) {

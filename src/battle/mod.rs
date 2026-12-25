@@ -2,7 +2,7 @@
 pub mod arena;
 use crate::data::*;
 pub use crate::engine::rng::Rng;
-pub use crate::kin::{Kin, MAX_LVL};
+pub use crate::kin::{Kin, MAX_LEVEL};
 use crate::story::{self, Trick};
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Foe {
@@ -294,13 +294,17 @@ impl Battle {
     }
 
     pub fn estimate(&self, s: usize, mv: &Move) -> f32 {
-        if mv.pow == 0 {
+        if mv.power == 0 {
             return 0.0;
         }
         let (a, d) = (self.kin(s), self.kin(1 - s));
         let own = if a.species().types().contains(&mv.ty) { 1.25 } else { 1.0 };
         let eff = d.species().takes(mv.ty);
-        let pow = if mv.fx == Fx::Spend { mv.pow * self.side[s].focus.max(1) } else { mv.pow };
+        let pow = if mv.effect == Effect::Spend {
+            mv.power * self.side[s].focus.max(1)
+        } else {
+            mv.power
+        };
         let mut k = own * eff * self.sky.boost(mv.ty);
         if eff > 1.0 && a.charm == PRISM {
             k *= 1.2;
@@ -314,7 +318,7 @@ impl Battle {
         if self.side[1 - s].fresh && d.talent() == Trait::RoundShell {
             k *= 0.5;
         }
-        pow as f32 * self.stat(s, 0) / self.stat(1 - s, 1) * (14.0 + 2.2 * a.lvl as f32) / 125.0 * k
+        pow as f32 * self.stat(s, 0) / self.stat(1 - s, 1) * (14.0 + 2.2 * a.level as f32) / 125.0 * k
     }
 
     pub fn affordable(&self, s: usize, i: usize) -> bool {
@@ -373,29 +377,29 @@ impl Battle {
         for i in opts {
             let mv = &MOVES[me.moves[i] as usize];
             let dmg = self.estimate(1, mv).min(hp);
-            let mut v = dmg * mv.acc as f32 / 100.0 - self.cost(1, mv) as f32 * 0.4;
+            let mut v = dmg * mv.accuracy as f32 / 100.0 - self.cost(1, mv) as f32 * 0.4;
             if dmg >= hp {
                 v += 40.0;
             }
             let early = me.hp * 3 > me.max_hp() * 2;
-            v += match mv.fx {
-                Fx::Mend(p) if me.hp * 2 < me.max_hp() => (me.max_hp() * p / 100) as f32,
-                Fx::Inflict(_, p) if self.kin(0).status == Status::Fine => p as f32 * 0.12,
-                Fx::Raise(st, n) if early && self.side[1].stage[st] < 2 => 7.0 * n as f32,
-                Fx::Lower(st, n) if self.side[0].stage[st] > -2 => 4.0 * n as f32,
-                Fx::Gather(_) if self.side[1].focus < 2 => 11.0,
-                Fx::Siphon => 2.0,
-                Fx::Drain => dmg * 0.4,
-                Fx::Recoil => -dmg * 0.25,
-                Fx::Sky(w) if w != self.sky && early => {
+            v += match mv.effect {
+                Effect::Mend(p) if me.hp * 2 < me.max_hp() => (me.max_hp() * p / 100) as f32,
+                Effect::Inflict(_, p) if self.kin(0).status == Status::Fine => p as f32 * 0.12,
+                Effect::Raise(st, n) if early && self.side[1].stage[st] < 2 => 7.0 * n as f32,
+                Effect::Lower(st, n) if self.side[0].stage[st] > -2 => 4.0 * n as f32,
+                Effect::Gather(_) if self.side[1].focus < 2 => 11.0,
+                Effect::Siphon => 2.0,
+                Effect::Drain => dmg * 0.4,
+                Effect::Recoil => -dmg * 0.25,
+                Effect::Sky(w) if w != self.sky && early => {
                     if me.species().types().iter().any(|t| w.boost(*t) > 1.0) {
                         12.0
                     } else {
                         -10.0
                     }
                 }
-                Fx::Cleanse if me.status != Status::Fine || self.side[1].stage.iter().any(|s| *s < 0) => 12.0,
-                _ if mv.pow == 0 => -20.0,
+                Effect::Cleanse if me.status != Status::Fine || self.side[1].stage.iter().any(|s| *s < 0) => 12.0,
+                _ if mv.power == 0 => -20.0,
                 _ => 0.0,
             };
             v += rng.below(5) as f32;
@@ -478,7 +482,7 @@ impl Battle {
         }
         let prio = |b: &Battle, s: usize, a: Action| match a {
             Action::Move(i) => {
-                let f = b.kin(s).moves.get(i).is_some_and(|&m| MOVES[m as usize].fx == Fx::First);
+                let f = b.kin(s).moves.get(i).is_some_and(|&m| MOVES[m as usize].effect == Effect::First);
                 b.stat(s, 2) + if f { 10000.0 } else { 0.0 } + b.trick.map_or(0.0, |t| (t.speed)(b, s))
             }
             _ => -1.0,
@@ -643,24 +647,24 @@ impl Battle {
         let o = 1 - s;
         let raw = self.estimate(s, mv);
         if cost > 0 {
-            let f = if mv.fx == Fx::Spend { 0 } else { self.side[s].focus - cost };
+            let f = if mv.effect == Effect::Spend { 0 } else { self.side[s].focus - cost };
             self.set_focus(s, f);
         }
-        let mut acc = mv.acc as f32;
+        let mut acc = mv.accuracy as f32;
         if self.sky == Weather::Fog && !self.kin(s).species().types().contains(&Ty::Gloom) {
             acc *= 0.88;
         }
         if self.sky == Weather::Fog && self.kin(o).talent() == Trait::FogBorn {
             acc *= 0.75;
         }
-        let aimed = mv.pow > 0 || matches!(mv.fx, Fx::Inflict(..) | Fx::Lower(..));
+        let aimed = mv.power > 0 || matches!(mv.effect, Effect::Inflict(..) | Effect::Lower(..));
         if aimed && !rng.pct(acc as u32) {
             self.say("But it missed!");
             return;
         }
         let ol = self.label(o);
         let mut dealt = 0;
-        if mv.pow > 0 {
+        if mv.power > 0 {
             self.steps.push(Step::Strike(s, mv.ty));
             let lucky = if self.kin(s).talent() == Trait::Lucky { 14 } else { 0 }
                 + if self.kin(s).charm == CLOVER { 9 } else { 0 };
@@ -725,14 +729,14 @@ impl Battle {
                 }
             }
         }
-        match mv.fx {
-            Fx::Inflict(st, p) if self.kin(o).alive() => {
+        match mv.effect {
+            Effect::Inflict(st, p) if self.kin(o).alive() => {
                 let done = rng.pct(p) && self.afflict(o, st, true);
-                if !done && mv.pow == 0 {
+                if !done && mv.power == 0 {
                     self.say("But nothing came of it.");
                 }
             }
-            Fx::Sky(w) => {
+            Effect::Sky(w) => {
                 if self.sky == w && self.sky_left != 1 {
                     self.say("The weather is already so.");
                 } else {
@@ -740,7 +744,7 @@ impl Battle {
                     self.call_sky(w, v);
                 }
             }
-            Fx::Cleanse => {
+            Effect::Cleanse => {
                 self.kin_mut(s).status = Status::Fine;
                 for v in self.side[s].stage.iter_mut() {
                     *v = (*v).max(0);
@@ -749,15 +753,15 @@ impl Battle {
                 self.steps.push(Step::Mood(s, Status::Fine));
                 self.say(format!("{l} feels clear again."));
             }
-            Fx::Recoil if dealt > 0 => {
+            Effect::Recoil if dealt > 0 => {
                 let d = (dealt / 4).max(1).min(self.kin(s).hp - 1);
                 if d > 0 {
                     self.hurt(s, d);
                     self.say(format!("{l} is hurt by its own charge."));
                 }
             }
-            Fx::Raise(st, n) | Fx::Lower(st, n) => {
-                let up = matches!(mv.fx, Fx::Raise(..));
+            Effect::Raise(st, n) | Effect::Lower(st, n) => {
+                let up = matches!(mv.effect, Effect::Raise(..));
                 let (t, tl) = if up { (s, &l) } else { (o, &ol) };
                 if !up && self.kin(t).alive() && self.kin(t).talent() == Trait::Unshaken {
                     self.say(format!("{tl} is Unshaken."));
@@ -773,7 +777,7 @@ impl Battle {
                     }
                 }
             }
-            Fx::Mend(p) => {
+            Effect::Mend(p) => {
                 let k = self.kin_mut(s);
                 k.hp = (k.hp + k.max_hp() * p / 100).min(k.max_hp());
                 let hp = k.hp;
@@ -781,26 +785,26 @@ impl Battle {
                 self.steps.push(Step::Hp(s, hp));
                 self.say(format!("{l} feels better."));
             }
-            Fx::Drain => {
+            Effect::Drain => {
                 let k = self.kin_mut(s);
                 k.hp = (k.hp + dealt / 2).min(k.max_hp());
                 let hp = k.hp;
                 self.steps.push(Step::Aura(s, 0x9ff0b0));
                 self.steps.push(Step::Hp(s, hp));
             }
-            Fx::Gather(n) => {
+            Effect::Gather(n) => {
                 let f = self.side[s].focus + n;
                 self.steps.push(Step::Aura(s, 0xffc14d));
                 self.set_focus(s, f);
             }
-            Fx::Siphon if self.side[o].focus > 0 => {
+            Effect::Siphon if self.side[o].focus > 0 => {
                 let (a, b) = (self.side[o].focus - 1, self.side[s].focus + 1);
                 self.set_focus(o, a);
                 self.set_focus(s, b);
             }
             _ => {}
         }
-        if mv.pow > 0 && self.kin(o).alive() && self.kin(o).status == Status::Snooze && rng.pct(50) {
+        if mv.power > 0 && self.kin(o).alive() && self.kin(o).status == Status::Snooze && rng.pct(50) {
             self.kin_mut(o).status = Status::Fine;
             self.steps.push(Step::Mood(o, Status::Fine));
             self.say(format!("{ol} was jolted awake!"));
@@ -850,17 +854,17 @@ impl Battle {
     }
 
     fn award(&mut self) {
-        let sp = self.kin(1).sp;
-        self.downed.push(sp);
+        let kind = self.kin(1).kind;
+        self.downed.push(kind);
         let mult = if self.foe.wild() { 10 } else { 15 };
-        let l = self.theirs[self.side[1].at].lvl as i32;
+        let l = self.theirs[self.side[1].at].level as i32;
         let full = (10 + 6 * l) * mult / 10;
         let (foe, out) = (self.side[1].at, self.side[0].at);
         let mut gains: Vec<(usize, i32)> = (0..self.mine.len())
-            .filter(|&i| self.mine[i].alive() && self.mine[i].lvl < MAX_LVL)
+            .filter(|&i| self.mine[i].alive() && self.mine[i].level < MAX_LEVEL)
             .map(|i| {
                 let gain = if self.fought[foe][i] { full } else { full / 2 };
-                let gain = (gain * glow_pct(l, self.mine[i].lvl as i32, self.foe.wild()) / 100).max(1);
+                let gain = (gain * glow_pct(l, self.mine[i].level as i32, self.foe.wild()) / 100).max(1);
                 (i, if self.mine[i].charm == LOCKET { gain * 3 / 2 } else { gain })
             })
             .collect();
@@ -884,15 +888,15 @@ impl Battle {
                 });
             }
             self.mine[i].xp += gain;
-            while self.mine[i].lvl < MAX_LVL && self.mine[i].xp >= self.mine[i].xp_need() {
+            while self.mine[i].level < MAX_LEVEL && self.mine[i].xp >= self.mine[i].xp_need() {
                 self.grew[i] = true;
                 let k = &mut self.mine[i];
                 let (before, known) = (k.max_hp(), k.known());
                 k.xp -= k.xp_need();
-                k.lvl += 1;
+                k.level += 1;
                 k.hp += k.max_hp() - before;
-                let (lvl, hp) = (k.lvl, k.hp);
-                let mut msgs = vec![format!("{n} grew to level {lvl}!")];
+                let (level, hp) = (k.level, k.hp);
+                let mut msgs = vec![format!("{n} grew to level {level}!")];
                 for m in k.known().into_iter().filter(|m| !known.contains(m)) {
                     let mn = MOVES[m as usize].name;
                     if k.moves.len() < 4 {
@@ -904,7 +908,7 @@ impl Battle {
                 }
                 if active {
                     self.steps.push(Step::Xp(1.0));
-                    self.steps.push(Step::Level(lvl));
+                    self.steps.push(Step::Level(level));
                     self.steps.push(Step::Hp(0, hp));
                 }
                 for m in msgs {
@@ -1021,7 +1025,7 @@ mod tests {
     fn glow_respects_lockets_the_level_cap_and_fallen_kin() {
         let mut b = trio();
         b.mine[1].charm = LOCKET;
-        b.mine[2].lvl = MAX_LVL;
+        b.mine[2].level = MAX_LEVEL;
         assert_eq!(beat(&mut b), [375, 280, 0]);
         assert_eq!(said(&b), ["Cobbin gained 375 glow.", "Crickle gained 280 glow."]);
         // Both fall at once: no glow for the fallen, and it hasn't faced whoever comes next.

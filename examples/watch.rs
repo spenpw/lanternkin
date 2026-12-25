@@ -21,7 +21,7 @@ fn at(map: usize, x: i32, y: i32, d: u8, flags: &[usize]) -> Game {
 
 fn main() {
     let only = std::env::args().nth(1).unwrap_or_default();
-    let shot = |g: &Game, n: &str| save_ppm(&g.cv, &format!("shots/w_{n}.ppm"));
+    let shot = |g: &Game, n: &str| save_ppm(&g.canvas, &format!("shots/w_{n}.ppm"));
     let scene = |n: &str, m, x, y, d, f: &[usize], wait| {
         if n.starts_with(&only) {
             let mut g = at(m, x, y, d, f);
@@ -90,7 +90,7 @@ fn main() {
     }
     if "k_morning".starts_with(&only) {
         let mut g = at(TALLOW, 6, 3, UP, &[247]);
-        g.debug_event(Ev::Show(w::morning_for_pictures()));
+        g.debug_event(Event::Show(w::morning_for_pictures()));
         run(&mut g, 0, 33);
         let mut t = 0;
         for (i, n) in [20, 150, 280, 420, 560, 680, 780, 1000].into_iter().enumerate() {

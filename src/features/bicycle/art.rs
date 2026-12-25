@@ -330,9 +330,9 @@ impl Game {
         } else {
             0
         };
-        let quick = self.prog > 0 && w.run > 4;
-        let kin = self.party.first().map(|k| kin::art::finish(k.sp as usize, 17, k.gild));
-        let c = &mut self.cv;
+        let quick = self.stride > 0 && w.run > 4;
+        let kin = self.party.first().map(|k| kin::art::finish(k.kind as usize, 17, k.gild));
+        let c = &mut self.canvas;
         c.ellipse(8, 14, if row == 2 { 13 } else { 6 }, 2, INK, 0.3);
         // Light on the road, further and brighter the faster she goes.
         let (dx, dy) = delta(self.dir);
@@ -468,7 +468,7 @@ pub(super) fn errand(g: &Game, c: &mut Canvas) {
         && !g.host.failing()
         && rides(m)
         && !g.afloat()
-        && g.ev.is_empty()
+        && g.events.is_empty()
         && g.banner_gone()
     {
         let s = if riding { "B: get off   A: bell" } else { "B: ride" };

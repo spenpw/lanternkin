@@ -20,8 +20,8 @@ use crate::battle::{Kin, Rng};
 use crate::data::{Look, LAST_WICK, SPECIES};
 use crate::engine::audio::{Sfx, Synth, Tune};
 pub use crate::flags::candlewood::*;
-use crate::game::{Ev, Game, Go, Pad};
-use crate::world::maps::{Ent::*, *};
+use crate::game::{Event, Game, Go, Pad};
+use crate::world::maps::{Entity::*, *};
 use std::collections::VecDeque;
 
 /// What a candle costs. The first one is free.

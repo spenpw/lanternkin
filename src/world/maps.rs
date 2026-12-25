@@ -19,7 +19,7 @@ pub fn delta(d: u8) -> (i32, i32) {
 pub type Lines = &'static [(usize, &'static str)];
 
 #[derive(Clone, Copy)]
-pub enum Ent {
+pub enum Entity {
     /// Destination map, destination marker, direction to step off that marker.
     Warp(usize, char, u8),
     Npc(Look, u8, Lines),
@@ -47,7 +47,7 @@ pub enum Ent {
     /// Part of a puzzle room: see puzzle.rs.
     Piece(crate::features::puzzle::Piece),
     /// Anything above, but only while the condition holds. Until then the tile is the one given here.
-    If(When, char, &'static Ent),
+    If(When, char, &'static Entity),
     /// Fog that lifts once its condition holds, and what it says before that.
     Mist(When, &'static str),
     /// Someone whose words and deeds are written in code.
@@ -58,11 +58,11 @@ pub enum Ent {
     Nook(usize, crate::features::skills::Thing),
 }
 
-use Ent::*;
+use Entity::*;
 
-impl Ent {
+impl Entity {
     /// What this is, whether or not it is there at the moment.
-    pub fn core(&'static self) -> &'static Ent {
+    pub fn core(&'static self) -> &'static Entity {
         if let If(_, _, e) = self {
             e.core()
         } else {
@@ -134,7 +134,7 @@ pub enum Biome {
 pub struct Map {
     pub name: &'static str,
     pub rows: &'static [&'static str],
-    pub ents: &'static [(char, char, Ent)],
+    pub entities: &'static [(char, char, Entity)],
     pub biome: Biome,
     pub tune: Tune,
     pub roof: u32,
@@ -227,28 +227,28 @@ impl Map {
     /// Terrain with entity markers resolved to what lies beneath them.
     pub fn tile(&self, x: i32, y: i32) -> char {
         let c = self.raw(x, y);
-        self.ents.iter().find(|e| e.0 == c).map_or(c, |e| e.1)
+        self.entities.iter().find(|e| e.0 == c).map_or(c, |e| e.1)
     }
 
     /// The same, for a game that has come this far: something conditional leaves its other tile until its time.
     pub fn tile_in(&self, x: i32, y: i32, flags: &[bool]) -> char {
         let c = self.raw(x, y);
-        match self.ents.iter().find(|e| e.0 == c) {
+        match self.entities.iter().find(|e| e.0 == c) {
             Some((_, _, If(w, shut, _))) if !w.holds(flags) => *shut,
             Some(e) => e.1,
             None => c,
         }
     }
 
-    pub fn ent(&self, x: i32, y: i32) -> Option<&'static Ent> {
-        let (c, ents) = (self.raw(x, y), self.ents);
-        ents.iter().find(|e| e.0 == c).map(|e| &e.2)
+    pub fn ent(&self, x: i32, y: i32) -> Option<&'static Entity> {
+        let (c, entities) = (self.raw(x, y), self.entities);
+        entities.iter().find(|e| e.0 == c).map(|e| &e.2)
     }
 
     /// Everyone and everything on the map, there now or not.
-    pub fn all(&self) -> impl Iterator<Item = &'static Ent> {
-        let ents = self.ents;
-        ents.iter().map(|e| e.2.core())
+    pub fn all(&self) -> impl Iterator<Item = &'static Entity> {
+        let entities = self.entities;
+        entities.iter().map(|e| e.2.core())
     }
 
     pub fn find(&self, c: char) -> Option<(i32, i32)> {
@@ -273,11 +273,11 @@ mod tests {
             for (y, r) in m.rows.iter().enumerate() {
                 assert_eq!(r.len(), m.w() as usize, "{} row {y}", m.name);
                 for c in r.chars() {
-                    let known = m.ents.iter().any(|e| e.0 == c) || "TRWwDLf~#%^=|kphbtc.,:\"_rxosunVq".contains(c);
+                    let known = m.entities.iter().any(|e| e.0 == c) || "TRWwDLf~#%^=|kphbtc.,:\"_rxosunVq".contains(c);
                     assert!(known, "{} row {y}: unknown tile {c}", m.name);
                 }
             }
-            for (c, _, e) in m.ents {
+            for (c, _, e) in m.entities {
                 assert!(m.find(*c).is_some(), "{}: marker {c} unused", m.name);
                 if let Warp(to, mk, d) = e.core() {
                     let t = &MAPS[*to];
@@ -285,7 +285,7 @@ mod tests {
                     let (dx, dy) = delta(*d);
                     assert!(!solid(t.tile(x + dx, y + dy)), "{} -> {}: lands in a wall", m.name, t.name);
                     assert!(
-                        t.ents.iter().any(|(k, _, e)| k == mk && matches!(e.core(), Warp(b, ..) if *b == mi)),
+                        t.entities.iter().any(|(k, _, e)| k == mk && matches!(e.core(), Warp(b, ..) if *b == mi)),
                         "one-way warp from {}",
                         m.name
                     );
@@ -306,13 +306,13 @@ fn entities_resolve() {
 #[cfg(test)]
 #[test]
 fn doors_open_and_fog_holds() {
-    let fog = |m: &Map, x: i32, y: i32| matches!(m.ent(x, y).map(Ent::core), Some(Fog(_) | Mist(..)));
+    let fog = |m: &Map, x: i32, y: i32| matches!(m.ent(x, y).map(Entity::core), Some(Fog(_) | Mist(..)));
     for m in MAPS.iter() {
         for y in 0..m.h() {
             for x in 0..m.w() {
                 if m.tile(x, y) == 'D' {
                     assert!(
-                        matches!(m.ent(x, y).map(Ent::core), Some(Warp(..))),
+                        matches!(m.ent(x, y).map(Entity::core), Some(Warp(..))),
                         "{}: door at {x},{y} leads nowhere",
                         m.name
                     );
@@ -338,7 +338,7 @@ fn doors_open_and_fog_holds() {
                         "{}: fog at {x},{y} can be walked around",
                         m.name
                     );
-                    let gate = |p: &(i32, i32)| matches!(m.ent(p.0, p.1).map(Ent::core), Some(Warp(..)));
+                    let gate = |p: &(i32, i32)| matches!(m.ent(p.0, p.1).map(Entity::core), Some(Warp(..)));
                     assert!(
                         !seen.iter().any(|p| gate(p) && (0..4).map(delta).any(|d| fog(m, p.0 + d.0, p.1 + d.1)))
                             || seen.len() < 6,
@@ -367,8 +367,8 @@ fn every_kin_is_obtainable() {
             got[w.0 as usize] = true;
         }
         for e in m.all() {
-            if let Guardian(sp, ..) = e {
-                got[*sp as usize] = true;
+            if let Guardian(kind, ..) = e {
+                got[*kind as usize] = true;
             }
         }
     }

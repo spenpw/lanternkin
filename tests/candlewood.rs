@@ -22,7 +22,7 @@ fn at_gate(kin: usize, coins: i32, level: u8, wood: Option<&str>) -> Game {
     h.party[0].charm = 2;
     h.lodge = vec![Kin::new(26, 9)];
     h.bag[HONEY] = 4;
-    (h.coins, h.level) = (coins, level);
+    (h.coins, h.difficulty) = (coins, level);
     for f in [F_START, F_BEACON] {
         h.flags[f] = true;
     }
@@ -174,7 +174,7 @@ fn careless_visitors_lose_kin_but_nothing_else() {
 }
 
 fn meeting(who: usize, level: u8, seed: u64) -> Meeting {
-    Meeting::new(who, Kin::new(SHY[who].sp as _, 13), false, level, seed)
+    Meeting::new(who, Kin::new(SHY[who].kind as _, 13), false, level, seed)
 }
 
 #[test]
@@ -258,13 +258,13 @@ fn a_kin_that_runs_off_says_why() {
                 0
             }
         });
-        assert!(end == Some(End::Bolted) && why == Blame::Moved, "{}: {end:?} {why:?}", SPECIES[SHY[who].sp].name);
+        assert!(end == Some(End::Bolted) && why == Blame::Moved, "{}: {end:?} {why:?}", SPECIES[SHY[who].kind].name);
         // Bringing the open flame right up to it, but only while it looks away.
         let (end, why) = play(who, &mut |m, _| if m.mind == Mind::Busy || m.gap() < POOL { Pad::RIGHT } else { 0 });
         assert!(
             end == Some(End::Bolted) && matches!(why, Blame::Glare | Blame::Moved),
             "{}: {end:?} {why:?}",
-            SPECIES[SHY[who].sp].name
+            SPECIES[SHY[who].kind].name
         );
         // Creeping up in the dark, then uncovering the flame before it knows you, again and again.
         let (end, why) = play(who, &mut |m, shaded| {
@@ -289,7 +289,7 @@ fn a_kin_that_runs_off_says_why() {
         assert!(
             end == Some(End::Bolted) && matches!(why, Blame::TooSoon | Blame::Glare),
             "{}: {end:?} {why:?}",
-            SPECIES[SHY[who].sp].name
+            SPECIES[SHY[who].kind].name
         );
     }
 }
@@ -393,7 +393,7 @@ fn every_glade_wakes_and_everybody_can_be_reached() {
     for g in 0..6 {
         assert_ne!(SHY[g * 2].food, SHY[g * 2 + 1].food, "two different bushes in {}", GLADES[g]);
     }
-    let mut sp: Vec<usize> = SHY.iter().map(|s| s.sp).collect();
+    let mut sp: Vec<usize> = SHY.iter().map(|s| s.kind).collect();
     assert!(
         sp.iter().all(|s| MAPS[CANDLEWOOD].wild.iter().any(|w| w.0 as usize == *s)),
         "the journal says where to look"
@@ -420,7 +420,7 @@ fn closing_the_game_loses_nothing() {
         }
         let Some(v) = visit(&g) else { break };
         if let Stage::Meet(m) = &v.stage {
-            met.push((m.who, m.kin.lvl, m.kin.temper, m.kin.gift, m.kin.gild));
+            met.push((m.who, m.kin.level, m.kin.temper, m.kin.gift, m.kin.gild));
         }
         let (lit, team) = (v.lit, g.party.len());
         assert!(g.save_now(), "the page may reload here");
@@ -504,18 +504,18 @@ fn old_and_broken_saves_load() {
 #[test]
 fn a_full_team_and_an_empty_purse() {
     let mut g = at_gate(6, 0, 1, None);
-    let team = g.party.iter().map(|k| (k.sp, k.lvl, k.hp, k.charm)).collect::<Vec<_>>();
+    let team = g.party.iter().map(|k| (k.kind, k.level, k.hp, k.charm)).collect::<Vec<_>>();
     enter(&mut g); // the first candle is free
     let won = stay(&mut g, 6, |v| v.coach()) as usize;
     assert!(won >= 2 && g.lodge.len() == 1 + won);
     assert_eq!(
-        g.party.iter().map(|k| (k.sp, k.lvl, k.hp, k.charm)).collect::<Vec<_>>(),
+        g.party.iter().map(|k| (k.kind, k.level, k.hp, k.charm)).collect::<Vec<_>>(),
         team,
         "the team waited by the stove, no better and no worse"
     );
     for k in &g.lodge[1..] {
-        let sp = k.sp as usize;
-        assert!(g.seen[sp] && g.friend[sp] && (LVLS.0..=LVLS.1).contains(&k.lvl));
+        let sp = k.kind as usize;
+        assert!(g.seen[sp] && g.friend[sp] && (LVLS.0..=LVLS.1).contains(&k.level));
     }
 
     // The second is not.

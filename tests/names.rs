@@ -13,7 +13,7 @@ fn world(party: Vec<Kin>) -> Game {
 
 /// Somebody joins, and the talk is pressed through until the name screen opens.
 fn befriend(g: &mut Game) {
-    g.debug_event(Ev::Join(6, 5));
+    g.debug_event(Event::Join(6, 5));
     for i in 0..200 {
         if g.naming_at().is_some() {
             return g.tick(0);
@@ -64,7 +64,7 @@ fn a_new_friend_can_be_named_or_skipped_with_one_press() {
         press(&mut g, skip);
         assert!(g.idle(), "one press moves on: {}", g.debug());
         let k = if full { g.lodge.last() } else { g.party.last() }.unwrap();
-        assert_eq!((k.sp as usize, k.nick, k.name()), (6, None, SPECIES[6].name));
+        assert_eq!((k.kind as usize, k.nick, k.name()), (6, None, SPECIES[6].name));
     }
     let mut g = world(vec![Kin::new(0, 12); 6]);
     befriend(&mut g);
@@ -91,13 +91,13 @@ fn a_name_is_changed_from_the_page_and_outlives_evolving_the_lodge_and_saving() 
 
     // Blazing up keeps the name and says what it has become.
     let to = SPECIES[72].alt[0].1;
-    g.debug_event(Ev::Evolve(0, 0, to, true));
+    g.debug_event(Event::Evolve(0, 0, to, true));
     for _ in 0..600 {
         g.tick(0);
     }
     assert_eq!((g.party[0].name(), g.party[0].species().name), ("Ember", SPECIES[to as usize].name));
     // In and out of the lodge.
-    g.debug_event(Ev::Lodge);
+    g.debug_event(Event::Lodge);
     g.tick(0);
     for b in [Pad::A, Pad::B] {
         press(&mut g, b);
@@ -107,7 +107,7 @@ fn a_name_is_changed_from_the_page_and_outlives_evolving_the_lodge_and_saving() 
     let mut h = boot(&g.to_save(), 6, 200);
     assert_eq!((h.lodge[0].name(), h.party[0].nick), ("Ember", None));
     assert_eq!(Game::new(1, Some(&s)).to_save(), s);
-    h.debug_event(Ev::Lodge);
+    h.debug_event(Event::Lodge);
     h.tick(0);
     for b in [Pad::RIGHT, Pad::A, Pad::B] {
         press(&mut h, b);

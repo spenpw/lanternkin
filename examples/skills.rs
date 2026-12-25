@@ -30,7 +30,7 @@ fn main() {
             .join(" ")
     );
     let all: Vec<usize> = (0..N_SKILLS).map(|k| F_SKILL + k).collect();
-    let shot = |g: &Game, n: &str| save_ppm(&g.cv, &format!("shots/k_{n}.ppm"));
+    let shot = |g: &Game, n: &str| save_ppm(&g.canvas, &format!("shots/k_{n}.ppm"));
     let mut g = at(MOSS, 4, 8, LEFT, &[5, 11], &[]);
     shot(&g, "teacher");
     tap(&mut g, Pad::A);

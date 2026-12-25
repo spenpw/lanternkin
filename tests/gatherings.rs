@@ -102,8 +102,8 @@ fn there_are_more_of_them_there_and_more_of_those_are_gilded() {
     let n = 8000;
     for _ in 0..n {
         let k = g.debug_flock(Kin::wild(MAPS[FERN].wild[0].0, 4, &mut r));
-        assert_eq!(k.lvl, 4);
-        if k.sp as usize == sp {
+        assert_eq!(k.level, 4);
+        if k.kind as usize == sp {
             them += 1;
             gold += k.gild as i32;
             if k.gild {

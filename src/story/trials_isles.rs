@@ -14,7 +14,7 @@ use crate::engine::gfx::*;
 use crate::features::puzzle::art::{ball, rolled};
 use crate::features::skills::{Thing::*, CRUMBLE, PRUNE};
 use crate::flags::{nooks::trials_isles as nooks, trials_home::SCARF as KEEP, trials_isles::*};
-use crate::game::{Ev, Game};
+use crate::game::{Event, Game};
 use crate::kin;
 use crate::world::maps::*;
 use crate::world::tiles::{cloud, P as TILE};
@@ -84,14 +84,14 @@ const QUIET_MAP: Map = Map {
         "##.....A..........####",
         "######################",
     ],
-    ents: &[
-        ('1', '.', Ent::Warp(RIME, 'j', LEFT)),
-        ('A', '.', Ent::Keeper(ELUNED, UP)),
-        ('C', '.', Ent::Keeper(ELUNED + 1, DOWN)),
+    entities: &[
+        ('1', '.', Entity::Warp(RIME, 'j', LEFT)),
+        ('A', '.', Entity::Keeper(ELUNED, UP)),
+        ('C', '.', Entity::Keeper(ELUNED + 1, DOWN)),
         (
             'S',
             '.',
-            Ent::Sign(
+            Entity::Sign(
                 "THE QUIET HALL\n\
                 Aunt Bolster is asleep. Every fifth step you take, she rolls over.\n\
                 When she rolls, be standing in soft snow. Stand on a bell and it rings, and she'll blow you back to \
@@ -128,28 +128,28 @@ const YARD_MAP: Map = Map {
         "##########################",
         "##########################",
     ],
-    ents: &[
-        ('1', '.', Ent::Warp(FLATS, 'l', LEFT)),
-        ('A', '.', Ent::Keeper(INES, DOWN)),
-        ('B', '.', Ent::Keeper(INES + 1, DOWN)),
-        ('C', '.', Ent::Keeper(INES + 2, LEFT)),
-        ('N', '.', Ent::Thing(&BELL)),
-        ('M', '.', Ent::Thing(&MAST)),
-        ('G', '#', Ent::Thing(&GATE_ROD)),
-        ('K', '.', Ent::Thing(&SILL)),
-        ('H', '.', Ent::Thing(&SILL)),
+    entities: &[
+        ('1', '.', Entity::Warp(FLATS, 'l', LEFT)),
+        ('A', '.', Entity::Keeper(INES, DOWN)),
+        ('B', '.', Entity::Keeper(INES + 1, DOWN)),
+        ('C', '.', Entity::Keeper(INES + 2, LEFT)),
+        ('N', '.', Entity::Thing(&BELL)),
+        ('M', '.', Entity::Thing(&MAST)),
+        ('G', '#', Entity::Thing(&GATE_ROD)),
+        ('K', '.', Entity::Thing(&SILL)),
+        ('H', '.', Entity::Thing(&SILL)),
         (
             'S',
             '.',
-            Ent::Sign(
+            Entity::Sign(
                 "THE ROD YARD\n\
                 Lightning strikes the tall mast. Then it jumps in a straight line to the nearest rod, up to four \
                 paces off, and on from there.\n\
                 Push the rods so that it reaches the gate. The sparks on the ground show where it will go.",
             ),
         ),
-        ('d', '.', Ent::Nook(nooks::YARD_HEDGE, Snag(PRUNE))),
-        ('e', '.', Ent::Nook(nooks::YARD_BOX, Find(&[Prize::Item(BRIGHT, 3), Prize::Item(EMBERSEED, 2)]))),
+        ('d', '.', Entity::Nook(nooks::YARD_HEDGE, Snag(PRUNE))),
+        ('e', '.', Entity::Nook(nooks::YARD_BOX, Find(&[Prize::Item(BRIGHT, 3), Prize::Item(EMBERSEED, 2)]))),
     ],
 };
 
@@ -188,25 +188,25 @@ const STAIR_MAP: Map = Map {
         "########e###########",
         "####################",
     ],
-    ents: &[
-        ('1', '.', Ent::Warp(ASH, 'm', UP)),
-        ('A', '.', Ent::Keeper(RAGNA, RIGHT)),
-        ('B', '.', Ent::Keeper(RAGNA + 1, LEFT)),
-        ('C', '.', Ent::Keeper(RAGNA + 2, UP)),
-        ('N', '.', Ent::Thing(&BELL)),
-        ('H', '.', Ent::Thing(&SILL)),
+    entities: &[
+        ('1', '.', Entity::Warp(ASH, 'm', UP)),
+        ('A', '.', Entity::Keeper(RAGNA, RIGHT)),
+        ('B', '.', Entity::Keeper(RAGNA + 1, LEFT)),
+        ('C', '.', Entity::Keeper(RAGNA + 2, UP)),
+        ('N', '.', Entity::Thing(&BELL)),
+        ('H', '.', Entity::Thing(&SILL)),
         (
             'S',
             '.',
-            Ent::Sign(
+            Entity::Sign(
                 "THE SLEEPING STAIR\n\
                 The mountain breathes through two vents at a time. A boulder plugs a vent for good, and then the \
                 mountain breathes through the next one along the glowing crack.\n\
                 A stone that starts to roll here doesn't stop until something stops it.",
             ),
         ),
-        ('d', '.', Ent::Nook(nooks::STAIR_ROCK, Snag(CRUMBLE))),
-        ('e', '.', Ent::Nook(nooks::STAIR_BOX, Find(&[Prize::Item(BALM, 3), Prize::Item(HONEY, 3)]))),
+        ('d', '.', Entity::Nook(nooks::STAIR_ROCK, Snag(CRUMBLE))),
+        ('e', '.', Entity::Nook(nooks::STAIR_BOX, Find(&[Prize::Item(BALM, 3), Prize::Item(HONEY, 3)]))),
     ],
 };
 
@@ -260,9 +260,9 @@ const fn apprentice(flag: usize, sight: i32, who: Keeper, then: fn(&mut Game)) -
 pub static FEATURE: Feature = Feature {
     maps: &[QUIET_MAP, YARD_MAP, STAIR_MAP],
     patches: &[
-        Patch::Add(RIME, &[(33, 15)], 'j', '.', Ent::Warp(QUIET, '1', RIGHT)),
-        Patch::Add(FLATS, &[(32, 13)], 'l', '.', Ent::Warp(RODYARD, '1', RIGHT)),
-        Patch::Add(ASH, &[(14, 20)], 'm', '.', Ent::Warp(STAIR, '1', DOWN)),
+        Patch::Add(RIME, &[(33, 15)], 'j', '.', Entity::Warp(QUIET, '1', RIGHT)),
+        Patch::Add(FLATS, &[(32, 13)], 'l', '.', Entity::Warp(RODYARD, '1', RIGHT)),
+        Patch::Add(ASH, &[(14, 20)], 'm', '.', Entity::Warp(STAIR, '1', DOWN)),
         // Something at each door that can be seen from the road. On the Flats the trees below would hide the gap, so
         // they make way for rock.
         Patch::Add(
@@ -270,11 +270,17 @@ pub static FEATURE: Feature = Feature {
             &[(32, 14)],
             'l',
             '.',
-            Ent::Sign("THE QUIET HALL\nPlease wipe your feet. Then please stop making that noise with your feet."),
+            Entity::Sign("THE QUIET HALL\nPlease wipe your feet. Then please stop making that noise with your feet."),
         ),
-        Patch::Add(FLATS, &[(32, 12)], 'j', '.', Ent::Thing(&WAYMARK)),
-        Patch::Add(FLATS, &[(31, 14), (32, 14), (33, 14), (31, 15), (32, 15), (33, 15)], 'm', '#', Ent::Thing(&ROCK)),
-        Patch::Add(ASH, &[(13, 19)], 'l', '.', Ent::Sign("THE SLEEPING STAIR\nWay down. Do not hum.")),
+        Patch::Add(FLATS, &[(32, 12)], 'j', '.', Entity::Thing(&WAYMARK)),
+        Patch::Add(
+            FLATS,
+            &[(31, 14), (32, 14), (33, 14), (31, 15), (32, 15), (33, 15)],
+            'm',
+            '#',
+            Entity::Thing(&ROCK),
+        ),
+        Patch::Add(ASH, &[(13, 19)], 'l', '.', Entity::Sign("THE SLEEPING STAIR\nWay down. Do not hum.")),
     ],
     duels: &[
         apprentice(
@@ -706,18 +712,18 @@ fn tread(g: &mut Game) -> bool {
         // A moment to lift your thumb before the step that counts.
         Tread::Stir => {
             s.hall.stir = 20;
-            g.ev.push_back(Ev::Wait(16));
+            g.events.push_back(Event::Wait(16));
         }
         Tread::Roll => {
             s.hall.stir = 40;
             g.synth.sfx(Sfx::Puff);
-            g.ev.push_back(Ev::Wait(30));
+            g.events.push_back(Event::Wait(30));
         }
         Tread::Ring => {
             (s.hall.stir, s.hall.swing) = (90, (me, 90));
             let n = s.hall.rung;
             g.synth.sfx(Sfx::Bell);
-            g.ev.push_back(Ev::Wait(50));
+            g.events.push_back(Event::Wait(50));
             if n == 1 {
                 g.say(
                     "Ting! Aunt Bolster snorts in her sleep. A great warm breath bowls you all the way back to the \
@@ -730,7 +736,7 @@ fn tread(g: &mut Game) -> bool {
                     ...But look. Somebody small has been across before you, and left paw prints in the snow.",
                 );
             }
-            g.ev.push_back(Ev::Go(QUIET, DOORS[0].0, DOORS[0].1, UP));
+            g.events.push_back(Event::Go(QUIET, DOORS[0].0, DOORS[0].1, UP));
         }
     }
     true
@@ -741,7 +747,7 @@ fn tick(g: &mut Game) {
         keepsake(g, i);
     }
     let Some(i) = trial(g.map) else { return };
-    let still = g.prog == 0;
+    let still = g.stride == 0;
     let s = &mut g.story.trials_isles;
     s.clock += 1;
     match i {
@@ -764,7 +770,7 @@ fn tick(g: &mut Game) {
                     y.strike = 60;
                     g.synth.sfx(Sfx::Strong);
                     g.toast = (150, "The gate is open!".into());
-                    g.ev.push_back(Ev::Wait(64));
+                    g.events.push_back(Event::Wait(64));
                 }
             }
         }
@@ -793,7 +799,7 @@ impl Roll {
 
 fn poke(g: &mut Game, x: i32, y: i32) -> bool {
     // A Warden beaten long ago still owes you something.
-    if let Some(e @ Ent::Keeper(k, _)) = g.here(g.map, x, y) {
+    if let Some(e @ Entity::Keeper(k, _)) = g.here(g.map, x, y) {
         if let Some(i) = TRIALS.iter().position(|t| t.1 == *k) {
             if g.flags[*k] && !g.flags[KEEP + i] {
                 keepsake(g, i);
@@ -872,7 +878,7 @@ fn shove(g: &mut Game, x: i32, y: i32, d: u8) -> Option<bool> {
     let r = Roll { from: at, to, d, vent, t: 0 };
     (s.stair.v, s.stair.roll) = (next, Some(r));
     g.synth.sfx(Sfx::Roll);
-    g.ev.push_back(Ev::Wait(r.len() + 2));
+    g.events.push_back(Event::Wait(r.len() + 2));
     Some(false)
 }
 
@@ -911,9 +917,9 @@ static BELL: Thing = Thing {
     },
     act: |g, _| {
         let i = trial(g.map).unwrap_or(1);
-        g.ev.push_back(Ev::Ask(
+        g.events.push_back(Event::Ask(
             "A bronze bell. Ring it, and put everything back as it was?".into(),
-            vec![Ev::Do(|g| g.synth.sfx(Sfx::Bell)), Ev::Go(TRIALS[i].0, g.x, g.y, g.dir)],
+            vec![Event::Do(|g| g.synth.sfx(Sfx::Bell)), Event::Go(TRIALS[i].0, g.x, g.y, g.dir)],
         ));
     },
 };
@@ -1070,7 +1076,7 @@ pub(super) fn tile(c: &mut Canvas, p: At, f: impl FnOnce(&mut Canvas)) {
 }
 
 pub(super) fn hero(g: &Game) -> At {
-    let k = if g.prog > 0 { g.prog } else { 48 };
+    let k = if g.stride > 0 { g.stride } else { 48 };
     (
         g.from.0 * TILE + (g.x - g.from.0) * TILE * k / 48,
         g.from.1 * TILE + (g.y - g.from.1) * TILE * k / 48,
@@ -1325,10 +1331,10 @@ fn stand(g: &Game, c: &mut Canvas, t: i32, front: bool) {
             for r in &s.yard.rods {
                 let mut p = (r.0 * TILE, r.1 * TILE);
                 if let Some((a, b)) = s.yard.slide {
-                    if b == *r && g.prog > 0 {
+                    if b == *r && g.stride > 0 {
                         p = (
-                            (a.0 * 48 + (b.0 - a.0) * g.prog) * TILE / 48,
-                            (a.1 * 48 + (b.1 - a.1) * g.prog) * TILE / 48,
+                            (a.0 * 48 + (b.0 - a.0) * g.stride) * TILE / 48,
+                            (a.1 * 48 + (b.1 - a.1) * g.stride) * TILE / 48,
                         );
                     }
                 }
@@ -1611,7 +1617,7 @@ mod tests {
             for d in 0..4 {
                 let n = step(p, d);
                 if !g.blocked(g.map, n.0, n.1)
-                    && (n == to || g.here(g.map, n.0, n.1).is_none_or(|e| !matches!(e, Ent::Warp(..))))
+                    && (n == to || g.here(g.map, n.0, n.1).is_none_or(|e| !matches!(e, Entity::Warp(..))))
                     && !from.contains_key(&n)
                 {
                     from.insert(n, (p, d));
@@ -1623,7 +1629,8 @@ mod tests {
     }
 
     fn walk(g: &mut Game, to: At) {
-        for d in way(g, to).unwrap_or_else(|| panic!("no way from {:?} to {to:?} in {}", (g.x, g.y), g.m().name)) {
+        for d in way(g, to).unwrap_or_else(|| panic!("no way from {:?} to {to:?} in {}", (g.x, g.y), g.this_map().name))
+        {
             go(g, d);
         }
     }
@@ -1651,7 +1658,8 @@ mod tests {
         !solid(MAPS[map].tile(p.0, p.1))
             && !matches!(
                 MAPS[map].ent(p.0, p.1),
-                Some(Ent::Warp(..) | Ent::Keeper(..) | Ent::Sign(_)) | Some(Ent::Thing(Thing { solid: true, .. }))
+                Some(Entity::Warp(..) | Entity::Keeper(..) | Entity::Sign(_))
+                    | Some(Entity::Thing(Thing { solid: true, .. }))
             )
     }
 
@@ -1875,7 +1883,7 @@ mod tests {
         h.flags[last] = false;
         let (kx, ky) = (0..MAPS[g.map].h())
             .flat_map(|y| (0..MAPS[g.map].w()).map(move |x| (x, y)))
-            .find(|p| matches!(MAPS[g.map].ent(p.0, p.1), Some(Ent::Keeper(k, _)) if *k == last))
+            .find(|p| matches!(MAPS[g.map].ent(p.0, p.1), Some(Entity::Keeper(k, _)) if *k == last))
             .unwrap();
         press(&mut h, (kx, ky));
         assert!(read(&mut h));
@@ -2032,7 +2040,7 @@ mod tests {
                 if g.map != TRIALS[i].0 {
                     break;
                 }
-                assert!(!g.blocked(g.map, g.x, g.y), "inside something at {},{} in {}", g.x, g.y, g.m().name);
+                assert!(!g.blocked(g.map, g.x, g.y), "inside something at {},{} in {}", g.x, g.y, g.this_map().name);
                 if g.idle() && n % 50 == 0 {
                     let (x, y) = MAPS[g.map].find('1').unwrap();
                     assert!(
@@ -2040,7 +2048,7 @@ mod tests {
                         "shut in at {},{} in {}",
                         g.x,
                         g.y,
-                        g.m().name
+                        g.this_map().name
                     );
                 }
             }
@@ -2055,7 +2063,7 @@ mod tests {
             m,
             (0..MAPS[m].h())
                 .flat_map(|y| (0..MAPS[m].w()).map(move |x| (x, y)))
-                .find(|p| matches!(MAPS[m].ent(p.0, p.1), Some(Ent::Keeper(j, _)) if *j == k))
+                .find(|p| matches!(MAPS[m].ent(p.0, p.1), Some(Entity::Keeper(j, _)) if *j == k))
                 .unwrap(),
         )
     }
@@ -2106,8 +2114,8 @@ mod tests {
             ok(g.text);
         }
         for m in FEATURE.maps {
-            for (_, _, e) in m.ents {
-                if let Ent::Sign(s) = e {
+            for (_, _, e) in m.entities {
+                if let Entity::Sign(s) = e {
                     ok(s);
                 }
             }
@@ -2123,7 +2131,7 @@ mod tests {
         let shot = |g: &mut Game, n: &str| {
             let was = std::mem::replace(&mut g.drawing, true);
             g.tick(0);
-            save_ppm(&g.cv, &format!("shots/ti_{n}.ppm"));
+            save_ppm(&g.canvas, &format!("shots/ti_{n}.ppm"));
             g.drawing = was;
         };
         let wait = |g: &mut Game, n: i32| {
@@ -2158,7 +2166,7 @@ mod tests {
                 }
             }
             for _ in 0..200 {
-                if g.prog == 0 {
+                if g.stride == 0 {
                     break;
                 }
                 g.tick(0);

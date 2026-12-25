@@ -17,8 +17,8 @@ pub fn mix(a: Rgb, b: Rgb, t: f32) -> Rgb {
 }
 
 /// Five-step colour ramp: shadows lean violet, highlights lean candle-yellow.
-pub fn ramp(base: Rgb, lvl: u8) -> Rgb {
-    match lvl {
+pub fn ramp(base: Rgb, level: u8) -> Rgb {
+    match level {
         0 => mix(base, 0x2a1f4a, 0.52),
         1 => mix(base, 0x2f2258, 0.26),
         2 => base,
@@ -28,9 +28,9 @@ pub fn ramp(base: Rgb, lvl: u8) -> Rgb {
 }
 
 /// The same five steps for living things: tones shift in strength and hue but never go chalky.
-pub(super) fn hide(base: Rgb, lvl: u8) -> Rgb {
+pub(super) fn hide(base: Rgb, level: u8) -> Rgb {
     let gain = |k: u32| [16, 8, 0].iter().fold(0, |a, s| a | ((base >> s & 255) * k / 100).min(255) << s);
-    match lvl {
+    match level {
         0 => mix(gain(66), 0x2a1848, 0.30),
         1 => mix(gain(84), 0x3a2470, 0.17),
         2 => base,

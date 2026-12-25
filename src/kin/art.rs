@@ -121,24 +121,24 @@ pub const ART: &[Art] = &[
 ];
 
 /// A kin's kit recipe, body plan first, and its size.
-pub fn build_of(sp: usize) -> (&'static str, f32) {
-    if sp < ART.len() {
-        (ART[sp].2, ART[sp].1)
+pub fn build_of(kind: usize) -> (&'static str, f32) {
+    if kind < ART.len() {
+        (ART[kind].2, ART[kind].1)
     } else {
-        let r = &ROSTER[sp - ART.len()];
+        let r = &ROSTER[kind - ART.len()];
         (r.art, r.size)
     }
 }
 
 /// Render a kin into a square of `size` logical units.
-pub fn render(sp: usize, size: i32) -> Sprite {
-    paint(sp, size, false)
+pub fn render(kind: usize, size: i32) -> Sprite {
+    paint(kind, size, false)
 }
 
 /// What each hand-drawn kin is made of.
 const STUFF: &[u8; 50] = b"uussffuussscffusssssssssuuuuuuuuffmmssuuffuufsurus";
-fn stuff(sp: usize) -> Stuff {
-    match STUFF.get(sp) {
+fn stuff(kind: usize) -> Stuff {
+    match STUFF.get(kind) {
         Some(b'u') => Stuff::Fur,
         Some(b'f') => Stuff::Feather,
         Some(b'r') => Stuff::Rock,
@@ -149,19 +149,19 @@ fn stuff(sp: usize) -> Stuff {
     }
 }
 
-fn paint(sp: usize, size: i32, gilded: bool) -> Sprite {
-    posed(sp, size, gilded, |_| {})
+fn paint(kind: usize, size: i32, gilded: bool) -> Sprite {
+    posed(kind, size, gilded, |_| {})
 }
 
 /// The same kin in another pose: `pose` may bend its shapes or change its eyes before it is painted.
-pub fn posed(sp: usize, size: i32, gilded: bool, pose: impl FnOnce(&mut Vec<S>)) -> Sprite {
-    let (pal, shapes): (Vec<Rgb>, Vec<S>) = if sp < ART.len() {
+pub fn posed(kind: usize, size: i32, gilded: bool, pose: impl FnOnce(&mut Vec<S>)) -> Sprite {
+    let (pal, shapes): (Vec<Rgb>, Vec<S>) = if kind < ART.len() {
         (
-            ART[sp].0.iter().copied().chain([rosy(ART[sp].0[0])]).collect(),
-            build(ART[sp].2, ART[sp].1, stuff(sp)).unwrap_or_default(),
+            ART[kind].0.iter().copied().chain([rosy(ART[kind].0[0])]).collect(),
+            build(ART[kind].2, ART[kind].1, stuff(kind)).unwrap_or_default(),
         )
     } else {
-        let r = &ROSTER[sp - ART.len()];
+        let r = &ROSTER[kind - ART.len()];
         (palette(r.pal), build(r.art, r.size, body_stuff(r)).unwrap_or_default())
     };
     let mut shapes = shapes;
@@ -186,11 +186,16 @@ pub fn posed(sp: usize, size: i32, gilded: bool, pose: impl FnOnce(&mut Vec<S>))
 }
 
 /// Same, but each kin, size and finish is only ever painted once.
-pub fn sprite(sp: usize, size: i32) -> Rc<Sprite> {
-    finish(sp, size, false)
+pub fn sprite(kind: usize, size: i32) -> Rc<Sprite> {
+    finish(kind, size, false)
 }
 
-pub fn finish(sp: usize, size: i32, gilded: bool) -> Rc<Sprite> {
+pub fn finish(kind: usize, size: i32, gilded: bool) -> Rc<Sprite> {
     thread_local!(static C: RefCell<HashMap<(usize, i32, bool), Rc<Sprite>>> = RefCell::new(HashMap::new()));
-    C.with(|c| c.borrow_mut().entry((sp, size, gilded)).or_insert_with(|| Rc::new(paint(sp, size, gilded))).clone())
+    C.with(|c| {
+        c.borrow_mut()
+            .entry((kind, size, gilded))
+            .or_insert_with(|| Rc::new(paint(kind, size, gilded)))
+            .clone()
+    })
 }

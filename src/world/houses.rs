@@ -1,7 +1,7 @@
 //! Whole buildings, foliage and regional colours. A building is drawn in one piece over the
 //! block of roof and wall tiles that marks it on the map, so no two towns look alike.
 use crate::engine::gfx::{mix, ramp, Sprite, INK};
-use crate::world::maps::{Biome, Ent, Map, MAPS};
+use crate::world::maps::{Biome, Entity, Map, MAPS};
 use crate::world::tiles::{blob, block, cloud, hash, put, rect, P};
 
 /// Regional colours: grass dark, mid, light; tuft dark, tuft tip; tall grass dark, body, tip, seed; tree kinds.
@@ -140,8 +140,8 @@ pub fn all(s: &mut Sprite, m: &Map, phase: i32, empty: bool) {
             };
             // Hearth-houses get the sign and the awning.
             let door = (0..w).find(|i| m.tile(tx + i, ty + h + walls - 1) == 'D').unwrap_or(w / 2);
-            let hearth = |map: &usize| MAPS[*map].all().any(|e| matches!(e, Ent::Host(_) | Ent::Starter(_)));
-            let inn = matches!(m.ent(tx + door, ty + h + walls - 1), Some(Ent::Warp(to, ..)) if hearth(to));
+            let hearth = |map: &usize| MAPS[*map].all().any(|e| matches!(e, Entity::Host(_) | Entity::Starter(_)));
+            let inn = matches!(m.ent(tx + door, ty + h + walls - 1), Some(Entity::Warp(to, ..)) if hearth(to));
             house(s, tx * P, ty * P, w * P, h * P, walls * P, door * P + P / 2, style, inn, m.roof, phase, empty);
         }
     }

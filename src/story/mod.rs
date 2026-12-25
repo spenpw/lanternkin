@@ -21,23 +21,23 @@
 //! A walkable tile must never become solid. People may stand on one, but not where they'd block a path.
 //! `Patch::Drop` takes something away, `Patch::Swap` puts something else in its place.
 //!
-//! **A condition.** `Ent::If(when, tile_until_then, &ent)` for anyone or anything. `When::after(&[a, b]).until(&[c])`
-//! reads as "a and b have happened, c has not". `Ent::Mist(when, text)` is fog that lifts. It all follows the flags at
+//! **A condition.** `Entity::If(when, tile_until_then, &ent)` for anyone or anything. `When::after(&[a, b]).until(&[c])`
+//! reads as "a and b have happened, c has not". `Entity::Mist(when, text)` is fog that lifts. It all follows the flags at
 //! once.
 //!
-//! **A keeper.** Add a `Duel` with its flag, and `Ent::Keeper(flag, facing)` on a map. That's a whole keeper: they spot
+//! **A keeper.** Add a `Duel` with its flag, and `Entity::Keeper(flag, facing)` on a map. That's a whole keeper: they spot
 //! you, fight, pay, and stay beaten. The number is the flag; `data::keeper(flag)` finds anyone, old or new. Options:
 //! `friendly` (a loss costs nothing and nobody goes home), `late` (levels rise for a player who arrives late), `team`
 //! (when it depends on the player), `sky`, `sight: 0` (never starts it), `tune`, and `then`, which queues a scene after
 //! the win. `gates` makes a keeper wait for something. `lines` gives anyone already standing on a map new things to
 //! say. `target` is the win rate that `cargo test balance_report -- --nocapture` holds you to.
 //!
-//! **A scene.** `Ent::Actor(look, facing, f)` runs `f(g, spot)` when spoken to; `Ent::Thing(&thing)` is the same for
-//! objects. Queue what happens: `g.say("...")`, or `g.ev.push_back(...)` with `Ev::Ask`, `Give`, `Pay`, `Join`, `Wait`,
-//! `Go`, `Do`, `Show`. `Ev::Fight(Foe::Rare(flag), kin)` starts a legend's battle, and `g.duel(flag)` a keeper's.
+//! **A scene.** `Entity::Actor(look, facing, f)` runs `f(g, spot)` when spoken to; `Entity::Thing(&thing)` is the same for
+//! objects. Queue what happens: `g.say("...")`, or `g.ev.push_back(...)` with `Event::Ask`, `Give`, `Pay`, `Join`, `Wait`,
+//! `Go`, `Do`, `Show`. `Event::Fight(Foe::Rare(flag), kin)` starts a legend's battle, and `g.duel(flag)` a keeper's.
 //! **Results first, scene second**: set flags with `g.flags[f] = true` before you say anything. Whatever sits in the
 //! queue as a Flag, Pay, Give, Charm, Join or Light is already in the save file if the game closes half-way. What
-//! `Ev::Do` or a "Yes" would do is not. To notice someone walking or arriving, use `step` and `arrive`. `arrive` runs
+//! `Event::Do` or a "Yes" would do is not. To notice someone walking or arriving, use `step` and `arrive`. `arrive` runs
 //! again when a saved game continues.
 //!
 //! **A puzzle.** Pieces from puzzle.rs work on your maps: add the bounds to `rooms`, with `F_NONE` as the flag so that
@@ -52,7 +52,7 @@
 //! ever add keys, and cope with a missing or silly line. Things in your `State` that you don't save start afresh each
 //! time.
 //!
-//! **Pages.** `pages` adds a page to the journal (A opens them, Left and Right turn them). `Ev::Show` plays a
+//! **Pages.** `pages` adds a page to the journal (A opens them, Left and Right turn them). `Event::Show` plays a
 //! full-screen scene.
 //!
 //! Test with `Game::new`, flags set by hand and `tests/` bots. If a bot must get past your gates,

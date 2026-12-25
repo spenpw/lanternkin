@@ -286,7 +286,7 @@ fn check(table: &[(&str, usize, usize)], limit: usize) {
 mod tests {
     use super::*;
     use crate::features;
-    use crate::world::maps::{Ent, MAPS};
+    use crate::world::maps::{Entity, MAPS};
 
     fn listed(table: &[(&str, usize, usize)], number: usize) -> bool {
         table.iter().any(|(_, first, count)| (*first..first + count).contains(&number))
@@ -308,14 +308,14 @@ mod tests {
             }
         }
         for map in MAPS.iter() {
-            for (_, _, ent) in map.ents {
-                if let Ent::If(when, ..) = ent {
+            for (_, _, ent) in map.entities {
+                if let Entity::If(when, ..) = ent {
                     assert!(when.on.iter().chain(when.off).all(|flag| listed(FLAGS, *flag)), "{}", map.name);
                 }
                 match ent.core() {
-                    Ent::Nook(nook, _) => assert!(listed(nooks::NOOKS, *nook), "nook {nook} is not listed"),
-                    Ent::Item(item, ..) => assert!(listed(FLAGS, item_flag(*item)), "treasure {item}"),
-                    Ent::Guardian(_, _, flag) | Ent::Fog(flag) => assert!(listed(FLAGS, *flag), "flag {flag}"),
+                    Entity::Nook(nook, _) => assert!(listed(nooks::NOOKS, *nook), "nook {nook} is not listed"),
+                    Entity::Item(item, ..) => assert!(listed(FLAGS, item_flag(*item)), "treasure {item}"),
+                    Entity::Guardian(_, _, flag) | Entity::Fog(flag) => assert!(listed(FLAGS, *flag), "flag {flag}"),
                     _ => {}
                 }
             }

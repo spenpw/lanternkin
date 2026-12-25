@@ -2,7 +2,7 @@
 use crate::data::*;
 use crate::engine::audio::Tune;
 use crate::features::skills::{Thing::*, CRUMBLE, PRUNE, SHINE};
-use crate::world::maps::{Biome, Ent::*, Map, *};
+use crate::world::maps::{Biome, Entity::*, Map, *};
 
 pub const DOWN_MAP: Map = Map {
     name: "Buttercup Down",
@@ -52,7 +52,7 @@ pub const DOWN_MAP: Map = Map {
         "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
         "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     ],
-    ents: &[
+    entities: &[
         ('1', ':', Warp(WICK, '8', RIGHT)),
         ('A', '.', Keeper(16, UP)),
         ('B', '.', Item(14, DEW, 2)),
@@ -139,7 +139,7 @@ pub const WHISPER_MAP: Map = Map {
         "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
         "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     ],
-    ents: &[
+    entities: &[
         ('1', ':', Warp(FERN, '8', RIGHT)),
         ('2', ':', Warp(CANDLEWOOD, '1', UP)),
         ('S', '.', Sign("CANDLEWOOD, a few steps north. Mind the kin. They are shy of lanterns.")),
@@ -205,7 +205,7 @@ pub const GROTTO_MAP: Map = Map {
         "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%",
         "%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%",
     ],
-    ents: &[
+    entities: &[
         ('1', 'o', Warp(CAVE, '8', RIGHT)),
         ('2', 'V', Warp(GALLERY, '1', UP)),
         ('A', 'o', Keeper(17, RIGHT)),
@@ -288,7 +288,7 @@ pub const FELL_MAP: Map = Map {
         "####################################",
         "####################################",
     ],
-    ents: &[
+    entities: &[
         ('1', ':', Warp(KILN, '9', LEFT)),
         ('A', '.', Keeper(12, UP)),
         ('B', '.', Keeper(13, UP)),
@@ -353,7 +353,7 @@ pub const VAULT_MAP: Map = Map {
         "%%%%%%%%%%%%%%%%%oo%%%%%%%%%%%%%",
         "%%%%%%%%%%%%%%%%%11%%%%%%%%%%%%%",
     ],
-    ents: &[
+    entities: &[
         ('1', 'o', Warp(SHORE, '8', DOWN)),
         ('2', 'V', Warp(HALL, '1', UP)),
         ('A', 'o', Keeper(14, LEFT)),
@@ -421,7 +421,7 @@ pub const RIME_MAP: Map = Map {
         "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
         "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     ],
-    ents: &[
+    entities: &[
         ('1', ':', Warp(LOW, '2', RIGHT)),
         ('2', ':', Warp(ASH, '1', UP)),
         ('A', '.', Keeper(19, DOWN)),
@@ -501,7 +501,7 @@ pub const CIDER_MAP: Map = Map {
         "TTTTTTTTTTTTTTT::TTTTTTTTTTTTTTTTT",
         "TTTTTTTTTTTTTTT11TTTTTTTTTTTTTTTTT",
     ],
-    ents: &[
+    entities: &[
         ('1', ':', Warp(LOW, '3', DOWN)),
         ('2', ':', Warp(NIGHT, '1', UP)),
         ('A', '.', Keeper(21, LEFT)),
@@ -565,7 +565,7 @@ pub const FLATS_MAP: Map = Map {
         "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
         "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     ],
-    ents: &[
+    entities: &[
         ('1', ':', Warp(LOW, '4', LEFT)),
         ('2', ':', Warp(FOUNDRY, '1', RIGHT)),
         ('A', '.', Keeper(23, DOWN)),
@@ -628,7 +628,7 @@ pub const ASH_MAP: Map = Map {
         "########################::########",
         "########################11########",
     ],
-    ents: &[
+    entities: &[
         ('1', ':', Warp(RIME, '2', DOWN)),
         ('A', '.', Keeper(25, LEFT)),
         ('B', '.', Keeper(26, UP)),
@@ -677,7 +677,7 @@ pub const FOUNDRY_MAP: Map = Map {
         "##################################",
         "##################################",
     ],
-    ents: &[
+    entities: &[
         ('1', ':', Warp(FLATS, '2', LEFT)),
         ('A', '.', Keeper(27, UP)),
         ('B', '.', Keeper(28, DOWN)),
@@ -729,7 +729,7 @@ pub const NIGHT_MAP: Map = Map {
         "TTTTTTTTTT::TTTTTTTTTTTTTTTTTTTTTTTT",
         "TTTTTTTTTT11TTTTTTTTTTTTTTTTTTTTTTTT",
     ],
-    ents: &[
+    entities: &[
         ('1', ':', Warp(CIDER, '2', DOWN)),
         ('2', ':', Warp(STAR, '1', UP)),
         ('$', ':', Fog(FRITH)),
@@ -798,7 +798,7 @@ pub const STAR_MAP: Map = Map {
         "TTTTTTTTTTTTTTTTTTTTTTTTTTT::TTTTTTT",
         "TTTTTTTTTTTTTTTTTTTTTTTTTTT11TTTTTTT",
     ],
-    ents: &[
+    entities: &[
         ('1', ':', Warp(NIGHT, '2', DOWN)),
         ('A', '.', Keeper(31, DOWN)),
         ('B', '.', Keeper(32, RIGHT)),

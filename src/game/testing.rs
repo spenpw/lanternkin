@@ -1,6 +1,6 @@
 //! Ways in for tests and for the picture gallery.
 
-use crate::game::{Ev, Game, Mode};
+use crate::game::{Event, Game, Mode};
 #[cfg(test)]
 use crate::{battle::Outcome, kin::Kin};
 
@@ -11,16 +11,16 @@ impl Game {
         format!(
             "menus {} events {} dialog {} fade {} prog {} {b}",
             self.menu.len(),
-            self.ev.len(),
-            self.dlg.is_some(),
+            self.events.len(),
+            self.dialog.is_some(),
             self.fade.is_some(),
-            self.prog
+            self.stride
         )
     }
 
     /// Queue a story event directly; used by the screenshot gallery.
-    pub fn debug_event(&mut self, e: Ev) {
-        self.ev.push_back(e);
+    pub fn debug_event(&mut self, e: Event) {
+        self.events.push_back(e);
     }
 
     /// Ends the current battle at once.

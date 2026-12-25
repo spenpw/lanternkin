@@ -4,7 +4,7 @@ use crate::data::look;
 use crate::engine::gfx::*;
 use crate::features::skills::*;
 use crate::features::skills::{Act, Thing};
-use crate::game::{Ev, Game};
+use crate::game::{Event, Game};
 use crate::kin;
 use crate::world::houses::region;
 use crate::world::maps::*;
@@ -155,7 +155,7 @@ fn seat(s: &Sprite) -> i32 {
 impl Game {
     /// Whether the hero is drawn on the water: half-way through a step, whichever tile is nearer.
     pub(crate) fn riding(&self) -> bool {
-        if self.prog > 0 && self.prog < 24 {
+        if self.stride > 0 && self.stride < 24 {
             self.wet(self.map, self.from.0, self.from.1)
         } else {
             self.afloat()
@@ -167,9 +167,9 @@ impl Game {
         let bob = ((t as f32 * 0.07).sin() * 1.4).round() as i32;
         let (flip, dir) = (self.dir == LEFT, [0usize, 1, 2, 2][self.dir as usize & 3]);
         let hero = self.person(look::HERO);
-        let c = &mut self.cv;
+        let c = &mut self.canvas;
         let ferry = (0..self.party.len())
-            .filter(|&i| suits(self.party[i].sp as usize, SWIM))
+            .filter(|&i| suits(self.party[i].kind as usize, SWIM))
             .max_by_key(|&i| self.party[i].alive());
         let line = 13;
         // Rings spreading from the waterline, under everything.
@@ -190,7 +190,7 @@ impl Game {
         if let Some(i) = ferry {
             let k = &self.party[i];
             const N: i32 = 38;
-            let s = kin::art::finish(k.sp as usize, N, k.gild);
+            let s = kin::art::finish(k.kind as usize, N, k.gild);
             let top = line + 4 - N * 78 / 100 + bob;
             rider(c, me, if flip { 0 } else { -8 }, top + seat(&s) - 14);
             c.blit_fx(&s, 8 - N / 2, top, flip, INK, 0.0, N * 78 / 100 + 1 - bob);
@@ -217,33 +217,33 @@ impl Game {
 
     /// Whatever a skill is doing just now, over the finished picture of the place.
     pub(crate) fn draw_skill(&mut self, t0: i32) {
-        let corner = std::mem::replace(&mut self.cv.org, (0, 0));
+        let corner = std::mem::replace(&mut self.canvas.org, (0, 0));
         self.skill_scene((-corner.0, -corner.1), t0);
-        self.cv.org = corner;
+        self.canvas.org = corner;
     }
 
     fn skill_scene(&mut self, camera: (i32, i32), t0: i32) {
-        match self.ev.front() {
-            Some(&Ev::Skill(Act::Clear(id, at, who, t))) => self.draw_clearing(id, at, who, t, camera),
-            Some(&Ev::Skill(Act::Demo(sp, skill, at, t))) if t > 0 => self.draw_demo(sp, skill, at, t, camera),
-            Some(&Ev::Skill(Act::Fly(to, who, t))) => {
+        match self.events.front() {
+            Some(&Event::Skill(Act::Clear(id, at, who, t))) => self.draw_clearing(id, at, who, t, camera),
+            Some(&Event::Skill(Act::Demo(kind, skill, at, t))) if t > 0 => self.draw_demo(kind, skill, at, t, camera),
+            Some(&Event::Skill(Act::Fly(to, who, t))) => {
                 let hero = self.person(look::HERO);
                 let k = &self.party[who.min(self.party.len() - 1)];
-                let s = kin::art::finish(k.sp as usize, 96, k.gild);
-                draw_flight(&mut self.cv, &s, &self.people[hero].1[2][0], t, t0);
-                self.cv.panel(0, 206, W, 34);
-                self.cv.text_center(160, 218, &format!("{} carries you to {}.", k.name(), MAPS[to].name), CREAM);
+                let s = kin::art::finish(k.kind as usize, 96, k.gild);
+                draw_flight(&mut self.canvas, &s, &self.people[hero].1[2][0], t, t0);
+                self.canvas.panel(0, 206, W, 34);
+                self.canvas.text_center(160, 218, &format!("{} carries you to {}.", k.name(), MAPS[to].name), CREAM);
             }
             _ => {}
         }
     }
 
     fn draw_clearing(&mut self, id: usize, at: (i32, i32), who: Option<usize>, t: i32, cam: (i32, i32)) {
-        let Some(&Ent::Nook(_, Thing::Snag(skill))) = self.m().ent(at.0, at.1) else {
+        let Some(&Entity::Nook(_, Thing::Snag(skill))) = self.this_map().ent(at.0, at.1) else {
             return;
         };
-        let biome = self.m().biome;
-        let c = &mut self.cv;
+        let biome = self.this_map().biome;
+        let c = &mut self.canvas;
         let (dx, dy) = ((at.0 - self.x) * P, (at.1 - self.y) * P);
         if let Some(k) = who.and_then(|i| self.party.get(i)) {
             // Out in one hop, a push, and back again.
@@ -259,28 +259,28 @@ impl Game {
             );
             if t < SMASH + 24 {
                 c.ellipse(8, 14, 8, 2, INK, 0.25);
-                c.blit(&kin::art::finish(k.sp as usize, 30, k.gild), -7, -14, dx < 0);
+                c.blit(&kin::art::finish(k.kind as usize, 30, k.gild), -7, -14, dx < 0);
             }
         }
         // Whatever shares its number goes with it.
         let all = |y: i32, r: &str| {
             r.chars()
                 .enumerate()
-                .filter(|q| q.1 == self.m().raw(at.0, at.1))
+                .filter(|q| q.1 == self.this_map().raw(at.0, at.1))
                 .map(|q| (q.0 as i32, y))
                 .collect::<Vec<_>>()
         };
-        for (x, y) in self.m().rows.iter().enumerate().flat_map(|(y, r)| all(y as i32, r)).collect::<Vec<_>>() {
-            self.cv.org = (x * P - cam.0, y * P - cam.1);
-            burst(&mut self.cv, skill, biome, id as i32 + x * 7 + y * 5 - at.0 * 7 - at.1 * 5, t);
+        for (x, y) in self.this_map().rows.iter().enumerate().flat_map(|(y, r)| all(y as i32, r)).collect::<Vec<_>>() {
+            self.canvas.org = (x * P - cam.0, y * P - cam.1);
+            burst(&mut self.canvas, skill, biome, id as i32 + x * 7 + y * 5 - at.0 * 7 - at.1 * 5, t);
         }
-        self.cv.org = (0, 0);
+        self.canvas.org = (0, 0);
     }
 
     /// A Warden's kin hops out beside them and shows how it is done.
-    fn draw_demo(&mut self, sp: u16, skill: usize, [from, to]: [(i32, i32); 2], t: i32, cam: (i32, i32)) {
-        let biome = self.m().biome;
-        let c = &mut self.cv;
+    fn draw_demo(&mut self, kind: u16, skill: usize, [from, to]: [(i32, i32); 2], t: i32, cam: (i32, i32)) {
+        let biome = self.this_map().biome;
+        let c = &mut self.canvas;
         let (dx, dy) = ((to.0 - from.0) * P, (to.1 - from.1) * P);
         let ease = |a: i32, b: i32| {
             let u = ((t - a) as f32 / (b - a) as f32).clamp(0.0, 1.0);
@@ -316,7 +316,7 @@ impl Game {
             c.ellipse(8, 14, 8 - up / 14, 2, INK, 0.25);
         }
         c.org = (kx, ky - hop - up);
-        let s = kin::art::finish(sp as usize, 30, false);
+        let s = kin::art::finish(kind as usize, 30, false);
         let bob = if wading { 3 + (t / 9 % 2) } else { 0 };
         c.blit_fx(&s, -7, -14 + bob, dx < 0, INK, 0.0, if wading { 27 - bob } else { 30 });
         c.org = (to.0 * P - cam.0, to.1 * P - cam.1);
@@ -504,9 +504,9 @@ fn draw_flight(c: &mut Canvas, kin: &Sprite, hero: &Sprite, t: i32, clock: i32) 
 }
 
 /// The Skills row on a kin's own page: every skill it suits, dim until you have learned to ask.
-pub fn row(c: &mut Canvas, y: i32, sp: usize, flags: &[bool]) {
+pub fn row(c: &mut Canvas, y: i32, kind: usize, flags: &[bool]) {
     c.text(134, y, "Skills", DIM);
-    let own = skills_of(sp);
+    let own = skills_of(kind);
     if own.is_empty() {
         return c.text_right(302, y, "None", DIM);
     }
@@ -519,13 +519,13 @@ pub fn row(c: &mut Canvas, y: i32, sp: usize, flags: &[bool]) {
 }
 
 /// The two lines under it when it is picked.
-pub fn about(sp: usize, flags: &[bool]) -> (&'static str, &'static str) {
-    match skills_of(sp).iter().find(|&&k| flags[F_SKILL + k]) {
-        Some(&k) if skills_of(sp).iter().filter(|&&k| flags[F_SKILL + k]).count() == 1 => {
+pub fn about(kind: usize, flags: &[bool]) -> (&'static str, &'static str) {
+    match skills_of(kind).iter().find(|&&k| flags[F_SKILL + k]) {
+        Some(&k) if skills_of(kind).iter().filter(|&&k| flags[F_SKILL + k]).count() == 1 => {
             (SKILLS[k].how, "For outdoors. Never takes up a move.")
         }
         Some(_) => ("Things it can do for you between battles.", "Never takes up a move. Dim: not learned yet."),
-        None if skills_of(sp).is_empty() => {
+        None if skills_of(kind).is_empty() => {
             ("This one's talents are all for battle.", "Other kin can fly, swim and clear the way.")
         }
         None => ("Things it could do for you between battles.", "A Warden will show you how, once a beacon burns."),

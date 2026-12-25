@@ -24,7 +24,7 @@ pub(super) fn window(cursor: usize, len: usize, rows: usize) -> usize {
 }
 
 pub(super) fn icon(kin: &Kin) -> Rc<Sprite> {
-    kin::art::finish(kin.sp as usize, 26, kin.gild)
+    kin::art::finish(kin.kind as usize, 26, kin.gild)
 }
 
 /// How wide the names of a species' types are.
@@ -55,7 +55,7 @@ pub fn draw_party(c: &mut Canvas, party: &[Kin], cursor: usize, title: &str, tic
         c.blit_fx(&icon(kin), 15, y + 4 - bob, false, INK, faded, 28);
         c.text(48, y + 6, kin.name(), CREAM);
         draw_types(c, 48, y + 18, kin.species());
-        c.text(136, y + 6, &format!("Lv{}", kin.lvl), AMBER);
+        c.text(136, y + 6, &format!("Lv{}", kin.level), AMBER);
         if kin.alive() {
             c.text(136, y + 18, kin.status.tag(), kin.status.color());
         } else {

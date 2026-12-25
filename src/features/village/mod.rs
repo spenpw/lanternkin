@@ -28,7 +28,7 @@ pub static FEATURE: Feature = Feature {
     stand: |g, figures| {
         for &(map, x, y, n, flag) in BUNTING {
             if map == g.map && g.flags[flag] {
-                figures.push(Figure::own(x, y, move |g, t| bunting(&mut g.cv, n, t)));
+                figures.push(Figure::own(x, y, move |g, t| bunting(&mut g.canvas, n, t)));
             }
         }
     },

@@ -168,7 +168,7 @@ fn a_wild_kin_can_be_met_or_left() {
         let before = g.party.len();
         tap(&mut g, Pad::A);
         run(&mut g, 0, 40);
-        assert!(g.in_battle() && lvls.contains(&g.arena().unwrap().b.kin(1).lvl));
+        assert!(g.in_battle() && lvls.contains(&g.arena().unwrap().b.kin(1).level));
         // Run away: back on the bank, everyone still there.
         while !g.idle() {
             let b = if g.ticks % 8 < 4 {
@@ -512,9 +512,9 @@ fn villages_change_with_their_beacons_and_stay_open() {
         }
         faces.push([WICK, MOSS, KILN, SALT, LOW].map(|m| {
             MAPS[m]
-                .ents
+                .entities
                 .iter()
-                .filter(|e| matches!(e.2, Ent::Later(f, ..) | Ent::Stall(_, _, f) if g.flags[f]))
+                .filter(|e| matches!(e.2, Entity::Later(f, ..) | Entity::Stall(_, _, f) if g.flags[f]))
                 .count()
         }));
         for m in [WICK, MOSS, KILN, SALT, LOW, LOFT, BAKERY, CKILN] {
@@ -523,7 +523,7 @@ fn villages_change_with_their_beacons_and_stay_open() {
                 .flat_map(|y| (0..map.w()).map(move |x| (x, y)))
                 .filter(|p| !solid(g.tile(m, p.0, p.1)))
                 .collect();
-            let start = *open.iter().find(|p| matches!(map.ent(p.0, p.1), Some(Ent::Warp(..)))).unwrap();
+            let start = *open.iter().find(|p| matches!(map.ent(p.0, p.1), Some(Entity::Warp(..)))).unwrap();
             // Fog and what stands across the main road (tests/roads.rs) aside, every open tile, door and person can be
             // reached, even one an old save might be standing on.
             let (mut seen, mut q) = (vec![start], vec![start]);
@@ -532,8 +532,10 @@ fn villages_change_with_their_beacons_and_stay_open() {
                     let n = (p.0 + delta(d).0, p.1 + delta(d).1);
                     let wall = solid(g.tile(m, n.0, n.1))
                         || map.ent(n.0, n.1).is_some_and(|e| {
-                            !matches!(e, Ent::Fog(_) | Ent::Warp(..) | Ent::Item(..) | Ent::Nook(48..=50, _))
-                                && g.blocked(m, n.0, n.1)
+                            !matches!(
+                                e,
+                                Entity::Fog(_) | Entity::Warp(..) | Entity::Item(..) | Entity::Nook(48..=50, _)
+                            ) && g.blocked(m, n.0, n.1)
                         });
                     if !wall && !seen.contains(&n) {
                         seen.push(n);
@@ -542,12 +544,12 @@ fn villages_change_with_their_beacons_and_stay_open() {
                 }
             }
             // Islanders ('i') and whatever skills lead to are for tests/skills.rs.
-            for e in map.ents {
+            for e in map.entities {
                 let (x, y) = map.find(e.0).unwrap();
-                if matches!(e.2, Ent::Beacon(_) | Ent::Nook(..)) || e.0 == 'i' {
+                if matches!(e.2, Entity::Beacon(_) | Entity::Nook(..)) || e.0 == 'i' {
                     continue;
                 }
-                let counter = matches!(e.2, Ent::Shop(_));
+                let counter = matches!(e.2, Entity::Shop(_));
                 assert!(
                     counter
                         || seen.contains(&(x, y))
@@ -559,7 +561,7 @@ fn villages_change_with_their_beacons_and_stay_open() {
             }
             // A newcomer may stand where somebody saved, but there is always a way out.
             for p in &open {
-                if matches!(map.ent(p.0, p.1), Some(Ent::Later(..) | Ent::Stall(..) | Ent::Pastime(..))) {
+                if matches!(map.ent(p.0, p.1), Some(Entity::Later(..) | Entity::Stall(..) | Entity::Pastime(..))) {
                     assert!(
                         (0..4).any(|d| seen.contains(&(p.0 + delta(d).0, p.1 + delta(d).1))),
                         "{}: {p:?} is walled in",
@@ -571,7 +573,7 @@ fn villages_change_with_their_beacons_and_stay_open() {
             let total = seen.len()
                 + open
                     .iter()
-                    .filter(|p| !seen.contains(p) && map.ent(p.0, p.1).is_some_and(|e| !matches!(e, Ent::Fog(_))))
+                    .filter(|p| !seen.contains(p) && map.ent(p.0, p.1).is_some_and(|e| !matches!(e, Entity::Fog(_))))
                     .count();
             assert_eq!(total, *sizes.entry(m).or_insert(total), "{} was cut in two", map.name);
         }
@@ -591,7 +593,7 @@ fn village_words_fit_and_print() {
     let mut all: Vec<&str> = TEACH.iter().chain(&ASK).copied().collect();
     for m in MAPS.iter() {
         for e in m.all() {
-            if let Ent::Pastime(_, _, _, t) | Ent::Later(_, _, _, t) = e {
+            if let Entity::Pastime(_, _, _, t) | Entity::Later(_, _, _, t) = e {
                 assert!(!t.is_empty());
                 all.extend(t.iter().map(|s| s.1));
             }

@@ -29,7 +29,7 @@ impl Game {
                 let (m, s, f) = (self.synth.music_vol, self.synth.sfx_vol, self.fast_text);
                 let mut g = Game::new(self.rng.0 ^ self.ticks, None);
                 (g.synth.music_vol, g.synth.sfx_vol, g.fast_text) = (m, s, f);
-                g.level = self.level;
+                g.difficulty = self.difficulty;
                 g.wheels.always = self.wheels.always;
                 g.drawing = self.drawing;
                 g.pad = p.clone();
@@ -49,7 +49,7 @@ impl Game {
 
     pub(super) fn draw_title(&mut self, cur: usize) {
         let t = self.ticks as f32;
-        let c = &mut self.cv;
+        let c = &mut self.canvas;
         if self.host.open {
             return self.host.draw_controls(c);
         }
@@ -135,10 +135,10 @@ impl Game {
         for r in [28, 19, 11] {
             c.ellipse(262, 117, r, r, 0xffe9a0, 0.15);
         }
-        for (i, sp) in [0usize, 2, 4].iter().enumerate() {
+        for (i, kind) in [0usize, 2, 4].iter().enumerate() {
             let hop = ((t * 0.05 + i as f32 * 2.1).sin().max(0.0) * 5.0) as i32;
             c.ellipse(46 + i as i32 * 32, 195 + (i as i32 % 2) * 4, 9, 2, INK, 0.35);
-            c.blit(&kin::art::sprite(*sp, 24), 34 + i as i32 * 32, 172 + (i as i32 % 2) * 4 - hop, false);
+            c.blit(&kin::art::sprite(*kind, 24), 34 + i as i32 * 32, 172 + (i as i32 % 2) * 4 - hop, false);
         }
         c.text_big(160, 34, "Lanternkin", 4, AMBER);
         c.text_center(160, 82, "A small light goes a long way", CREAM);

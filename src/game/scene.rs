@@ -1,12 +1,12 @@
 //! The picture of a place: ground, figures, light, weather and the small signs over it.
 use super::figures::slide;
-use super::{Ev, Game};
+use super::{Event, Game};
 use crate::battle::arena::weather;
 use crate::data::Weather;
 use crate::engine::gfx::{lerp, text_w, AMBER, CREAM, PH, PW, RES, W};
 use crate::features::hooks;
 use crate::story;
-use crate::world::maps::{Biome, Ent, F_END};
+use crate::world::maps::{Biome, Entity, F_END};
 use crate::world::tiles::{self, P};
 
 /// How far the player sees in the dark with nobody's help.
@@ -15,35 +15,35 @@ const LAMP: f64 = 74.0;
 impl Game {
     /// How far the step being taken has got, in 48ths. Standing still counts as having arrived.
     pub(crate) fn step_done(&self) -> i32 {
-        if self.prog > 0 {
-            self.prog
+        if self.stride > 0 {
+            self.stride
         } else {
             48
         }
     }
 
     pub(super) fn draw_world(&mut self) {
-        let (m, t) = (self.m(), self.ticks as i32);
+        let (m, t) = (self.this_map(), self.ticks as i32);
         self.settle_ground();
         let hero = slide(self.from, (self.x, self.y), self.step_done());
         let (left, top) = self.camera(hero);
         let indoors = matches!(m.biome, Biome::Indoor | Biome::Tower | Biome::Cave);
-        self.cv.clear(if indoors { 0x1a1430 } else { 0x3f7a55 });
-        self.cv.org = (-left, -top);
-        self.cv.blit(&self.ground[(t / 32 % 2) as usize], 0, 0, false);
+        self.canvas.clear(if indoors { 0x1a1430 } else { 0x3f7a55 });
+        self.canvas.org = (-left, -top);
+        self.canvas.blit(&self.ground[(t / 32 % 2) as usize], 0, 0, false);
         self.lend(|g, c| hooks::floor(g, c, t));
         // A few tiles more than fit, for whatever is taller or wider than one.
         let columns = left / P - 2..=(left + PW) / P + 2;
         let rows = top / P - 2..=(top + PH) / P + 2;
         let on_screen = (hero.0 - left, hero.1 - top);
         for figure in self.figures(columns, rows) {
-            self.cv.org = (figure.x - left, figure.y - top);
+            self.canvas.org = (figure.x - left, figure.y - top);
             let front = figure.depth > hero.1;
             self.draw_figure(figure, (on_screen.0 + 16, on_screen.1 + 6), front);
         }
-        self.cv.org = (-left, -top);
+        self.canvas.org = (-left, -top);
         self.lend(|g, c| hooks::paint(g, c, t));
-        self.cv.org = (0, 0);
+        self.canvas.org = (0, 0);
         self.draw_light(on_screen, (left, top));
         self.draw_moment((left, top));
         self.draw_signs();
@@ -51,7 +51,7 @@ impl Game {
 
     /// The ground is painted once for each map, and again when something on it changes.
     fn settle_ground(&mut self) {
-        let (m, key) = (self.m(), (self.map, self.changes()));
+        let (m, key) = (self.this_map(), (self.map, self.changes()));
         if self.ground_map != key {
             self.ground = tiles::ground(m, &self.flags);
             self.ground_map = key;
@@ -61,8 +61,8 @@ impl Game {
 
     /// Which conditional things are there, for the parts of the ground that change with them.
     fn changes(&self) -> u64 {
-        self.m().ents.iter().fold(1, |h: u64, e| {
-            if let Ent::If(w, ..) = &e.2 {
+        self.this_map().entities.iter().fold(1, |h: u64, e| {
+            if let Entity::If(w, ..) = &e.2 {
                 h << 1 ^ h >> 60 ^ w.holds(&self.flags) as u64
             } else {
                 h
@@ -79,21 +79,21 @@ impl Game {
                 (at - view / 2 + P / 2).clamp(0, map - view)
             }
         };
-        let (m, ahead) = (self.m(), self.wheels.lead);
+        let (m, ahead) = (self.this_map(), self.wheels.lead);
         (along(hero.0 + ahead.0 as i32, m.w() * P, PW), along(hero.1 + ahead.1 as i32, m.h() * P, PH))
     }
 
     /// Unlit regions stay cold and muted, dark places show only what the lamp reaches, and weather passes over it all.
     fn draw_light(&mut self, hero: (i32, i32), (left, top): (i32, i32)) {
-        let (m, t) = (self.m(), self.ticks as i32);
+        let (m, t) = (self.this_map(), self.ticks as i32);
         let lit = self.flags[m.lit_by];
         if !lit {
             let gloomy = matches!(m.biome, Biome::Marsh | Biome::Tower);
-            self.cv.fade(0x5a6490, if gloomy { 0.42 } else { 0.30 });
+            self.canvas.fade(0x5a6490, if gloomy { 0.42 } else { 0.30 });
         }
-        self.cv.org = (-left, -top);
+        self.canvas.org = (-left, -top);
         self.lend(|g, c| hooks::light(g, c, t));
-        self.cv.org = (0, 0);
+        self.canvas.org = (0, 0);
         if m.dark {
             let bright = self.flags[F_END] && m.biome == Biome::Tower;
             let reach = if bright { 400.0 } else { (LAMP + hooks::lamp(self)) as f32 };
@@ -104,47 +104,47 @@ impl Game {
         } else {
             story::sky(self.map)
         };
-        weather(&mut self.cv, sky, m.biome == Biome::Snow, t, PH);
+        weather(&mut self.canvas, sky, m.biome == Biome::Snow, t, PH);
     }
 
     /// Whatever the event at the front of the queue shows.
     fn draw_moment(&mut self, (left, top): (i32, i32)) {
-        match self.ev.front() {
+        match self.events.front() {
             // A freshly lit beacon washes the place with colour.
-            Some(Ev::Light(_, frame)) => {
+            Some(Event::Light(_, frame)) => {
                 let glow = 1.0 - ((frame - 60).abs() as f32 / 60.0).min(1.0);
-                self.cv.fade(0xfff0c0, glow);
+                self.canvas.fade(0xfff0c0, glow);
             }
-            Some(Ev::Emote(x, y, _)) => {
+            Some(Event::Emote(x, y, _)) => {
                 let (x, y) = ((x * P - left) / RES, (y * P - top) / RES - 24);
-                self.cv.panel(x + 1, y, 14, 15);
-                self.cv.text(x + 7, y + 3, "!", AMBER);
+                self.canvas.panel(x + 1, y, 14, 15);
+                self.canvas.text(x + 7, y + 3, "!", AMBER);
             }
-            Some(&Ev::Evolve(kin, frame, form, heartstone)) => self.draw_evolve(kin, frame, form, heartstone),
+            Some(&Event::Evolve(kin, frame, form, heartstone)) => self.draw_evolve(kin, frame, form, heartstone),
             _ => {}
         }
-        self.cv.org = (-left, -top);
+        self.canvas.org = (-left, -top);
         hooks::over(self, self.ticks as i32);
-        self.cv.org = (0, 0);
+        self.canvas.org = (0, 0);
     }
 
     fn draw_signs(&mut self) {
-        let undisturbed = self.dlg.is_none() && self.menu.is_empty();
+        let undisturbed = self.dialog.is_none() && self.menu.is_empty();
         if self.banner > 0 && undisturbed {
-            let name = self.m().name;
+            let name = self.this_map().name;
             let y = -26 + (self.banner.min(130 - self.banner) * 3).min(32);
-            self.cv.panel(6, y, text_w(name) + 28, 22);
-            self.cv.text(20, y + 6, name, CREAM);
+            self.canvas.panel(6, y, text_w(name) + 28, 22);
+            self.canvas.text(20, y + 6, name, CREAM);
         }
         if undisturbed {
-            self.host.draw_failing(&mut self.cv);
+            self.host.draw_failing(&mut self.canvas);
             self.lend(hooks::signs);
         }
         if self.toast.0 > 0 {
             let words = &self.toast.1;
             let width = text_w(words) + 24;
-            self.cv.panel(W - width - 6, 6, width, 22);
-            self.cv.text(W - width + 6, 12, words, CREAM);
+            self.canvas.panel(W - width - 6, 6, width, 22);
+            self.canvas.text(W - width + 6, 12, words, CREAM);
         }
     }
 
@@ -163,7 +163,7 @@ impl Game {
         let far = edge.iter().map(|e| e[3]).max().unwrap_or(0);
         for y in 0..PH {
             let dy2 = (y - ly) * (y - ly);
-            let row = &mut self.cv.px[(y * PW) as usize..((y + 1) * PW) as usize];
+            let row = &mut self.canvas.px[(y * PW) as usize..((y + 1) * PW) as usize];
             let cells = &edge[((y & 3) * 4) as usize..((y & 3) * 4 + 4) as usize];
             for (x, p) in row.iter_mut().enumerate() {
                 let d2 = (x as i32 - lx) * (x as i32 - lx) + dy2;

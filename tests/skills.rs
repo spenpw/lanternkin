@@ -27,14 +27,14 @@ const DUFFER: u16 = 4;
 fn reach(g: &mut Game, skills: &[usize], wary: bool) -> HashSet<Spot> {
     let snags: Vec<(usize, usize)> = MAPS
         .iter()
-        .flat_map(|m| m.ents)
-        .filter_map(|e| if let Ent::Nook(i, Thing::Snag(k)) = e.2 { Some((i, k)) } else { None })
+        .flat_map(|m| m.entities)
+        .filter_map(|e| if let Entity::Nook(i, Thing::Snag(k)) = e.2 { Some((i, k)) } else { None })
         .collect();
     g.cleared = vec![false; N_NOOKS];
     if !skills.is_empty() {
         for m in MAPS.iter() {
-            for e in m.ents {
-                if let Ent::Nook(i, Thing::Find(_)) = e.2 {
+            for e in m.entities {
+                if let Entity::Nook(i, Thing::Find(_)) = e.2 {
                     g.cleared[i] = true;
                 }
             }
@@ -53,8 +53,8 @@ fn reach(g: &mut Game, skills: &[usize], wary: bool) -> HashSet<Spot> {
 
     // A treasure in a gap is only in the way until it is picked up.
     for m in MAPS.iter() {
-        for e in m.ents {
-            if let Ent::Item(i, ..) = e.2 {
+        for e in m.entities {
+            if let Entity::Item(i, ..) = e.2 {
                 g.flags[item_flag(i)] = true;
             }
         }
@@ -64,7 +64,7 @@ fn reach(g: &mut Game, skills: &[usize], wary: bool) -> HashSet<Spot> {
         for (m, map) in MAPS.iter().enumerate() {
             for y in 0..map.h() {
                 for x in 0..map.w() {
-                    let Some(&Ent::Keeper(k, d)) = map.ent(x, y) else { continue };
+                    let Some(&Entity::Keeper(k, d)) = map.ent(x, y) else { continue };
                     if g.flags[k] {
                         continue;
                     }
@@ -84,7 +84,7 @@ fn reach(g: &mut Game, skills: &[usize], wary: bool) -> HashSet<Spot> {
     while let Some((m, x, y)) = q.pop_front() {
         let map = &MAPS[m];
         let mut next = vec![];
-        if let Some(&Ent::Warp(to, mk, d)) = g.here(m, x, y) {
+        if let Some(&Entity::Warp(to, mk, d)) = g.here(m, x, y) {
             let p = MAPS[to].find(mk).unwrap();
             next.push((to, p.0 + delta(d).0, p.1 + delta(d).1));
         }
@@ -196,13 +196,13 @@ fn no_skill_gets_past_the_story() {
                 let foot_too = (0..4).any(|e| foot.contains(&(m, n.0 + delta(e).0, n.1 + delta(e).1)));
                 if !foot_too {
                     if let Some(
-                        Ent::Keeper(..)
-                        | Ent::Boss
-                        | Ent::Beacon(_)
-                        | Ent::Guardian(..)
-                        | Ent::Trial
-                        | Ent::Item(..)
-                        | Ent::Asker(..),
+                        Entity::Keeper(..)
+                        | Entity::Boss
+                        | Entity::Beacon(_)
+                        | Entity::Guardian(..)
+                        | Entity::Trial
+                        | Entity::Item(..)
+                        | Entity::Asker(..),
                     ) = MAPS[m].ent(n.0, n.1)
                     {
                         panic!("{flags:?}: skills reach {} {n:?} early", MAPS[m].name);
@@ -218,7 +218,7 @@ fn no_skill_gets_round_a_keeper() {
     let road = road();
     let beacon = |s: &HashSet<Spot>, n: usize| {
         s.iter().any(|&(m, x, y)| {
-            (0..4).any(|d| matches!(MAPS[m].ent(x + delta(d).0, y + delta(d).1), Some(Ent::Beacon(b)) if *b == n))
+            (0..4).any(|d| matches!(MAPS[m].ent(x + delta(d).0, y + delta(d).1), Some(Entity::Beacon(b)) if *b == n))
         })
     };
     // Whoever stands squarely in the road to a beacon has been beaten by the time it is lit, and so has its warden.
@@ -283,15 +283,15 @@ fn nothing_old_needs_a_skill() {
             for x in 0..map.w() {
                 let c = map.raw(x, y);
                 if let Some(
-                    Ent::Keeper(..)
-                    | Ent::Asker(..)
-                    | Ent::Item(..)
-                    | Ent::Boss
-                    | Ent::Trial
-                    | Ent::Warp(..)
-                    | Ent::Sign(_)
-                    | Ent::Npc(..)
-                    | Ent::Pastime(..),
+                    Entity::Keeper(..)
+                    | Entity::Asker(..)
+                    | Entity::Item(..)
+                    | Entity::Boss
+                    | Entity::Trial
+                    | Entity::Warp(..)
+                    | Entity::Sign(_)
+                    | Entity::Npc(..)
+                    | Entity::Pastime(..),
                 ) = map.ent(x, y)
                 {
                     let near = road.contains(&(m, x, y))
@@ -326,7 +326,7 @@ fn old_ground_is_untouched() {
                     // Only what stands across the main road may, and `settle` moves it out of the way of anyone who was
                     // past it.
                     assert!(
-                        !matches!(map.ent(x, y), Some(Ent::Nook(i, _)) if !ROADS.iter().any(|r| r.nook == *i)),
+                        !matches!(map.ent(x, y), Some(Entity::Nook(i, _)) if !ROADS.iter().any(|r| r.nook == *i)),
                         "{name}: a nook on old ground at {x},{y}"
                     );
                     if old == '.' {
@@ -390,7 +390,7 @@ fn way_out(g: &Game) -> Option<Vec<u8>> {
         }
         for d in 0..4u8 {
             let n = (p.0 + delta(d).0, p.1 + delta(d).1);
-            let snag = on_land && matches!(MAPS[g.map].ent(n.0, n.1), Some(Ent::Nook(_, Thing::Snag(_))));
+            let snag = on_land && matches!(MAPS[g.map].ent(n.0, n.1), Some(Entity::Nook(_, Thing::Snag(_))));
             if (!g.blocked(g.map, n.0, n.1) || h.wet(g.map, n.0, n.1) || snag) && seen.insert(n) {
                 let mut v = path.clone();
                 v.push(d);
@@ -403,7 +403,7 @@ fn way_out(g: &Game) -> Option<Vec<u8>> {
 
 /// Walks, swims and pushes out of wherever this is, with nothing but the pad.
 fn escape(g: &mut Game) {
-    let whence = format!("{} {},{}", g.m().name, g.x, g.y);
+    let whence = format!("{} {},{}", g.this_map().name, g.x, g.y);
     let mut tries = 0;
     loop {
         let path = way_out(g).unwrap_or_else(|| panic!("no way out of {whence}"));
@@ -512,8 +512,8 @@ fn every_nook_can_be_reached_opened_and_kept() {
     let mut ids = HashSet::new();
     let mut used = [0; N_SKILLS];
     for (m, map) in MAPS.iter().enumerate() {
-        for e in map.ents {
-            let Ent::Nook(id, thing) = e.2 else { continue };
+        for e in map.entities {
+            let Entity::Nook(id, thing) = e.2 else { continue };
             assert!(id < N_NOOKS && ids.insert(id), "nook {id} is used twice");
             assert_eq!(
                 map.rows.iter().flat_map(|r| r.chars()).filter(|c| *c == e.0).count() > 1,
@@ -541,7 +541,7 @@ fn every_nook_can_be_reached_opened_and_kept() {
                 }
             }
             h.party = ABLE.iter().map(|&s| Kin::new(s, 60)).collect();
-            if let Some(Ent::Nook(i, _)) = map.ent(near(&d).1, near(&d).2) {
+            if let Some(Entity::Nook(i, _)) = map.ent(near(&d).1, near(&d).2) {
                 h.cleared[*i] = true;
             }
             let mut a = boot(&save_at(&h, near(&d), d), 5, 200);
@@ -661,7 +661,7 @@ fn old_saves_load_where_they_were() {
             continue;
         }
         // A puzzle room has always put you back at its door.
-        if MAPS[m].ents.iter().any(|e| matches!(e.2, Ent::Piece(_))) {
+        if MAPS[m].entities.iter().any(|e| matches!(e.2, Entity::Piece(_))) {
             continue;
         }
         for (x, c) in l.chars().enumerate() {
@@ -732,7 +732,7 @@ fn flying_only_goes_where_you_have_been() {
             assert!(!fly(field, &ABLE, &all, m, true) || m == field.0, "landed on {}", map.name);
         }
         let roofed = matches!(map.biome, Biome::Indoor | Biome::Cave | Biome::Tower)
-            || map.ents.iter().any(|e| matches!(e.2, Ent::Piece(_)));
+            || map.entities.iter().any(|e| matches!(e.2, Entity::Piece(_)));
         assert_eq!(open_sky(m), !roofed);
         let g = with(&all);
         // Whoever loads a game deep inside a legend's lair wakes up by its door.
@@ -803,7 +803,7 @@ fn every_lesson_is_given_once_and_never_too_late() {
     for l in &LESSONS {
         assert!(matches!(
             MAPS[l.map].ent(MAPS[l.map].find(l.who).unwrap().0, MAPS[l.map].find(l.who).unwrap().1),
-            Some(Ent::Npc(..))
+            Some(Entity::Npc(..))
         ));
         let (x, y) = MAPS[l.map].find(l.who).unwrap();
         let h = with(&[F_START]);
@@ -940,9 +940,9 @@ fn mashing_about_stays_on_solid_ground() {
             run(&mut g, b, 1 + r.below(30) as usize);
             run(&mut g, 0, 1 + r.below(8) as usize);
             if g.idle() {
-                assert!(stands(g.map, g.x, g.y), "{} {},{}", g.m().name, g.x, g.y);
+                assert!(stands(g.map, g.x, g.y), "{} {},{}", g.this_map().name, g.x, g.y);
                 if n % 10 == 0 {
-                    assert!(way_out(&g).is_some(), "{} {},{}", g.m().name, g.x, g.y);
+                    assert!(way_out(&g).is_some(), "{} {},{}", g.this_map().name, g.x, g.y);
                 }
             }
         }

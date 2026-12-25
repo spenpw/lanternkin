@@ -28,14 +28,14 @@ pub fn third_kin(first: u16) -> u16 {
 }
 
 /// The form a kin has grown into by this level.
-pub fn grown(mut sp: u16, lvl: u8) -> u16 {
-    while let Some((l, to)) = SPECIES[sp as usize].evo {
-        if lvl < l {
+pub fn grown(mut kind: u16, level: u8) -> u16 {
+    while let Some((l, to)) = SPECIES[kind as usize].evo {
+        if level < l {
             break;
         }
-        sp = to;
+        kind = to;
     }
-    sp
+    kind
 }
 
 /// Levels for someone who arrives late: two below the player's second-strongest kin if that is more than written, but
@@ -57,7 +57,7 @@ impl Duel {
     pub fn line_up(&self, g: &Game) -> Vec<(u16, u8)> {
         let mut t = self.team.map_or_else(|| self.who.team.to_vec(), |f| f(g));
         if self.late {
-            late(&mut t, g.party.iter().map(|k| k.lvl));
+            late(&mut t, g.party.iter().map(|k| k.level));
         }
         t
     }
@@ -70,8 +70,8 @@ pub(crate) fn guess_first(g: &Game) -> Option<u16> {
         g.party
             .iter()
             .chain(&g.lodge)
-            .filter(|k| k.sp == f || k.sp == f + 1)
-            .map(|k| k.lvl as i32 + 1)
+            .filter(|k| k.kind == f || k.kind == f + 1)
+            .map(|k| k.level as i32 + 1)
             .max()
             .unwrap_or(0)
     };

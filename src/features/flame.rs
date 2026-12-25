@@ -9,7 +9,7 @@ use crate::features::names::Who;
 use crate::features::rekindle::flame;
 use crate::features::Feature;
 pub use crate::flags::flame::*;
-use crate::game::{Ev, Game, Pad};
+use crate::game::{Event, Game, Pad};
 use crate::kin;
 use crate::world::maps::*;
 
@@ -106,12 +106,14 @@ impl Game {
                 "Do you know why I fold them so thin? Hold one up to a kin and its own flame shines through. No two \
                 burn alike, and they burn that way from the day they're born.",
             );
-            self.ev.push_back(Ev::Flag(F_TOLD));
+            self.events.push_back(Event::Flag(F_TOLD));
         } else if self.reads_flames() {
             self.say("You've the eye for flames yourself now, dear. But two pairs are nicer than one.");
         }
-        self.ev
-            .push_back(Ev::Ask("Shall I fold a lantern for one of yours, and read its flame?".into(), vec![Ev::Flame]));
+        self.events.push_back(Event::Ask(
+            "Shall I fold a lantern for one of yours, and read its flame?".into(),
+            vec![Event::Flame],
+        ));
     }
 
     /// Opens a reading, which also marks the kin as read from now on.
@@ -184,7 +186,7 @@ impl Reading {
             c.ellipse(60, 76, 60 + r * 30, 50 + r * 22, 0xffb050, 0.05);
         }
         c.text(12, 8, &format!("{}'s flame", k.name()), AMBER);
-        c.text_right(308, 8, &format!("Lv{}", k.lvl), CREAM);
+        c.text_right(308, 8, &format!("Lv{}", k.level), CREAM);
         // The kin, seen through a folded lantern.
         let (cx, cy) = (60 * RES, 77 * RES);
         let lit = (self.t as f32 / 50.0).min(1.0);
@@ -204,7 +206,7 @@ impl Reading {
         }
         c.rounded(cx - 40, cy + 90, 80, 16, 5, INK);
         c.rounded(cx - 37, cy + 93, 74, 10, 4, 0x8a4a34);
-        c.blit_fx(&kin::art::finish(k.sp as usize, 72, k.gild), 24, 40, false, 0x7a3a2a, 0.75 * (1.0 - lit), 72);
+        c.blit_fx(&kin::art::finish(k.kind as usize, 72, k.gild), 24, 40, false, 0x7a3a2a, 0.75 * (1.0 - lit), 72);
 
         c.panel(114, 24, 198, 106);
         for (i, g) in k.gift.iter().enumerate() {

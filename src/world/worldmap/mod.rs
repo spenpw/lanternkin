@@ -123,7 +123,7 @@ pub struct Favour {
 }
 
 fn doors(m: usize) -> impl Iterator<Item = usize> {
-    MAPS[m].all().filter_map(|e| if let Ent::Warp(to, ..) = e { Some(*to) } else { None })
+    MAPS[m].all().filter_map(|e| if let Entity::Warp(to, ..) = e { Some(*to) } else { None })
 }
 
 /// The first map, nearest first through the doors, for which `f` finds something.
@@ -191,7 +191,7 @@ fn light(p: usize) -> usize {
 }
 
 fn beacon(p: usize) -> Option<usize> {
-    MAPS[PLACES[p].map].all().find_map(|e| if let Ent::Beacon(n) = e { Some(*n) } else { None })
+    MAPS[PLACES[p].map].all().find_map(|e| if let Entity::Beacon(n) = e { Some(*n) } else { None })
 }
 
 /// Which maps an adventure has surely passed through, for saves from before the game kept count.
@@ -211,12 +211,12 @@ pub fn retrace(flags: &[bool], quests: &[(u8, i32)], at: &[usize]) -> Vec<bool> 
             || at.contains(&m)
             || (flags[F_START] && m == LODGE)
             || MAPS[m].all().any(|e| match *e {
-                Ent::Item(i, ..) => flags[item_flag(i)],
-                Ent::Keeper(k, _) => flags[k],
-                Ent::Guardian(_, _, f) => flags[f],
-                Ent::Beacon(n) => flags[F_BEACON + n],
-                Ent::Asker(q, ..) => quests[q].0 > 0,
-                Ent::Boss => flags[F_END],
+                Entity::Item(i, ..) => flags[item_flag(i)],
+                Entity::Keeper(k, _) => flags[k],
+                Entity::Guardian(_, _, f) => flags[f],
+                Entity::Beacon(n) => flags[F_BEACON + n],
+                Entity::Asker(q, ..) => quests[q].0 > 0,
+                Entity::Boss => flags[F_END],
                 _ => false,
             })
     };
@@ -249,8 +249,9 @@ impl View {
         self.favours.iter().filter(move |f| {
             f.state < 2
                 && self.known(p)
-                && (0..MAPS.len())
-                    .any(|m| place_of(m) == p && MAPS[m].all().any(|e| matches!(e, Ent::Asker(q, ..) if *q == f.quest)))
+                && (0..MAPS.len()).any(|m| {
+                    place_of(m) == p && MAPS[m].all().any(|e| matches!(e, Entity::Asker(q, ..) if *q == f.quest))
+                })
         })
     }
 
@@ -365,10 +366,10 @@ impl View {
             1 => rows.push(("Somebody here has a favour to ask.".into(), CREAM)),
             n => rows.push((format!("{n} people here have favours to ask."), CREAM)),
         }
-        if let Some((_, sp)) = self.gathered.filter(|g| g.0 == p) {
+        if let Some((_, kind)) = self.gathered.filter(|g| g.0 == p) {
             rows.insert(
                 0,
-                (format!("{} are gathering here, round a strange light.", crate::data::SPECIES[sp].name), AMBER),
+                (format!("{} are gathering here, round a strange light.", crate::data::SPECIES[kind].name), AMBER),
             );
         }
         if rows.len() > 2 {
@@ -546,8 +547,8 @@ impl Chart {
                     c.fine(x + 21, y + 5, 4, 9, 0xc8453c);
                     c.fine(x + 21, y + 16, 4, 4, 0xc8453c);
                 }
-                if let Some((_, sp)) = v.gathered.filter(|g| g.0 == *p && (self.cur != *p || t / 40 % 2 == 0)) {
-                    crate::features::gather::draw_mark(c, x, y - 2, sp, t);
+                if let Some((_, kind)) = v.gathered.filter(|g| g.0 == *p && (self.cur != *p || t / 40 % 2 == 0)) {
+                    crate::features::gather::draw_mark(c, x, y - 2, kind, t);
                 }
             } else if v.visible(*p) {
                 for (r, k) in [(13, 0x5a4634), (11, 0xf4e6c0)] {
@@ -831,11 +832,11 @@ mod tests {
             g.tick(b);
             g.tick(0);
         }
-        let first = g.cv.px.clone();
+        let first = g.canvas.px.clone();
         for _ in 0..90 {
             g.tick(Pad::DOWN);
         }
-        assert!(first != g.cv.px && !g.idle());
+        assert!(first != g.canvas.px && !g.idle());
         for _ in 0..2 {
             g.tick(Pad::B);
             g.tick(0);

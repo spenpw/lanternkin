@@ -17,12 +17,12 @@ use crate::features::puzzle;
 use crate::features::puzzle::Ray;
 use crate::features::skills::{Thing::*, CRUMBLE, SHINE};
 use crate::flags::{nooks::trials_home as nooks, trials_home::*, watch::CLIMB};
-use crate::game::{Ev, Game, Pad};
+use crate::game::{Event, Game, Pad};
 use crate::kin;
 use crate::world::maps::*;
 use crate::world::tiles::{cloud, hash, put, P};
 use std::sync::OnceLock;
-use Ent::{If, Nook, Sign, Warp};
+use Entity::{If, Nook, Sign, Warp};
 
 /// The first of the six keepsakes, in the order of `KEEPSAKES`.
 pub const F_KEEPSAKE: usize = WHISTLE;
@@ -277,11 +277,11 @@ const FROGWALK_MAP: Map = Map {
         "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
         "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     ],
-    ents: &[
+    entities: &[
         ('1', ':', Warp(MOSS, 'E', RIGHT)),
         ('2', ':', Warp(MOSS, 'I', DOWN)),
-        ('P', '.', Ent::Keeper(POSY, DOWN)),
-        ('K', ':', Ent::Keeper(TOBIT, RIGHT)),
+        ('P', '.', Entity::Keeper(POSY, DOWN)),
+        ('K', ':', Entity::Keeper(TOBIT, RIGHT)),
         (
             'S',
             '.',
@@ -324,20 +324,20 @@ const KILN_MAP: Map = Map {
         "####ooooooSoo####",
         "########1########",
     ],
-    ents: &[
+    entities: &[
         ('1', 'o', Warp(KILN, 'i', DOWN)),
         ('2', 'V', Warp(KILN, 'g', DOWN)),
-        ('R', 'o', Ent::Keeper(RUNA, LEFT)),
-        ('D', 'o', Ent::Keeper(DUNSTAN, RIGHT)),
-        ('N', 'o', Ent::Keeper(NETTIE, RIGHT)),
-        ('A', 'q', Ent::Thing(&OVEN)),
-        ('B', 'q', Ent::Thing(&OVEN)),
-        ('C', 'q', Ent::Thing(&OVEN)),
-        ('L', 'q', Ent::Thing(&LOAF)),
-        ('O', 'o', Ent::Thing(&BUSY)),
-        ('5', 'q', Ent::Thing(&DAMPER)),
-        ('6', 'q', Ent::Thing(&DAMPER)),
-        ('7', 'q', Ent::Thing(&DAMPER)),
+        ('R', 'o', Entity::Keeper(RUNA, LEFT)),
+        ('D', 'o', Entity::Keeper(DUNSTAN, RIGHT)),
+        ('N', 'o', Entity::Keeper(NETTIE, RIGHT)),
+        ('A', 'q', Entity::Thing(&OVEN)),
+        ('B', 'q', Entity::Thing(&OVEN)),
+        ('C', 'q', Entity::Thing(&OVEN)),
+        ('L', 'q', Entity::Thing(&LOAF)),
+        ('O', 'o', Entity::Thing(&BUSY)),
+        ('5', 'q', Entity::Thing(&DAMPER)),
+        ('6', 'q', Entity::Thing(&DAMPER)),
+        ('7', 'q', Entity::Thing(&DAMPER)),
         ('d', 'o', Nook(nooks::KILN_DARK, Snag(SHINE))),
         ('g', 'o', Nook(nooks::KILN_BOX, Find(&[Prize::Item(COALHEART, 1), Prize::Item(EMBERSEED, 2)]))),
         (
@@ -385,26 +385,26 @@ const LOFT_MAP: Map = Map {
         "||||1||||||||__g||",
         "||||||||||||||||||",
     ],
-    ents: &[
+    entities: &[
         ('1', 'x', Warp(SALT, 'i', LEFT)),
         ('2', 'x', Warp(SALT, 'e', LEFT)),
-        ('G', '_', Ent::Keeper(GWENNA, RIGHT)),
-        ('J', '_', Ent::Keeper(JEM, RIGHT)),
-        ('P', '_', Ent::Keeper(PERRIN, DOWN)),
-        ('A', '_', Ent::Thing(&MIRROR)),
-        ('a', '_', Ent::Thing(&MIRROR)),
-        ('B', '_', Ent::Thing(&MIRROR)),
-        ('C', '_', Ent::Thing(&MIRROR)),
-        ('d', '_', Ent::Thing(&MIRROR)),
+        ('G', '_', Entity::Keeper(GWENNA, RIGHT)),
+        ('J', '_', Entity::Keeper(JEM, RIGHT)),
+        ('P', '_', Entity::Keeper(PERRIN, DOWN)),
+        ('A', '_', Entity::Thing(&MIRROR)),
+        ('a', '_', Entity::Thing(&MIRROR)),
+        ('B', '_', Entity::Thing(&MIRROR)),
+        ('C', '_', Entity::Thing(&MIRROR)),
+        ('d', '_', Entity::Thing(&MIRROR)),
         ('q', '_', Nook(nooks::LOFT_ROCK, Snag(CRUMBLE))),
-        ('5', '_', Ent::Thing(&CLEAT)),
-        ('6', '_', Ent::Thing(&CLEAT)),
-        ('7', '_', Ent::Thing(&CLEAT)),
-        ('8', '_', Ent::Thing(&CLEAT)),
-        ('Y', '_', Ent::Thing(&LITTLE_LAMP)),
-        ('O', '|', Ent::Thing(&PORTHOLE)),
-        ('X', '_', Ent::Thing(&CRATE)),
-        ('Z', '_', Ent::Thing(&COIL)),
+        ('5', '_', Entity::Thing(&CLEAT)),
+        ('6', '_', Entity::Thing(&CLEAT)),
+        ('7', '_', Entity::Thing(&CLEAT)),
+        ('8', '_', Entity::Thing(&CLEAT)),
+        ('Y', '_', Entity::Thing(&LITTLE_LAMP)),
+        ('O', '|', Entity::Thing(&PORTHOLE)),
+        ('X', '_', Entity::Thing(&CRATE)),
+        ('Z', '_', Entity::Thing(&COIL)),
         ('g', '_', Nook(nooks::LOFT_BOX, Find(&[Prize::Item(HONEY, 3), Prize::Item(BRIGHT, 2)]))),
         (
             'S',
@@ -719,7 +719,7 @@ fn step(g: &mut Game) -> bool {
 const NOTES: [f32; 13] = [262., 294., 330., 392., 440., 523., 587., 659., 784., 880., 1047., 1175., 1319.];
 
 fn tick(g: &mut Game) {
-    if matches!(g.ev.front(), Some(Ev::Heal)) {
+    if matches!(g.events.front(), Some(Event::Heal)) {
         g.story.trials_home.spent = false;
     }
     let s = &mut g.story.trials_home;
@@ -758,7 +758,7 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
     }
 
     // A keepsake waits with every Warden you've beaten, however long ago that was.
-    let Some(e @ &Ent::Keeper(k, _)) = g.here(g.map, x, y) else { return false };
+    let Some(e @ &Entity::Keeper(k, _)) = g.here(g.map, x, y) else { return false };
     let Some(i) = WARDENS[..3].iter().position(|w| *w == k) else { return false };
     if !g.flags[k] || g.flags[F_KEEPSAKE + i] {
         return false;
@@ -889,7 +889,7 @@ fn page_keys(g: &mut Game, p: &Pad) {
             let (m, x, y) = g.home;
             g.open(
                 &format!("Ring the Harbour Bell, and go back to {}?", MAPS[m].name),
-                Some(vec![Ev::Do(|g| g.synth.sfx(Sfx::Bell)), Ev::Go(m, x, y, UP)]),
+                Some(vec![Event::Do(|g| g.synth.sfx(Sfx::Bell)), Event::Go(m, x, y, UP)]),
             );
         }
         BELL => {
@@ -1278,7 +1278,7 @@ fn floor(g: &Game, c: &mut Canvas, t: i32) {
 fn draw_ponds(g: &Game, c: &mut Canvas, t: i32) {
     let (a, s) = (art(), &g.story.trials_home);
     // The garden that was here before the lake moved in: lilies out in the deep.
-    let m = g.m();
+    let m = g.this_map();
     for y in 0..m.h() {
         for x in 0..m.w() {
             if m.raw(x, y) == '~' && hash(x * 3, y * 5) % 5 == 0 {
@@ -1295,7 +1295,7 @@ fn draw_ponds(g: &Game, c: &mut Canvas, t: i32) {
         at_tile(c, (p.shallows[0], p.shallows[1]), |c| c.blit(&a.water[i][(t / 32 % 2) as usize], 0, 0, false));
         let (sung, open) = (&s.ponds.sung[i], s.ponds.open[i]);
         for (n, &q) in p.pads.iter().enumerate() {
-            let here = (g.x, g.y) == q || (g.prog > 0 && g.from == q);
+            let here = (g.x, g.y) == q || (g.stride > 0 && g.from == q);
             let sang = open || sung.contains(&q);
             at_tile(c, q, |c| {
                 if sang && !open && !here {
@@ -1421,7 +1421,7 @@ fn rope_colour(r: usize) -> u32 {
 }
 
 fn draw_loft(g: &Game, c: &mut Canvas, t: i32) {
-    let m = g.m();
+    let m = g.this_map();
     c.fade(0x4a6f9a, 0.16);
     // Nets and floats along the walls.
     for y in 0..m.h() - 1 {
@@ -1505,7 +1505,7 @@ fn paint(g: &Game, c: &mut Canvas, t: i32) {
         if g.map != [MOSS, KILN, SALT][i] || !g.flags[*w] || g.flags[F_KEEPSAKE + i] || !g.idle() {
             continue;
         }
-        let Some(p) = g.m().find('4') else { continue };
+        let Some(p) = g.this_map().find('4') else { continue };
         if g.lesson(p.0, p.1).is_some() {
             continue;
         }
@@ -1538,12 +1538,12 @@ fn paint(g: &Game, c: &mut Canvas, t: i32) {
         }),
         FROGWALK => {
             // Water about the ankles, and the note that is still in the air.
-            let k = if g.prog > 0 { g.prog } else { 48 };
+            let k = if g.stride > 0 { g.stride } else { 48 };
             let (px, py) = (g.from.0 * P + (g.x - g.from.0) * P * k / 48, g.from.1 * P + (g.y - g.from.1) * P * k / 48);
-            let wet = |p: At| g.m().raw(p.0, p.1) == 's' && !PONDS.iter().any(|q| q.pads.contains(&p));
+            let wet = |p: At| g.this_map().raw(p.0, p.1) == 's' && !PONDS.iter().any(|q| q.pads.contains(&p));
             let o = c.org;
             c.org = (o.0 + px, o.1 + py);
-            if wet((g.x, g.y)) && (g.prog == 0 || g.prog > 24) || g.prog > 0 && g.prog <= 24 && wet(g.from) {
+            if wet((g.x, g.y)) && (g.stride == 0 || g.stride > 24) || g.stride > 0 && g.stride <= 24 && wet(g.from) {
                 c.ellipse(8, 14, 7, 2, 0x74c4cc, 0.8);
                 c.ellipse(8, 13, 6 + t / 12 % 3, 1, 0xe4f8f0, 0.5);
             }
@@ -1792,9 +1792,9 @@ static LOAF: Thing = Thing {
         let begun = k.pulls > 0;
         g.say(s);
         if begun {
-            g.ev.push_back(Ev::Ask(
+            g.events.push_back(Event::Ask(
                 "Rake the ovens out, and start again with fresh dough?".into(),
-                vec![Ev::Do(|g| {
+                vec![Event::Do(|g| {
                     let s = &mut g.story.trials_home;
                     s.kiln = Kiln { burnt: s.kiln.burnt, ..Kiln::default() };
                     g.synth.sfx(Sfx::Puff);
@@ -1807,14 +1807,14 @@ static LOAF: Thing = Thing {
 static MIRROR: Thing = Thing {
     solid: true,
     draw: |g, c, p, _| {
-        let Some((r, s)) = mirror(g.m().raw(p.0, p.1)) else { return };
+        let Some((r, s)) = mirror(g.this_map().raw(p.0, p.1)) else { return };
         let e = g.story.trials_home.swing[r];
         shade(c, 8);
         c.blit(puzzle::art::glass(if s { 8 - e } else { e } as usize), 0, -8, false);
         tag(c, r, 16, 38);
     },
     act: |g, p| {
-        let r = mirror(g.m().raw(p.0, p.1)).map_or(0, |m| m.0);
+        let r = mirror(g.this_map().raw(p.0, p.1)).map_or(0, |m| m.0);
         g.say(&format!(
             "A mirror on a turntable, tied to the {} rope. It only turns when somebody hauls.",
             ROPES[r]
@@ -2121,8 +2121,8 @@ mod tests {
                 let n = (p.0 + delta(d).0, p.1 + delta(d).1);
                 if n.0 < 0
                     || n.1 < 0
-                    || n.0 >= g.m().w()
-                    || n.1 >= g.m().h()
+                    || n.0 >= g.this_map().w()
+                    || n.1 >= g.this_map().h()
                     || g.blocked(g.map, n.0, n.1)
                     || seen.contains_key(&n)
                 {
@@ -2143,7 +2143,7 @@ mod tests {
             }
             let r = reach(g, (g.x, g.y));
             let mut p = to;
-            assert!(r.contains_key(&p), "no way from {:?} to {to:?} on {}", (g.x, g.y), g.m().name);
+            assert!(r.contains_key(&p), "no way from {:?} to {to:?} on {}", (g.x, g.y), g.this_map().name);
             while r[&p] != (g.x, g.y) {
                 p = r[&p];
             }
@@ -2169,8 +2169,8 @@ mod tests {
         press(g, Pad::A);
     }
 
-    fn find(g: &Game, f: impl Fn(&Ent) -> bool) -> At {
-        let m = g.m();
+    fn find(g: &Game, f: impl Fn(&Entity) -> bool) -> At {
+        let m = g.this_map();
         (0..m.h())
             .flat_map(|y| (0..m.w()).map(move |x| (x, y)))
             .find(|p| g.here(g.map, p.0, p.1).is_some_and(&f))
@@ -2178,7 +2178,7 @@ mod tests {
     }
 
     fn keeper(g: &Game, k: usize) -> At {
-        find(g, |e| matches!(e, Ent::Keeper(n, _) if *n == k))
+        find(g, |e| matches!(e, Entity::Keeper(n, _) if *n == k))
     }
 
     fn solve(g: &mut Game) {
@@ -2372,7 +2372,7 @@ mod tests {
         tap(&mut g, 4);
         assert_eq!(g.story.trials_home.sky, 0, "still resting");
         assert!(resume(&g.to_save(), 9, 40).story.trials_home.spent);
-        g.ev.push_back(Ev::Heal);
+        g.events.push_back(Event::Heal);
         read(&mut g);
         assert!(!g.story.trials_home.spent);
         // Without them, nothing changes.

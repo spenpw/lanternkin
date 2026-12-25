@@ -81,7 +81,7 @@ fn walk(g: &Game, from: Spot) -> HashMap<Spot, Option<(Spot, u8)>> {
                 next.push((n, d));
             }
         }
-        if let Some(&Ent::Warp(to, mk, d)) = MAPS[p.0].ent(p.1, p.2) {
+        if let Some(&Entity::Warp(to, mk, d)) = MAPS[p.0].ent(p.1, p.2) {
             let t = MAPS[to].find(mk).unwrap();
             next = vec![((to, t.0 + delta(d).0, t.1 + delta(d).1), 9)];
         }
@@ -166,9 +166,9 @@ fn wardens_teach_as_their_beacon_burns() {
         let mut h = taught(n);
         h.party = [5u16, 1, 11].iter().map(|&s| Kin::new(s, 70)).collect();
         let c = MAPS[[MOSS, KILN, SALT][n]]
-            .ents
+            .entities
             .iter()
-            .find(|e| matches!(e.2, Ent::Keeper(k, _) if k == w.keeper))
+            .find(|e| matches!(e.2, Entity::Keeper(k, _) if k == w.keeper))
             .unwrap()
             .0;
         let (p, d) = beside([MOSS, KILN, SALT][n], c, &h);
@@ -259,7 +259,7 @@ fn a_helper_is_always_to_be_had() {
                     tap(&mut v, Pad::A);
                     agree(&mut v);
                     assert!(
-                        v.party.iter().chain(&v.lodge).filter(|k| suits(k.sp as usize, skill)).count() == 1,
+                        v.party.iter().chain(&v.lodge).filter(|k| suits(k.kind as usize, skill)).count() == 1,
                         "nothing to spare for {}",
                         SKILLS[skill].name
                     );
@@ -277,7 +277,7 @@ fn a_helper_is_always_to_be_had() {
                         assert!(!open(&w, i));
                         let hearth = [HMOSS, HKILN, HSALT][taught_by(skill)];
                         assert!(maps(&s).contains(&hearth));
-                        let host = MAPS[hearth].ents.iter().find(|e| matches!(e.2, Ent::Host(_))).unwrap().0;
+                        let host = MAPS[hearth].entities.iter().find(|e| matches!(e.2, Entity::Host(_))).unwrap().0;
                         let (p, d) = beside(hearth, host, &v);
                         v = boot(&standing(&v.to_save(), p, d), 5, 200);
                         tap(&mut v, Pad::A);
@@ -424,7 +424,7 @@ fn old_saves_find_the_road_as_they_left_it() {
                         && taught_by(r.skill) >= n
                         && (0..5u8).any(|d| {
                             let q = if d == 4 { (0, 0) } else { delta(d) };
-                            matches!(MAPS[p.0].ent(p.1 + q.0, p.2 + q.1), Some(Ent::Nook(i, _)) if *i == r.nook)
+                            matches!(MAPS[p.0].ent(p.1 + q.0, p.2 + q.1), Some(Entity::Nook(i, _)) if *i == r.nook)
                         }))),
                     "{n} {end}: {lost:?}"
                 );
@@ -438,7 +438,7 @@ fn old_saves_find_the_road_as_they_left_it() {
                             // Every step near what is new there, and a scatter of the rest.
                             let near = (-3..=3).any(|a| {
                                 (-3..=3).any(|b| {
-                                    matches!(MAPS[r].ent(x + a, y + b), Some(Ent::If(..) | Ent::Nook(48..=55, _)))
+                                    matches!(MAPS[r].ent(x + a, y + b), Some(Entity::If(..) | Entity::Nook(48..=55, _)))
                                 })
                             });
                             if !was.contains_key(&(r, x, y)) || !near && (x + y * 3) % 13 != 0 {
@@ -468,7 +468,7 @@ fn old_saves_find_the_road_as_they_left_it() {
 #[test]
 fn old_saves_can_still_learn() {
     let s = old(1, false, false, false);
-    let c = MAPS[MOSS].ents.iter().find(|e| matches!(e.2, Ent::Keeper(2, _))).unwrap().0;
+    let c = MAPS[MOSS].entities.iter().find(|e| matches!(e.2, Entity::Keeper(2, _))).unwrap().0;
     let mut g = Game::new(1, None);
     g.load(&s);
     g.flags[2] = true;

@@ -24,7 +24,7 @@ use crate::features::flame::Reading;
 use crate::features::lessons;
 use crate::features::names::Naming;
 use crate::features::village;
-use crate::game::{Ev, Game};
+use crate::game::{Event, Game};
 
 /// A page that is open, with its cursor. Kin are given by their place in the party.
 pub(crate) enum Menu {
@@ -94,7 +94,7 @@ impl Game {
     /// Gives the buttons to the page on top.
     pub(crate) fn menu_keys(&mut self, pad: &Pad) {
         // Something agreed to on a page, such as a flight, closes it.
-        if let Some(Ev::Skill(_) | Ev::Go(..) | Ev::Do(_)) = self.ev.front() {
+        if let Some(Event::Skill(_) | Event::Go(..) | Event::Do(_)) = self.events.front() {
             return self.menu.clear();
         }
         let Some(mut top) = self.menu.pop() else { return };

@@ -5,12 +5,12 @@ pub mod kit;
 use crate::data::*;
 use crate::engine::rng::Rng;
 
-pub const MAX_LVL: u8 = 50;
+pub const MAX_LEVEL: u8 = 50;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Kin {
-    pub sp: u16,
-    pub lvl: u8,
+    pub kind: u16,
+    pub level: u8,
     pub xp: i32,
     pub hp: i32,
     pub status: Status,
@@ -34,10 +34,10 @@ pub struct Kin {
 }
 
 impl Kin {
-    pub fn new(sp: u16, lvl: u8) -> Self {
+    pub fn new(kind: u16, level: u8) -> Self {
         let mut k = Kin {
-            sp,
-            lvl,
+            kind,
+            level,
             xp: 0,
             hp: 0,
             status: Status::Fine,
@@ -55,8 +55,8 @@ impl Kin {
         let known = k.known();
         k.moves = known[known.len().saturating_sub(4)..].to_vec();
         // Always keep a free attack available.
-        if !k.moves.iter().any(|&m| MOVES[m as usize].cost == 0 && MOVES[m as usize].pow > 0) {
-            let free = known.iter().rev().find(|&&m| MOVES[m as usize].cost == 0 && MOVES[m as usize].pow > 0);
+        if !k.moves.iter().any(|&m| MOVES[m as usize].cost == 0 && MOVES[m as usize].power > 0) {
+            let free = known.iter().rev().find(|&&m| MOVES[m as usize].cost == 0 && MOVES[m as usize].power > 0);
             if let Some(&f) = free {
                 k.moves[0] = f;
             }
@@ -66,8 +66,8 @@ impl Kin {
     }
 
     /// A kin met in the wild, with its own temper, gifts and trait. About one in two hundred is gilded.
-    pub fn wild(sp: u16, lvl: u8, r: &mut Rng) -> Self {
-        let mut k = Kin::new(sp, lvl);
+    pub fn wild(kind: u16, level: u8, r: &mut Rng) -> Self {
+        let mut k = Kin::new(kind, level);
         k.temper = r.below(TEMPERS.len() as u32) as u8;
         k.gild = r.below(200) == 0;
         k.gift = std::array::from_fn(|_| if k.gild { 10 + r.below(6) } else { r.below(16) } as u8);
@@ -90,11 +90,11 @@ impl Kin {
     }
 
     pub fn points_left(&self) -> i32 {
-        self.lvl as i32 - self.train.iter().map(|t| *t as i32).sum::<i32>()
+        self.level as i32 - self.train.iter().map(|t| *t as i32).sum::<i32>()
     }
 
     pub fn species(&self) -> &'static Species {
-        &SPECIES[self.sp as usize]
+        &SPECIES[self.kind as usize]
     }
 
     /// What it is called: its own name, or else its species. For the species alone, ask `species().name`.
@@ -105,8 +105,8 @@ impl Kin {
     /// All moves this kin has learned so far, oldest first, then those it was taught.
     pub fn known(&self) -> Vec<u8> {
         let mut v = vec![];
-        for (l, m) in learnset(self.sp as usize) {
-            if l <= self.lvl && !v.contains(&m) {
+        for (l, m) in learnset(self.kind as usize) {
+            if l <= self.level && !v.contains(&m) {
                 v.push(m);
             }
         }
@@ -119,7 +119,7 @@ impl Kin {
     }
 
     pub fn max_hp(&self) -> i32 {
-        let (b, l) = (self.species().base[0], self.lvl as i32);
+        let (b, l) = (self.species().base[0], self.level as i32);
         let b = b + (self.gift[0] as i32 - 7) / 2;
         (10 + l + b * (l + 6) / 42) * (100 + self.train[0] as i32) / 100
     }
@@ -128,11 +128,11 @@ impl Kin {
         let b = self.species().base[i + 1] + (self.gift[i + 1] as i32 - 7) / 2;
         let t = TEMPERS[self.temper as usize % TEMPERS.len()];
         let mood = 100 + if t.1 == i { 10 } else { 0 } - if t.2 == i { 10 } else { 0 };
-        (4 + b * (self.lvl as i32 + 10) / 32) * (100 + self.train[i + 1] as i32) / 100 * mood / 100
+        (4 + b * (self.level as i32 + 10) / 32) * (100 + self.train[i + 1] as i32) / 100 * mood / 100
     }
 
     pub fn xp_need(&self) -> i32 {
-        let l = self.lvl as i32;
+        let l = self.level as i32;
         10 + 5 * l + l * l * 6 / 10
     }
 

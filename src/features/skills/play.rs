@@ -29,7 +29,7 @@ impl Game {
 
     /// The first kin in the party that suits a skill. Err holds one that would, if it weren't worn out.
     pub fn helper(&self, skill: usize) -> Result<usize, Option<usize>> {
-        let mut able = (0..self.party.len()).filter(|&i| suits(self.party[i].sp as usize, skill));
+        let mut able = (0..self.party.len()).filter(|&i| suits(self.party[i].kind as usize, skill));
         let first = able.clone().next();
         able.find(|&i| self.party[i].alive()).ok_or(first)
     }
@@ -45,7 +45,7 @@ impl Game {
 
     /// How far a Warden's demonstration has got, for the screenshot gallery.
     pub fn demo(&self) -> Option<i32> {
-        if let Some(Ev::Skill(Act::Demo(.., t))) = self.ev.front() {
+        if let Some(Event::Skill(Act::Demo(.., t))) = self.events.front() {
             Some(*t)
         } else {
             None
@@ -53,7 +53,7 @@ impl Game {
     }
 
     fn gap(&self, x: i32, y: i32) -> bool {
-        self.flags[F_GAP] && matches!(self.m().ent(x, y), Some(Ent::If(_, '~', _)))
+        self.flags[F_GAP] && matches!(self.this_map().ent(x, y), Some(Entity::If(_, '~', _)))
     }
 
     /// Out on the water already, and there is more of it that way. In the gap, only the line of old posts is free of
@@ -61,13 +61,13 @@ impl Game {
     pub fn paddles(&self, x: i32, y: i32) -> bool {
         self.afloat()
             && self.wet(self.map, x, y)
-            && (!self.gap(self.x, self.y) || self.gap(x, y) || self.flags[self.m().lit_by])
+            && (!self.gap(self.x, self.y) || self.gap(x, y) || self.flags[self.this_map().lit_by])
     }
 
     /// Something that explains itself when walked into, as fog does.
     pub(crate) fn across_the_road(&self, x: i32, y: i32) -> bool {
-        match self.m().ent(x, y) {
-            Some(Ent::Nook(i, _)) => !self.cleared[*i] && ROADS.iter().any(|r| r.nook == *i),
+        match self.this_map().ent(x, y) {
+            Some(Entity::Nook(i, _)) => !self.cleared[*i] && ROADS.iter().any(|r| r.nook == *i),
             _ => self.gap(x, y) || self.gap(self.x, self.y) && self.wet(self.map, x, y),
         }
     }
@@ -81,7 +81,7 @@ impl Game {
                 if seen.contains(&n) || self.blocked(self.map, n.0, n.1) {
                     continue;
                 }
-                if matches!(self.m().ent(n.0, n.1), Some(Ent::Warp(..))) {
+                if matches!(self.this_map().ent(n.0, n.1), Some(Entity::Warp(..))) {
                     return false;
                 }
                 seen.push(n);
@@ -93,7 +93,7 @@ impl Game {
 
     /// The lesson somebody standing here is ready to give.
     pub(crate) fn lesson(&self, x: i32, y: i32) -> Option<&'static Lesson> {
-        let c = self.m().raw(x, y);
+        let c = self.this_map().raw(x, y);
         LESSONS
             .iter()
             .find(|l| l.map == self.map && l.who == c && self.flags[l.after] && !self.knows(l.skill))
@@ -101,20 +101,20 @@ impl Game {
 
     /// The villager standing here, if they have a kin to give: nobody the player owns could do what they teach.
     fn spare(&self, x: i32, y: i32) -> Option<&'static Lesson> {
-        let c = self.m().raw(x, y);
+        let c = self.this_map().raw(x, y);
         LESSONS.iter().find(|l| {
             l.map == self.map
                 && l.who == c
                 && l.spare.is_some()
                 && self.flags[l.after]
                 && self.knows(l.skill)
-                && !self.party.iter().chain(&self.lodge).any(|k| suits(k.sp as usize, l.skill))
+                && !self.party.iter().chain(&self.lodge).any(|k| suits(k.kind as usize, l.skill))
         })
     }
 
     /// The Warden standing here, if their beacon burns and they still have something to teach.
     fn owing(&self, x: i32, y: i32) -> Option<usize> {
-        let Some(Ent::Keeper(k, _)) = self.here(self.map, x, y) else { return None };
+        let Some(Entity::Keeper(k, _)) = self.here(self.map, x, y) else { return None };
         WARDENS.iter().enumerate().position(|(n, w)| {
             w.keeper == *k
                 && self.flags[F_BEACON + n]
@@ -138,7 +138,7 @@ impl Game {
     /// A Warden has just been beaten. Their beacon burns, and then they teach. Whatever this decides is decided at once: the
     /// skills count as learned if the game closes before the end, see `Game::to_save`.
     pub(crate) fn warden_teaches(&mut self, n: usize) {
-        self.ev.push_back(Ev::Light(n, 0));
+        self.events.push_back(Event::Light(n, 0));
         self.cleared[nooks::skills::TAUGHT + n] = true;
         if n == 2 {
             self.flags[F_GAP] = true;
@@ -152,12 +152,12 @@ impl Game {
         self.say(&format!("{name}: {first}"));
         // Beside the Warden, on whichever side nobody is standing.
         let at = self
-            .m()
-            .ents
+            .this_map()
+            .entities
             .iter()
-            .find(|e| matches!(e.2, Ent::Keeper(k, _) if k == w.keeper))
-            .and_then(|e| self.m().find(e.0));
-        for &(says, sp, skill) in w.shows.iter().flatten() {
+            .find(|e| matches!(e.2, Entity::Keeper(k, _) if k == w.keeper))
+            .and_then(|e| self.this_map().find(e.0));
+        for &(says, kind, skill) in w.shows.iter().flatten() {
             if self.knows(skill) {
                 continue;
             }
@@ -166,9 +166,9 @@ impl Game {
                 // A swimmer heads for the water, if there is any near.
                 let sea = (2..6).find(|&d| skill == SWIM && self.wet(self.map, x + d, y));
                 let side = sea.unwrap_or(if (self.x, self.y) == (x + 1, y) { -1 } else { 1 });
-                self.ev.push_back(Ev::Skill(Act::Demo(sp, skill, [(x, y), (x + side, y)], 0)));
+                self.events.push_back(Event::Skill(Act::Demo(kind, skill, [(x, y), (x + side, y)], 0)));
             }
-            self.ev.push_back(Ev::Skill(Act::Learn(skill)));
+            self.events.push_back(Event::Skill(Act::Learn(skill)));
         }
         if !last.is_empty() {
             self.say(&format!("{name}: {last}"));
@@ -179,10 +179,10 @@ impl Game {
     pub(crate) fn field_skill(&mut self, x: i32, y: i32) -> bool {
         if let Some(l) = self.lesson(x, y) {
             self.say(l.says);
-            self.ev.push_back(Ev::Skill(Act::Learn(l.skill)));
+            self.events.push_back(Event::Skill(Act::Learn(l.skill)));
             return true;
         }
-        if let Some(&Lesson { spare: Some((sp, lvl, says)), .. }) = self.spare(x, y) {
+        if let Some(&Lesson { spare: Some((kind, level, says)), .. }) = self.spare(x, y) {
             self.say(says);
             if self.party.len() >= 6 {
                 self.say(
@@ -190,7 +190,7 @@ impl Game {
                     swap.",
                 );
             }
-            self.ev.push_back(Ev::Join(sp, lvl));
+            self.events.push_back(Event::Join(kind, level));
             return true;
         }
         if let Some(n) = self.owing(x, y) {
@@ -210,7 +210,9 @@ impl Game {
                 return true;
             }
         }
-        let Some(&Ent::Nook(id, t)) = self.m().ent(x, y) else { return false };
+        let Some(&Entity::Nook(id, t)) = self.this_map().ent(x, y) else {
+            return false;
+        };
         if self.cleared[id] {
             return false;
         }
@@ -218,9 +220,9 @@ impl Game {
             Thing::Find(loot) => {
                 self.cleared[id] = true;
                 for p in loot {
-                    self.ev.push_back(match *p {
-                        Prize::Item(it, n) => Ev::Give(it, n),
-                        Prize::Charm(c) => Ev::Charm(c),
+                    self.events.push_back(match *p {
+                        Prize::Item(it, n) => Event::Give(it, n),
+                        Prize::Charm(c) => Event::Charm(c),
                     });
                 }
             }
@@ -246,15 +248,15 @@ impl Game {
                         SHINE => "From this side, the dark just sighs and thins away.",
                         _ => "From this side, one good push is enough.",
                     });
-                    self.ev.push_back(Ev::Skill(Act::Clear(id, (x, y), None, 0)));
+                    self.events.push_back(Event::Skill(Act::Clear(id, (x, y), None, 0)));
                 } else if !self.knows(k) {
                     let s = self.ask_whom(k);
                     self.say(&format!("{what}\n{s}"));
                 } else {
                     match self.helper(k) {
-                        Ok(i) => self.ev.push_back(Ev::Ask(
+                        Ok(i) => self.events.push_back(Event::Ask(
                             format!("{what}\nAsk {} to {how}?", self.party[i].name()),
-                            vec![Ev::Skill(Act::Clear(id, (x, y), Some(i), 0))],
+                            vec![Event::Skill(Act::Clear(id, (x, y), Some(i), 0))],
                         )),
                         Err(e) => self.no_helper(what, k, e),
                     }
@@ -288,7 +290,7 @@ impl Game {
 
     /// Where a helper is to be had, for someone with none in the party.
     fn whom_to_bring(&self, skill: usize) -> String {
-        if let Some(k) = self.lodge.iter().find(|k| suits(k.sp as usize, skill)) {
+        if let Some(k) = self.lodge.iter().find(|k| suits(k.kind as usize, skill)) {
             return format!("{} could help, but it's at the hearth lodge. Ask at any hearth to swap.", k.name());
         }
         let l = LESSONS.iter().find(|l| l.skill == skill).expect("every skill is taught");
@@ -305,11 +307,11 @@ impl Game {
 
     /// At the water's edge.
     fn shore(&mut self, x: i32, y: i32) -> bool {
-        let wade = || vec![Ev::Skill(Act::Wade(x, y))];
+        let wade = || vec![Event::Skill(Act::Wade(x, y))];
         let gap = self.gap(x, y);
-        let calm = gap || self.flags[self.m().lit_by];
+        let calm = gap || self.flags[self.this_map().lit_by];
         if let Ok(i) = self.helper(SWIM).and_then(|i| if self.knows(SWIM) && calm { Ok(i) } else { Err(None) }) {
-            self.ev.push_back(Ev::Ask(
+            self.events.push_back(Event::Ask(
                 format!(
                     "{} Swim {} on {}?",
                     if gap { GAP } else { "The water is cold and clear." },
@@ -326,7 +328,7 @@ impl Game {
             let s = self.ask_whom(SWIM);
             self.say(&format!("{GAP}\n{s}"));
         } else if self.cut_off() {
-            self.ev.push_back(Ev::Ask(
+            self.events.push_back(Event::Ask(
                 "There's no way off here on foot. But a driftwood log bumps against the shore, as if it had been \
                 sent. Climb on?"
                     .into(),
@@ -357,7 +359,7 @@ impl Game {
                 );
                 self.autosave();
             }
-            Act::Demo(sp, k, at, t) => {
+            Act::Demo(kind, k, at, t) => {
                 if t == 0 {
                     self.synth.sfx(Sfx::Flicker);
                 }
@@ -370,7 +372,7 @@ impl Game {
                     });
                 }
                 if t < DEMO && !(skip && t > SMASH) {
-                    self.ev.push_front(Ev::Skill(Act::Demo(sp, k, at, t + 1)));
+                    self.events.push_front(Event::Skill(Act::Demo(kind, k, at, t + 1)));
                 }
             }
             Act::Clear(id, at, who, t) => {
@@ -379,7 +381,7 @@ impl Game {
                 }
                 if t == SMASH {
                     self.cleared[id] = true;
-                    let Some(Ent::Nook(_, Thing::Snag(k))) = self.m().ent(at.0, at.1) else {
+                    let Some(Entity::Nook(_, Thing::Snag(k))) = self.this_map().ent(at.0, at.1) else {
                         return;
                     };
                     self.synth.sfx(match *k {
@@ -389,7 +391,7 @@ impl Game {
                     });
                 }
                 if t < CLEARED {
-                    self.ev.push_front(Ev::Skill(Act::Clear(id, at, who, t + 1)));
+                    self.events.push_front(Event::Skill(Act::Clear(id, at, who, t + 1)));
                 } else {
                     self.autosave();
                 }
@@ -403,10 +405,10 @@ impl Game {
                     self.synth.sfx(Sfx::Puff);
                 }
                 if t < FLIGHT && !(skip && t > 20) {
-                    return self.ev.push_front(Ev::Skill(Act::Fly(to, who, t + 1)));
+                    return self.events.push_front(Event::Skill(Act::Fly(to, who, t + 1)));
                 }
                 // The last frame stays up while the screen fades.
-                self.ev.push_front(Ev::Skill(Act::Fly(to, who, t)));
+                self.events.push_front(Event::Skill(Act::Fly(to, who, t)));
                 let (x, y) = landing(to).expect("checked by tests");
                 self.fade_to(Go::Warp(to, x, y, DOWN));
             }
@@ -415,13 +417,13 @@ impl Game {
 
     /// Called on every arrival: a flight is over, and a kin that shines says so.
     pub(crate) fn arrived(&mut self, new: bool) {
-        if matches!(self.ev.front(), Some(Ev::Skill(Act::Fly(..)))) {
-            self.ev.pop_front();
+        if matches!(self.events.front(), Some(Event::Skill(Act::Fly(..)))) {
+            self.events.pop_front();
             if self.map == WICK {
                 self.nana();
             }
         }
-        if let (true, true, Some(i)) = (new, self.m().dark, self.shining()) {
+        if let (true, true, Some(i)) = (new, self.this_map().dark, self.shining()) {
             self.toast = (150, format!("{} lights the way.", self.party[i].name()));
         }
     }
@@ -444,7 +446,7 @@ impl Game {
             The Salt Light's next, then. Poor Marlo. Three years, and nobody to share a pot of honey with."
         });
         self.say("Nana Tallow: Here, take this with you. And land on the grass next time, love, not the washing.");
-        self.ev.push_back(Ev::Give(HONEY, 3));
+        self.events.push_back(Event::Give(HONEY, 3));
     }
 
     fn shining(&self) -> Option<usize> {
@@ -475,11 +477,11 @@ impl Game {
         {
             return;
         }
-        let sp = self.rng.weighted(kin);
-        let (lo, hi) = self.m().lvls;
+        let kind = self.rng.weighted(kin);
+        let (lo, hi) = self.this_map().lvls;
         let l = lo + self.rng.below((hi - lo + 1) as u32) as u8;
         self.synth.sfx(Sfx::Alert);
-        let k = Kin::wild(sp as _, l, &mut self.rng);
+        let k = Kin::wild(kind as _, l, &mut self.rng);
         self.fade_to(Go::Fight(Foe::Wild, vec![k]));
     }
 
@@ -521,7 +523,7 @@ impl Game {
         match self.helper(FLY) {
             Ok(i) => self.open(
                 &format!("Fly to {} on {}?", MAPS[to].name, self.party[i].name()),
-                Some(vec![Ev::Skill(Act::Fly(to, i, 0))]),
+                Some(vec![Event::Skill(Act::Fly(to, i, 0))]),
             ),
             Err(Some(i)) => {
                 self.open(&format!("{} could carry you, but it needs a rest first.", self.party[i].name()), None)

@@ -49,7 +49,7 @@ fn placed(s: &str, map: usize, x: i32, y: i32, d: u8) -> String {
 fn beside(g: &Game, map: usize, x: i32, y: i32) -> (i32, i32, u8) {
     (0..4u8)
         .map(|d| (x + delta(d).0, y + delta(d).1, d ^ 1))
-        .find(|&(x, y, _)| !g.blocked(map, x, y) && !matches!(MAPS[map].ent(x, y), Some(Ent::Warp(..))))
+        .find(|&(x, y, _)| !g.blocked(map, x, y) && !matches!(MAPS[map].ent(x, y), Some(Entity::Warp(..))))
         .expect("somewhere to stand")
 }
 
@@ -136,7 +136,7 @@ fn nothing_stands_in_the_way() {
         let flood = |stop: &dyn Fn(i32, i32) -> bool| {
             let mut q: Vec<(i32, i32)> = (0..m.h())
                 .flat_map(|y| (0..m.w()).map(move |x| (x, y)))
-                .filter(|&(x, y)| matches!(m.ent(x, y), Some(Ent::Warp(..))))
+                .filter(|&(x, y)| matches!(m.ent(x, y), Some(Entity::Warp(..))))
                 .collect();
             q.truncate(1);
             let mut seen: HashSet<(i32, i32)> = q.iter().copied().collect();
@@ -147,8 +147,11 @@ fn nothing_stands_in_the_way() {
                         && !m.ent(n.0, n.1).is_some_and(|e| {
                             !matches!(
                                 e,
-                                Ent::Warp(..) | Ent::Fog(_) | Ent::Nook(48..=50, _) | Ent::If(_, _, Ent::Thing(_))
-                            ) && !matches!(e, Ent::Thing(t) if !t.solid)
+                                Entity::Warp(..)
+                                    | Entity::Fog(_)
+                                    | Entity::Nook(48..=50, _)
+                                    | Entity::If(_, _, Entity::Thing(_))
+                            ) && !matches!(e, Entity::Thing(t) if !t.solid)
                         })
                         && !stop(n.0, n.1)
                         && seen.insert(n)
@@ -183,11 +186,11 @@ fn nothing_stands_in_the_way() {
             beside(&g, map, x, y);
         }
         assert_eq!(now.len() + spots.len(), open.len(), "{}: something is cut off", m.name);
-        for (_, _, e) in m.ents.iter().filter(|e| matches!(e.2, Ent::Keeper(..))) {
-            let Ent::Keeper(k, d) = e else { continue };
+        for (_, _, e) in m.entities.iter().filter(|e| matches!(e.2, Entity::Keeper(..))) {
+            let Entity::Keeper(k, d) = e else { continue };
             let (kx, ky) = (0..m.h())
                 .flat_map(|y| (0..m.w()).map(move |x| (x, y)))
-                .find(|&(x, y)| matches!(m.ent(x, y), Some(Ent::Keeper(j, _)) if j == k))
+                .find(|&(x, y)| matches!(m.ent(x, y), Some(Entity::Keeper(j, _)) if j == k))
                 .unwrap();
             for i in 1..=4 {
                 assert!(
@@ -207,9 +210,11 @@ fn nothing_stands_in_the_way() {
 fn every_lesson_can_be_had_by_a_finished_save() {
     let base = old(&finished(vec![Kin::new(0, 40)]));
     for (i, l) in LESSONS.iter().enumerate() {
-        let find = |want: &dyn Fn(&Ent) -> bool| {
+        let find = |want: &dyn Fn(&Entity) -> bool| {
             (0..MAPS.len())
-                .flat_map(|m| MAPS[m].ents.iter().filter(|e| want(&e.2)).map(move |e| (m, MAPS[m].find(e.0).unwrap())))
+                .flat_map(|m| {
+                    MAPS[m].entities.iter().filter(|e| want(&e.2)).map(move |e| (m, MAPS[m].find(e.0).unwrap()))
+                })
                 .next()
                 .unwrap()
         };
@@ -219,12 +224,12 @@ fn every_lesson_can_be_had_by_a_finished_save() {
         let (map, (x, y)) = match l.from {
             Got::Found(m, x, y) => (m, (x, y)),
             Got::Sold(m, _) => {
-                let c = MAPS[m].ents.iter().find(|e| matches!(e.2, Ent::Shop(_))).unwrap().0;
+                let c = MAPS[m].entities.iter().find(|e| matches!(e.2, Entity::Shop(_))).unwrap().0;
                 let (x, y) = MAPS[m].find(c).unwrap();
                 (m, (x, y + 1))
             }
-            Got::Gift(k, _) => find(&|e| matches!(e, Ent::Keeper(j, _) if *j == k)),
-            Got::Trial(_) => find(&|e| matches!(e, Ent::Trial)),
+            Got::Gift(k, _) => find(&|e| matches!(e, Entity::Keeper(j, _) if *j == k)),
+            Got::Trial(_) => find(&|e| matches!(e, Entity::Trial)),
         };
         let (sx, sy, d) = beside(&start, map, x, y);
         let mut g = boot(&placed(&base, map, sx, sy, d), 7, 60);
@@ -281,7 +286,7 @@ fn a_win_brings_its_lesson() {
         );
         let mut foe = Kin::new(6, 2);
         foe.hp = 1;
-        g.debug_event(Ev::Fight(Foe::Keeper(k), vec![foe]));
+        g.debug_event(Event::Fight(Foe::Keeper(k), vec![foe]));
         for _ in 0..3000 {
             tap(&mut g, Pad::A);
             if g.flags[k] && g.idle() {
@@ -318,7 +323,7 @@ fn every_kin_learns_a_sensible_number() {
             "{:<16} {:<6} pow {:>3} cost {} from level {:>2}: {} kin",
             n.name,
             n.ty.name(),
-            n.pow,
+            n.power,
             n.cost,
             level_for(m),
             who.len()
@@ -382,19 +387,19 @@ fn nothing_known_is_ever_lost() {
             g.party = vec![Kin::new(0, 9), k];
             let mut g = boot(&g.to_save(), 7, 60);
             if let Some(to) = to {
-                g.debug_event(Ev::Evolve(1, 0, to as _, true));
+                g.debug_event(Event::Evolve(1, 0, to as _, true));
                 run(&mut g, 0, 460);
-                assert!(g.idle() && g.party[1].sp as u16 == to);
+                assert!(g.idle() && g.party[1].kind as u16 == to);
             }
             // Off to the lodge and back.
-            g.debug_event(Ev::Lodge);
+            g.debug_event(Event::Lodge);
             run(&mut g, 0, 2);
             tap(&mut g, Pad::DOWN);
             tap(&mut g, Pad::A);
             assert_eq!((g.party.len(), g.lodge.len()), (1, 1));
             tap(&mut g, Pad::B);
             let mut g = boot(&g.to_save(), 7, 60);
-            g.debug_event(Ev::Lodge);
+            g.debug_event(Event::Lodge);
             run(&mut g, 0, 2);
             tap(&mut g, Pad::RIGHT);
             tap(&mut g, Pad::A);
@@ -402,7 +407,7 @@ fn nothing_known_is_ever_lost() {
             let s = g.to_save();
             assert_eq!(Game::new(2, Some(&s)).to_save(), s);
             let k = &mut g.party[1];
-            k.lvl = 50;
+            k.level = 50;
             assert!(knew.iter().all(|m| knows(k, *m)), "{} forgot something as {}", SPECIES[sp].name, k.name());
         }
     }
@@ -617,7 +622,7 @@ fn lessons_help_but_do_not_win_by_themselves() {
     // How good a move is over a few turns for this kin: harm for each turn spent, counting the wait for Focus.
     let worth = |k: &Kin, m: u8| {
         let v = &MOVES[m as usize];
-        v.pow as f32 * if k.species().types().contains(&v.ty) { 1.25 } else { 1.0 } * v.acc as f32
+        v.power as f32 * if k.species().types().contains(&v.ty) { 1.25 } else { 1.0 } * v.accuracy as f32
             / 100.0
             / (1.0 + v.cost as f32 * 0.12)
     };
@@ -638,7 +643,7 @@ fn lessons_help_but_do_not_win_by_themselves() {
                     let mut all = q.known();
                     all.sort_by(|a, b| worth(q, *b).total_cmp(&worth(q, *a)));
                     let free =
-                        *all.iter().find(|m| MOVES[**m as usize].cost == 0 && MOVES[**m as usize].pow > 0).unwrap();
+                        *all.iter().find(|m| MOVES[**m as usize].cost == 0 && MOVES[**m as usize].power > 0).unwrap();
                     let mut pick = vec![free];
                     for m in all {
                         if pick.len() < 4
@@ -675,7 +680,7 @@ fn lessons_help_but_do_not_win_by_themselves() {
                 }
                 let rouse = (0..me.moves.len()).find(|&i| {
                     bold && b.affordable(0, i)
-                        && MOVES[me.moves[i] as usize].fx == Fx::Raise(0, 2)
+                        && MOVES[me.moves[i] as usize].effect == Effect::Raise(0, 2)
                         && b.side[0].stage[0] < 2
                         && me.hp * 3 > me.max_hp() * 2
                 });

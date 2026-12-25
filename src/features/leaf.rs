@@ -4,7 +4,7 @@ use crate::data::*;
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::*;
 use crate::features::Feature;
-use crate::game::{Ev, Game, Pad};
+use crate::game::{Event, Game, Pad};
 
 pub static FEATURE: Feature = Feature {
     news: |g| {
@@ -133,7 +133,7 @@ impl Game {
                 }
                 self.charms[c as usize] += 1;
             }
-            Brush => self.ev.push_back(Ev::Say(
+            Brush => self.events.push_back(Event::Say(
                 "The last page turns gold, and the gold runs together like honey. Out from between the pages slips a \
                 brush with bristles made of light.\n\
                 You have the Gilder's Brush! There is only one, and nobody has been able to say who made it.\n\
@@ -325,12 +325,12 @@ mod tests {
                 for w in m.wild {
                     got[w.0 as usize] = true;
                 }
-                for (sp, g) in got.iter_mut().enumerate() {
-                    *g |= crate::features::skills::lives_in_water(n, sp);
+                for (kind, g) in got.iter_mut().enumerate() {
+                    *g |= crate::features::skills::lives_in_water(n, kind);
                 }
-                for e in m.ents {
-                    if let Ent::Guardian(sp, ..) = e.2.core() {
-                        got[*sp as usize] = true;
+                for e in m.entities {
+                    if let Entity::Guardian(kind, ..) = e.2.core() {
+                        got[*kind as usize] = true;
                     }
                 }
             }

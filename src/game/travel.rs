@@ -44,7 +44,7 @@ impl Game {
                 }
             }
             Go::Play(pastime) => {
-                let play = Play::new(pastime, self.map, &self.party, self.level == 0);
+                let play = Play::new(pastime, self.map, &self.party, self.difficulty == 0);
                 self.synth.play(play.tune());
                 self.mode = Mode::Play(Box::new(play));
             }
@@ -61,7 +61,7 @@ impl Game {
             }
             Go::Leave => {
                 self.mode = Mode::World;
-                self.synth.play(self.m().tune);
+                self.synth.play(self.this_map().tune);
                 self.autosave();
             }
             Go::Ending => {
@@ -83,7 +83,7 @@ impl Game {
         self.settle_pos();
         self.mode = Mode::World;
         self.grace = 5;
-        self.synth.play(self.m().tune);
+        self.synth.play(self.this_map().tune);
         if new {
             self.banner = BANNER;
         }
@@ -104,7 +104,7 @@ impl Game {
         (self.map, self.x, self.y) = self.home;
         self.dir = UP;
         self.settle_pos();
-        self.synth.play(self.m().tune);
+        self.synth.play(self.this_map().tune);
         self.banner = BANNER;
         hooks::arrive(self);
     }

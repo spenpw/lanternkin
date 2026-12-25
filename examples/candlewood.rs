@@ -6,7 +6,7 @@ use common::{run, shown, tap};
 use lanternkin::{battle::*, engine::gfx::*, features::candlewood::*, game::*, world::maps::*};
 
 fn shot(g: &Game, n: &str) {
-    save_ppm(&g.cv, &format!("shots/cw_{n}.ppm"));
+    save_ppm(&g.canvas, &format!("shots/cw_{n}.ppm"));
 }
 
 /// A game standing somewhere, with a line of Candlewood's own in its save.

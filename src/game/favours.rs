@@ -7,7 +7,7 @@ impl Game {
     pub(crate) fn progress(&self, q: usize) -> (i32, i32) {
         match QUESTS[q].goal {
             Goal::Bring(m, n) => (self.mats[m].min(n), n),
-            Goal::Befriend(sp) => (self.friend[sp as usize] as i32, 1),
+            Goal::Befriend(kind) => (self.friend[kind as usize] as i32, 1),
             Goal::Friends(n) => ((self.friend.iter().filter(|f| **f).count() as i32).min(n as i32), n as i32),
             Goal::Defeat(_, n) | Goal::Blaze(n) => (self.quests[q].1.min(n), n),
         }
@@ -17,7 +17,7 @@ impl Game {
         let (a, b) = self.progress(q);
         let what = match QUESTS[q].goal {
             Goal::Bring(m, _) => format!("{}s gathered", MATS[m]),
-            Goal::Befriend(sp) => format!("{} befriended", SPECIES[sp as usize].name),
+            Goal::Befriend(kind) => format!("{} befriended", SPECIES[kind as usize].name),
             Goal::Friends(_) => "Kinds befriended".into(),
             Goal::Defeat(t, _) => format!("{} kin bested", t.name()),
             Goal::Blaze(_) => "Kin blazed up".into(),

@@ -12,7 +12,7 @@
 //! - Add it to `LEGENDS` there. `id` is the row in the journal and the place in the save: Dawnhart is 0, flags 92 to 99
 //!   are 1 to 8, Wickerlorn is 9 and Stillwick 10. One in the open, without a lair, has `room` and `door` of no use:
 //!   see Dawnhart.
-//! - Draw the lair with `G` where the legend waits: `('G', '.', waits(&Ent::Guardian(kin, level, flag)))`. It is there
+//! - Draw the lair with `G` where the legend waits: `('G', '.', waits(&Entity::Guardian(kin, level, flag)))`. It is there
 //!   from the start if `seat` is `HOME`. For one that moves, or hides until the puzzle is done, write your own `seat`.
 //!   `room` is the part of the map that is a puzzle: whoever loads a save in there is put at `door`.
 //! - `Patch::Drop` the old guardian, and change its `G` in tests/old_ground.txt to a dot. Put something flat on the
@@ -30,7 +30,7 @@ use crate::engine::audio::{Sfx, Tune};
 use crate::engine::gfx::*;
 use crate::features::skills::{Thing::*, CRUMBLE, PRUNE};
 use crate::flags::{legends_a::*, nooks::legends_a as nooks};
-use crate::game::{Ev, Game, Pad};
+use crate::game::{Event, Game, Pad};
 use crate::kin;
 use crate::world::maps::*;
 use crate::world::tiles::{cloud, P as TILE};
@@ -53,7 +53,7 @@ pub struct Legend {
     /// Nobody speaks of it before this flag is set.
     pub after: usize,
     pub kin: u16,
-    pub lvl: u8,
+    pub level: u8,
     /// Set once it is befriended.
     pub flag: usize,
     pub lair: usize,
@@ -82,8 +82,8 @@ pub struct Clue {
 /// It waits at the lair's `G`.
 pub const HOME: fn(&Game) -> Option<At> = |g| MAPS[g.map].find('G');
 /// For the entity list of a lair. The map says who lives there, but it is this file that puts them there.
-pub const fn waits(who: &'static Ent) -> Ent {
-    Ent::If(When::after(&[F_NONE]), '.', who)
+pub const fn waits(who: &'static Entity) -> Entity {
+    Entity::If(When::after(&[F_NONE]), '.', who)
 }
 
 /// Every legend, in the order of the journal.
@@ -103,7 +103,7 @@ static LEGENDS: &[Legend] = &[
         id: 0,
         after: F_BEACON,
         kin: 25,
-        lvl: 25,
+        level: 25,
         flag: F_END,
         lair: TALLOW,
         room: [0; 4],
@@ -133,7 +133,7 @@ static LEGENDS: &[Legend] = &[
         id: 1,
         after: F_BEACON,
         kin: 48,
-        lvl: 24,
+        level: 24,
         flag: AURORYX,
         lair: FROSTLIGHT,
         room: SHELF,
@@ -170,7 +170,7 @@ static LEGENDS: &[Legend] = &[
         id: 2,
         after: F_BEACON,
         kin: 49,
-        lvl: 27,
+        level: 27,
         flag: FATHOMAW,
         lair: LAMPBELOW,
         room: [2, 1, 16, 18],
@@ -209,7 +209,7 @@ static LEGENDS: &[Legend] = &[
         id: 3,
         after: F_BEACON,
         kin: 250,
-        lvl: 32,
+        level: 32,
         flag: BOREALISK,
         lair: WINTER,
         room: [2, 1, 17, 15],
@@ -248,7 +248,7 @@ static LEGENDS: &[Legend] = &[
         id: 4,
         after: F_BEACON,
         kin: 253,
-        lvl: 34,
+        level: 34,
         flag: ELDERGROVE,
         lair: WALKWOOD,
         room: [2, 1, 15, 30],
@@ -336,12 +336,12 @@ const SHELF_MAP: Map = Map {
         "#########.##########",
         "#########1##########",
     ],
-    ents: &[
-        ('1', '.', Ent::Warp(FELL, 'v', DOWN)),
-        ('G', '.', waits(&Ent::Guardian(48, 24, AURORYX))),
-        ('S', '.', Ent::Thing(&STONE)),
-        ('d', '.', Ent::Nook(nooks::SHELF_ROCK, Snag(CRUMBLE))),
-        ('f', '.', Ent::Nook(nooks::SHELF_BOX, Find(&[Prize::Item(GALEHEART, 1), Prize::Item(BRIGHT, 2)]))),
+    entities: &[
+        ('1', '.', Entity::Warp(FELL, 'v', DOWN)),
+        ('G', '.', waits(&Entity::Guardian(48, 24, AURORYX))),
+        ('S', '.', Entity::Thing(&STONE)),
+        ('d', '.', Entity::Nook(nooks::SHELF_ROCK, Snag(CRUMBLE))),
+        ('f', '.', Entity::Nook(nooks::SHELF_BOX, Find(&[Prize::Item(GALEHEART, 1), Prize::Item(BRIGHT, 2)]))),
     ],
 };
 
@@ -379,14 +379,14 @@ const BELOW_MAP: Map = Map {
         "%%%%%%%%%o%%%%%%%%%",
         "%%%%%%%%%1%%%%%%%%%",
     ],
-    ents: &[
-        ('1', 'o', Ent::Warp(VAULT, 'v', DOWN)),
-        ('G', '~', Ent::If(When::after(&[F_NONE]), '~', &Ent::Guardian(49, 27, FATHOMAW))),
-        ('S', 'o', Ent::Thing(&STONE)),
-        ('P', 'o', Ent::Thing(&PLAQUE)),
-        ('W', 'o', Ent::Thing(&WHEEL)),
-        ('X', 'o', Ent::Thing(&WHEEL)),
-        ('Y', 'o', Ent::Thing(&WHEEL)),
+    entities: &[
+        ('1', 'o', Entity::Warp(VAULT, 'v', DOWN)),
+        ('G', '~', Entity::If(When::after(&[F_NONE]), '~', &Entity::Guardian(49, 27, FATHOMAW))),
+        ('S', 'o', Entity::Thing(&STONE)),
+        ('P', 'o', Entity::Thing(&PLAQUE)),
+        ('W', 'o', Entity::Thing(&WHEEL)),
+        ('X', 'o', Entity::Thing(&WHEEL)),
+        ('Y', 'o', Entity::Thing(&WHEEL)),
     ],
 };
 
@@ -423,11 +423,11 @@ const WINTER_MAP: Map = Map {
         "##................##",
         "####################",
     ],
-    ents: &[
-        ('1', '.', Ent::Warp(RIME, 'v', RIGHT)),
-        ('G', '.', waits(&Ent::Guardian(250, 32, BOREALISK))),
-        ('S', '.', Ent::Thing(&STONE)),
-        ('P', '.', Ent::Thing(&PLAQUE)),
+    entities: &[
+        ('1', '.', Entity::Warp(RIME, 'v', RIGHT)),
+        ('G', '.', waits(&Entity::Guardian(250, 32, BOREALISK))),
+        ('S', '.', Entity::Thing(&STONE)),
+        ('P', '.', Entity::Thing(&PLAQUE)),
     ],
 };
 
@@ -477,23 +477,23 @@ const WOOD_MAP: Map = Map {
         "###......,.#######",
         "##################",
     ],
-    ents: &[
-        ('1', '.', Ent::Warp(CIDER, 'v', LEFT)),
-        ('G', '.', waits(&Ent::Guardian(253, 34, ELDERGROVE))),
-        ('S', '.', Ent::Thing(&STONE)),
-        ('P', '.', Ent::Thing(&STUMP)),
+    entities: &[
+        ('1', '.', Entity::Warp(CIDER, 'v', LEFT)),
+        ('G', '.', waits(&Entity::Guardian(253, 34, ELDERGROVE))),
+        ('S', '.', Entity::Thing(&STONE)),
+        ('P', '.', Entity::Thing(&STUMP)),
         (
             'Q',
             '.',
-            Ent::Sign(
+            Entity::Sign(
                 "THE WALKING WOOD\n\
                 Trees are shy. Have a good look at them. Then sit on the stump, shut your eyes, and give them a \
                 moment.\n\
                 If somebody new is standing there, that's the one who knows the way. Say good evening.",
             ),
         ),
-        ('d', '.', Ent::Nook(nooks::WOOD_HEDGE, Snag(PRUNE))),
-        ('f', '.', Ent::Nook(nooks::WOOD_BOX, Find(&[Prize::Item(FERNHEART, 1), Prize::Item(HONEY, 3)]))),
+        ('d', '.', Entity::Nook(nooks::WOOD_HEDGE, Snag(PRUNE))),
+        ('f', '.', Entity::Nook(nooks::WOOD_BOX, Find(&[Prize::Item(FERNHEART, 1), Prize::Item(HONEY, 3)]))),
     ],
 };
 
@@ -502,17 +502,17 @@ pub static FEATURE: Feature = Feature {
     patches: &[
         // Where each of them used to stand there is a trace, and the way in is beside it.
         Patch::Drop(FELL, 'G'),
-        Patch::Add(FELL, &[(30, 7)], 'y', '.', Ent::Thing(&TRACE)),
-        Patch::Add(FELL, &[(30, 6)], 'v', 'V', Ent::Warp(FROSTLIGHT, '1', UP)),
+        Patch::Add(FELL, &[(30, 7)], 'y', '.', Entity::Thing(&TRACE)),
+        Patch::Add(FELL, &[(30, 6)], 'v', 'V', Entity::Warp(FROSTLIGHT, '1', UP)),
         Patch::Drop(VAULT, 'G'),
-        Patch::Add(VAULT, &[(25, 2)], 'y', 'o', Ent::Thing(&TRACE)),
-        Patch::Add(VAULT, &[(25, 1)], 'v', 'V', Ent::Warp(LAMPBELOW, '1', UP)),
+        Patch::Add(VAULT, &[(25, 2)], 'y', 'o', Entity::Thing(&TRACE)),
+        Patch::Add(VAULT, &[(25, 1)], 'v', 'V', Entity::Warp(LAMPBELOW, '1', UP)),
         Patch::Drop(RIME, 'G'),
-        Patch::Add(RIME, &[(9, 20)], 'y', '.', Ent::Thing(&TRACE)),
-        Patch::Add(RIME, &[(7, 20)], 'v', '.', Ent::Warp(WINTER, '1', LEFT)),
+        Patch::Add(RIME, &[(9, 20)], 'y', '.', Entity::Thing(&TRACE)),
+        Patch::Add(RIME, &[(7, 20)], 'v', '.', Entity::Warp(WINTER, '1', LEFT)),
         Patch::Drop(CIDER, 'G'),
-        Patch::Add(CIDER, &[(24, 4)], 'y', '.', Ent::Thing(&TRACE)),
-        Patch::Add(CIDER, &[(26, 4)], 'v', '.', Ent::Warp(WALKWOOD, '1', RIGHT)),
+        Patch::Add(CIDER, &[(24, 4)], 'y', '.', Entity::Thing(&TRACE)),
+        Patch::Add(CIDER, &[(26, 4)], 'v', '.', Entity::Warp(WALKWOOD, '1', RIGHT)),
     ],
     tricks: &[
         Trick {
@@ -621,14 +621,14 @@ fn heard(g: &Game, l: &Legend, i: usize) -> bool {
 fn ask_around(g: &mut Game, x: i32, y: i32) {
     // Rivals have other things on their mind until they're beaten, or when they want a rematch.
     let free = match g.here(g.map, x, y) {
-        Some(Ent::Npc(..)) => true,
-        Some(Ent::Keeper(k, _)) => g.flags[*k] && !g.relit(*k),
+        Some(Entity::Npc(..)) => true,
+        Some(Entity::Keeper(k, _)) => g.flags[*k] && !g.relit(*k),
         _ => false,
     };
     if !free {
         return;
     }
-    let mark = g.m().raw(x, y);
+    let mark = g.this_map().raw(x, y);
     for l in legends().filter(|l| g.flags[l.after]) {
         for (i, c) in l.clues.iter().enumerate() {
             if (c.map, c.mark) == (g.map, mark) && !heard(g, l, i) {
@@ -750,9 +750,9 @@ fn meet(g: &mut Game, l: &Legend) {
     }
     let name = SPECIES[l.kin as usize].name;
     let bout = g.flags[l.flag];
-    let mut team = [(l.kin, l.lvl)];
+    let mut team = [(l.kin, l.level)];
     if bout {
-        super::late(&mut team, g.party.iter().map(|k| k.lvl));
+        super::late(&mut team, g.party.iter().map(|k| k.level));
     }
     let mut k = Kin::wild(l.kin, team[0].1, &mut g.rng);
     if bout {
@@ -762,9 +762,9 @@ fn meet(g: &mut Game, l: &Legend) {
         *v = (*v).max(9);
     }
     k.hp = k.max_hp();
-    let fight = Ev::Fight(Foe::Rare(l.flag), vec![k]);
+    let fight = Event::Fight(Foe::Rare(l.flag), vec![k]);
     if bout {
-        g.ev.push_back(Ev::Ask(
+        g.events.push_back(Event::Ask(
             format!(
                 "{name} travels the island now, but it left a little of its light behind to mind the place. The \
                 light bows to you.\n\
@@ -774,7 +774,7 @@ fn meet(g: &mut Game, l: &Legend) {
         ));
     } else {
         g.say(l.meets);
-        g.ev.push_back(fight);
+        g.events.push_back(fight);
     }
 }
 
@@ -1179,7 +1179,7 @@ impl Ice {
             } else if let Some(i) = BLOCKS.iter().position(|b| *b == p).filter(|i| self.stands(*i)) {
                 way.push(p);
                 return (way, Some(i));
-            } else if solid(WINTER_MAP.tile(p.0, p.1)) || matches!(WINTER_MAP.ent(p.0, p.1), Some(Ent::Thing(_))) {
+            } else if solid(WINTER_MAP.tile(p.0, p.1)) || matches!(WINTER_MAP.ent(p.0, p.1), Some(Entity::Thing(_))) {
                 way.push(p);
                 break;
             }
@@ -1344,7 +1344,7 @@ fn tick(g: &mut Game) {
             if s.near {
                 g.dir = (0..4).find(|d| step(me, *d) == s.at).unwrap_or(g.dir);
                 g.synth.sfx(Sfx::Chime);
-                g.ev.push_back(Ev::Wait(HOP + 4));
+                g.events.push_back(Event::Wait(HOP + 4));
                 g.say("Something warm breathes on the glass of your lantern.");
             } else {
                 g.synth.sfx(Sfx::Ting);
@@ -1664,14 +1664,14 @@ static STUMP: Thing = Thing {
                 word about it.",
             );
         }
-        g.ev.push_back(Ev::Ask(
+        g.events.push_back(Event::Ask(
             "A mossy stump, just the right height. Sit down and shut your eyes for a moment?".into(),
             vec![
-                Ev::Do(|g| {
+                Event::Do(|g| {
                     g.story.legends_a.wood.nap = NAP;
                     g.synth.sfx(Sfx::Flicker);
                 }),
-                Ev::Wait(NAP),
+                Event::Wait(NAP),
             ],
         ));
     },
@@ -2381,7 +2381,7 @@ pub(super) mod tests {
             for d in 0..4 {
                 let n = step(p, d);
                 if !g.blocked(g.map, n.0, n.1)
-                    && (n == to || !matches!(g.here(g.map, n.0, n.1), Some(Ent::Warp(..))))
+                    && (n == to || !matches!(g.here(g.map, n.0, n.1), Some(Entity::Warp(..))))
                     && !from.contains_key(&n)
                 {
                     from.insert(n, (p, d));
@@ -2397,10 +2397,11 @@ pub(super) mod tests {
             if (g.x, g.y) == to {
                 return;
             }
-            let d = way(g, to).unwrap_or_else(|| panic!("no way from {:?} to {to:?} in {}", (g.x, g.y), g.m().name))[0];
+            let d = way(g, to)
+                .unwrap_or_else(|| panic!("no way from {:?} to {to:?} in {}", (g.x, g.y), g.this_map().name))[0];
             go(g, d);
         }
-        panic!("never got to {to:?} in {}", g.m().name);
+        panic!("never got to {to:?} in {}", g.this_map().name);
     }
 
     /// Faces this tile and presses A.
@@ -2409,7 +2410,7 @@ pub(super) mod tests {
             .filter_map(|d| way(g, step(p, d ^ 1)).map(|w| (w.len(), d)))
             .min()
             .map(|w| w.1)
-            .unwrap_or_else(|| panic!("nowhere to stand by {p:?} in {}", g.m().name));
+            .unwrap_or_else(|| panic!("nowhere to stand by {p:?} in {}", g.this_map().name));
         walk(g, step(p, d ^ 1));
         while g.dir != d {
             g.tick(BTN[d as usize]);
@@ -2514,7 +2515,12 @@ pub(super) mod tests {
             !solid(m.tile(p.0, p.1))
                 && !matches!(
                     m.ent(p.0, p.1),
-                    Some(Ent::Thing(Thing { solid: true, .. }) | Ent::Warp(..) | Ent::Sign(_) | Ent::Nook(..))
+                    Some(
+                        Entity::Thing(Thing { solid: true, .. })
+                            | Entity::Warp(..)
+                            | Entity::Sign(_)
+                            | Entity::Nook(..)
+                    )
                 )
         };
         let (mut seen, mut q) = (HashSet::from([from]), vec![from]);
@@ -2765,7 +2771,7 @@ pub(super) mod tests {
             press(&mut g, p);
             assert!(read(&mut g));
             let foe = &g.arena().unwrap().b;
-            assert_eq!((foe.foe, foe.kin(1).sp, foe.kin(1).lvl), (Foe::Rare(l.flag), l.kin, l.lvl));
+            assert_eq!((foe.foe, foe.kin(1).kind, foe.kin(1).level), (Foe::Rare(l.flag), l.kin, l.level));
             fight(&mut g, true);
             for _ in 0..80 {
                 g.tick(0);
@@ -2789,7 +2795,7 @@ pub(super) mod tests {
                 }
                 g.rng = Rng(100 + n); // a loaded game would play the same battle again
                                       // Kin nearer its own strength, or one blow would end it.
-                g.party = [1, 3, 11, 50, 65].iter().map(|s| Kin::new(*s, l.lvl + 14)).collect();
+                g.party = [1, 3, 11, 50, 65].iter().map(|s| Kin::new(*s, l.level + 14)).collect();
                 let p = seat(&g).expect("it waits for another try");
                 press(&mut g, p);
                 assert!(read(&mut g), "{} {} {:?} {:?}", l.id, g.debug(), (g.x, g.y, g.dir), p);
@@ -2818,7 +2824,7 @@ pub(super) mod tests {
                 });
             }
             assert!(g.idle(), "{}", g.debug());
-            assert!(g.party.iter().any(|k| k.sp == l.kin) && seat(&g).is_none());
+            assert!(g.party.iter().any(|k| k.kind == l.kin) && seat(&g).is_none());
             // Out by the door, and nobody stands where it used to.
             let h = resume(&g.to_save(), 9, 200);
             assert!(h.flags[l.flag] && h.map == l.lair && !h.blocked(h.map, h.x, h.y));
@@ -2843,7 +2849,7 @@ pub(super) mod tests {
             press(&mut g, p);
             assert!(read(&mut g));
             let b = &g.arena().unwrap().b;
-            assert_eq!((b.kin(1).lvl, b.bond_chance(BRIGHT)), (44.max(l.lvl), 0));
+            assert_eq!((b.kin(1).level, b.bond_chance(BRIGHT)), (44.max(l.level), 0));
             let (coins, bright) = (g.coins, g.bag[BRIGHT]);
             g.bag[BRIGHT] -= 2;
             g.finish(Outcome::Lost);
@@ -2883,7 +2889,7 @@ pub(super) mod tests {
                 for x in 0..m.w() {
                     if solid(m.tile(x, y))
                         || (x * 5 + y * 3) % 4 > 0
-                        || matches!(m.ent(x, y), Some(Ent::Nook(..) | Ent::Warp(..)))
+                        || matches!(m.ent(x, y), Some(Entity::Nook(..) | Entity::Warp(..)))
                         || !open.contains(&(x, y))
                     {
                         continue;
@@ -2928,9 +2934,9 @@ pub(super) mod tests {
                 if g.map != l.lair || g.in_battle() {
                     break;
                 }
-                assert!(!g.blocked(g.map, g.x, g.y), "inside something at {},{} in {}", g.x, g.y, g.m().name);
+                assert!(!g.blocked(g.map, g.x, g.y), "inside something at {},{} in {}", g.x, g.y, g.this_map().name);
                 if g.idle() && n % 50 == 0 {
-                    assert!(way(&g, door).is_some(), "shut in at {},{} in {}", g.x, g.y, g.m().name);
+                    assert!(way(&g, door).is_some(), "shut in at {},{} in {}", g.x, g.y, g.this_map().name);
                 }
             }
         }
@@ -2943,8 +2949,8 @@ pub(super) mod tests {
                 let p = MAPS[c.map].find(c.mark).unwrap();
                 let who = MAPS[c.map].ent(p.0, p.1);
                 let k = match who {
-                    Some(Ent::Npc(..)) => None,
-                    Some(Ent::Keeper(k, _)) => Some(*k),
+                    Some(Entity::Npc(..)) => None,
+                    Some(Entity::Keeper(k, _)) => Some(*k),
                     _ => panic!("nobody at {} {}", MAPS[c.map].name, c.mark),
                 };
                 let near = (0..4)
@@ -2998,9 +3004,9 @@ pub(super) mod tests {
             assert!(lines <= 10, "{}: {lines} lines are too many for the page", SPECIES[l.kin as usize].name);
             // Dawnhart and Stillwick have no lair.
             if (1..9).contains(&l.id) {
-                let waiting = MAPS[l.lair].all().find(|e| matches!(e, Ent::Guardian(..)));
+                let waiting = MAPS[l.lair].all().find(|e| matches!(e, Entity::Guardian(..)));
                 assert!(
-                    matches!(waiting, Some(Ent::Guardian(k, v, f)) if (*k, *v, *f) == (l.kin, l.lvl, l.flag)),
+                    matches!(waiting, Some(Entity::Guardian(k, v, f)) if (*k, *v, *f) == (l.kin, l.level, l.flag)),
                     "{}: somebody else waits in the lair",
                     SPECIES[l.kin as usize].name
                 );
@@ -3012,16 +3018,16 @@ pub(super) mod tests {
             for t in [&STONE, &PLAQUE, &TRACE] {
                 (t.act)(&mut g, (0, 0));
             }
-            while let Some(Ev::Say(s)) = g.ev.pop_front() {
+            while let Some(Event::Say(s)) = g.events.pop_front() {
                 ok(&s);
             }
         }
     }
 
     // ------------------------------------------------------------ tricks
-    fn bout(f: usize, mine: &[u16], lvl: u8) -> (Battle, Rng) {
+    fn bout(f: usize, mine: &[u16], level: u8) -> (Battle, Rng) {
         let l = legends().find(|l| l.flag == f).unwrap();
-        let mut k = Kin::new(l.kin, lvl);
+        let mut k = Kin::new(l.kin, level);
         k.train = [20; 4]; // so that nothing ends too soon
         k.hp = k.max_hp();
         (
@@ -3129,7 +3135,7 @@ pub(super) mod tests {
         let shot = |g: &mut Game, n: &str| {
             let was = std::mem::replace(&mut g.drawing, true);
             g.tick(0);
-            save_ppm(&g.cv, &format!("shots/la_{n}.ppm"));
+            save_ppm(&g.canvas, &format!("shots/la_{n}.ppm"));
             g.drawing = was;
         };
         let wait = |g: &mut Game, n: i32| {
@@ -3241,11 +3247,11 @@ pub(super) mod tests {
         g.been[FROSTLIGHT] = true;
         for i in 0..legends().count() {
             g.story.legends_a.cur = i;
-            g.cv.clear(0x2a2148);
-            let mut c = std::mem::take(&mut g.cv);
+            g.canvas.clear(0x2a2148);
+            let mut c = std::mem::take(&mut g.canvas);
             draw_page(&g, &mut c, 0);
             save_ppm(&c, &format!("shots/la_j{i}.ppm"));
-            g.cv = c;
+            g.canvas = c;
         }
     }
 }

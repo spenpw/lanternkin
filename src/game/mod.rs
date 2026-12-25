@@ -19,7 +19,7 @@ mod travel;
 mod walking;
 pub use crate::engine::pad::Pad;
 use crate::menus::Menu;
-pub use events::Ev;
+pub use events::Event;
 pub(crate) use figures::{Figure, What};
 pub(crate) use travel::Go;
 pub(crate) use walking::WAYS;
@@ -56,7 +56,7 @@ pub(crate) enum Mode {
 }
 
 pub struct Game {
-    pub cv: Canvas,
+    pub canvas: Canvas,
     pub synth: Synth,
     /// Set whenever progress should be written to storage. The shell answers with `save_done`.
     pub save_out: Option<String>,
@@ -88,7 +88,7 @@ pub struct Game {
     /// Lessons owned.
     pub lessons: [bool; lessons::N],
     /// 0 gentle, 1 standard, 2 fierce.
-    pub level: u8,
+    pub difficulty: u8,
     pub coins: i32,
     pub seen: Vec<bool>,
     pub friend: Vec<bool>,
@@ -104,8 +104,8 @@ pub struct Game {
     pub wheels: bicycle::Wheels,
     pub(crate) home: (usize, i32, i32),
     pub(crate) from: (i32, i32),
-    pub(crate) prog: i32,
-    pub(crate) step: i32,
+    pub(crate) stride: i32,
+    pub(crate) steps: i32,
     pub(crate) turn_wait: i32,
     pub(crate) tail: (i32, i32, u8),
     pub(crate) tail_from: (i32, i32),
@@ -114,8 +114,8 @@ pub struct Game {
     pub(crate) pad: Pad,
     pub(crate) mode: Mode,
     pub(crate) menu: Vec<Menu>,
-    pub(crate) ev: VecDeque<Ev>,
-    pub(crate) dlg: Option<Dialog>,
+    pub(crate) events: VecDeque<Event>,
+    pub(crate) dialog: Option<Dialog>,
     pub(crate) fade: Option<(i32, Option<Go>)>,
     pub(crate) banner: i32,
     pub(crate) toast: (i32, String),
@@ -143,7 +143,7 @@ fn hurry(pad: &Pad) -> i32 {
 impl Game {
     pub fn new(seed: u64, save: Option<&str>) -> Self {
         let mut g = Game {
-            cv: Canvas::new(),
+            canvas: Canvas::new(),
             synth: Synth::new(),
             save_out: None,
             host: Host::default(),
@@ -167,7 +167,7 @@ impl Game {
             leaf: [false; leaf::N],
             wood: Default::default(),
             lessons: [false; lessons::N],
-            level: 1,
+            difficulty: 1,
             coins: 200,
             seen: vec![false; SPECIES.len()],
             friend: vec![false; SPECIES.len()],
@@ -180,8 +180,8 @@ impl Game {
             wheels: Default::default(),
             home: (LODGE, 7, 7),
             from: (6, 9),
-            prog: 0,
-            step: 0,
+            stride: 0,
+            steps: 0,
             turn_wait: 0,
             tail: (6, 9, DOWN),
             tail_from: (6, 9),
@@ -190,8 +190,8 @@ impl Game {
             pad: Pad::default(),
             mode: Mode::Title(0),
             menu: vec![],
-            ev: VecDeque::new(),
-            dlg: None,
+            events: VecDeque::new(),
+            dialog: None,
             fade: None,
             banner: 0,
             toast: (0, String::new()),
@@ -251,10 +251,10 @@ impl Game {
     pub fn idle(&self) -> bool {
         self.in_world()
             && self.menu.is_empty()
-            && self.ev.is_empty()
-            && self.dlg.is_none()
+            && self.events.is_empty()
+            && self.dialog.is_none()
             && self.fade.is_none()
-            && self.prog == 0
+            && self.stride == 0
     }
 
     pub fn tick(&mut self, buttons: u16) {
@@ -320,7 +320,7 @@ impl Game {
 
     /// The music is held back until this place's light is back.
     fn veil(&mut self) {
-        let on = !self.flags[self.m().lit_by];
+        let on = !self.flags[self.this_map().lit_by];
         self.synth.veil(on);
     }
 

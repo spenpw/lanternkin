@@ -1,5 +1,5 @@
 //! The maps of the island of Tarnholm, its houses, and the rooms of the outer isles.
-use super::maps::{Ent::*, *};
+use super::maps::{Entity::*, *};
 use crate::data::*;
 use crate::engine::audio::Tune;
 use crate::features::skills::Thing::*;
@@ -46,7 +46,7 @@ pub(super) static DRAWN: &[Map] = &[
             "TTTT..,...........4..TTTTTTTTTTT",
             "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
         ],
-        ents: &[
+        entities: &[
             ('g', '.', Nook(0, Find(&[Prize::Item(HONEY, 1), Prize::Item(LANTERN, 2)]))),
             ('8', ':', Warp(DOWNS, '1', LEFT)),
             ('Q', '.', Asker(9, look::MOSS, DOWN)),
@@ -140,7 +140,7 @@ pub(super) static DRAWN: &[Map] = &[
             "|p__________p|",
             "||||||1|||||||",
         ],
-        ents: &[
+        entities: &[
             ('1', 'x', Warp(WICK, '2', DOWN)),
             ('3', '_', Starter(0)),
             ('4', '_', Starter(2)),
@@ -216,7 +216,7 @@ pub(super) static DRAWN: &[Map] = &[
             "TTTTTTTT..::.TTTTTTTTT",
             "TTTTTTTTTT11TTTTTTTTTT",
         ],
-        ents: &[
+        entities: &[
             ('g', '.', Nook(1, Find(&[Prize::Item(DEW, 3)]))),
             ('d', '.', Nook(2, Snag(PRUNE))),
             ('8', ':', Warp(WHISPER, '1', LEFT)),
@@ -261,7 +261,7 @@ pub(super) static DRAWN: &[Map] = &[
             "TTTT..,.....::....TTTTTTTT",
             "TTTTTTTTTTTT11TTTTTTTTTTTT",
         ],
-        ents: &[
+        entities: &[
             ('X', ':', Nook(48, Snag(PRUNE))),
             ('g', '.', Nook(6, Find(&[Prize::Item(EMBERSEED, 1)]))),
             ('d', '.', Nook(7, Snag(PRUNE))),
@@ -408,7 +408,7 @@ pub(super) static DRAWN: &[Map] = &[
             "%%%%%%%%8ooooooooooeooo%",
             "%%%%%%%%%%%%%%%%%%%%%%%%",
         ],
-        ents: &[
+        entities: &[
             ('X', 'o', Nook(49, Snag(SHINE))),
             ('g', 'o', Nook(12, Find(&[Prize::Item(HONEY, 2)]))),
             ('d', 'o', Nook(9, Snag(CRUMBLE))),
@@ -454,7 +454,7 @@ pub(super) static DRAWN: &[Map] = &[
             "##########X&&X########.e##",
             "##########T33T############",
         ],
-        ents: &[
+        entities: &[
             ('X', ':', Nook(50, Snag(CRUMBLE))),
             ('d', '.', Nook(13, Snag(CRUMBLE))),
             ('e', '.', Nook(14, Find(&[Prize::Item(EMBERSEED, 2)]))),
@@ -587,7 +587,7 @@ pub(super) static DRAWN: &[Map] = &[
             "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
             "~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
         ],
-        ents: &[
+        entities: &[
             ('g', 's', Nook(42, Find(&[Prize::Item(HONEY, 2)]))),
             ('d', 's', Nook(43, Snag(CRUMBLE))),
             ('e', '.', Nook(44, Find(&[Prize::Charm(VANE), Prize::Item(EMBERSEED, 2)]))),
@@ -646,7 +646,7 @@ pub(super) static DRAWN: &[Map] = &[
             "~~~~~~~~~~~!!!~~~~~~~~~~~~",
             "~~~~~~~~~~~FFF~~~~~~~~~~~~",
         ],
-        ents: &[
+        entities: &[
             ('g', 's', Nook(45, Find(&[Prize::Item(HONEY, 2), Prize::Item(BRIGHT, 1)]))),
             ('F', '=', Warp(LOW, '1', UP)),
             ('!', '=', Fog(F_BEACON + 2)),
@@ -774,10 +774,10 @@ pub(super) static DRAWN: &[Map] = &[
             "~~~~~~TT.6.::..TTT~~~~",
             "~~~~~~~~TTT11TTT~~~~~~",
         ],
-        ents: &[
-            ('X', '=', If(When::before(&[F_GAP]), '~', &Ent::Thing(&PLANKS))),
-            ('Y', ':', If(When::after(&[F_GAP]), ':', &Ent::Thing(&STUMPS))),
-            ('M', '.', Ent::Thing(&WINCH)),
+        entities: &[
+            ('X', '=', If(When::before(&[F_GAP]), '~', &Entity::Thing(&PLANKS))),
+            ('Y', ':', If(When::after(&[F_GAP]), ':', &Entity::Thing(&STUMPS))),
+            ('M', '.', Entity::Thing(&WINCH)),
             ('g', '.', Nook(47, Find(&[Prize::Item(NIGHTHEART, 1)]))),
             ('1', ':', Warp(SALT, '3', DOWN)),
             ('2', ':', Warp(TALLOW, '1', UP)),
@@ -812,7 +812,7 @@ pub(super) static DRAWN: &[Map] = &[
             "|||||_rr2r_|||||",
             "|||||||11|||||||",
         ],
-        ents: &[
+        entities: &[
             ('4', '_', Trial),
             ('1', 'x', Warp(MARSH, '2', DOWN)),
             ('3', '_', Boss),
@@ -838,7 +838,7 @@ pub(super) static DRAWN: &[Map] = &[
             "|p________4_p|",
             "||||||1|||||||",
         ],
-        ents: &[
+        entities: &[
             ('Q', '_', Asker(4, look::KEEPER, RIGHT)),
             ('1', 'x', Warp(MOSS, '2', DOWN)),
             ('2', '_', Host(look::ROSE)),
@@ -868,7 +868,7 @@ pub(super) static DRAWN: &[Map] = &[
         wild: &[],
         lvls: (0, 0),
         rows: HEARTH,
-        ents: &[
+        entities: &[
             ('1', 'x', Warp(KILN, '2', DOWN)),
             ('2', '_', Host(look::ELDER)),
             ('3', '_', Shop(look::MINER)),
@@ -896,7 +896,7 @@ pub(super) static DRAWN: &[Map] = &[
         wild: &[],
         lvls: (0, 0),
         rows: HEARTH,
-        ents: &[
+        entities: &[
             ('1', 'x', Warp(SALT, '2', DOWN)),
             ('2', '_', Host(look::SAILOR)),
             ('3', '_', Shop(look::ROSE)),
@@ -934,7 +934,7 @@ pub(super) static DRAWN: &[Map] = &[
             "|p____rr____p|",
             "||||||1|||||||",
         ],
-        ents: &[
+        entities: &[
             ('1', 'x', Warp(WICK, '3', DOWN)),
             ('3', '_', Item(10, LANTERN, 5)),
             (
@@ -970,7 +970,7 @@ pub(super) static DRAWN: &[Map] = &[
             "|p__________p|",
             "||||||1|||||||",
         ],
-        ents: &[
+        entities: &[
             ('1', 'x', Warp(MOSS, '8', DOWN)),
             ('3', '_', Item(11, DEW, 3)),
             (
@@ -1010,7 +1010,7 @@ pub(super) static DRAWN: &[Map] = &[
             "|p___rrr____p|",
             "||||||1|||||||",
         ],
-        ents: &[
+        entities: &[
             ('1', 'x', Warp(KILN, '8', DOWN)),
             ('3', '_', Item(12, BRIGHT, 2)),
             (
@@ -1051,7 +1051,7 @@ pub(super) static DRAWN: &[Map] = &[
             "|_bb__rrr___p|",
             "||||||1|||||||",
         ],
-        ents: &[
+        entities: &[
             ('1', 'x', Warp(SALT, '9', DOWN)),
             ('3', '_', Item(13, HONEY, 2)),
             (
@@ -1106,7 +1106,7 @@ pub(super) static DRAWN: &[Map] = &[
             "~~~~~~~~~~~~==~~~~~~~~~s~~",
             "~~~~~~~~~~~~11~~~~~~~~~~~~",
         ],
-        ents: &[
+        entities: &[
             ('g', 's', Nook(46, Find(&[Prize::Item(HONEY, 3)]))),
             (
                 'i',
@@ -1211,7 +1211,7 @@ pub(super) static DRAWN: &[Map] = &[
         wild: &[],
         lvls: (0, 0),
         rows: HEARTH,
-        ents: &[
+        entities: &[
             ('1', 'x', Warp(LOW, '5', DOWN)),
             ('2', '_', Host(look::MOSS)),
             ('3', '_', Shop(look::SAILOR)),
@@ -1259,7 +1259,7 @@ pub(super) static DRAWN: &[Map] = &[
             "|p____rr____p|",
             "||||||1|||||||",
         ],
-        ents: &[
+        entities: &[
             ('1', 'x', Warp(WICK, 'H', DOWN)),
             (
                 '2',
@@ -1323,7 +1323,7 @@ pub(super) static DRAWN: &[Map] = &[
             "|bb__________|",
             "||||||1|||||||",
         ],
-        ents: &[
+        entities: &[
             ('1', 'x', Warp(KILN, 'O', DOWN)),
             (
                 '2',

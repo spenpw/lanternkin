@@ -308,7 +308,7 @@ mod native {
                 if ran {
                     let pw = PW as usize;
                     if up == 2 {
-                        for (src, dst) in g.cv.px.chunks_exact(pw).zip(big.chunks_exact_mut(pw * 4)) {
+                        for (src, dst) in g.canvas.px.chunks_exact(pw).zip(big.chunks_exact_mut(pw * 4)) {
                             let (a, b) = dst.split_at_mut(pw * 2);
                             for (p, q) in src.iter().zip(a.chunks_exact_mut(2)) {
                                 q.fill(*p);
@@ -316,7 +316,7 @@ mod native {
                             b.copy_from_slice(a);
                         }
                     }
-                    let px = if up == 2 { &big } else { &g.cv.px };
+                    let px = if up == 2 { &big } else { &g.canvas.px };
                     (s.update)(tex, std::ptr::null(), px.as_ptr().cast(), PW * up as c_int * 4);
                     (s.clear)(ren);
                     (s.copy)(ren, tex, std::ptr::null(), std::ptr::null());

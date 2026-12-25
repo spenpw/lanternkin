@@ -97,5 +97,5 @@ fn nobody_gilds_without_the_brush() {
     for b in [Pad::START, Pad::A, Pad::DOWN, Pad::A, Pad::UP, Pad::UP, Pad::A, Pad::B, Pad::B] {
         press(&mut g, b);
     }
-    assert!(g.party.iter().all(|k| !k.gild) && g.party[0].sp as usize == 6);
+    assert!(g.party.iter().all(|k| !k.gild) && g.party[0].kind as usize == 6);
 }

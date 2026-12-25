@@ -54,7 +54,7 @@ pub(super) fn draw(g: &Game, c: &mut Canvas, side: usize, cursor: usize) {
             }
             c.blit(&icon(kin), x + 8, y, false);
             c.text(x + 38, y + 4, kin.name(), CREAM);
-            let mut about = format!("Lv{}", kin.lvl);
+            let mut about = format!("Lv{}", kin.level);
             if kin.nick.is_some() {
                 about = format!("{about} {}", kin.species().name);
             }

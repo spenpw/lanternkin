@@ -28,16 +28,16 @@ impl Game {
             }
             Mode::Play(a) => {
                 let i = self.person(look::HERO);
-                a.draw(&mut self.cv, &self.village, &self.people[i].1[2][0], t);
+                a.draw(&mut self.canvas, &self.village, &self.people[i].1[2][0], t);
                 self.mode = Mode::Play(a);
             }
             Mode::Wood(a) => {
                 let i = self.person(look::HERO);
-                candlewood::art::draw(&mut self.cv, &a, &self.wood, &self.people[i].1, t);
+                candlewood::art::draw(&mut self.canvas, &a, &self.wood, &self.people[i].1, t);
                 self.mode = Mode::Wood(a);
             }
             Mode::Battle(a) => {
-                a.draw(&mut self.cv, &self.bag, t);
+                a.draw(&mut self.canvas, &self.bag, t);
                 self.mode = Mode::Battle(a);
             }
             Mode::World => {
@@ -47,16 +47,16 @@ impl Game {
             }
         }
         if let Some((f, _)) = self.fade {
-            self.cv.fade(0x120d24, 1.0 - (f - 16).abs() as f32 / 16.0);
+            self.canvas.fade(0x120d24, 1.0 - (f - 16).abs() as f32 / 16.0);
         }
     }
 
     /// Hands the screen to something that also wants to read the game.
     pub(crate) fn lend(&mut self, f: impl FnOnce(&Game, &mut Canvas)) {
         let blank = Canvas { px: vec![], org: (0, 0) };
-        let mut cv = std::mem::replace(&mut self.cv, blank);
+        let mut cv = std::mem::replace(&mut self.canvas, blank);
         f(self, &mut cv);
-        self.cv = cv;
+        self.canvas = cv;
     }
 
     /// The standing figure of someone, ready to blit at a tile's (-4, -9): front, back and side by three steps.

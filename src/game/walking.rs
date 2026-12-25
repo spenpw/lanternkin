@@ -3,11 +3,11 @@ use crate::battle::Foe;
 use crate::engine::audio::Sfx;
 use crate::engine::pad::Pad;
 use crate::features::hooks;
-use crate::game::{Ev, Game, Go};
+use crate::game::{Event, Game, Go};
 use crate::kin::Kin;
 use crate::menus::Menu;
 use crate::story;
-use crate::world::maps::{delta, wild_tile, Ent, DOWN, LEFT, MAPS, RIGHT, UP};
+use crate::world::maps::{delta, wild_tile, Entity, DOWN, LEFT, MAPS, RIGHT, UP};
 
 /// The buttons that walk, and which way.
 pub(crate) const WAYS: [(u16, u8); 4] = [(Pad::UP, UP), (Pad::DOWN, DOWN), (Pad::LEFT, LEFT), (Pad::RIGHT, RIGHT)];
@@ -26,17 +26,17 @@ impl Game {
         self.banner = (self.banner - 1).max(0);
         self.toast.0 = (self.toast.0 - 1).max(0);
         hooks::tick(self);
-        if self.dlg.is_some() {
+        if self.dialog.is_some() {
             return self.dialog_keys(pad);
         }
         if !self.menu.is_empty() {
             return self.menu_keys(pad);
         }
         hooks::frame(self, pad);
-        if self.prog > 0 {
+        if self.stride > 0 {
             return self.walk(pad);
         }
-        if let Some(event) = self.ev.pop_front() {
+        if let Some(event) = self.events.pop_front() {
             return self.event(event, pad);
         }
         if pad.hit(Pad::START | Pad::SELECT) {
@@ -54,12 +54,12 @@ impl Game {
         self.turn_wait = (self.turn_wait - 1).max(0);
         let held = || WAYS.iter().find(|way| pad.held(way.0)).map(|way| way.1);
         let Some(dir) = hooks::steer(self).unwrap_or_else(held) else {
-            self.step = 0;
+            self.steps = 0;
             return;
         };
         if dir != self.dir {
             self.dir = dir;
-            if self.step == 0 {
+            if self.steps == 0 {
                 self.turn_wait = TURN;
             }
         }
@@ -75,13 +75,13 @@ impl Game {
         };
         if gives == Some(true) {
             self.glide(x, y);
-            self.step += 1;
+            self.steps += 1;
             return self.walk(pad);
         }
-        self.step = 0;
+        self.steps = 0;
         if gives.is_none() && pad.hit(Pad::UP | Pad::DOWN | Pad::LEFT | Pad::RIGHT) {
             self.synth.sfx(Sfx::Bump);
-            let fog = matches!(self.here(self.map, x, y), Some(Ent::Fog(_) | Ent::Mist(..)));
+            let fog = matches!(self.here(self.map, x, y), Some(Entity::Fog(_) | Entity::Mist(..)));
             if fog || hooks::bump(self, x, y) {
                 self.interact();
             }
@@ -101,14 +101,14 @@ impl Game {
         self.tail = (self.x, self.y, dir);
         self.from = (self.x, self.y);
         (self.x, self.y) = (x, y);
-        self.prog = 1;
+        self.stride = 1;
     }
 
     fn walk(&mut self, pad: &Pad) {
         let run = pad.held(Pad::B) != self.wheels.always;
-        self.prog += hooks::pace(self, pad).unwrap_or(if run { RUN } else { WALK });
-        if self.prog >= TILE {
-            self.prog = 0;
+        self.stride += hooks::pace(self, pad).unwrap_or(if run { RUN } else { WALK });
+        if self.stride >= TILE {
+            self.stride = 0;
             self.stepped();
         }
     }
@@ -118,7 +118,7 @@ impl Game {
         hooks::time(self, 1);
         self.from = (self.x, self.y);
         self.tail_from = (self.tail.0, self.tail.1);
-        if let Some(Ent::Warp(to, marker, dir)) = self.here(self.map, self.x, self.y) {
+        if let Some(Entity::Warp(to, marker, dir)) = self.here(self.map, self.x, self.y) {
             let (x, y) = MAPS[*to].find(*marker).expect("checked by tests");
             let (dx, dy) = delta(*dir);
             self.synth.sfx(Sfx::Door);
@@ -139,7 +139,7 @@ impl Game {
 
     /// Now and then somebody steps out of the grass.
     fn rustle(&mut self) {
-        let m = self.m();
+        let m = self.this_map();
         if self.grace >= 0
             || !wild_tile(self.tile(self.map, self.x, self.y))
             || m.wild.is_empty()
@@ -160,15 +160,15 @@ impl Game {
 
     /// Keepers challenge anyone who crosses their line of sight.
     fn spotted(&mut self) -> bool {
-        let m = self.m();
+        let m = self.this_map();
         for y in 0..m.h() {
             for x in 0..m.w() {
-                let Some(&Ent::Keeper(keeper, dir)) = self.here(self.map, x, y) else {
+                let Some(&Entity::Keeper(keeper, dir)) = self.here(self.map, x, y) else {
                     continue;
                 };
                 if self.wants_battle(keeper) && self.in_sight(keeper, (x, y), dir) {
                     self.synth.sfx(Sfx::Alert);
-                    self.ev.push_back(Ev::Emote(x, y, 0));
+                    self.events.push_back(Event::Emote(x, y, 0));
                     self.duel(keeper);
                     return true;
                 }

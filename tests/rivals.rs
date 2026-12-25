@@ -32,7 +32,9 @@ fn beside(k: usize, flags: &[usize], lvl: u8) -> Game {
     let (m, c) = MAPS
         .iter()
         .enumerate()
-        .find_map(|(m, map)| map.ents.iter().find(|e| matches!(e.2, Ent::Keeper(j, _) if j == k)).map(|e| (m, e.0)))
+        .find_map(|(m, map)| {
+            map.entities.iter().find(|e| matches!(e.2, Entity::Keeper(j, _) if j == k)).map(|e| (m, e.0))
+        })
         .unwrap();
     let (x, y) = MAPS[m].find(c).unwrap();
     let d0 = (0..4u8)
@@ -180,7 +182,7 @@ fn wardens_wait_for_the_end_and_their_beacon_is_not_lit_twice() {
 fn losing_a_rematch_keeps_them_beaten() {
     let mut g = beside(0, &[&ALL[..], &[0]].concat(), 40);
     days(&mut g, 9);
-    g.debug_event(Ev::Fight(Foe::Keeper(0), vec![Kin::new(255 as _, 50); 3]));
+    g.debug_event(Event::Fight(Foe::Keeper(0), vec![Kin::new(255 as _, 50); 3]));
     for i in 0..60_000 {
         if g.arena().is_some() {
             for k in &mut g.party {
@@ -234,16 +236,21 @@ fn teams_match_the_story_and_the_player() {
                 let team = g.rematch_team(k);
                 assert_eq!(team, g.rematch_team(k));
                 let (was, now) =
-                    (KEEPERS[k].team.iter().map(|t| t.1).max().unwrap(), team.iter().map(|k| k.lvl).max().unwrap());
+                    (KEEPERS[k].team.iter().map(|t| t.1).max().unwrap(), team.iter().map(|k| k.level).max().unwrap());
                 assert!(
-                    now as i32 <= top.max(was as i32 + 2) && now > was && now <= MAX_LVL,
+                    now as i32 <= top.max(was as i32 + 2) && now > was && now <= MAX_LEVEL,
                     "{} at {now}",
                     KEEPERS[k].name
                 );
                 assert!(now as i32 <= (lvl as i32).max(was as i32 + 2));
                 assert!(team.len() >= KEEPERS[k].team.len() && team.len() <= 5);
                 for t in &team {
-                    assert!(t.species().evo.is_none_or(|e| e.0 > t.lvl), "{} should have grown by {}", t.name(), t.lvl);
+                    assert!(
+                        t.species().evo.is_none_or(|e| e.0 > t.level),
+                        "{} should have grown by {}",
+                        t.name(),
+                        t.level
+                    );
                 }
                 // Resting the strong ones at the lodge doesn't make it easier.
                 let mut h = Game::new(5, None);

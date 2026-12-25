@@ -6,9 +6,9 @@ use crate::data::{Goal, Prize, Status, CHARMS, KEEPERS, MOVES, N_ITEMS, QUESTS, 
 use crate::engine::rng::Rng;
 use crate::features::hooks;
 use crate::features::{flame, lessons, names, skills};
-use crate::game::{Ev, Game, Mode};
+use crate::game::{Event, Game, Mode};
 use crate::game::{N_CHARMS, N_QUESTS};
-use crate::kin::{Kin, MAX_LVL};
+use crate::kin::{Kin, MAX_LEVEL};
 use crate::platform::host::Word;
 use crate::story;
 use crate::world::maps::{F_ALWAYS, F_BEACON, F_NONE, F_START, LODGE, MAPS, N_FLAGS};
@@ -83,16 +83,16 @@ impl Owed {
         }
     }
 
-    fn take(&mut self, e: &Ev) {
+    fn take(&mut self, e: &Event) {
         match e {
-            Ev::Flag(f) => self.flags[*f] = true,
-            Ev::Lesson(i) => self.lessons[*i] = true,
-            Ev::Pay(n) => self.coins += n,
-            Ev::Give(i, n) => self.prize(&Prize::Item(*i, *n)),
-            Ev::Charm(c) => self.prize(&Prize::Charm(*c)),
-            Ev::Light(n, _) if *n < 3 => self.flags[F_BEACON + n] = true,
-            Ev::Skill(skills::Act::Learn(k)) => self.flags[skills::F_SKILL + k] = true,
-            Ev::Reward(q) => {
+            Event::Flag(f) => self.flags[*f] = true,
+            Event::Lesson(i) => self.lessons[*i] = true,
+            Event::Pay(n) => self.coins += n,
+            Event::Give(i, n) => self.prize(&Prize::Item(*i, *n)),
+            Event::Charm(c) => self.prize(&Prize::Charm(*c)),
+            Event::Light(n, _) if *n < 3 => self.flags[F_BEACON + n] = true,
+            Event::Skill(skills::Act::Learn(k)) => self.flags[skills::F_SKILL + k] = true,
+            Event::Reward(q) => {
                 self.quests[*q].0 = 2;
                 if let Goal::Bring(m, n) = QUESTS[*q].goal {
                     self.mats[m] = (self.mats[m] - n).max(0);
@@ -100,7 +100,7 @@ impl Owed {
                 self.coins += QUESTS[*q].coins;
                 self.prize(&QUESTS[*q].prize);
             }
-            Ev::Join(sp, l) => {
+            Event::Join(sp, l) => {
                 let k = newcomer(*sp, *l, &mut self.rng);
                 (self.seen[*sp as usize], self.friend[*sp as usize]) = (true, true);
                 if self.party.len() < 6 {
@@ -116,7 +116,7 @@ impl Owed {
     /// The first kin, if they are only just joining.
     fn first(&self) -> Option<u16> {
         if self.party.len() == 1 && self.lodge.is_empty() {
-            Some(self.party[0].sp).filter(|s| FIRST_KIN.contains(s))
+            Some(self.party[0].kind).filter(|s| FIRST_KIN.contains(s))
         } else {
             None
         }
@@ -141,15 +141,15 @@ impl Game {
             lodge: self.lodge.clone(),
             rng: self.rng.clone(),
         };
-        for e in &self.ev {
+        for e in &self.events {
             o.take(e);
         }
         let dots = |v: &[u8]| v.iter().map(|m| m.to_string()).collect::<Vec<_>>().join(".");
         let kin = |k: &Kin| {
             format!(
                 "{},{},{},{},{},{},{}.{}.{}.{}.{}.{}",
-                k.sp,
-                k.lvl,
+                k.kind,
+                k.level,
                 k.xp,
                 k.hp,
                 k.status as u8,
@@ -194,7 +194,7 @@ impl Game {
             o.mats.map(|b| b.to_string()).join(" "),
             o.quests.map(|q| format!("{} {}", q.0, q.1)).join(" "),
             self.trial,
-            self.level
+            self.difficulty
         );
         s += &format!("leaf {}\nbeen {}\ncleared {}\n", bits(&self.leaf), bits(&self.been), bits(&self.cleared));
         if let Some(first) = self.story.first.or(o.first()) {
@@ -259,7 +259,7 @@ impl Game {
                 }
                 "more" if n.len() == 2 => {
                     self.trial = n[0].clamp(0, 99999) as u32;
-                    self.level = n[1].clamp(0, 2) as u8;
+                    self.difficulty = n[1].clamp(0, 2) as u8;
                 }
                 "flags" => bits(&mut self.flags),
                 "leaf" => bits(&mut self.leaf),
@@ -290,7 +290,7 @@ impl Game {
                     if v.len() != 5 || !(0..SPECIES.len() as i32).contains(&v[0]) || moves.is_empty() {
                         return false;
                     }
-                    let mut k = Kin::new(v[0] as u16, v[1].clamp(1, MAX_LVL as i32) as u8);
+                    let mut k = Kin::new(v[0] as u16, v[1].clamp(1, MAX_LEVEL as i32) as u8);
                     // Saves from before tempers and training simply leave these at their neutral values.
                     if let Some(x) = f.get(6) {
                         let x: Vec<u8> = x.split('.').filter_map(|m| m.parse().ok()).collect();
@@ -371,7 +371,9 @@ impl Game {
                 self.autosave();
                 true
             }
-            Mode::World if self.flags[F_START] && self.ev.is_empty() && self.dlg.is_none() && self.fade.is_none() => {
+            Mode::World
+                if self.flags[F_START] && self.events.is_empty() && self.dialog.is_none() && self.fade.is_none() =>
+            {
                 self.autosave();
                 true
             }

@@ -10,7 +10,7 @@ pub(super) const LENGTH: i32 = 1900;
 
 impl Game {
     pub(super) fn draw_ending(&mut self, t: i32) {
-        let c = &mut self.cv;
+        let c = &mut self.canvas;
         let d = (t as f32 / 560.0).min(1.0);
         for y in 0..PH {
             let k = (y / 8 * 8) as f32 / 340.0;
@@ -37,11 +37,11 @@ impl Game {
         c.blit(&kin::art::sprite(25, 24), 204, 194, true);
         let i = self.person(look::HERO);
         let h = self.people[i].1[0][0].clone();
-        self.cv.ellipse(157, 216, 6, 2, INK, 0.3);
-        self.cv.blit(&h, 145, 193, false);
+        self.canvas.ellipse(157, 216, 6, 2, INK, 0.3);
+        self.canvas.blit(&h, 145, 193, false);
         if let Some(l) = self.party.first() {
-            self.cv.ellipse(132, 217, 8, 2, INK, 0.3);
-            self.cv.blit(&kin::art::sprite(l.sp as usize, 24), 120, 196, false);
+            self.canvas.ellipse(132, 217, 8, 2, INK, 0.3);
+            self.canvas.blit(&kin::art::sprite(l.kind as usize, 24), 120, 196, false);
         }
         let lines = [
             "The Hush lifted from Tarnholm.",
@@ -63,7 +63,7 @@ impl Game {
         for (i, l) in lines.iter().enumerate() {
             let y = 250 - t / 5 + i as i32 * 17;
             if (-10..158).contains(&y) {
-                self.cv.text_flat(160, y, l, 0x3a2450);
+                self.canvas.text_flat(160, y, l, 0x3a2450);
             }
         }
     }

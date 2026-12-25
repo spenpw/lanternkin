@@ -5,7 +5,7 @@ use crate::engine::gfx::Canvas;
 use crate::engine::pad::Pad;
 use crate::game::{Figure, Game};
 use crate::kin::Kin;
-use crate::world::maps::Ent;
+use crate::world::maps::Entity;
 
 /// Hooks that every feature hears.
 macro_rules! tell {
@@ -51,7 +51,7 @@ offer! {
     strolled();
     poke(x: i32, y: i32);
     touch(x: i32, y: i32);
-    greet(who: &Ent);
+    greet(who: &Entity);
     ended(battle: &Battle);
 }
 

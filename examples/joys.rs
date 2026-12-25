@@ -40,7 +40,7 @@ fn start(m: usize, x: i32, y: i32, flags: &[usize], more: &str, f: impl Fn(&mut 
 fn main() {
     let dir = std::env::args().nth(1).expect("output directory");
     std::fs::create_dir_all(&dir).unwrap();
-    let out = |n: &str, g: &Game| save_ppm(&g.cv, &format!("{dir}/{n}.ppm"));
+    let out = |n: &str, g: &Game| save_ppm(&g.canvas, &format!("{dir}/{n}.ppm"));
     let on = |s: &str| std::env::args().nth(2).is_none_or(|a| a == s);
     if on("names") {
         names(&out);
@@ -67,7 +67,7 @@ fn names(out: &dyn Fn(&str, &Game)) {
     };
     let mut g = start(HMOSS, 6, 4, &[F_BEACON], "", |_| ());
     g.party.pop();
-    g.debug_event(Ev::Join(9, 5));
+    g.debug_event(Event::Join(9, 5));
     for i in 0..200 {
         if g.naming_at().is_some() {
             break;
@@ -91,7 +91,7 @@ fn names(out: &dyn Fn(&str, &Game)) {
     out("name5", &g);
     taps(&mut g, &[Pad::B; 14]);
     taps(&mut g, &[Pad::B; 4]);
-    g.debug_event(Ev::Lodge);
+    g.debug_event(Event::Lodge);
     taps(&mut g, &[0, Pad::RIGHT]);
     out("name6", &g);
     let mut g = start(FERN, 6, 4, &[F_BEACON], "", |g| {
@@ -99,7 +99,7 @@ fn names(out: &dyn Fn(&str, &Game)) {
         g.party.swap(0, 2);
     });
     let foe = Kin::new(6, 4);
-    g.debug_event(Ev::Fight(Foe::Wild, vec![foe]));
+    g.debug_event(Event::Fight(Foe::Wild, vec![foe]));
     for i in 0..600 {
         if g.arena().is_some_and(|a| a.screen().0 == 1) {
             break;
@@ -247,7 +247,7 @@ fn flame(out: &dyn Fn(&str, &Game)) {
     out("flame5", &g);
     taps(&mut g, &[Pad::A, Pad::B, Pad::B, Pad::B]);
     g.party.pop();
-    g.debug_event(Ev::Join(9, 5));
+    g.debug_event(Event::Join(9, 5));
     for i in 0..200 {
         if g.naming_at().is_some() {
             break;

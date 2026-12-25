@@ -89,7 +89,10 @@ fn habitat(kind: usize) -> String {
     let lives_on = |(number, map): (usize, &Map)| {
         skills::lives_in_water(number, kind)
             || map.wild.iter().any(|wild| wild.0 as usize == kind)
-            || map.ents.iter().any(|ent| matches!(ent.2.core(), Ent::Guardian(sp, ..) if *sp as usize == kind))
+            || map
+                .entities
+                .iter()
+                .any(|ent| matches!(ent.2.core(), Entity::Guardian(sp, ..) if *sp as usize == kind))
     };
     let places: Vec<&str> = MAPS.iter().enumerate().filter(|map| lives_on(*map)).map(|(_, map)| map.name).collect();
     if !places.is_empty() {

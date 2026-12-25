@@ -69,7 +69,7 @@ fn players_read_for_themselves_once_the_kiln_light_burns() {
     // It stays read through saving, the lodge and blazing up.
     let mut h = boot(g.save_out.as_ref().unwrap(), 6, 200);
     assert!(h.party[0].read && !h.party[1].read);
-    h.debug_event(Ev::Lodge);
+    h.debug_event(Event::Lodge);
     h.tick(0);
     for b in [Pad::A, Pad::B] {
         press(&mut h, b);
@@ -83,7 +83,7 @@ fn a_new_friend_can_be_read_while_it_is_named() {
     for able in [false, true] {
         let mut g =
             at(WICK, 6, 9, if able { &[F_BEACON, F_BEACON + 1] } else { &[F_BEACON] }, vec![two()[0].clone(); 6]);
-        g.debug_event(Ev::Join(6, 5));
+        g.debug_event(Event::Join(6, 5));
         for i in 0..200 {
             if g.naming_at().is_some() {
                 break;

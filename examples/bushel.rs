@@ -17,7 +17,7 @@ fn at(map: usize, x: i32, y: i32, d: u8, flags: &[usize], done: u8) -> Game {
 }
 
 fn shot(g: &Game, n: &str) {
-    save_ppm(&g.cv, &format!("shots/b_{n}.ppm"));
+    save_ppm(&g.canvas, &format!("shots/b_{n}.ppm"));
 }
 
 fn main() {

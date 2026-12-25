@@ -1,14 +1,14 @@
 //! Rekindled rivals: a keeper you have beaten rests a few days, then relights their lantern and would like another go.
 //! Nobody steps out in front of you for it. A rematch changes nothing but coins, glow and when the next one is.
 //! A day here is a market day in village.rs, so time passes by doing things and never by waiting or loading.
-use crate::battle::{Foe, Kin, MAX_LVL};
+use crate::battle::{Foe, Kin, MAX_LEVEL};
 use crate::data::*;
 use crate::engine::gfx::*;
 use crate::features::village::Village;
 use crate::features::Feature;
 pub use crate::flags::rekindle::*;
 use crate::game::Figure;
-use crate::game::{Ev, Game};
+use crate::game::{Event, Game};
 use crate::world::maps::*;
 
 pub static FEATURE: Feature = Feature {
@@ -20,7 +20,7 @@ pub static FEATURE: Feature = Feature {
     },
     mend: |g| g.embers.settle(&g.flags, g.village.day()),
     news: Game::relit_news,
-    greet: |g, who| matches!(who, Ent::Keeper(k, _) if g.rematch_ask(*k)),
+    greet: |g, who| matches!(who, Entity::Keeper(k, _) if g.rematch_ask(*k)),
     ready: |g, battle| battle.edge += g.rematch_edge(battle.foe),
     beaten: |g, keeper, first| {
         if first {
@@ -30,13 +30,13 @@ pub static FEATURE: Feature = Feature {
         }
     },
     stand: |g, figures| {
-        for (mark, _, ent) in g.m().ents {
-            let Ent::Keeper(keeper, _) = ent.core() else { continue };
-            let Some((x, y)) = g.m().find(*mark).filter(|_| g.relit(*keeper)) else {
+        for (mark, _, ent) in g.this_map().entities {
+            let Entity::Keeper(keeper, _) = ent.core() else { continue };
+            let Some((x, y)) = g.this_map().find(*mark).filter(|_| g.relit(*keeper)) else {
                 continue;
             };
             if g.here(g.map, x, y).is_some() {
-                figures.push(Figure::above(x, y, |g, t| draw_mark(&mut g.cv, t)));
+                figures.push(Figure::above(x, y, |g, t| draw_mark(&mut g.canvas, t)));
             }
         }
     },
@@ -99,7 +99,7 @@ fn warden(k: usize) -> bool {
 }
 
 /// How far a rematch may grow at each step of the story: level, team size and skill, by beacons lit plus the ending.
-const TOP: [i32; 5] = [12, 18, 24, 42, MAX_LVL as i32];
+const TOP: [i32; 5] = [12, 18, 24, 42, MAX_LEVEL as i32];
 const TEAM: [usize; 5] = [2, 3, 4, 4, 5];
 const SKILL: [u32; 5] = [30, 45, 58, 68, 78];
 
@@ -143,10 +143,10 @@ impl Game {
         let (own, tier) = (KEEPERS[k].team, Village::tier(&self.flags) as usize);
         let was = own.iter().map(|t| t.1).max().unwrap_or(5) as i32;
         // Matched to your second strongest anywhere, so leaving the strong ones at the lodge gains nothing.
-        let mut mine: Vec<i32> = self.party.iter().chain(&self.lodge).map(|k| k.lvl as i32).collect();
+        let mut mine: Vec<i32> = self.party.iter().chain(&self.lodge).map(|k| k.level as i32).collect();
         mine.sort_by_key(|l| -l);
         let you = mine.get(1).or(mine.first()).copied().unwrap_or(5);
-        let least = (was + 2).min(MAX_LVL as i32);
+        let least = (was + 2).min(MAX_LEVEL as i32);
         let top = (you + self.embers.wins(k).min(2)).clamp(least, TOP[tier].max(least));
         let mut team: Vec<(usize, i32)> = own.iter().map(|t| (t.0 as usize, top - (was - t.1 as i32).min(3))).collect();
         // Newcomers share a type with somebody already on the team and live wild where kin are no stronger than this.
@@ -171,10 +171,10 @@ impl Game {
             team.insert(0, (pool[(k * 31 + i * 17 + self.embers.wins(k) as usize * 7) % few], top - 1));
         }
         team.into_iter()
-            .map(|(sp, l)| {
-                let l = (l + self.level as i32 * 2 - 2).clamp(2, MAX_LVL as i32);
-                let mut k = Kin::new(grown(sp, l) as _, l as u8);
-                if self.level == 2 {
+            .map(|(kind, l)| {
+                let l = (l + self.difficulty as i32 * 2 - 2).clamp(2, MAX_LEVEL as i32);
+                let mut k = Kin::new(grown(kind, l) as _, l as u8);
+                if self.difficulty == 2 {
                     k.gift = [11; 4];
                     k.hp = k.max_hp();
                 }
@@ -185,7 +185,8 @@ impl Game {
 
     /// Coins for a rematch: a fair purse the first time, and two thirds of it from then on.
     pub fn rematch_pay(&self, k: usize) -> i32 {
-        let top = self.rematch_team(k).iter().map(|k| k.lvl as i32).max().unwrap_or(5) - (self.level as i32 * 2 - 2);
+        let top =
+            self.rematch_team(k).iter().map(|k| k.level as i32).max().unwrap_or(5) - (self.difficulty as i32 * 2 - 2);
         let full = top * if warden(k) { 22 } else { 12 };
         (if self.embers.wins(k) == 0 { full } else { full * 2 / 3 }) / 10 * 10
     }
@@ -212,21 +213,21 @@ impl Game {
                 "Keepers you've beaten relight their lanterns after a few days, and their teams grow along with you. \
                 Look for the flame above their heads.",
             );
-            self.ev.push_back(Ev::Flag(F_TOLD));
+            self.events.push_back(Event::Flag(F_TOLD));
         }
         if !self.party.iter().any(|k| k.alive()) {
             self.say("Your kin are worn out, though. The flame will keep until you're back.");
             return true;
         }
         let team = self.rematch_team(k);
-        self.ev.push_back(Ev::Ask(
+        self.events.push_back(Event::Ask(
             format!(
                 "{} kin, the strongest at level {}. The purse is {} coins. Battle again?",
                 team.len(),
-                team.iter().map(|k| k.lvl).max().unwrap_or(0),
+                team.iter().map(|k| k.level).max().unwrap_or(0),
                 self.rematch_pay(k)
             ),
-            vec![Ev::Fight(Foe::Keeper(k), team)],
+            vec![Event::Fight(Foe::Keeper(k), team)],
         ));
         true
     }
@@ -240,13 +241,13 @@ impl Game {
         e.1 = self.village.day() + rest(e.0);
         self.synth.play(crate::engine::audio::Tune::Win);
         self.say(&format!("{}: {}", kp.name, BEATEN[(k + self.embers.wins(k) as usize) % 4]));
-        self.ev.push_back(Ev::Pay(pay));
+        self.events.push_back(Event::Pay(pay));
     }
 
     /// Everyone waiting for a rematch on a map.
     pub fn relit_on(&self, m: usize) -> impl Iterator<Item = &'static str> + '_ {
-        MAPS[m].ents.iter().filter_map(|e| {
-            if let Ent::Keeper(k, _) = e.2 {
+        MAPS[m].entities.iter().filter_map(|e| {
+            if let Entity::Keeper(k, _) = e.2 {
                 self.relit(k).then(|| KEEPERS[k].name)
             } else {
                 None
@@ -270,14 +271,14 @@ impl Game {
     }
 }
 
-fn grown(mut sp: usize, lvl: i32) -> usize {
-    while let Some((at, to)) = SPECIES[sp].evo {
-        if lvl < at as i32 {
+fn grown(mut kind: usize, level: i32) -> usize {
+    while let Some((at, to)) = SPECIES[kind].evo {
+        if level < at as i32 {
             break;
         }
-        sp = to as usize;
+        kind = to as usize;
     }
-    sp
+    kind
 }
 
 /// A small flame in a bubble, above someone who wants a rematch. Laid out from the tile's corner.

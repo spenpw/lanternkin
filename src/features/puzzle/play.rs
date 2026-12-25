@@ -3,7 +3,7 @@ use super::*;
 use crate::battle::Foe;
 use crate::data::{Prize, SPECIES};
 use crate::engine::audio::Sfx;
-use crate::game::{Ev, Game, Go};
+use crate::game::{Event, Game, Go};
 use crate::kin::Kin;
 use crate::world::maps::{F_NONE, UP};
 
@@ -22,7 +22,7 @@ impl Game {
         }
         l.flash = (l.flash - 1).max(0);
         l.note_taken(&self.flags);
-        if self.prog == 0 {
+        if self.stride == 0 {
             if let Some(r) = l.roll.take() {
                 if let Some(i) = l.st.at.iter().position(|b| *b == r.to) {
                     l.spin[i] = crate::features::puzzle::art::rolled(r.spin, r.d, 1.0);
@@ -126,11 +126,13 @@ impl Game {
                 self.say(s)
             }
             Bowl(_, _, s) if l.burning(i) => self.say(&format!("{s} It burns brightly.")),
-            Bowl(_, _, s) => self.ev.push_back(Ev::Ask(format!("{s} Light it?"), vec![Ev::Puzzle(Act::Light(i))])),
+            Bowl(_, _, s) => {
+                self.events.push_back(Event::Ask(format!("{s} Light it?"), vec![Event::Puzzle(Act::Light(i))]))
+            }
             Bell if done => self.say("The bell gives a soft, contented hum. All is well here."),
-            Bell => self.ev.push_back(Ev::Ask(
+            Bell => self.events.push_back(Event::Ask(
                 "A bronze bell. Ring it, and put this room back as it was?".into(),
-                vec![Ev::Puzzle(Act::Ring)],
+                vec![Event::Puzzle(Act::Ring)],
             )),
             Tablet(s) => self.say(s),
             Chest(..) if l.gone(i) => self.say("Empty, but for a pressed flower."),
@@ -138,27 +140,27 @@ impl Game {
                 self.flags[f] = true;
                 self.synth.sfx(Sfx::Door);
                 for p in loot {
-                    self.ev.push_back(match *p {
-                        Prize::Item(it, n) => Ev::Give(it, n),
-                        Prize::Charm(c) => Ev::Charm(c),
+                    self.events.push_back(match *p {
+                        Prize::Item(it, n) => Event::Give(it, n),
+                        Prize::Charm(c) => Event::Charm(c),
                     });
                 }
             }
-            Friend(sp, lvl, f) => {
+            Friend(kind, level, f) => {
                 if !self.party.iter().any(|k| k.alive()) {
                     return;
                 }
                 self.say(&format!(
                     "{} shines like polished brass. It has kept this hall for a long, long time.",
-                    SPECIES[sp as usize].name
+                    SPECIES[kind as usize].name
                 ));
-                let mut k = Kin::wild(sp, lvl, &mut self.rng);
+                let mut k = Kin::wild(kind, level, &mut self.rng);
                 k.gild = true;
                 for g in &mut k.gift {
                     *g = (*g).max(9);
                 }
                 k.hp = k.max_hp();
-                self.ev.push_back(Ev::Fight(Foe::Rare(f), vec![k]));
+                self.events.push_back(Event::Fight(Foe::Rare(f), vec![k]));
             }
         }
     }

@@ -131,11 +131,11 @@ const POSES: [Mood; 8] = [
 type Poses = HashMap<(usize, Mood, i32, bool), Rc<Sprite>>;
 thread_local!(static KIN: RefCell<Poses> = RefCell::new(HashMap::new()));
 /// A kin in a mood. All of them face right here, as kin do.
-fn posed(sp: usize, mood: Mood, size: i32, gild: bool) -> Rc<Sprite> {
-    if let Some(s) = KIN.with(|k| k.borrow().get(&(sp, mood, size, gild)).cloned()) {
+fn posed(kind: usize, mood: Mood, size: i32, gild: bool) -> Rc<Sprite> {
+    if let Some(s) = KIN.with(|k| k.borrow().get(&(kind, mood, size, gild)).cloned()) {
         return s;
     }
-    let s = Rc::new(kin::art::posed(sp, size, gild, |v| match mood {
+    let s = Rc::new(kin::art::posed(kind, size, gild, |v| match mood {
         Mood::Busy => {
             bend(v, 1.04, 0.90, 0.12);
             eyes(v, 0.92, 0.78, 0.0);
@@ -171,20 +171,20 @@ fn posed(sp: usize, mood: Mood, size: i32, gild: bool) -> Rc<Sprite> {
         if k.len() > 48 {
             k.clear();
         }
-        k.insert((sp, mood, size, gild), s.clone());
+        k.insert((kind, mood, size, gild), s.clone());
     });
     s
 }
 
 /// Where a kin's eyes are, as parts of its sprite's width and height.
-fn glints(sp: usize) -> Vec<(f32, f32)> {
+fn glints(kind: usize) -> Vec<(f32, f32)> {
     thread_local!(static EYES: RefCell<HashMap<usize, Vec<(f32, f32)>>> = RefCell::new(HashMap::new()));
     EYES.with(|e| {
         e.borrow_mut()
-            .entry(sp)
+            .entry(kind)
             .or_insert_with(|| {
                 let mut out = vec![];
-                kin::art::posed(sp, 8, false, |v| {
+                kin::art::posed(kind, 8, false, |v| {
                     Painter::fit(v);
                     out = v
                         .iter()
@@ -207,10 +207,10 @@ fn crown(s: &Sprite) -> i32 {
 
 /// Paints one more mood while the curtain is down, so that no change of mood is ever held up by painting. True when all
 /// are ready.
-fn warm(sp: usize, size: i32, gild: bool) -> bool {
-    let next = KIN.with(|k| POSES.into_iter().find(|m| !k.borrow().contains_key(&(sp, *m, size, gild))));
+fn warm(kind: usize, size: i32, gild: bool) -> bool {
+    let next = KIN.with(|k| POSES.into_iter().find(|m| !k.borrow().contains_key(&(kind, *m, size, gild))));
     if let Some(m) = next {
-        posed(sp, m, size, gild);
+        posed(kind, m, size, gild);
     }
     next.is_none()
 }
@@ -536,7 +536,7 @@ fn draw_glade(c: &mut Canvas, v: &Visit, hero: &[[Sprite; 3]; 3], th: &mut Thing
     if let Some((_, g)) = &th.ground {
         c.px.copy_from_slice(&g[(t / 32 % 2) as usize].px);
     }
-    let k = if v.prog > 0 { v.prog } else { 48 };
+    let k = if v.stride > 0 { v.stride } else { 48 };
     let (hx, hy) = (v.from.0 * P + (v.x - v.from.0) * P * k / 48, v.from.1 * P + (v.y - v.from.1) * P * k / 48);
     enum D {
         Bush(usize, bool),
@@ -577,14 +577,14 @@ fn draw_glade(c: &mut Canvas, v: &Visit, hero: &[[Sprite; 3]; 3], th: &mut Thing
                 let away = s.x * P >= hx; // it has its back to you
                 c.ellipse(8 + run, 13, 8, 2, INK, 0.28);
                 let hop = if s.flee > 0 { (s.flee / 4 % 2) * 4 } else { (t / 28 + i as i32) % 2 };
-                c.blit(&kin::art::sprite(SHY[s.who].sp, 28), -6 + run, -12 - hop, !away);
+                c.blit(&kin::art::sprite(SHY[s.who].kind, 28), -6 + run, -12 - hop, !away);
                 if s.alarm > 0 && s.flee == 0 {
                     mark(c, 8, -28 - (t / 16) % 2);
                 }
             }
             D::Hero => {
                 c.ellipse(8, 13, 6, 2, INK, 0.28);
-                let st = if v.prog > 0 && v.prog < 34 { 1 + v.step % 2 } else { 0 };
+                let st = if v.stride > 0 && v.stride < 34 { 1 + v.steps % 2 } else { 0 };
                 c.blit(&hero[[0, 1, 2, 2][v.dir as usize]][st as usize], -4, -9, v.dir == LEFT);
                 let (lx, ly) = [(13, 5), (0, 6), (0, 6), (13, 6)][v.dir as usize];
                 c.fine(lx * RES - 1, ly * RES + 4, 6, 9, INK);
@@ -621,8 +621,8 @@ fn draw_glade(c: &mut Canvas, v: &Visit, hero: &[[Sprite; 3]; 3], th: &mut Thing
         if (t + s.who as i32 * 37) % 170 < 8 {
             continue;
         }
-        let (sp, away) = (SHY[s.who].sp, s.x * P >= hx);
-        for (ex, ey) in glints(sp) {
+        let (kind, away) = (SHY[s.who].kind, s.x * P >= hx);
+        for (ex, ey) in glints(kind) {
             let ex = if away { ex } else { 1.0 - ex };
             let (x, y) = (
                 s.x * P - 12 + (ex * 56.0) as i32,
@@ -971,7 +971,7 @@ fn draw_meeting(c: &mut Canvas, v: &Visit, m: &Meeting, hero: &[[Sprite; 3]; 3],
     let x = it - SIZE / 2 + gone;
     c.ellipse(it + gone, FLOOR + 5, 26, 5, INK, 0.4);
     c.org = (fx * 2, 0);
-    let s = posed(m.kin.sp as usize, mood, SIZE, m.kin.gild);
+    let s = posed(m.kin.kind as usize, mood, SIZE, m.kin.gild);
     c.blit_fx(
         &s,
         x,
@@ -1145,7 +1145,7 @@ fn draw_friend(c: &mut Canvas, v: &Visit, who: usize, first: bool, t: i32) {
     }
     let bob = ((t as f32 * 0.1).sin().abs() * 5.0) as i32;
     c.ellipse(160, 134, 34, 6, INK, 0.4);
-    c.blit(&posed(k.sp as usize, Mood::Fond, 96, k.gild), 112, 40 - bob, false);
+    c.blit(&posed(k.kind as usize, Mood::Fond, 96, k.gild), 112, 40 - bob, false);
     for i in 0..5 {
         let q = (t + i * 23) % 90;
         heart(c, 104 + i * 28 + ((q as f32 * 0.12).sin() * 4.0) as i32, 118 - q);
@@ -1155,7 +1155,7 @@ fn draw_friend(c: &mut Canvas, v: &Visit, who: usize, first: bool, t: i32) {
     c.text_center(
         160,
         176,
-        &format!("Lv {}   {}", k.lvl, if first { "New in the keeper's book" } else { "An old friend of the book" }),
+        &format!("Lv {}   {}", k.level, if first { "New in the keeper's book" } else { "An old friend of the book" }),
         CREAM,
     );
     c.text_center(
@@ -1187,7 +1187,7 @@ fn draw_book(c: &mut Canvas, b: &Ledger, w: &Wood, th: &Things) {
         }
         let (met, won) = (w.met >> i & 1 == 1, w.won >> i & 1 == 1);
         c.blit_fx(
-            &kin::art::sprite(s.sp, 38),
+            &kin::art::sprite(s.kind, 38),
             x + 17,
             y + 4,
             false,
@@ -1212,7 +1212,7 @@ fn draw_book(c: &mut Canvas, b: &Ledger, w: &Wood, th: &Things) {
     c.panel(8, 174, 304, 50);
     let s = &SHY[b.cur];
     let (met, fed) = (w.met >> b.cur & 1 == 1, (w.fed | w.won) >> b.cur & 1 == 1);
-    c.text(18, 181, if met { SPECIES[s.sp].name } else { "Not met yet" }, AMBER);
+    c.text(18, 181, if met { SPECIES[s.kind].name } else { "Not met yet" }, AMBER);
     c.text_right(302, 181, GLADES[b.cur / 2], DIM);
     c.text(18, 194, if met { s.note } else { "Somebody lives here. Go and see." }, CREAM);
     if fed {
@@ -1236,7 +1236,7 @@ pub fn draw(c: &mut Canvas, i: &Inside, w: &Wood, hero: &[[Sprite; 3]; 3], t: u6
         match &v.stage {
             Stage::Walk => draw_glade(c, v, hero, th, t),
             Stage::Meet(m) => {
-                warm(m.kin.sp as usize, SIZE, m.kin.gild);
+                warm(m.kin.kind as usize, SIZE, m.kin.gild);
                 draw_meeting(c, v, m, hero, th, t);
             }
             Stage::Friend(who, first) => {

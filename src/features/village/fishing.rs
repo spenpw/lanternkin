@@ -639,8 +639,8 @@ impl Fishing {
             }
             Cast::Meet(k) => {
                 c.panel(50, 66, 220, 126);
-                c.blit(&kin::art::finish(k.sp as usize, 60, k.gild), 130, 72 + (t / 20) % 2, false);
-                c.text_center(160, 140, &format!("It's {}, a wild kin! Lv{}", k.name(), k.lvl), AMBER);
+                c.blit(&kin::art::finish(k.kind as usize, 60, k.gild), 130, 72 + (t / 20) % 2, false);
+                c.text_center(160, 140, &format!("It's {}, a wild kin! Lv{}", k.name(), k.level), AMBER);
                 c.text_center(160, 155, "It looks at your lantern.", CREAM);
                 c.text_center(160, 172, "A: meet it   B: wave goodbye", DIM);
             }

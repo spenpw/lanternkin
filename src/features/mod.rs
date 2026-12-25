@@ -17,7 +17,7 @@ use crate::engine::pad::Pad;
 use crate::game::{Figure, Game};
 use crate::kin::Kin;
 use crate::story::{self, Duel, Gate, Line, Trick};
-use crate::world::maps::{Ent, Map};
+use crate::world::maps::{Entity, Map};
 use crate::world::patches::Patch;
 use puzzle::Room;
 
@@ -140,7 +140,7 @@ pub struct Feature {
     /// The same, once nobody wanted that: for whatever of yours always stands there. (first)
     pub touch: fn(&mut Game, i32, i32) -> bool,
     /// Somebody on the map is about to say what they always say. True if they had something better. (first)
-    pub greet: fn(&mut Game, &Ent) -> bool,
+    pub greet: fn(&mut Game, &Entity) -> bool,
     /// A villager here has just said what they always say, and may go on.
     pub chat: fn(&mut Game, i32, i32),
     /// A was pressed with nothing there.

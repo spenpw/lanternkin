@@ -16,5 +16,5 @@ fn main() {
     }
     let s = moved(&h.to_save(), n(2) as usize, n(3), n(4), 1);
     let g = shown(&s, 7, 200);
-    save_ppm(&g.cv, &a[1]);
+    save_ppm(&g.canvas, &a[1]);
 }

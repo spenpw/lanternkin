@@ -66,14 +66,14 @@ pub(super) fn draw(g: &Game, c: &mut Canvas, kin: usize, cursor: usize) {
     draw_heading(c, kin, row == Row::Name);
     c.panel(8, 24, 112, 104);
     let top = if kin.nick.is_some() { 26 } else { 30 };
-    c.blit(&kin::art::finish(kin.sp as usize, 92, kin.gild), 18, top, false);
+    c.blit(&kin::art::finish(kin.kind as usize, 92, kin.gild), 18, top, false);
     if kin.nick.is_some() {
         c.text_center(64, 115, kin.species().name, CREAM);
     }
     c.panel(124, 24, 188, 104);
     draw_stats(c, kin, g.ticks as i32);
     draw_nature(c, kin, row);
-    skills::art::row(c, 105, kin.sp as usize, &g.flags);
+    skills::art::row(c, 105, kin.kind as usize, &g.flags);
     c.bar(134, 119, 168, kin.xp as f32 / kin.xp_need() as f32, 0x7fc8f0);
     c.panel(8, 132, 304, 104);
     draw_moves(c, kin, row);
@@ -89,7 +89,7 @@ fn draw_heading(c: &mut Canvas, kin: &Kin, chosen: bool) {
     c.text(12, 8, kin.name(), AMBER);
     let types = types_w(kin.species());
     draw_types(c, 308 - types, 8, kin.species());
-    c.text_right(300 - types, 8, &format!("Lv{}", kin.lvl), CREAM);
+    c.text_right(300 - types, 8, &format!("Lv{}", kin.level), CREAM);
     if kin.gild {
         c.text(text_w(kin.name()) + 20, 8, "Gilded", GOLD);
     }
@@ -137,7 +137,7 @@ fn draw_nature(c: &mut Canvas, kin: &Kin, chosen: Row) {
 fn blazes_at(kin: &Kin) -> String {
     let species = kin.species();
     let by_level = match species.evo {
-        Some((level, _)) if kin.lvl < level => format!("Level {level}"),
+        Some((level, _)) if kin.level < level => format!("Level {level}"),
         Some(_) => "Next level".into(),
         None if !species.alt.is_empty() => "Heartstone".into(),
         None => "Fully grown".into(),
@@ -155,7 +155,7 @@ fn draw_moves(c: &mut Canvas, kin: &Kin, chosen: Row) {
         if chosen == Row::Move(i) {
             c.select(12, y - 2, 296, 16);
         }
-        let power = if m.pow > 0 { format!("Pow {}", m.pow) } else { "-".into() };
+        let power = if m.power > 0 { format!("Pow {}", m.power) } else { "-".into() };
         c.chip(18, y + 1, m.ty.color());
         c.text(30, y + 1, m.name, CREAM);
         c.text(150, y + 1, m.ty.name(), m.ty.color());
@@ -181,7 +181,7 @@ fn explain(g: &Game, kin: &Kin, chosen: Row) -> (String, &'static str) {
             (flame::temper(kin), hint)
         }
         Row::Blaze => {
-            let (about, hint) = skills::art::about(kin.sp as usize, &g.flags);
+            let (about, hint) = skills::art::about(kin.kind as usize, &g.flags);
             (about.into(), hint)
         }
         Row::Name if kin.nick.is_some() => ("The name painted on its lantern.".into(), "A: paint a name"),

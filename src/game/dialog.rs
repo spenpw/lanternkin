@@ -2,7 +2,7 @@
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::{has_glyph, wrap, Canvas, AMBER, CREAM, DIM, W};
 use crate::engine::pad::Pad;
-use crate::game::{Ev, Game};
+use crate::game::{Event, Game};
 
 const WIDTH: i32 = 292;
 const LINES: usize = 3;
@@ -13,7 +13,7 @@ pub(crate) struct Dialog {
     /// Letters of this page shown so far.
     typed: usize,
     /// For a question: what follows a yes, and where the cursor is. 0 is "Yes".
-    yes: Option<Vec<Ev>>,
+    yes: Option<Vec<Event>>,
     cursor: usize,
 }
 
@@ -54,17 +54,17 @@ impl Dialog {
 
 impl Game {
     /// Shows words at once. Each line of them starts a page. With `yes` it's a question.
-    pub(crate) fn open(&mut self, words: &str, yes: Option<Vec<Ev>>) {
+    pub(crate) fn open(&mut self, words: &str, yes: Option<Vec<Event>>) {
         debug_assert!(words.chars().all(|c| c == '\n' || has_glyph(c)), "the font can't print this: {words}");
         let mut pages = vec![];
         for part in words.split('\n') {
             pages.extend(wrap(part, WIDTH).chunks(LINES).map(<[String]>::to_vec));
         }
-        self.dlg = Some(Dialog { pages, page: 0, typed: 0, yes, cursor: 0 });
+        self.dialog = Some(Dialog { pages, page: 0, typed: 0, yes, cursor: 0 });
     }
 
     pub(super) fn dialog_keys(&mut self, pad: &Pad) {
-        let Some(dialog) = &mut self.dlg else { return };
+        let Some(dialog) = &mut self.dialog else { return };
         let letters = dialog.letters();
         if dialog.typed < letters {
             if dialog.typed % 3 == 0 {
@@ -90,18 +90,18 @@ impl Game {
             return;
         }
         let agreed = dialog.yes.take().filter(|_| dialog.cursor == 0 && !pad.hit(Pad::B));
-        self.dlg = None;
+        self.dialog = None;
         if let Some(events) = agreed {
             self.synth.sfx(Sfx::Ok);
             for event in events.into_iter().rev() {
-                self.ev.push_front(event);
+                self.events.push_front(event);
             }
         }
     }
 
     pub(super) fn draw_dialog(&mut self) {
-        if let Some(dialog) = &self.dlg {
-            dialog.draw(&mut self.cv, self.ticks);
+        if let Some(dialog) = &self.dialog {
+            dialog.draw(&mut self.canvas, self.ticks);
         }
     }
 }

@@ -94,12 +94,14 @@ pub static SPECIES: LazyLock<Vec<Species>> = LazyLock::new(|| {
     v
 });
 
-pub fn learnset(sp: usize) -> Vec<(u8, u8)> {
+pub fn learnset(kind: usize) -> Vec<(u8, u8)> {
     let mut v = SPECIES
         .iter()
-        .position(|s| matches!(s.evo, Some((_, to)) if to as usize == sp) || s.alt.iter().any(|a| a.1 as usize == sp))
+        .position(|s| {
+            matches!(s.evo, Some((_, to)) if to as usize == kind) || s.alt.iter().any(|a| a.1 as usize == kind)
+        })
         .map_or(vec![], learnset);
-    v.extend_from_slice(&SPECIES[sp].learn);
+    v.extend_from_slice(&SPECIES[kind].learn);
     v.sort_by_key(|m| m.0);
     v
 }

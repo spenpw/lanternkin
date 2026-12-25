@@ -45,7 +45,7 @@ fn main() {
         g.tick(0);
         g
     };
-    let shot = |g: &Game, n: &str| save_ppm(&g.cv, &format!("{dir}/{n}.ppm"));
+    let shot = |g: &Game, n: &str| save_ppm(&g.canvas, &format!("{dir}/{n}.ppm"));
     let every: Vec<usize> = (0..34).chain(40..90).chain(92..150).collect();
     shot(&open(LODGE, 6, 4, on(&[F_START])), "c0_start");
     shot(&open(HMOSS, 6, 4, on(&[F_START, 0, 1])), "c1_hearth");

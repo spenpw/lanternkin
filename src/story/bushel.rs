@@ -27,7 +27,7 @@ use crate::flags::{
     farwick::{self, DOOR_OPEN as LAST_DOOR, LIT as FARWICK_LIT},
     nooks::bushel as nooks,
 };
-use crate::game::{Ev, Game, Pad};
+use crate::game::{Event, Game, Pad};
 use crate::world::maps::*;
 use crate::world::tiles::{self, P};
 use std::sync::LazyLock;
@@ -900,9 +900,9 @@ fn recruit(g: &mut Game, _: (i32, i32)) {
         );
     }
     g.say("Evening! Are you afraid of the dark? You are? So are we! Sign here for your free lamp.");
-    g.ev.push_back(Ev::Ask(
+    g.events.push_back(Event::Ask(
         "Will you join the Bushel?".into(),
-        vec![Ev::Say(
+        vec![Event::Say(
             "Lovely! Name? ...Occupation?\n\
             ...'Lamplighter.'\n\
             I'm sorry, there's a separate list for that. You're on it. You're all of it, actually. Somebody has \
@@ -976,7 +976,7 @@ fn post(g: &mut Game) -> bool {
                 in Mossmere takes a long, deep breath.\n\
                 Somewhere on the lake, eleven frogs start to sing.",
             );
-            g.ev.extend([Ev::Pay(300), Ev::Give(EMBERSEED, 2)]);
+            g.events.extend([Event::Pay(300), Event::Give(EMBERSEED, 2)]);
             g.autosave();
             return true;
         }
@@ -1008,7 +1008,7 @@ fn post(g: &mut Game) -> bool {
                 SKERRY.'\n\
                 A parcel is tied to the post with a very good knot. That must be the interest.",
             );
-            g.ev.extend([Ev::Give(BRIGHT, 2), Ev::Give(HONEY, 2)]);
+            g.events.extend([Event::Give(BRIGHT, 2), Event::Give(HONEY, 2)]);
             g.autosave();
             return true;
         }
@@ -1038,7 +1038,7 @@ fn gossip(g: &Game, x: i32, y: i32) -> Option<&'static str> {
         return None;
     }
     let dim = dim(g, g.map);
-    Some(match (g.map, g.m().raw(x, y)) {
+    Some(match (g.map, g.this_map().raw(x, y)) {
         (MOSS, '5') if dim && g.flags[TIBB] => {
             "Is that our light, in that jar? Oh, you clever thing. Any of the lamp posts will do."
         }
@@ -1083,12 +1083,12 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
             if !g.cleared[nooks::CELLAR_ROCK] && !g.cut_off() && !(g.knows(CRUMBLE) && g.helper(CRUMBLE).is_ok()) =>
         {
             // Nobody to crumble it: there is a bell.
-            g.ev.push_back(Ev::Ask(
+            g.events.push_back(Event::Ask(
                 "A great stone, cracked right through. None of your kin can break it just now, but there's a bell on \
                 a string and a card: 'DELIVERIES.'\n\
                 Ring it?"
                     .into(),
-                vec![Ev::Do(|g| {
+                vec![Event::Do(|g| {
                     g.cleared[nooks::CELLAR_ROCK] = true;
                     g.synth.sfx(Sfx::Bell);
                     g.say(
@@ -1107,7 +1107,7 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
             one finger.",
         ),
         (FOUNDRY, _)
-            if matches!(g.here(FOUNDRY, x, y), Some(Ent::Keeper(SKERRY_AGAIN, _)))
+            if matches!(g.here(FOUNDRY, x, y), Some(Entity::Keeper(SKERRY_AGAIN, _)))
                 && g.flags[SKERRY_AGAIN]
                 && g.flags[MET_MAREN] =>
         {
@@ -1620,10 +1620,10 @@ fn paint(g: &Game, c: &mut Canvas, t: i32) {
         }
     }
     if let (COOPERAGE, Some(b)) = (g.map, g.story.bushel.scale.arms) {
-        let k = if g.prog > 0 { g.prog } else { 48 };
+        let k = if g.stride > 0 { g.stride } else { 48 };
         let (x, y) = (g.from.0 * P + (g.x - g.from.0) * P * k / 48, g.from.1 * P + (g.y - g.from.1) * P * k / 48);
         let o = c.org;
-        c.org = (o.0 + x, o.1 + y - 40 + (g.prog / 12 % 2));
+        c.org = (o.0 + x, o.1 + y - 40 + (g.stride / 12 % 2));
         small_barrel(c, chalk(b));
         c.org = o;
     }
@@ -1904,7 +1904,7 @@ fn big(c: &mut Canvas, s: &Sprite, x: i32, y: i32) {
 }
 
 // ---------------------------------------------------------------- everything
-use Ent::{Actor, If, Keeper as K, Nook, Npc, Thing as It, Warp};
+use Entity::{Actor, If, Keeper as K, Nook, Npc, Thing as It, Warp};
 
 /// The gang has gone out to the isles.
 const ABROAD: When = When::after(&[SKERRY]);
@@ -1940,7 +1940,7 @@ pub static FEATURE: Feature = Feature {
                 "|||||||||___|||C_f|||",
                 "||||||||||1||||||||||",
             ],
-            ents: &[
+            entities: &[
                 ('1', 'x', Warp(KILN, '(', DOWN)),
                 ('T', '_', K(TIBB, DOWN)),
                 ('M', '_', K(MAGS, UP)),
@@ -2005,7 +2005,7 @@ pub static FEATURE: Feature = Feature {
                 "%%%%%%%%%ooo%%%%%%%%%",
                 "%%%%%%%%%%1%%%%%%%%%%",
             ],
-            ents: &[
+            entities: &[
                 ('1', 'o', Warp(SHORE, '(', DOWN)),
                 ('S', 'o', K(SKERRY, DOWN)),
                 ('B', 'o', K(BODKIN, RIGHT)),
@@ -2231,7 +2231,7 @@ mod tests {
         while g.map == map && (g.x, g.y) != to {
             let d = region(g)
                 .get(&to)
-                .unwrap_or_else(|| panic!("no way to {to:?} from {},{} on {}", g.x, g.y, g.m().name))[0];
+                .unwrap_or_else(|| panic!("no way to {to:?} from {},{} on {}", g.x, g.y, g.this_map().name))[0];
             let was = (g.x, g.y);
             for _ in 0..40 {
                 g.tick(BUTTONS[d as usize]);
@@ -2252,7 +2252,7 @@ mod tests {
             .iter()
             .filter(|(p, _)| near(**p, to).is_some())
             .min_by_key(|(p, v)| (v.len(), **p))
-            .unwrap_or_else(|| panic!("can't get to {to:?} on {}", g.m().name));
+            .unwrap_or_else(|| panic!("can't get to {to:?} on {}", g.this_map().name));
         let mut met = walk(g, *p);
         let d = near((g.x, g.y), to).unwrap();
         for _ in 0..6 {
@@ -2367,7 +2367,7 @@ mod tests {
                             if region(&h).contains_key(&mark(map, '1')) {
                                 break;
                             }
-                            let snag = m.ents.iter().find(|e| {
+                            let snag = m.entities.iter().find(|e| {
                                 matches!(e.2, Nook(i, skills::Thing::Snag(_)) if !h.cleared[i])
                                     && region(&h).keys().any(|p| near(*p, mark(map, e.0)).is_some())
                             });

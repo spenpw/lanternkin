@@ -97,7 +97,7 @@ impl Player {
         self.game.tick(buttons);
         self.frames += 1;
         if self.game.drawing {
-            for pair in self.game.cv.px.chunks_exact(2) {
+            for pair in self.game.canvas.px.chunks_exact(2) {
                 self.pictures.add((pair[0] as u64) << 32 | pair[1] as u64);
             }
         }
@@ -168,13 +168,15 @@ impl Player {
     }
 
     fn jump(&mut self, map: usize, (x, y): (i32, i32), facing: u8) {
-        self.game.debug_event(Ev::Go(map, x, y, facing));
+        self.game.debug_event(Event::Go(map, x, y, facing));
         self.hold(0, 40);
     }
 
     fn finish(mut self) -> String {
         self.saves.text(&self.game.to_save());
-        self.saves.text(&self.game.debug());
+        // Values only: what a field is called may change.
+        let state = self.game.debug();
+        self.saves.text(&state.split(' ').filter(|word| !word.ends_with(':')).collect::<Vec<_>>().join(" "));
         format!("{} {:016x} {:016x} {:016x}", self.frames, self.pictures.0, self.sound.0, self.saves.0)
     }
 }
@@ -194,7 +196,7 @@ fn rich(stage: Stage) -> Game {
     for (i, n) in g.bag.iter_mut().enumerate() {
         *n = [4, 2, 0, 1, 6][i % 5];
     }
-    (g.coins, g.mats, g.level) = (2640, [9, 14, 26, 12], 1);
+    (g.coins, g.mats, g.difficulty) = (2640, [9, 14, 26, 12], 1);
     (g.charms[1], g.charms[8]) = (1, 2);
     (g.quests[0], g.quests[2], g.quests[4]) = ((1, 0), (1, 6), (2, 0));
     for i in 0..N_COMMON {
@@ -262,7 +264,7 @@ fn walkable(map: usize) -> (i32, i32) {
 fn touch(map: usize, stage: Stage) -> String {
     let start = walkable(map);
     let mut p = Player::at(stage, map, start, DOWN);
-    for (mark, ..) in MAPS[map].ents {
+    for (mark, ..) in MAPS[map].entities {
         let Some(target) = MAPS[map].find(*mark) else { continue };
         let Some((spot, facing)) = beside(&p.game, map, target) else { continue };
         if !p.free() {
@@ -346,7 +348,7 @@ fn kin_pages(action: usize) -> String {
 }
 
 /// Something that happens in a scene, by itself.
-fn event(make: fn() -> Ev) -> String {
+fn event(make: fn() -> Event) -> String {
     let mut p = Player::at(Stage::HalfWay, HMOSS, (6, 4), UP);
     p.every = 5;
     p.game.debug_event(make());
@@ -358,7 +360,7 @@ fn event(make: fn() -> Ev) -> String {
     p.finish()
 }
 
-fn scene(make: fn() -> Ev, frames: usize) -> String {
+fn scene(make: fn() -> Event, frames: usize) -> String {
     let mut p = Player::at(Stage::Finished, TALLOW, walkable(TALLOW), UP);
     p.every = 24;
     p.game.debug_event(make());
@@ -394,7 +396,7 @@ fn duel(flag: usize) -> String {
 
 fn foe(foe: Foe, kin: u16, map: usize) -> String {
     let mut p = Player::at(Stage::HalfWay, map, walkable(map), UP);
-    p.game.debug_event(Ev::Fight(foe, vec![Kin::new(kin, 30)]));
+    p.game.debug_event(Event::Fight(foe, vec![Kin::new(kin, 30)]));
     battle(&mut p);
     p.finish()
 }
@@ -403,7 +405,7 @@ fn pastime(which: usize) -> String {
     let mut p = Player::at(Stage::HalfWay, [WICK, MOSS, CKILN][which], walkable([WICK, MOSS, CKILN][which]), UP);
     p.every = 10;
     p.game.party[2].heal_full();
-    p.game.debug_event(Ev::Play(which));
+    p.game.debug_event(Event::Play(which));
     p.hold(0, 60);
     for i in 0..3600 {
         let wild = if i % 7 == 0 { p.random(&BUTTONS) } else { 0 };
@@ -526,8 +528,8 @@ fn rekindled(map: usize) -> String {
     let save = placed(&days(30, days(1, game.to_save())), map, walkable(map), DOWN);
     let mut p = Player::load(&save, 11);
     p.every = 7;
-    for (mark, _, who) in MAPS[map].ents {
-        let Ent::Keeper(..) = who else { continue };
+    for (mark, _, who) in MAPS[map].entities {
+        let Entity::Keeper(..) = who else { continue };
         let Some((spot, facing)) = MAPS[map].find(*mark).and_then(|at| beside(&p.game, map, at)) else {
             continue;
         };
@@ -594,31 +596,34 @@ fn scenarios() -> Vec<(String, Scenario)> {
     for action in 0..8 {
         add(format!("kin-page/{action}"), Box::new(move || kin_pages(action)));
     }
-    let events: [(&str, fn() -> Ev); 17] = [
-        ("shop", || Ev::Shop),
-        ("lodge", || Ev::Lodge),
-        ("market", || Ev::Market(0)),
-        ("market-2", || Ev::Market(2)),
-        ("lesson", || Ev::Lesson(3)),
-        ("tutor", || Ev::Tutor(0)),
-        ("tutor-2", || Ev::Tutor(2)),
-        ("flame", || Ev::Flame),
-        ("name", || Ev::Name((false, 0))),
-        ("evolve", || Ev::Evolve(1, 0, 11, false)),
-        ("evolve-stone", || Ev::Evolve(0, 0, 11, true)),
-        ("light", || Ev::Light(2, 0)),
-        ("accept", || Ev::Accept(5)),
-        ("reward", || Ev::Reward(2)),
-        ("charm", || Ev::Charm(4)),
-        ("join", || Ev::Join(30, 12)),
-        ("skill", || Ev::Skill(skills::Act::Learn(4))),
+    let events: [(&str, fn() -> Event); 17] = [
+        ("shop", || Event::Shop),
+        ("lodge", || Event::Lodge),
+        ("market", || Event::Market(0)),
+        ("market-2", || Event::Market(2)),
+        ("lesson", || Event::Lesson(3)),
+        ("tutor", || Event::Tutor(0)),
+        ("tutor-2", || Event::Tutor(2)),
+        ("flame", || Event::Flame),
+        ("name", || Event::Name((false, 0))),
+        ("evolve", || Event::Evolve(1, 0, 11, false)),
+        ("evolve-stone", || Event::Evolve(0, 0, 11, true)),
+        ("light", || Event::Light(2, 0)),
+        ("accept", || Event::Accept(5)),
+        ("reward", || Event::Reward(2)),
+        ("charm", || Event::Charm(4)),
+        ("join", || Event::Join(30, 12)),
+        ("skill", || Event::Skill(skills::Act::Learn(4))),
     ];
     for (name, make) in events {
         add(format!("event/{name}"), Box::new(move || event(make)));
     }
-    add("scene/ending".into(), Box::new(|| scene(|| Ev::Ending, 2200)));
-    add("scene/dawn".into(), Box::new(|| scene(|| Ev::Show(story::farwick::dawn_for_pictures()), 900)));
-    add("scene/morning".into(), Box::new(|| scene(|| Ev::Show(story::watch::morning_for_pictures()), 1300)));
+    add("scene/ending".into(), Box::new(|| scene(|| Event::Ending, 2200)));
+    add("scene/dawn".into(), Box::new(|| scene(|| Event::Show(story::farwick::dawn_for_pictures()), 900)));
+    add(
+        "scene/morning".into(),
+        Box::new(|| scene(|| Event::Show(story::watch::morning_for_pictures()), 1300)),
+    );
     for flag in (0..KEEPERS.len()).chain(story::duels().map(|d| d.flag)) {
         add(format!("duel/{flag:03}-{}", keeper(flag).expect("a keeper").name), Box::new(move || duel(flag)));
     }
@@ -644,7 +649,7 @@ fn scenarios() -> Vec<(String, Scenario)> {
     for map in [KILN, CAVE, MOSS, FERN, WICK] {
         add(format!("bicycle/{map:02}-{}", MAPS[map].name), Box::new(move || bicycle(map)));
     }
-    for map in (0..MAPS.len()).filter(|m| MAPS[*m].ents.iter().any(|e| matches!(e.2, Ent::Keeper(..)))) {
+    for map in (0..MAPS.len()).filter(|m| MAPS[*m].entities.iter().any(|e| matches!(e.2, Entity::Keeper(..)))) {
         add(format!("rekindled/{map:02}-{}", MAPS[map].name), Box::new(move || rekindled(map)));
     }
     for part in 0..PARTS {

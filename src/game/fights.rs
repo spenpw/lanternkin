@@ -4,8 +4,8 @@ use crate::battle::{Battle, Foe, Outcome};
 use crate::data::{keeper, mat_of, Goal, Weather, MATS, N_COMMON, QUESTS, SPECIES};
 use crate::engine::audio::Tune;
 use crate::features::hooks;
-use crate::game::{Ev, Game, Mode, N_CHARMS};
-use crate::kin::{Kin, MAX_LVL};
+use crate::game::{Event, Game, Mode, N_CHARMS};
+use crate::kin::{Kin, MAX_LEVEL};
 use crate::story::{self, Duel};
 use crate::world::maps::{Biome, F_BEACON, F_END};
 
@@ -25,9 +25,9 @@ impl Game {
     pub(crate) fn rivals(&self, team: &[(u16, u8)]) -> Vec<Kin> {
         team.iter()
             .map(|&(kind, level)| {
-                let nudge = if level < 6 { 0 } else { self.level as i32 * 2 - 2 };
-                let mut kin = Kin::new(kind, (level as i32 + nudge).clamp(2, MAX_LVL as i32) as u8);
-                if self.level == 2 {
+                let nudge = if level < 6 { 0 } else { self.difficulty as i32 * 2 - 2 };
+                let mut kin = Kin::new(kind, (level as i32 + nudge).clamp(2, MAX_LEVEL as i32) as u8);
+                if self.difficulty == 2 {
                     kin.gift = [11; 4];
                     kin.hp = kin.max_hp();
                 }
@@ -38,8 +38,8 @@ impl Game {
 
     /// Each round of the trial brings more kin, stronger ones, and in the end the grown forms.
     pub(super) fn trial_team(&mut self, round: u32) -> Vec<Kin> {
-        let best = self.party.iter().map(|kin| kin.lvl).max().unwrap_or(5) as i32;
-        let level = (best - 4 + round as i32 / 2).clamp(5, MAX_LVL as i32) as u8;
+        let best = self.party.iter().map(|kin| kin.level).max().unwrap_or(5) as i32;
+        let level = (best - 4 + round as i32 / 2).clamp(5, MAX_LEVEL as i32) as u8;
         let suits = |kind: usize| {
             let species = &SPECIES[kind];
             let young = species.evo.is_none_or(|(at, _)| at > level);
@@ -59,13 +59,13 @@ impl Game {
 
     pub(super) fn start_fight(&mut self, foe: Foe, theirs: Vec<Kin>) {
         for kin in &theirs {
-            self.seen[kin.sp as usize] = true;
+            self.seen[kin.kind as usize] = true;
         }
         let sky = self.battle_sky(foe);
         let mut battle = Battle::under(sky, foe, std::mem::take(&mut self.party), theirs);
-        battle.edge = self.level as i32 * 15 - 15;
+        battle.edge = self.difficulty as i32 * 15 - 15;
         hooks::ready(self, &mut battle);
-        let arena = Arena::new(battle, self.m().biome, self.fast_text);
+        let arena = Arena::new(battle, self.this_map().biome, self.fast_text);
         self.synth.play(arena.tune());
         self.mode = Mode::Battle(Box::new(arena));
     }
@@ -75,7 +75,7 @@ impl Game {
             return own;
         }
         let open_air = matches!(
-            self.m().biome,
+            self.this_map().biome,
             Biome::Meadow | Biome::Shore | Biome::Forest | Biome::Orchard | Biome::Night | Biome::Star
         );
         match story::sky(self.map) {
@@ -91,7 +91,7 @@ impl Game {
         hooks::time(self, 30);
         self.party = battle.mine.clone();
         self.grace = 5;
-        self.synth.play(self.m().tune);
+        self.synth.play(self.this_map().tune);
         if !hooks::ended(self, &battle) {
             self.outcome(&battle);
             let gentle = matches!(battle.foe, Foe::Trial(_)) || friendly(battle.foe).is_some();
@@ -101,8 +101,8 @@ impl Game {
         }
         for (i, kin) in self.party.iter().enumerate() {
             if let Some((level, form)) = kin.species().evo {
-                if kin.alive() && kin.lvl >= level && battle.grew.get(i) == Some(&true) {
-                    self.ev.push_front(Ev::Evolve(i, 0, form, false));
+                if kin.alive() && kin.level >= level && battle.grew.get(i) == Some(&true) {
+                    self.events.push_front(Event::Evolve(i, 0, form, false));
                 }
             }
         }
@@ -145,7 +145,7 @@ impl Game {
                 self.befriend(battle.theirs[battle.side[1].at].clone());
             }
             (Some(Outcome::Lost), foe) => self.lost(foe),
-            (Some(Outcome::Won), Foe::Wild) => self.coins += 4 + battle.theirs[0].lvl as i32 * 2,
+            (Some(Outcome::Won), Foe::Wild) => self.coins += 4 + battle.theirs[0].level as i32 * 2,
             (Some(Outcome::Won), Foe::Keeper(keeper)) => self.won_against(keeper),
             (Some(Outcome::Won), Foe::Boss) => self.won_the_tower(),
             (Some(Outcome::Won), Foe::Trial(round)) => self.won_round(round),
@@ -159,7 +159,7 @@ impl Game {
 
     fn befriend(&mut self, mut kin: Kin) {
         let name = kin.name();
-        if !std::mem::replace(&mut self.friend[kin.sp as usize], true) {
+        if !std::mem::replace(&mut self.friend[kin.kind as usize], true) {
             self.say(&format!("{name}'s page was added to your journal!"));
             hooks::befriended(self);
         }
@@ -168,7 +168,7 @@ impl Game {
             self.say(&format!("Your party is full, so {name} went ahead to the hearth lodge."));
         }
         let place = self.take_in(kin);
-        self.ev.push_back(Ev::Name(place));
+        self.events.push_back(Event::Name(place));
     }
 
     /// Finds a kin its place, in the party or else at the lodge.
@@ -210,7 +210,7 @@ impl Game {
             self.synth.play(Tune::Win);
             self.say(&format!("{}: {}", keeper.name, keeper.beaten));
             if keeper.pay > 0 {
-                self.ev.push_back(Ev::Pay(keeper.pay));
+                self.events.push_back(Event::Pay(keeper.pay));
             }
         }
         hooks::beaten(self, number, first);
@@ -228,7 +228,7 @@ impl Game {
             It was never wicked. It was only left alone in the dark.\n\
             You lift your light to the old lamp, and the Tallow Light wakes.",
         );
-        self.ev.extend([Ev::Light(3, 0), Ev::Flag(F_END), Ev::Join(DAWN, 25), Ev::Ending]);
+        self.events.extend([Event::Light(3, 0), Event::Flag(F_END), Event::Join(DAWN, 25), Event::Ending]);
     }
 
     fn won_round(&mut self, round: u32) {
@@ -241,12 +241,12 @@ impl Game {
             self.mend_all();
             let charm = 1 + self.rng.below(N_CHARMS as u32 - 1) as u8;
             self.say(&format!("Round {round}! The lamps flare, and your whole party is made whole."));
-            self.ev.push_back(Ev::Charm(charm));
+            self.events.push_back(Event::Charm(charm));
         }
         let team = self.trial_team(round + 1);
-        self.ev.push_back(Ev::Ask(
+        self.events.push_back(Event::Ask(
             format!("Round {round} is yours. The next lamp is lit. Go on?"),
-            vec![Ev::Fight(Foe::Trial(round + 1), team)],
+            vec![Event::Fight(Foe::Trial(round + 1), team)],
         ));
     }
 }

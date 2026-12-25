@@ -1,4 +1,4 @@
-//! What happens in a scene, one thing after another. Anything can queue an `Ev`, and `event` plays the one at the front.
+//! What happens in a scene, one thing after another. Anything can queue an `Event`, and `event` plays the one at the front.
 
 use crate::battle::Foe;
 use crate::data::FIRST_KIN;
@@ -16,10 +16,10 @@ use crate::story::Show;
 use crate::world::maps::F_BEACON;
 
 /// One thing that happens. Whatever is decided by these but not yet shown still gets into the save: see `Game::to_save`.
-pub enum Ev {
+pub enum Event {
     Say(String),
     /// A question, and what follows a yes.
-    Ask(String, Vec<Ev>),
+    Ask(String, Vec<Event>),
     /// Somebody is surprised: where, and the frame.
     Emote(i32, i32, i32),
     Fight(Foe, Vec<Kin>),
@@ -82,60 +82,60 @@ pub(super) fn newcomer(kind: u16, level: u8, rng: &mut Rng) -> Kin {
 
 impl Game {
     pub fn say(&mut self, words: &str) {
-        self.ev.push_back(Ev::Say(words.to_string()));
+        self.events.push_back(Event::Say(words.to_string()));
     }
 
     /// Plays one event for a frame. Those that take longer put themselves back at the front of the queue.
-    pub(super) fn event(&mut self, event: Ev, pad: &Pad) {
+    pub(super) fn event(&mut self, event: Event, pad: &Pad) {
         match event {
-            Ev::Say(words) => self.open(&words, None),
-            Ev::Ask(question, yes) => self.open(&question, Some(yes)),
-            Ev::Emote(x, y, frame) if frame < EMOTE => self.ev.push_front(Ev::Emote(x, y, frame + 1)),
-            Ev::Wait(frames) if frames > 1 => self.ev.push_front(Ev::Wait(frames - 1)),
-            Ev::Emote(..) | Ev::Wait(_) => {}
-            Ev::Flag(flag) => self.flags[flag] = true,
-            Ev::Do(act) => act(self),
+            Event::Say(words) => self.open(&words, None),
+            Event::Ask(question, yes) => self.open(&question, Some(yes)),
+            Event::Emote(x, y, frame) if frame < EMOTE => self.events.push_front(Event::Emote(x, y, frame + 1)),
+            Event::Wait(frames) if frames > 1 => self.events.push_front(Event::Wait(frames - 1)),
+            Event::Emote(..) | Event::Wait(_) => {}
+            Event::Flag(flag) => self.flags[flag] = true,
+            Event::Do(act) => act(self),
 
-            Ev::Give(item, count) => self.receive_item(item, count),
-            Ev::Pay(coins) => {
+            Event::Give(item, count) => self.receive_item(item, count),
+            Event::Pay(coins) => {
                 self.coins += coins;
                 self.synth.sfx(Sfx::Coin);
                 self.open(&format!("You received {coins} coins."), None);
             }
-            Ev::Charm(charm) => self.receive_charm(charm as usize),
-            Ev::Lesson(lesson) => self.lesson_get(lesson),
-            Ev::Accept(quest) => {
+            Event::Charm(charm) => self.receive_charm(charm as usize),
+            Event::Lesson(lesson) => self.lesson_get(lesson),
+            Event::Accept(quest) => {
                 self.quests[quest] = (1, 0);
                 self.synth.sfx(Sfx::Level);
                 self.open(&format!("Favour noted: {}.", QUESTS[quest].name), None);
                 self.autosave();
             }
-            Ev::Reward(quest) => self.reward(quest),
+            Event::Reward(quest) => self.reward(quest),
 
-            Ev::Join(kind, level) => self.join(kind, level),
-            Ev::Heal => self.rest(),
-            Ev::Light(beacon, frame) => self.light_beacon(beacon, frame),
-            Ev::Evolve(kin, frame, form, heartstone) => self.evolve(kin, frame, form, heartstone, pad),
-            Ev::Puzzle(act) => self.puzzle_act(act),
-            Ev::Skill(act) => self.skill_act(act, pad.hit(Pad::A | Pad::B)),
-            Ev::Wheels(act) => self.wheels_act(act),
-            Ev::Wood(act) => self.wood_event(act),
+            Event::Join(kind, level) => self.join(kind, level),
+            Event::Heal => self.rest(),
+            Event::Light(beacon, frame) => self.light_beacon(beacon, frame),
+            Event::Evolve(kin, frame, form, heartstone) => self.evolve(kin, frame, form, heartstone, pad),
+            Event::Puzzle(act) => self.puzzle_act(act),
+            Event::Skill(act) => self.skill_act(act, pad.hit(Pad::A | Pad::B)),
+            Event::Wheels(act) => self.wheels_act(act),
+            Event::Wood(act) => self.wood_event(act),
 
-            Ev::Fight(foe, team) => {
+            Event::Fight(foe, team) => {
                 self.synth.sfx(Sfx::Alert);
                 self.fade_to(Go::Fight(foe, team));
             }
-            Ev::Go(map, x, y, dir) => self.fade_to(Go::Warp(map, x, y, dir)),
-            Ev::Show(show) => self.fade_to(Go::Show(show)),
-            Ev::Play(pastime) => self.fade_to(Go::Play(pastime)),
-            Ev::Ending => self.fade_to(Go::Ending),
+            Event::Go(map, x, y, dir) => self.fade_to(Go::Warp(map, x, y, dir)),
+            Event::Show(show) => self.fade_to(Go::Show(show)),
+            Event::Play(pastime) => self.fade_to(Go::Play(pastime)),
+            Event::Ending => self.fade_to(Go::Ending),
 
-            Ev::Shop => self.menu.push(Menu::Shop(0)),
-            Ev::Lodge => self.menu.push(Menu::Lodge(0, 0)),
-            Ev::Market(cart) => self.menu.push(Menu::Market(cart, 0)),
-            Ev::Tutor(tutor) => self.menu.push(Menu::Lesson(lessons::Page::Tutor(tutor, 0))),
-            Ev::Flame => self.menu.push(Menu::Flame(Reading::choose())),
-            Ev::Name(who) => {
+            Event::Shop => self.menu.push(Menu::Shop(0)),
+            Event::Lodge => self.menu.push(Menu::Lodge(0, 0)),
+            Event::Market(cart) => self.menu.push(Menu::Market(cart, 0)),
+            Event::Tutor(tutor) => self.menu.push(Menu::Lesson(lessons::Page::Tutor(tutor, 0))),
+            Event::Flame => self.menu.push(Menu::Flame(Reading::choose())),
+            Event::Name(who) => {
                 if let Some(kin) = self.whose(who) {
                     let naming = Naming::new(who, kin, true, self.reads_flames());
                     self.menu.push(Menu::Name(naming));
@@ -171,10 +171,10 @@ impl Game {
         if let Goal::Bring(mat, count) = favour.goal {
             self.mats[mat] = (self.mats[mat] - count).max(0);
         }
-        self.ev.push_front(Ev::Pay(favour.coins));
-        self.ev.push_front(match favour.prize {
-            Prize::Item(item, count) => Ev::Give(item, count),
-            Prize::Charm(charm) => Ev::Charm(charm),
+        self.events.push_front(Event::Pay(favour.coins));
+        self.events.push_front(match favour.prize {
+            Prize::Item(item, count) => Event::Give(item, count),
+            Prize::Charm(charm) => Event::Charm(charm),
         });
         self.autosave();
     }
@@ -188,7 +188,7 @@ impl Game {
         }
         let name = kin.name();
         let place = self.take_in(kin);
-        self.ev.push_front(Ev::Name(place));
+        self.events.push_front(Event::Name(place));
         self.open(&format!("{name} joined you!"), None);
         self.autosave();
     }
@@ -213,14 +213,14 @@ impl Game {
             _ => {}
         }
         if frame < LIGHT {
-            self.ev.push_front(Ev::Light(beacon, frame + 1));
+            self.events.push_front(Event::Light(beacon, frame + 1));
         } else if !last {
             let name = ["Moss", "Kiln", "Salt"][beacon];
             let words =
                 format!("The {name} Light burns again! Colour floods back, and somewhere nearby the fog lets go.");
             self.open(&words, None);
             if F_BEACON + beacon == flame::F_ABLE {
-                self.ev.push_front(Ev::Say(flame::ABLE.into()));
+                self.events.push_front(Event::Say(flame::ABLE.into()));
             }
             self.autosave();
         }

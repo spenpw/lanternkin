@@ -25,6 +25,6 @@ fn main() {
         }
         g.tick(Pad::START);
         g.tick(0);
-        save_ppm(&g.cv, &format!("shots/g_{i}.ppm"));
+        save_ppm(&g.canvas, &format!("shots/g_{i}.ppm"));
     }
 }

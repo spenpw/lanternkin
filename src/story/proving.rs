@@ -6,7 +6,7 @@ use crate::data::{look, Keeper, Weather, DEW};
 use crate::engine::audio::Tune;
 use crate::engine::gfx::AMBER;
 use crate::flags::proving::*;
-use crate::game::{Ev, Pad};
+use crate::game::{Event, Pad};
 use crate::world::maps::*;
 
 const PROVING: usize = CANDLEWOOD + 1;
@@ -33,7 +33,7 @@ static CHALK: Thing = Thing {
 };
 
 static SUNRISE: Show = Show {
-    draw: |g, t| g.cv.clear(if t < 20 { 0x101030 } else { 0xffe0a0 }),
+    draw: |g, t| g.canvas.clear(if t < 20 { 0x101030 } else { 0xffe0a0 }),
     len: 40,
     tune: Some(Tune::Dawn),
 };
@@ -82,30 +82,30 @@ pub static FEATURE: Feature = Feature {
             "|____________|",
             "||||||1|||||||",
         ],
-        ents: &[
-            ('1', '_', Ent::Warp(WICK, 'Z', RIGHT)),
+        entities: &[
+            ('1', '_', Entity::Warp(WICK, 'Z', RIGHT)),
             (
                 'P',
                 '_',
-                Ent::If(
+                Entity::If(
                     When::after(&[DAWN]).until(&[LATE]),
                     '_',
-                    &Ent::Npc(look::TIBB, DOWN, &[(F_ALWAYS, "Morning.")]),
+                    &Entity::Npc(look::TIBB, DOWN, &[(F_ALWAYS, "Morning.")]),
                 ),
             ),
-            ('M', '_', Ent::Mist(When::after(&[DAWN]), "It waits for dawn.")),
-            ('K', '_', Ent::Keeper(GUARD, DOWN)),
-            ('F', '_', Ent::Keeper(RIVAL, DOWN)),
+            ('M', '_', Entity::Mist(When::after(&[DAWN]), "It waits for dawn.")),
+            ('K', '_', Entity::Keeper(GUARD, DOWN)),
+            ('F', '_', Entity::Keeper(RIVAL, DOWN)),
             (
                 'A',
                 '_',
-                Ent::Actor(look::ADA, DOWN, |g, _| {
+                Entity::Actor(look::ADA, DOWN, |g, _| {
                     g.flags[LATE] = true;
                     g.say("Done.");
                 }),
             ),
-            ('J', '_', Ent::Thing(&JAR)),
-            ('C', '_', Ent::Thing(&CHALK)),
+            ('J', '_', Entity::Thing(&JAR)),
+            ('C', '_', Entity::Thing(&CHALK)),
         ],
     }],
     patches: &[Patch::Add(
@@ -113,7 +113,7 @@ pub static FEATURE: Feature = Feature {
         &[(2, 15)],
         'Z',
         'o',
-        Ent::If(When::after(&[DAWN]), 'T', &Ent::Warp(PROVING, '1', UP)),
+        Entity::If(When::after(&[DAWN]), 'T', &Entity::Warp(PROVING, '1', UP)),
     )],
     duels: &[
         Duel {
@@ -330,12 +330,12 @@ mod tests {
     fn a_friendly_bout_costs_nothing() {
         let mut g = at(10, 6, RIGHT, &[31, 30, 8], &[]);
         g.story.first = Some(4);
-        g.level = 1;
+        g.difficulty = 1;
         walk(&mut g, Pad::RIGHT);
         assert!(read(&mut g));
         let b = &g.arena().unwrap().b;
         assert_eq!(
-            (b.sky, b.theirs[0].sp, b.theirs[0].lvl),
+            (b.sky, b.theirs[0].kind, b.theirs[0].level),
             (Weather::Gale, 3, 28),
             "their own sky, the kin with the edge, grown for a late arrival"
         );
@@ -391,11 +391,11 @@ mod tests {
     #[test]
     fn scenes_wait_travel_and_play() {
         let mut g = at(6, 6, UP, &[20], &[]);
-        g.ev.extend([
-            Ev::Wait(10),
-            Ev::Do(|g| g.story.proving.taps = 7),
-            Ev::Show(&SUNRISE),
-            Ev::Go(PROVING, 9, 6, LEFT),
+        g.events.extend([
+            Event::Wait(10),
+            Event::Do(|g| g.story.proving.taps = 7),
+            Event::Show(&SUNRISE),
+            Event::Go(PROVING, 9, 6, LEFT),
         ]);
         run(&mut g, 0, 9);
         assert_eq!(g.story.proving.taps, 0);
@@ -536,10 +536,10 @@ mod tests {
         let mut g = at(6, 6, UP, &[20], &[]);
         let rows = |g: &Game| g.debug_kinds();
         assert_eq!(rows(&g), 256);
-        g.ev.push_back(Ev::Join(WICKERLORN, 44));
+        g.events.push_back(Event::Join(WICKERLORN, 44));
         // Already kept, even if the game closes now.
         let h = resume(&g.to_save(), 9, 40);
-        assert_eq!((h.party.len(), h.party[1].sp, h.party[1].lvl), (2, WICKERLORN, 44));
+        assert_eq!((h.party.len(), h.party[1].kind, h.party[1].level), (2, WICKERLORN, 44));
         assert!(h.friend[256] && h.seen[256] && !h.seen[257]);
         assert_eq!(rows(&h), 257);
         read(&mut g);

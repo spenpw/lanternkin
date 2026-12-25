@@ -24,7 +24,7 @@ use crate::flags::{
     nooks::farwick as nooks,
     watch::WON as WATCH_WON,
 };
-use crate::game::{Ev, Game};
+use crate::game::{Event, Game};
 use crate::world::maps::*;
 use crate::world::tiles::{hash, P};
 
@@ -303,12 +303,12 @@ static LAMP: Thing = Thing {
                 over it.",
             );
         }
-        g.ev.push_back(Ev::Ask(
+        g.events.push_back(Event::Ask(
             "Wickerlorn leans out of the lamp and holds on to your lantern with one twig. It has seen all of Farwick \
             now. It would like to see what's past it.\n\
             Take Wickerlorn along?"
                 .into(),
-            vec![Ev::Do(along)],
+            vec![Event::Do(along)],
         ));
     },
 };
@@ -507,7 +507,7 @@ fn old_business(g: &mut Game) {
                 "Pint {name}: And you walked straight past me in the Cooperage. I saw you. That counts as beating me \
                 too, I suppose. Here."
             ));
-            g.ev.push_back(Ev::Pay(220));
+            g.events.push_back(Event::Pay(220));
         }
     }
 }
@@ -595,9 +595,9 @@ fn lift(g: &mut Game) {
         right.",
     );
     let mut team = [(WICKERLORN, 44)];
-    late(&mut team, g.party.iter().map(|k| k.lvl));
+    late(&mut team, g.party.iter().map(|k| k.level));
     let team = g.rivals(&team);
-    g.ev.push_back(Ev::Fight(Foe::Rare(LIT), team));
+    g.events.push_back(Event::Fight(Foe::Rare(LIT), team));
 }
 
 // ---------------------------------------------------------------- sitting with Wickerlorn
@@ -609,7 +609,7 @@ fn gentle(b: &Battle) -> bool {
         && match b.acts[0] {
             Some(Action::Brace | Action::Item(..)) => true,
             Some(Action::Move(_)) => {
-                b.used[0].is_some_and(|m| matches!(MOVES[m as usize].fx, Fx::Mend(_) | Fx::Cleanse))
+                b.used[0].is_some_and(|m| matches!(MOVES[m as usize].effect, Effect::Mend(_) | Effect::Cleanse))
             }
             _ => false,
         }
@@ -707,7 +707,7 @@ fn dawn(g: &mut Game) {
         "Ada: All of them. Wilf! Mags, Orrin! Every lid in the place! NOW, please!\n\
         Below you, five hundred lids come off, one after another. It sounds like applause.",
     );
-    g.ev.extend([Ev::Show(&DAWNING), Ev::Go(FARWICK, 15, 13, UP), Ev::Do(minding)]);
+    g.events.extend([Event::Show(&DAWNING), Event::Go(FARWICK, 15, 13, UP), Event::Do(minding)]);
 }
 
 /// Who will mind it? Heard once, under the lamp, or from Ada later if the game was closed in between.
@@ -728,7 +728,7 @@ fn minding(g: &mut Game) {
         terrible at it. You'll get better.\n\
         Have this, dear. Always carry a spare.",
     );
-    g.ev.push_back(Ev::Give(BRIGHT, 5));
+    g.events.push_back(Event::Give(BRIGHT, 5));
     g.autosave();
 }
 
@@ -799,7 +799,7 @@ fn along(g: &mut Game) {
     if g.party.len() >= 6 {
         g.say("Your party is full, so Wickerlorn will be at the hearth lodge. Ask at any hearth to swap.");
     }
-    g.ev.push_back(Ev::Join(WICKERLORN, 44));
+    g.events.push_back(Event::Join(WICKERLORN, 44));
     g.autosave();
 }
 
@@ -886,11 +886,11 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
                 has been keeping one fire going, in case anyone came back.\n\
                 You and your kin rest a while."
             });
-            g.ev.push_back(Ev::Heal);
+            g.events.push_back(Event::Heal);
             if !g.lodge.is_empty() || g.party.len() > 1 {
-                g.ev.push_back(Ev::Ask(
+                g.events.push_back(Event::Ask(
                     "There's a kin lodge out at the back, dusty but dry. Would you like to visit it?".into(),
-                    vec![Ev::Lodge],
+                    vec![Event::Lodge],
                 ));
             }
         }
@@ -902,24 +902,24 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
         (GRANARY, LAST_DOOR) if !g.flags[DOOR_OPEN] => {
             g.say("The last door. It's locked. The keyhole has been polished by somebody very nervous.")
         }
-        (GRANARY, _) if matches!(g.here(GRANARY, x, y), Some(Ent::Keeper(ADA, _))) && g.flags[ADA] => {
+        (GRANARY, _) if matches!(g.here(GRANARY, x, y), Some(Entity::Keeper(ADA, _))) && g.flags[ADA] => {
             g.say(
                 "Ada: It's still in there. I've put the lid back on. I didn't know what else to do. I've never known \
                 what else to do.\n\
                 Will you sit with it? I'll warm the soup.",
             );
-            g.ev.push_back(Ev::Ask("Stay, and open the basket again?".into(), vec![Ev::Do(lift)]));
+            g.events.push_back(Event::Ask("Stay, and open the basket again?".into(), vec![Event::Do(lift)]));
         }
         (GRANARY, DARK)
             if !g.cleared[nooks::GRANARY_DARK] && !g.cut_off() && !(g.knows(SHINE) && g.helper(SHINE).is_ok()) =>
         {
             // Nobody to shine: there is a jar for that.
-            g.ev.push_back(Ev::Ask(
+            g.events.push_back(Event::Ask(
                 "The dark here is old and thick, and none of your kin can shine through it just now. But a jar with \
                 a handle hangs on a nail: 'FOR EMERGENCIES. PLEASE SIGN.'\n\
                 Sign for it?"
                     .into(),
-                vec![Ev::Do(|g| {
+                vec![Event::Do(|g| {
                     g.cleared[nooks::GRANARY_DARK] = true;
                     g.synth.sfx(Sfx::Flicker);
                     g.say(
@@ -931,7 +931,7 @@ fn poke(g: &mut Game, x: i32, y: i32) -> bool {
                 })],
             ));
         }
-        (FOUNDRY, _) if g.flags[LIT] && g.m().raw(x, y) == '{' => {
+        (FOUNDRY, _) if g.flags[LIT] && g.this_map().raw(x, y) == '{' => {
             g.say("Skerry has loosened the lids on these. The fog inside is taking its time, but it's going.")
         }
         _ => return false,
@@ -1344,7 +1344,7 @@ fn dawning(g: &mut Game, t: i32) {
     let warm = k(130, 170);
     let who = [(look::ADA, 292, 0usize), (bushel::LOOK_WILF, 352, 2), (look::HERO, 262, 2)]
         .map(|(l, x, d)| (g.figure(l)[d][0].clone(), x));
-    let c = &mut g.cv;
+    let c = &mut g.canvas;
     c.org = (0, 0);
     for y in 0..300 {
         let f = y as f32 / 300.0;
@@ -1466,7 +1466,7 @@ fn dawning(g: &mut Game, t: i32) {
 }
 
 // ---------------------------------------------------------------- everything
-use Ent::{Actor, If, Keeper as K, Mist, Nook, Npc, Shop, Sign, Thing as It, Warp};
+use Entity::{Actor, If, Keeper as K, Mist, Nook, Npc, Shop, Sign, Thing as It, Warp};
 
 /// The road to Farwick is clear.
 const OPEN: When = When::after(&[F_END, SKERRY_AGAIN, SPRAKE_FIRST, CORRIE_FLATS]);
@@ -1508,7 +1508,7 @@ pub static FEATURE: Feature = Feature {
                 "TTT....,...Z..,.....,..~~~~~~~",
                 "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
             ],
-            ents: &[
+            entities: &[
                 ('1', ':', Warp(STAR, '>', LEFT)),
                 ('D', 'D', Warp(GRANARY, '1', UP)),
                 ('d', '.', Nook(nooks::FARWICK_HEDGE, skills::Thing::Snag(PRUNE))),
@@ -1639,7 +1639,7 @@ pub static FEATURE: Feature = Feature {
                 "||||||||||_||||||||||",
                 "||||||||||1||||||||||",
             ],
-            ents: &[
+            entities: &[
                 ('1', 'x', Warp(FARWICK, 'D', DOWN)),
                 ('M', '_', If(HUSHED, '_', &K(MAGS, RIGHT))),
                 ('O', '_', If(HUSHED, '_', &K(ORRIN, LEFT))),
@@ -1909,7 +1909,7 @@ mod tests {
         while g.map == map && (g.x, g.y) != to {
             let d = region(g)
                 .get(&to)
-                .unwrap_or_else(|| panic!("no way to {to:?} from {},{} on {}", g.x, g.y, g.m().name))[0];
+                .unwrap_or_else(|| panic!("no way to {to:?} from {},{} on {}", g.x, g.y, g.this_map().name))[0];
             let was = (g.x, g.y);
             for _ in 0..40 {
                 g.tick(BUTTONS[d as usize]);
@@ -1930,7 +1930,7 @@ mod tests {
             .iter()
             .filter(|(p, _)| near(**p, to).is_some())
             .min_by_key(|(p, v)| (v.len(), **p))
-            .unwrap_or_else(|| panic!("can't get to {to:?} on {}", g.m().name));
+            .unwrap_or_else(|| panic!("can't get to {to:?} on {}", g.this_map().name));
         let met = walk(g, *p);
         let d = near((g.x, g.y), to).unwrap();
         for _ in 0..6 {
@@ -2210,14 +2210,14 @@ mod tests {
             press(&mut g, b);
         }
         assert!(
-            g.flags[FRIEND] && g.party.len() == n + 1 && g.party[n].sp == WICKERLORN && g.friend[WICKERLORN as usize],
+            g.flags[FRIEND] && g.party.len() == n + 1 && g.party[n].kind == WICKERLORN && g.friend[WICKERLORN as usize],
             "{}",
             g.debug()
         );
         for c in ['E', 'A', '2', 'Z', 'H', 'M'] {
             touch(&mut g, mark(FARWICK, c));
         }
-        assert_eq!(resume(&g.to_save(), 9, 40).party.iter().filter(|k| k.sp == WICKERLORN).count(), 1);
+        assert_eq!(resume(&g.to_save(), 9, 40).party.iter().filter(|k| k.kind == WICKERLORN).count(), 1);
         walk(&mut g, mark(FARWICK, '1'));
         assert_eq!((g.map, g.x, g.y), (STAR, 34, 12));
     }
@@ -2285,7 +2285,7 @@ mod tests {
                                 if region(&h).contains_key(&out) {
                                     break;
                                 }
-                                let snag = m.ents.iter().find(|e| {
+                                let snag = m.entities.iter().find(|e| {
                                     matches!(e.2, Nook(i, skills::Thing::Snag(_)) if !h.cleared[i])
                                         && region(&h).keys().any(|p| near(*p, mark(map, e.0)).is_some())
                                 });
@@ -2355,13 +2355,13 @@ mod tests {
 
     // ------------------------------------------------------------ Wickerlorn
     /// How often a way of playing opens the lid, in per cent, and how many turns it takes.
-    fn sit(lvl: u8, n: usize, how: impl Fn(&Battle, &mut Rng) -> Action) -> (i32, f32) {
+    fn sit(level: u8, n: usize, how: impl Fn(&Battle, &mut Rng) -> Action) -> (i32, f32) {
         let r = &mut Rng(77);
         let (mut won, mut turns) = (0, 0);
         for round in 0..600usize {
             let mine = (0..n)
                 .map(|i| {
-                    let l = lvl - i as u8 / 2;
+                    let l = level - i as u8 / 2;
                     Kin::new(super::super::grown([50, 59, 65, 68, 71, 56, 62, 98][(round + i * 3) % 8], l), l)
                 })
                 .collect();

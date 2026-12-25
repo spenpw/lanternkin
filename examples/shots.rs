@@ -9,7 +9,7 @@ fn main() {
     let mut g = Game::new(5, None);
     let mut i = 0;
     let mut shot = |g: &Game| {
-        save_ppm(&g.cv, &format!("shots/s{i:02}.ppm"));
+        save_ppm(&g.canvas, &format!("shots/s{i:02}.ppm"));
         i += 1;
     };
     run(&mut g, 0, 90);

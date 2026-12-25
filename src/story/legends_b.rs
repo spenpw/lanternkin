@@ -15,7 +15,7 @@ use crate::engine::audio::{Sfx, Tune};
 use crate::engine::gfx::*;
 use crate::features::skills::{Thing::*, CRUMBLE, PRUNE};
 use crate::flags::{legends_b::*, nooks::legends_b as nooks, watch::WON as WATCH};
-use crate::game::{Ev, Game};
+use crate::game::{Event, Game};
 use crate::world::maps::*;
 use crate::world::tiles::{cloud, P as TILE};
 use std::collections::HashSet;
@@ -42,7 +42,7 @@ pub static LEGENDS: &[Legend] = &[
         id: 5,
         after: F_BEACON,
         kin: 252,
-        lvl: 35,
+        level: 35,
         flag: THUNDRAUGHT,
         lair: BREATHROCK,
         room: [4, 1, 16, 13],
@@ -81,7 +81,7 @@ pub static LEGENDS: &[Legend] = &[
         id: 6,
         after: F_BEACON,
         kin: 251,
-        lvl: 37,
+        level: 37,
         flag: CALDERON,
         lair: TEMPER,
         room: [2, 1, 17, 16],
@@ -120,7 +120,7 @@ pub static LEGENDS: &[Legend] = &[
         id: 7,
         after: F_BEACON,
         kin: 254,
-        lvl: 38,
+        level: 38,
         flag: CHRONOCOG,
         lair: ELEVEN,
         room: [2, 1, 17, 16],
@@ -158,7 +158,7 @@ pub static LEGENDS: &[Legend] = &[
         id: 8,
         after: F_BEACON,
         kin: 255,
-        lvl: 45,
+        level: 45,
         flag: STARWARDEN,
         lair: FIRSTSTAR,
         room: [3, 1, 15, 17],
@@ -196,7 +196,7 @@ pub static LEGENDS: &[Legend] = &[
         id: 10,
         after: WATCH,
         kin: STILLWICK,
-        lvl: 50,
+        level: 50,
         flag: STILL,
         lair: WICK,
         room: [0; 4],
@@ -290,16 +290,16 @@ const ROCK_MAP: Map = Map {
         "####f###############",
         "####################",
     ],
-    ents: &[
-        ('1', '.', Ent::Warp(FLATS, '-', LEFT)),
-        ('G', '.', waits(&Ent::Guardian(252, 35, THUNDRAUGHT))),
-        ('S', '.', Ent::Thing(&STONE)),
-        ('M', '.', Ent::Thing(&MAST)),
-        ('R', '#', Ent::Thing(&GATE_ROD)),
+    entities: &[
+        ('1', '.', Entity::Warp(FLATS, '-', LEFT)),
+        ('G', '.', waits(&Entity::Guardian(252, 35, THUNDRAUGHT))),
+        ('S', '.', Entity::Thing(&STONE)),
+        ('M', '.', Entity::Thing(&MAST)),
+        ('R', '#', Entity::Thing(&GATE_ROD)),
         (
             'Q',
             '.',
-            Ent::Sign(
+            Entity::Sign(
                 "BREATH ROCK\n\
                 The rock breathes in, and the blue rods stand up. It breathes out, and the gold ones do. Lightning \
                 jumps once with every breath, to the nearest rod that's standing, up to four paces off in a straight \
@@ -307,8 +307,12 @@ const ROCK_MAP: Map = Map {
                 Push the rods until it gets to the wire. If you make a muddle, walk out and come in again.",
             ),
         ),
-        ('d', '.', Ent::Nook(nooks::BREATH_HEDGE, Snag(PRUNE))),
-        ('f', '.', Ent::Nook(nooks::BREATH_BOX, Find(&[Prize::Item(BOLTHEART, 1), Prize::Item(BRIGHT, 2)]))),
+        ('d', '.', Entity::Nook(nooks::BREATH_HEDGE, Snag(PRUNE))),
+        (
+            'f',
+            '.',
+            Entity::Nook(nooks::BREATH_BOX, Find(&[Prize::Item(BOLTHEART, 1), Prize::Item(BRIGHT, 2)])),
+        ),
     ],
 };
 
@@ -343,15 +347,15 @@ const TEMPER_MAP: Map = Map {
         "#####...Q...,#######",
         "#########1##########",
     ],
-    ents: &[
-        ('1', '.', Ent::Warp(ASH, '-', DOWN)),
-        ('G', '.', waits(&Ent::Guardian(251, 37, CALDERON))),
-        ('S', '.', Ent::Thing(&STONE)),
-        ('A', '.', Ent::Thing(&VENT)),
+    entities: &[
+        ('1', '.', Entity::Warp(ASH, '-', DOWN)),
+        ('G', '.', waits(&Entity::Guardian(251, 37, CALDERON))),
+        ('S', '.', Entity::Thing(&STONE)),
+        ('A', '.', Entity::Thing(&VENT)),
         (
             'Q',
             '.',
-            Ent::Sign(
+            Entity::Sign(
                 "THE MOUNTAIN'S TEMPER\n\
                 Ten sparks too many. That's all that's wrong with it today.\n\
                 Ease a vent, and it lets out as many sparks as it has notches, and a jet of steam that nobody can \
@@ -359,8 +363,8 @@ const TEMPER_MAP: Map = Map {
                 Ease out ten exactly. Fewer, and it's still cross. More, and it sulks.",
             ),
         ),
-        ('d', '.', Ent::Nook(nooks::TEMPER_ROCK, Snag(CRUMBLE))),
-        ('f', '.', Ent::Nook(nooks::TEMPER_BOX, Find(&[Prize::Item(COALHEART, 1), Prize::Item(HONEY, 3)]))),
+        ('d', '.', Entity::Nook(nooks::TEMPER_ROCK, Snag(CRUMBLE))),
+        ('f', '.', Entity::Nook(nooks::TEMPER_BOX, Find(&[Prize::Item(COALHEART, 1), Prize::Item(HONEY, 3)]))),
     ],
 };
 
@@ -395,16 +399,16 @@ const ELEVEN_MAP: Map = Map {
         "######..Q...,#######",
         "#########1##########",
     ],
-    ents: &[
-        ('1', '.', Ent::Warp(FOUNDRY, '-', DOWN)),
-        ('G', '.', waits(&Ent::Guardian(254, 38, CHRONOCOG))),
-        ('S', '.', Ent::Thing(&STONE)),
-        ('W', '.', Ent::Thing(&CRANK)),
-        ('B', '.', Ent::Thing(&CORD)),
+    entities: &[
+        ('1', '.', Entity::Warp(FOUNDRY, '-', DOWN)),
+        ('G', '.', waits(&Entity::Guardian(254, 38, CHRONOCOG))),
+        ('S', '.', Entity::Thing(&STONE)),
+        ('W', '.', Entity::Thing(&CRANK)),
+        ('B', '.', Entity::Thing(&CORD)),
         (
             'Q',
             '.',
-            Ent::Sign(
+            Entity::Sign(
                 "It stopped at eleven minutes past. Below that, a verse:\n\
                 'THE SHORT HAND COUNTS THE LAMPS ALONG THE WALL.\n\
                 THE LONG HAND FACES RIGHT AWAY FROM IT.\n\
@@ -448,14 +452,14 @@ const STAR_LAIR: Map = Map {
         "#####,..Q....,######",
         "#########1##########",
     ],
-    ents: &[
-        ('1', '.', Ent::Warp(STAR, '-', DOWN)),
-        ('G', '.', waits(&Ent::Guardian(255, 45, STARWARDEN))),
-        ('S', '.', Ent::Thing(&STONE)),
+    entities: &[
+        ('1', '.', Entity::Warp(STAR, '-', DOWN)),
+        ('G', '.', waits(&Entity::Guardian(255, 45, STARWARDEN))),
+        ('S', '.', Entity::Thing(&STONE)),
         (
             'Q',
             '.',
-            Ent::Sign(
+            Entity::Sign(
                 "THE FIRST STAR\n\
                 Walk the old pictures, from the bright star along the lines to the last. Your lantern leaves a \
                 thread behind you.\n\
@@ -471,19 +475,19 @@ pub static FEATURE: Feature = Feature {
     patches: &[
         // Where each of them used to stand there is a trace, and the way in is beside it.
         Patch::Drop(FLATS, 'G'),
-        Patch::Add(FLATS, &[(20, 20)], '+', '.', Ent::Thing(&TRACE)),
-        Patch::Add(FLATS, &[(25, 20)], '-', '.', Ent::Warp(BREATHROCK, '1', RIGHT)),
+        Patch::Add(FLATS, &[(20, 20)], '+', '.', Entity::Thing(&TRACE)),
+        Patch::Add(FLATS, &[(25, 20)], '-', '.', Entity::Warp(BREATHROCK, '1', RIGHT)),
         Patch::Drop(ASH, 'G'),
-        Patch::Add(ASH, &[(4, 4)], '+', '.', Ent::Thing(&TRACE)),
-        Patch::Add(ASH, &[(4, 3)], '-', 'V', Ent::Warp(TEMPER, '1', UP)),
+        Patch::Add(ASH, &[(4, 4)], '+', '.', Entity::Thing(&TRACE)),
+        Patch::Add(ASH, &[(4, 3)], '-', 'V', Entity::Warp(TEMPER, '1', UP)),
         Patch::Drop(FOUNDRY, 'G'),
-        Patch::Add(FOUNDRY, &[(26, 20)], '+', '.', Ent::Thing(&TRACE)),
-        Patch::Add(FOUNDRY, &[(26, 18)], '-', 'V', Ent::Warp(ELEVEN, '1', UP)),
+        Patch::Add(FOUNDRY, &[(26, 20)], '+', '.', Entity::Thing(&TRACE)),
+        Patch::Add(FOUNDRY, &[(26, 18)], '-', 'V', Entity::Warp(ELEVEN, '1', UP)),
         Patch::Drop(STAR, 'H'),
-        Patch::Add(STAR, &[(5, 9)], '+', '.', Ent::Thing(&TRACE)),
-        Patch::Add(STAR, &[(5, 8)], '-', '.', Ent::Warp(FIRSTSTAR, '1', UP)),
+        Patch::Add(STAR, &[(5, 9)], '+', '.', Entity::Thing(&TRACE)),
+        Patch::Add(STAR, &[(5, 8)], '-', '.', Entity::Warp(FIRSTSTAR, '1', UP)),
         // The third lamp post, until it comes along.
-        Patch::Add(WICK, &[POSTS[REAL]], '+', '.', Ent::If(When::after(&[STILL]), 'L', &Ent::Thing(&TRACE))),
+        Patch::Add(WICK, &[POSTS[REAL]], '+', '.', Entity::If(When::after(&[STILL]), 'L', &Entity::Thing(&TRACE))),
     ],
     skies: &[(BREATHROCK, Weather::Rain), (TEMPER, Weather::Sun)],
     tricks: &[
@@ -773,7 +777,7 @@ fn dim(b: &mut Battle, r: &mut Rng) {
 
 /// Whether a move would trouble someone who is only standing there.
 fn rude(m: &Move) -> bool {
-    m.pow > 0 || matches!(m.fx, Fx::Inflict(..) | Fx::Lower(..) | Fx::Siphon)
+    m.power > 0 || matches!(m.effect, Effect::Inflict(..) | Effect::Lower(..) | Effect::Siphon)
 }
 
 /// Stillwick never strikes. Strike at it, and it's a lamp post again before the blow lands.
@@ -888,7 +892,7 @@ fn flood(m: &Map, from: At, wall: &dyn Fn(At) -> bool) -> HashSet<At> {
         !solid(m.tile(p.0, p.1))
             && !matches!(
                 m.ent(p.0, p.1),
-                Some(Ent::Thing(Thing { solid: true, .. }) | Ent::Warp(..) | Ent::Sign(_) | Ent::Nook(..))
+                Some(Entity::Thing(Thing { solid: true, .. }) | Entity::Warp(..) | Entity::Sign(_) | Entity::Nook(..))
             )
     };
     let (mut seen, mut q) = (HashSet::from([from]), vec![from]);
@@ -1127,12 +1131,12 @@ fn hum(g: &mut Game, post: usize) {
     let b = (a + 1 + r.below(4) as i32) % 5;
     let tune = [a, b, (b + 1 + r.below(4) as i32) % 5];
     g.story.legends_b.hum = Hum { post, left: HUMMING, tune, back: answer(post, tune) };
-    g.ev.extend([
-        Ev::Wait(HUMMING),
-        Ev::Ask(
+    g.events.extend([
+        Event::Wait(HUMMING),
+        Event::Ask(
             "You hum three notes. The lamp post hums three notes back.\nWas that your tune? Hold up your lantern to it?"
                 .into(),
-            vec![Ev::Do(greet)],
+            vec![Event::Do(greet)],
         ),
     ]);
 }
@@ -1151,13 +1155,13 @@ fn greet(g: &mut Game) {
         );
     }
     let l = &LEGENDS[4];
-    let mut k = Kin::wild(l.kin, l.lvl, &mut g.rng);
+    let mut k = Kin::wild(l.kin, l.level, &mut g.rng);
     for v in &mut k.gift {
         *v = (*v).max(9);
     }
     k.hp = k.max_hp();
     g.say(l.meets);
-    g.ev.push_back(Ev::Fight(Foe::Rare(l.flag), vec![k]));
+    g.events.push_back(Event::Fight(Foe::Rare(l.flag), vec![k]));
 }
 
 fn lamp_post(g: &mut Game, i: usize) -> bool {
@@ -1173,9 +1177,9 @@ fn lamp_post(g: &mut Game, i: usize) -> bool {
         });
         return true;
     }
-    g.ev.push_back(Ev::Ask(
+    g.events.push_back(Event::Ask(
         "A lamp post. It hums a little when you stand close.\nHum something to it?".into(),
-        vec![Ev::Do(match i {
+        vec![Event::Do(match i {
             0 => |g| hum(g, 0),
             1 => |g| hum(g, 1),
             _ => |g| hum(g, 2),
@@ -1549,9 +1553,9 @@ static CORD: Thing = Thing {
         if g.story.legends_b.clock.asked {
             return g.say("The cord hangs still. You know what time it is.");
         }
-        g.ev.push_back(Ev::Ask(
+        g.events.push_back(Event::Ask(
             "A red cord with a tassel. Pull it, and ask the clock the time?".into(),
-            vec![Ev::Do(ask)],
+            vec![Event::Do(ask)],
         ));
     },
 };
@@ -2555,7 +2559,7 @@ mod tests {
         }
         for n in 1..=HELP {
             ask(&mut g);
-            let Some(Ev::Say(s)) = g.ev.pop_back() else { panic!("not a word") };
+            let Some(Event::Say(s)) = g.events.pop_back() else { panic!("not a word") };
             assert_eq!(s.contains("The short hand looks happy"), n == HELP, "{s}");
         }
         assert!(!solved(&g) && (0..4).all(|d| way(&g, step(GATE, d)).is_none() || d == DOWN));
@@ -2641,7 +2645,9 @@ mod tests {
             });
         }
         assert!(
-            g.flags[STILL] && g.friend[STILLWICK as usize] && g.party.iter().chain(&g.lodge).any(|k| k.sp == STILLWICK)
+            g.flags[STILL]
+                && g.friend[STILLWICK as usize]
+                && g.party.iter().chain(&g.lodge).any(|k| k.kind == STILLWICK)
         );
         // Two lamp posts are left, and a round patch in the grass that can be walked over.
         let mut g = resume(&g.to_save(), 9, 200);
@@ -2700,7 +2706,7 @@ mod tests {
             let map = BREATHROCK + i;
             said.push(stone(map).to_string());
             for e in m.all() {
-                if let Ent::Sign(s) = e {
+                if let Entity::Sign(s) = e {
                     said.push(s.to_string());
                 }
             }
@@ -2709,7 +2715,7 @@ mod tests {
                     let mut g = Game::new(1, None);
                     g.map = map;
                     poke(&mut g, x, y);
-                    while let Some(Ev::Say(s)) = g.ev.pop_front() {
+                    while let Some(Event::Say(s)) = g.events.pop_front() {
                         said.push(s);
                     }
                 }
@@ -2719,7 +2725,7 @@ mod tests {
             let mut g = Game::new(1, None);
             g.map = m;
             (TRACE.act)(&mut g, (0, 0));
-            if let Some(Ev::Say(s)) = g.ev.pop_front() {
+            if let Some(Event::Say(s)) = g.events.pop_front() {
                 said.push(s);
             }
         }
@@ -2730,9 +2736,9 @@ mod tests {
     }
 
     // ------------------------------------------------------------ tricks
-    fn bout(f: usize, mine: &[u16], lvl: u8) -> (Battle, Rng) {
+    fn bout(f: usize, mine: &[u16], level: u8) -> (Battle, Rng) {
         let l = legends().find(|l| l.flag == f).unwrap();
-        let mut k = Kin::new(l.kin, lvl);
+        let mut k = Kin::new(l.kin, level);
         k.train = [20; 4]; // so that nothing ends too soon
         k.hp = k.max_hp();
         (
@@ -2862,7 +2868,7 @@ mod tests {
         let shot = |g: &mut Game, n: &str| {
             let was = std::mem::replace(&mut g.drawing, true);
             g.tick(0);
-            save_ppm(&g.cv, &format!("shots/lb_{n}.ppm"));
+            save_ppm(&g.canvas, &format!("shots/lb_{n}.ppm"));
             g.drawing = was;
         };
         let to_menu = |g: &mut Game| {
@@ -2914,7 +2920,7 @@ mod tests {
                 walk(&mut g, (9, 5));
                 let mut h = v.enter(&[]);
                 (h.x, h.y) = (9, 5);
-                (h.from, h.prog) = ((9, 5), 0);
+                (h.from, h.stride) = ((9, 5), 0);
                 wait(&mut h, 30);
                 shot(&mut h, "1_fire");
                 h.story.legends_b.vents.eased = [true; 6];

@@ -68,8 +68,8 @@ impl Bot {
     /// The apprentices of the trial in this village, one after another. The puzzles between them have tests of their
     /// own. False if one of them won, or the team wants a rest first.
     fn tapers(&mut self) -> bool {
-        let Some(&Ent::Keeper(warden, _)) =
-            MAPS[self.g.map].ents.iter().map(|e| &e.2).find(|e| matches!(e, Ent::Keeper(2 | 5 | 8, _)))
+        let Some(&Entity::Keeper(warden, _)) =
+            MAPS[self.g.map].entities.iter().map(|e| &e.2).find(|e| matches!(e, Entity::Keeper(2 | 5 | 8, _)))
         else {
             return true;
         };
@@ -86,7 +86,7 @@ impl Bot {
             if !self.g.flags[f] || self.g.map != m {
                 return false;
             }
-            self.log.push(format!("taper {f} lvl {} t={}m", self.g.party[0].lvl, self.frames / 3600));
+            self.log.push(format!("taper {f} lvl {} t={}m", self.g.party[0].level, self.frames / 3600));
         }
         true
     }
@@ -99,7 +99,7 @@ impl Bot {
             "stuck: {:#?}\n{} at {} {},{}",
             self.log,
             self.g.debug(),
-            self.g.m().name,
+            self.g.this_map().name,
             self.g.x,
             self.g.y
         );
@@ -107,7 +107,7 @@ impl Bot {
 
     /// Mash A until the overworld is ready for input. In battle that means attacking with the remembered move.
     fn settle(&mut self) {
-        let mut party = self.g.party.iter().map(|k| k.lvl).max().unwrap_or(0);
+        let mut party = self.g.party.iter().map(|k| k.level).max().unwrap_or(0);
         while !self.g.idle() {
             self.flip = !self.flip;
             let b = if self.flip { Pad::A } else { 0 };
@@ -124,7 +124,7 @@ impl Bot {
             self.t(b);
         }
         self.t(0);
-        let now = self.g.party.iter().map(|k| k.lvl).max().unwrap_or(0);
+        let now = self.g.party.iter().map(|k| k.level).max().unwrap_or(0);
         if now > party {
             party = now;
             self.log.push(format!("lvl {party}"));
@@ -146,7 +146,7 @@ impl Bot {
                 v.reverse();
                 return Some(v);
             }
-            if p != start && matches!(MAPS[m].ent(p.0, p.1), Some(Ent::Warp(..))) {
+            if p != start && matches!(MAPS[m].ent(p.0, p.1), Some(Entity::Warp(..))) {
                 continue;
             }
             for d in 0..4u8 {
@@ -176,8 +176,8 @@ impl Bot {
     fn visit(&mut self, c: char) -> bool {
         let m = self.g.map;
         let (tx, ty) = MAPS[m].find(c).unwrap();
-        let warp = matches!(MAPS[m].ent(tx, ty), Some(Ent::Warp(..)));
-        let counter = matches!(MAPS[m].ent(tx, ty), Some(Ent::Shop(_)));
+        let warp = matches!(MAPS[m].ent(tx, ty), Some(Entity::Warp(..)));
+        let counter = matches!(MAPS[m].ent(tx, ty), Some(Entity::Shop(_)));
         loop {
             if self.g.map != m {
                 return warp;
@@ -243,7 +243,7 @@ impl Bot {
                 MAPS[m].raw(x, y) == c
                     || (0..4u8).any(|d| {
                         MAPS[m].raw(x + delta(d).0, y + delta(d).1) == c
-                            && !matches!(MAPS[m].ent(x + delta(d).0, y + delta(d).1), Some(Ent::Warp(..)))
+                            && !matches!(MAPS[m].ent(x + delta(d).0, y + delta(d).1), Some(Entity::Warp(..)))
                     })
             })
             .is_some()
@@ -319,8 +319,8 @@ impl Bot {
     /// Whether anyone on the team is below this level. Kin that somebody lent are along to swim or shine, and nobody
     /// trains them.
     fn low(&mut self, lvl: u8) -> bool {
-        self.g.party.sort_by_key(|k| std::cmp::Reverse(k.lvl));
-        self.g.party.iter().take(self.team()).any(|k| k.lvl < lvl)
+        self.g.party.sort_by_key(|k| std::cmp::Reverse(k.level));
+        self.g.party.iter().take(self.team()).any(|k| k.level < lvl)
     }
 
     fn team(&self) -> usize {
@@ -336,8 +336,8 @@ impl Bot {
             if self.g.party.iter().any(|k| k.hp * 5 < k.max_hp() * 2) {
                 return;
             }
-            let p =
-                self.path(m, |x, y| wild_tile(MAPS[m].tile(x, y)) && !matches!(MAPS[m].ent(x, y), Some(Ent::Warp(..))));
+            let p = self
+                .path(m, |x, y| wild_tile(MAPS[m].tile(x, y)) && !matches!(MAPS[m].ent(x, y), Some(Entity::Warp(..))));
             self.step(p.expect("grass")[0]);
         }
     }
@@ -396,7 +396,7 @@ fn play(starter: char, seed: u64) -> Bot {
         let f = |i: usize| b.g.flags[i];
         let stage = (0..3).filter(|i| f(F_BEACON + i)).count();
         let need = [10u8, 17, 22, 26][stage] + target.min(8);
-        b.g.party.sort_by_key(|k| std::cmp::Reverse(k.lvl));
+        b.g.party.sort_by_key(|k| std::cmp::Reverse(k.level));
         let hurt = b.g.party.iter().any(|k| k.hp * 5 < k.max_hp() * 2);
         let low = b.low(need);
         let before = b.g.flags.iter().filter(|x| **x).count();
@@ -533,8 +533,12 @@ fn play(starter: char, seed: u64) -> Bot {
                     let skill = if m == MARSH { SWIM } else { ROADS.iter().find(|r| r.map == m).unwrap().skill };
                     let l = LESSONS.iter().find(|l| l.skill == skill).unwrap();
                     if l.map != m {
-                        let back =
-                            MAPS[m].ents.iter().find(|e| matches!(e.2, Ent::Warp(to, ..) if to == l.map)).unwrap().0;
+                        let back = MAPS[m]
+                            .entities
+                            .iter()
+                            .find(|e| matches!(e.2, Entity::Warp(to, ..) if to == l.map))
+                            .unwrap()
+                            .0;
                         b.visit(back);
                     }
                     go = if need == '?' { l.who } else { '2' };
@@ -544,7 +548,7 @@ fn play(starter: char, seed: u64) -> Bot {
                 }
             }
         }
-        if b.g.map != m && !MAPS[b.g.map].ents.iter().any(|e| e.0 == go) {
+        if b.g.map != m && !MAPS[b.g.map].entities.iter().any(|e| e.0 == go) {
             continue;
         }
         let fetching = go != wanted;
@@ -571,13 +575,18 @@ fn play(starter: char, seed: u64) -> Bot {
         }
         let after = b.g.flags.iter().filter(|x| **x).count();
         if after > before {
-            b.log
-                .push(format!("{} flags at {} lvl {} t={}m", after, MAPS[m].name, b.g.party[0].lvl, b.frames / 3600));
+            b.log.push(format!(
+                "{} flags at {} lvl {} t={}m",
+                after,
+                MAPS[m].name,
+                b.g.party[0].level,
+                b.frames / 3600
+            ));
             target = 0;
         } else if "43".contains(go)
             && matches!(m, MOSS | KILN | SALT | TALLOW)
             && b.g.map != m
-            && !MAPS[m].ents.iter().any(|e| e.0 == go && matches!(e.2, Ent::Warp(to, ..) if to == b.g.map))
+            && !MAPS[m].entities.iter().any(|e| e.0 == go && matches!(e.2, Entity::Warp(to, ..) if to == b.g.map))
             || last_home > 3
         {
             b.losses += 1;
@@ -602,7 +611,7 @@ fn finishes(s: char, seed: u64) {
         b.frames / 3600,
         b.losses,
         b.detour / 60,
-        b.g.party.iter().map(|k| (k.name(), k.lvl)).collect::<Vec<_>>(),
+        b.g.party.iter().map(|k| (k.name(), k.level)).collect::<Vec<_>>(),
         b.g.coins
     );
     for l in &b.log {
@@ -708,7 +717,7 @@ fn a_save_inside_a_wall_wakes_up_beside_it() {
                 }
                 assert!(g.map == m && !g.blocked(m, g.x, g.y), "{} {x},{y} wakes up at {},{}", map.name, g.x, g.y);
                 if !solid(map.tile(x, y))
-                    && !map.ent(x, y).is_some_and(|e| !matches!(e, Ent::Warp(..)))
+                    && !map.ent(x, y).is_some_and(|e| !matches!(e, Entity::Warp(..)))
                     && lanternkin::features::lessons::at(m, x, y, &g.lessons).is_none()
                     && lanternkin::features::bicycle::at(m, x, y, &g.flags).is_none()
                     && g.puzzle.parts.is_empty()
@@ -870,16 +879,16 @@ fn a_scene_cut_short_has_already_happened() {
     }
     let (bag, charms) = (g.bag, g.charms);
     for e in [
-        Ev::Say("And then".into()),
-        Ev::Flag(200),
-        Ev::Pay(50),
-        Ev::Give(HONEY, 2),
-        Ev::Charm(3),
-        Ev::Light(1, 0),
-        Ev::Join(25, 25),
-        Ev::Reward(1),
-        Ev::Flag(F_END),
-        Ev::Ask("Really?".into(), vec![Ev::Flag(201)]),
+        Event::Say("And then".into()),
+        Event::Flag(200),
+        Event::Pay(50),
+        Event::Give(HONEY, 2),
+        Event::Charm(3),
+        Event::Light(1, 0),
+        Event::Join(25, 25),
+        Event::Reward(1),
+        Event::Flag(F_END),
+        Event::Ask("Really?".into(), vec![Event::Flag(201)]),
     ] {
         g.debug_event(e);
     }
@@ -897,7 +906,7 @@ fn a_scene_cut_short_has_already_happened() {
         (h.bag[HONEY], h.charms[3]),
         (bag[HONEY] + 2 + extra(&QUESTS[1].prize).0, charms[3] + 1 + extra(&QUESTS[1].prize).1)
     );
-    assert!(h.party.len() == 2 && h.party[1].sp == 25 && h.friend[25]);
+    assert!(h.party.len() == 2 && h.party[1].kind == 25 && h.friend[25]);
     // Nothing has happened twice in the game that went on.
     assert!(!g.flags[200] && g.coins == 100 && g.party.len() == 1);
 }
@@ -908,7 +917,7 @@ fn story_maps_are_closed_until_their_chunk_lands() {
     let doors = |m: usize| {
         MAPS[m]
             .all()
-            .filter_map(|e| if let Ent::Warp(to, ..) = e { Some(*to) } else { None })
+            .filter_map(|e| if let Entity::Warp(to, ..) = e { Some(*to) } else { None })
             .collect::<Vec<_>>()
     };
     let reach = |from: usize| {
@@ -929,7 +938,7 @@ fn story_maps_are_closed_until_their_chunk_lands() {
         if world.contains(&m) {
             assert!(reach(m).contains(&WICK), "no way back from {}", MAPS[m].name);
         } else {
-            assert!(MAPS[m].ents.is_empty() || !doors(m).is_empty(), "{} has people but no door", MAPS[m].name);
+            assert!(MAPS[m].entities.is_empty() || !doors(m).is_empty(), "{} has people but no door", MAPS[m].name);
         }
     }
 }
@@ -969,7 +978,7 @@ fn lanterns_befriend_and_types_are_consistent() {
             let k = Kin::new(i as u16, l);
             assert!(
                 (1..=4).contains(&k.moves.len())
-                    && k.moves.iter().any(|&m| MOVES[m as usize].cost == 0 && MOVES[m as usize].pow > 0),
+                    && k.moves.iter().any(|&m| MOVES[m as usize].cost == 0 && MOVES[m as usize].power > 0),
                 "{} {l}",
                 k.name()
             );
@@ -982,12 +991,14 @@ fn all_text_is_printable() {
     for m in MAPS.iter() {
         for e in m.all() {
             match e {
-                Ent::Npc(_, _, t) => {
+                Entity::Npc(_, _, t) => {
                     for (_, s) in t.iter() {
                         assert!(s.chars().all(lanternkin::engine::gfx::has_glyph), "{s}")
                     }
                 }
-                Ent::Sign(s) | Ent::Mist(_, s) => assert!(s.chars().all(lanternkin::engine::gfx::has_glyph), "{s}"),
+                Entity::Sign(s) | Entity::Mist(_, s) => {
+                    assert!(s.chars().all(lanternkin::engine::gfx::has_glyph), "{s}")
+                }
                 _ => {}
             }
         }
@@ -1050,13 +1061,17 @@ fn old_saves_still_load() {
     assert_eq!(g.bag[..7], [3, 2, 1, 4, 5, 6, 0]);
     assert!(g.flags[13] && !g.flags[14] && g.flags[F_BEACON + 2] && !g.flags[F_END]);
     assert_eq!(
-        g.party.iter().chain(&g.lodge).map(|k| (k.sp, k.lvl, k.temper, k.charm, k.gild)).collect::<Vec<_>>(),
+        g.party
+            .iter()
+            .chain(&g.lodge)
+            .map(|k| (k.kind, k.level, k.temper, k.charm, k.gild))
+            .collect::<Vec<_>>(),
         [(3, 24, 0, 0, false), (10, 9, 0, 0, false), (25, 25, 0, 0, false)]
     );
     assert_eq!(g.party[0].moves, [15, 16, 18, 17]);
     assert_eq!(g.party[0].gift, [7; 4]);
     assert_eq!(g.friend.iter().filter(|f| **f).count(), 13);
-    assert_eq!(g.level, 1);
+    assert_eq!(g.difficulty, 1);
 }
 
 #[test]
@@ -1072,7 +1087,7 @@ fn new_saves_round_trip() {
     g.mats = [1, 2, 3, 4];
     g.quests[9] = (1, 17);
     g.trial = 12;
-    g.level = 2;
+    g.difficulty = 2;
     g.flags[250] = true;
     let s = g.to_save();
     let h = Game::new(1, Some(&s));
@@ -1087,8 +1102,8 @@ fn duel(sky: Weather, a: Kin, b: Kin) -> Battle {
 #[test]
 fn weather_types_traits_and_reactions_change_damage() {
     let mv = |n: &str| MOVES.iter().find(|m| m.name == n).unwrap_or_else(|| panic!("{n}"));
-    let ember = MOVES.iter().find(|m| m.ty == Ty::Ember && m.pow > 0).unwrap();
-    let gale = MOVES.iter().find(|m| m.ty == Ty::Gale && m.pow > 0).unwrap();
+    let ember = MOVES.iter().find(|m| m.ty == Ty::Ember && m.power > 0).unwrap();
+    let gale = MOVES.iter().find(|m| m.ty == Ty::Gale && m.power > 0).unwrap();
     let _ = mv;
     let foe = || Kin::new(50, 20);
     let base = duel(Weather::Clear, Kin::new(56, 20), foe()).estimate(0, ember);
@@ -1255,13 +1270,13 @@ fn everything_beyond_the_story_can_be_reached() {
                 None
             } else {
                 MAPS[m]
-                    .ents
+                    .entities
                     .iter()
                     .find(|e| {
                         !done.contains(&(m, e.0))
                             && match e.2.core() {
-                                Ent::Keeper(k, _) => *k < KEEPERS.len(),
-                                Ent::Guardian(..) | Ent::Asker(..) | Ent::Item(..) => true,
+                                Entity::Keeper(k, _) => *k < KEEPERS.len(),
+                                Entity::Guardian(..) | Entity::Asker(..) | Entity::Item(..) => true,
                                 _ => false,
                             }
                     })
@@ -1270,16 +1285,16 @@ fn everything_beyond_the_story_can_be_reached() {
         };
         if let Some(c) = todo(m, &done) {
             let home = |g: &Game| g.map;
-            let ent = *MAPS[m].ents.iter().find(|e| e.0 == c).unwrap().2.core();
+            let ent = *MAPS[m].entities.iter().find(|e| e.0 == c).unwrap().2.core();
             // Treasures vanish when taken, so ask first whether it is still there.
-            if let Ent::Item(i, ..) = ent {
+            if let Entity::Item(i, ..) = ent {
                 if b.g.flags[item_flag(i)] {
                     done.insert((m, c));
                     continue;
                 }
             }
             b.visit(c);
-            if let Ent::Asker(..) = ent {
+            if let Entity::Asker(..) = ent {
                 b.visit(c);
             }
             assert_eq!(home(&b.g), m, "lost a battle on {}", MAPS[m].name);
@@ -1294,8 +1309,8 @@ fn everything_beyond_the_story_can_be_reached() {
                 goal = Some(x);
                 break;
             }
-            for e in MAPS[x].ents {
-                if let Ent::Warp(to, ..) = e.2 {
+            for e in MAPS[x].entities {
+                if let Entity::Warp(to, ..) = e.2 {
                     if to >= FROGWALK || to == STAR && ![20, 24, 26].iter().all(|k| b.g.flags[*k]) {
                         continue;
                     }
