@@ -9,7 +9,7 @@
 //! the player carries her letter to Ada, which farwick.rs takes from there.
 //!
 //! Nobody is ever sent further than the foot of the stairs, and every result is in the save before anything is said.
-use super::{first_kin, grown, third_kin, Chunk, Duel, Line, Patch, Show};
+use super::{first_kin, grown, third_kin, Duel, Feature, Line, Patch, Show};
 use crate::battle::arena::weather;
 use crate::battle::{Battle, Foe, Outcome};
 use crate::data::*;
@@ -1533,7 +1533,7 @@ use Ent::{Actor, If, Nook, Thing as It, Warp};
 
 /// Every Warden has a light, and so has Farwick.
 const OPEN: When = When::after(&[F_END, FARWICK_LIT, 2, 5, 8, 20, 24, 26]);
-pub static CHUNK: Chunk = Chunk {
+pub static FEATURE: Feature = Feature {
     maps: &[
         Map {
             name: "The Long Watch",
@@ -1674,23 +1674,23 @@ pub static CHUNK: Chunk = Chunk {
     paint,
     bars,
     used,
-    save: |s| {
-        let w = &s.watch;
+    save: |g| {
+        let w = &g.story.watch;
         if w.nights > 0 || w.tin || w.left() < RATION {
             format!("climb {} {} {}\n", w.nights, w.tin as i32, w.used.map(|u| u.to_string()).join(" "))
         } else {
             String::new()
         }
     },
-    load: |s, k, n| {
+    load: |g, k, n| {
         if let ("climb", [nights, tin, used @ ..]) = (k, n) {
-            (s.watch.nights, s.watch.tin) = ((*nights).clamp(0, 9999), *tin == 1);
-            for (u, v) in s.watch.used.iter_mut().zip(used) {
+            (g.story.watch.nights, g.story.watch.tin) = ((*nights).clamp(0, 9999), *tin == 1);
+            for (u, v) in g.story.watch.used.iter_mut().zip(used) {
                 *u = (*v).clamp(0, RATION);
             }
         }
     },
-    ..Chunk::PLAIN
+    ..Feature::PLAIN
 };
 
 #[cfg(test)]

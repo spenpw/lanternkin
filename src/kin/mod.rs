@@ -76,6 +76,15 @@ impl Kin {
         k
     }
 
+    /// The same kin with none of its gifts below this.
+    pub fn gifted(mut self, least: u8) -> Self {
+        for gift in &mut self.gift {
+            *gift = (*gift).max(least);
+        }
+        self.hp = self.max_hp();
+        self
+    }
+
     pub fn talent(&self) -> Trait {
         self.species().traits[self.knack as usize & 1]
     }

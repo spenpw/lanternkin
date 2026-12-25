@@ -3,7 +3,18 @@
 use crate::data::*;
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::*;
+use crate::features::Feature;
 use crate::game::{Ev, Game, Pad};
+
+pub static FEATURE: Feature = Feature {
+    news: |g| {
+        if g.toast.0 == 0 {
+            g.leaf_news();
+        }
+    },
+    befriended: Game::leaf_news,
+    ..Feature::PLAIN
+};
 
 pub const N: usize = 8;
 /// The kin who live wild, grow from those who do, or belong to the first story. Legends that come later in the list

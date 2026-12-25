@@ -4,16 +4,35 @@
 mod decorations;
 mod fishing;
 mod glass;
+mod meet;
 mod race;
 use crate::battle::{Kin, Rng};
 use crate::data::*;
 use crate::engine::audio::{Sfx, Synth, Tune};
 use crate::engine::gfx::*;
+use crate::features::Feature;
+use crate::game::Figure;
 use crate::game::Pad;
 use crate::kin;
 use crate::menus::{draw_types, types_w};
 use crate::world::maps::{F_ALWAYS, F_BEACON, F_END, KILN, LOW, MOSS, SALT, WICK};
 pub use {decorations::*, fishing::*, glass::*, race::*};
+
+pub static FEATURE: Feature = Feature {
+    save: |g| g.village.to_save(),
+    load: |g, key, n| g.village.load(key, n),
+    // What a save from before village life gets.
+    forget: |g| g.village = Village::new(0),
+    time: |g, steps| g.village.pass(steps),
+    stand: |g, figures| {
+        for &(map, x, y, n, flag) in BUNTING {
+            if map == g.map && g.flags[flag] {
+                figures.push(Figure::own(x, y, move |g, t| bunting(&mut g.cv, n, t)));
+            }
+        }
+    },
+    ..Feature::PLAIN
+};
 
 pub const FISH: usize = 0;
 pub const RACE: usize = 1;

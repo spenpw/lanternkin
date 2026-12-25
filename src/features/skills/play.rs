@@ -1,5 +1,6 @@
 //! How skills meet the rest of the game: teaching, asking a kin for help, swimming and flying.
 use super::*;
+use crate::features::hooks;
 
 pub enum Act {
     /// Number, tile, helper in the party (none if it simply gives way), frame.
@@ -133,9 +134,10 @@ impl Game {
             || self.owing(x, y).is_some()
     }
 
-    /// A Warden has just been beaten, and their beacon is about to burn. Whatever this decides is decided at once: the
+    /// A Warden has just been beaten. Their beacon burns, and then they teach. Whatever this decides is decided at once: the
     /// skills count as learned if the game closes before the end, see `Game::to_save`.
     pub(crate) fn warden_teaches(&mut self, n: usize) {
+        self.ev.push_back(Ev::Light(n, 0));
         self.cleared[N_TAUGHT + n] = true;
         if n == 2 {
             self.flags[F_GAP] = true;
@@ -452,12 +454,12 @@ impl Game {
         }
     }
 
-    /// How far you can see in the dark.
-    pub(crate) fn lamp(&self) -> f32 {
+    /// How much further a kin that shines lets you see in the dark.
+    pub(crate) fn shine(&self) -> f32 {
         if self.shining().is_some() {
-            128.0
+            54.0
         } else {
-            74.0
+            0.0
         }
     }
 
@@ -465,26 +467,14 @@ impl Game {
     pub(crate) fn bob(&mut self) {
         let kin = WATERS.iter().find(|w| w.0 == self.map).map_or(&[][..], |w| w.1);
         if self.grace >= 0
-            || crate::story::quiet(self)
+            || hooks::quiet(self)
             || kin.is_empty()
             || !self.party.iter().any(|k| k.alive())
             || !self.rng.pct(7)
         {
             return;
         }
-        let mut r = self.rng.below(kin.iter().map(|k| k.1).sum());
-        let sp = kin
-            .iter()
-            .find(|k| {
-                if r < k.1 {
-                    true
-                } else {
-                    r -= k.1;
-                    false
-                }
-            })
-            .expect("within the total")
-            .0;
+        let sp = self.rng.weighted(kin);
         let (lo, hi) = self.m().lvls;
         let l = lo + self.rng.below((hi - lo + 1) as u32) as u8;
         self.synth.sfx(Sfx::Alert);

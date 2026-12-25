@@ -7,7 +7,7 @@
 //! last apprentice waits behind the puzzle, so that all the tapers mean the whole trial. Puzzles start afresh on every
 //! visit, and are already open for anyone who comes in, or wakes up, on the far side.
 //! The rules come first and know nothing of drawing; the tests at the end search every state they can be in.
-use super::{Chunk, Duel, Gate, Page, Patch};
+use super::{Duel, Feature, Gate, Page, Patch};
 use crate::battle::{Battle, Foe};
 use crate::data::{look, Keeper, Prize, Weather, BRIGHT, COALHEART, EMBERSEED, HONEY};
 use crate::engine::audio::{Sfx, Tune};
@@ -569,7 +569,7 @@ fn taper(g: &mut Game) {
     });
 }
 
-pub static CHUNK: Chunk = Chunk {
+pub static FEATURE: Feature = Feature {
     maps: &[FROGWALK_MAP, KILN_MAP, LOFT_MAP],
     patches: &[
         Patch::Add(MOSS, &[(0, 7)], 'E', ':', Warp(FROGWALK, '1', LEFT)),
@@ -631,21 +631,21 @@ pub static CHUNK: Chunk = Chunk {
     ready,
     quiet: |g| g.flags[WHISTLE] && g.story.trials_home.whistle,
     spare: |g| g.flags[GLOVE] as i32,
-    save: |s| {
-        let k = &s.trials_home;
+    save: |g| {
+        let k = &g.story.trials_home;
         if k.whistle || k.spent || k.sky > 0 {
             format!("keepsakes {} {} {}\n", k.whistle as u8, k.spent as u8, k.sky)
         } else {
             String::new()
         }
     },
-    load: |s, key, n| {
+    load: |g, key, n| {
         if let ("keepsakes", &[a, b, c, ..]) = (key, n) {
-            let k = &mut s.trials_home;
+            let k = &mut g.story.trials_home;
             (k.whistle, k.spent, k.sky) = (a == 1, b == 1, if (0..=5).contains(&c) { c as u8 } else { 0 });
         }
     },
-    ..Chunk::PLAIN
+    ..Feature::PLAIN
 };
 
 // ---------------------------------------------------------------- how the trials meet the game
@@ -2367,7 +2367,7 @@ mod tests {
     fn keepsakes_do_what_the_page_says() {
         let all: Vec<usize> = (WHISTLE..=COAL).collect();
         let mut g = at(MOSS, (3, 9), &all);
-        assert!(!crate::story::quiet(&g));
+        assert!(!crate::features::hooks::quiet(&g));
         let tap = |g: &mut Game, row: usize| {
             g.story.trials_home.row = row;
             let mut p = Pad::default();
@@ -2375,8 +2375,8 @@ mod tests {
             page_keys(g, &p);
         };
         tap(&mut g, 0);
-        assert!(crate::story::quiet(&g));
-        assert_eq!((CHUNK.spare)(&g), 1);
+        assert!(crate::features::hooks::quiet(&g));
+        assert_eq!((FEATURE.spare)(&g), 1);
         let wild = || Battle::under(Weather::Rain, Foe::Wild, vec![Kin::new(3, 20)], vec![Kin::new(6, 20)]);
         let (mut b, before) = (wild(), wild().warmth);
         ready(&mut g, &mut b);
@@ -2401,11 +2401,11 @@ mod tests {
         let mut g = at(MOSS, (3, 9), &[]);
         let mut b = wild();
         ready(&mut g, &mut b);
-        assert!(!b.reveal && b.warmth == before && (CHUNK.spare)(&g) == 0);
+        assert!(!b.reveal && b.warmth == before && (FEATURE.spare)(&g) == 0);
         for r in 0..6 {
             tap(&mut g, r);
         }
-        assert!(g.idle() && !crate::story::quiet(&g) && g.story.trials_home.sky == 0);
+        assert!(g.idle() && !crate::features::hooks::quiet(&g) && g.story.trials_home.sky == 0);
     }
 
     #[test]

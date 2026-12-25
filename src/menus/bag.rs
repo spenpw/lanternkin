@@ -5,10 +5,10 @@ use crate::data::*;
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::*;
 use crate::engine::pad::Pad;
+use crate::features::hooks;
 use crate::features::lessons;
 use crate::features::village::{Good, Village};
 use crate::game::Game;
-use crate::story;
 use crate::world::maps::{HKILN, HLOW, HSALT};
 
 const MOST: i32 = 99;
@@ -17,7 +17,7 @@ pub(super) fn keys(g: &mut Game, cursor: &mut usize, pad: &Pad, turn: &mut Turn)
     turn.moved = choose(cursor, ITEMS.len(), pad);
     if pad.hit(Pad::A) {
         let useful = g.bag[*cursor] > 0 && *cursor != LANTERN && *cursor != BRIGHT;
-        if useful && story::bars(g, "Bag").is_none() && !g.party.is_empty() {
+        if useful && hooks::bars(g, "Bag").is_none() && !g.party.is_empty() {
             turn.open = Some(Menu::Party(0, Some(*cursor)));
         } else {
             g.synth.sfx(Sfx::Bump);

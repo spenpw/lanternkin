@@ -11,6 +11,9 @@ pub const N_COMMON: usize = 256;
 pub const WICKERLORN: u16 = 256;
 pub const STILLWICK: u16 = 257;
 
+/// The three that Nana offers.
+pub const FIRST_KIN: [u16; 3] = [0, 2, 4];
+
 pub struct Species {
     pub name: &'static str,
     pub ty: Ty,

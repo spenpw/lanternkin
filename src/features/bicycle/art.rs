@@ -391,90 +391,88 @@ impl Game {
             lamp(c, x * RES, (y - hop) * RES, g);
         }
     }
+}
 
-    /// Glintstones: dull glass until a lamp goes by in a hurry.
-    pub(crate) fn draw_stones(&mut self) {
-        let now = self.ticks;
-        for (r, road) in ROADS.iter().enumerate().filter(|(_, r)| r.map == self.map) {
-            let awake = self.wheels.roads >> r & 1 == 1;
-            for i in 0..road.n {
-                let (x, y) = road.stone(i);
-                let (x, y) = if road.down {
-                    ((x + 1) * P, y * P + P / 2)
-                } else {
-                    (x * P + P / 2, (y + 1) * P)
-                };
-                // Each fades on its own, starting from the last one woken.
-                let lit = self
-                    .wheels
-                    .streak
-                    .filter(|s| s.road == r && (s.last - i) * s.way >= 0 && (s.last - i).abs() < s.n)
-                    .map_or(0.0, |s| {
-                        let age = (now - s.at) as f32 + (s.last - i).abs() as f32 * 6.0;
-                        (1.0 - age / 150.0).clamp(0.0, 1.0)
-                    });
-                let c = &mut self.cv;
-                if lit > 0.0 {
-                    for (q, k) in [(13, 0.18), (8, 0.3), (5, 0.4)] {
-                        c.ellipse(x / RES, y / RES, q, q * 2 / 3, 0xffe08a, k * lit);
-                    }
+/// Glintstones: dull glass until a lamp goes by in a hurry.
+pub(super) fn stones(g: &Game, c: &mut Canvas, _: i32) {
+    let now = g.ticks;
+    for (r, road) in ROADS.iter().enumerate().filter(|(_, r)| r.map == g.map) {
+        let awake = g.wheels.roads >> r & 1 == 1;
+        for i in 0..road.n {
+            let (x, y) = road.stone(i);
+            let (x, y) = if road.down {
+                ((x + 1) * P, y * P + P / 2)
+            } else {
+                (x * P + P / 2, (y + 1) * P)
+            };
+            // Each fades on its own, starting from the last one woken.
+            let lit = g
+                .wheels
+                .streak
+                .filter(|s| s.road == r && (s.last - i) * s.way >= 0 && (s.last - i).abs() < s.n)
+                .map_or(0.0, |s| {
+                    let age = (now - s.at) as f32 + (s.last - i).abs() as f32 * 6.0;
+                    (1.0 - age / 150.0).clamp(0.0, 1.0)
+                });
+            if lit > 0.0 {
+                for (q, k) in [(13, 0.18), (8, 0.3), (5, 0.4)] {
+                    c.ellipse(x / RES, y / RES, q, q * 2 / 3, 0xffe08a, k * lit);
                 }
-                c.rounded(x - 6, y - 4, 12, 9, 4, 0x4a4064);
-                c.rounded(x - 5, y - 3, 10, 6, 3, mix(if awake { 0xd8b060 } else { 0x8f86a8 }, 0xfff6c0, lit));
-                c.fine(x - 3, y - 2, 4, 2, mix(if awake { 0xfff0b8 } else { 0xc8c0d8 }, 0xffffff, lit));
             }
+            c.rounded(x - 6, y - 4, 12, 9, 4, 0x4a4064);
+            c.rounded(x - 5, y - 3, 10, 6, 3, mix(if awake { 0xd8b060 } else { 0x8f86a8 }, 0xfff6c0, lit));
+            c.fine(x - 3, y - 2, 4, 2, mix(if awake { 0xfff0b8 } else { 0xc8c0d8 }, 0xffffff, lit));
         }
     }
+}
 
-    /// The buns' warmth, and a reminder of the buttons for the first few rides.
-    pub(crate) fn draw_wheels(&mut self) {
-        let (w, riding, m) = (&self.wheels, self.cycling(), self.map);
-        let c = &mut self.cv;
-        if let Some(t) = w.errand {
-            c.panel(98, 212, 124, 24);
-            // A bun, steaming for as long as it is hot.
-            c.ellipse(112, 226, 7, 5, INK, 1.0);
-            c.ellipse(112, 226, 6, 4, 0xe0a050, 1.0);
-            c.ellipse(111, 225, 4, 2, 0xf6cc80, 1.0);
-            for i in 0..2 {
-                if t < HOT {
-                    let q = (t / 6 + i * 5) % 10;
-                    c.fine(218 + i * 10 + (q / 3 % 2) * 2, 436 - q, 2, 5, 0xfff6e0);
-                }
+/// The buns' warmth, and a reminder of the buttons for the first few rides.
+pub(super) fn errand(g: &Game, c: &mut Canvas) {
+    let (w, riding, m) = (&g.wheels, g.cycling(), g.map);
+    if let Some(t) = w.errand {
+        c.panel(98, 212, 124, 24);
+        // A bun, steaming for as long as it is hot.
+        c.ellipse(112, 226, 7, 5, INK, 1.0);
+        c.ellipse(112, 226, 6, 4, 0xe0a050, 1.0);
+        c.ellipse(111, 225, 4, 2, 0xf6cc80, 1.0);
+        for i in 0..2 {
+            if t < HOT {
+                let q = (t / 6 + i * 5) % 10;
+                c.fine(218 + i * 10 + (q / 3 % 2) * 2, 436 - q, 2, 5, 0xfff6e0);
             }
-            let left = 1.0 - t as f32 / WARM as f32;
-            c.text(
-                126,
-                216,
-                if t < HOT {
-                    "Hot"
-                } else if t < WARM {
-                    "Warm"
-                } else {
-                    "Cold"
-                },
-                if t < HOT {
-                    AMBER
-                } else if t < WARM {
-                    CREAM
-                } else {
-                    0x8fb8ff
-                },
-            );
-            c.text_right(212, 216, &clock(t), CREAM);
-            c.bar(126, 228, 86, left.clamp(0.0, 1.0), if t < HOT { 0xf07a3c } else { 0x7fc8f0 });
-        } else if self.flags[F_BIKE]
-            && w.rides < 4
-            && w.still > 50
-            && !self.host.failing()
-            && rides(m)
-            && !self.afloat()
-            && self.ev.is_empty()
-            && self.banner_gone()
-        {
-            let s = if riding { "B: get off   A: bell" } else { "B: ride" };
-            self.cv.panel(6, 212, text_w(s) + 22, 22);
-            self.cv.text(17, 218, s, CREAM);
         }
+        let left = 1.0 - t as f32 / WARM as f32;
+        c.text(
+            126,
+            216,
+            if t < HOT {
+                "Hot"
+            } else if t < WARM {
+                "Warm"
+            } else {
+                "Cold"
+            },
+            if t < HOT {
+                AMBER
+            } else if t < WARM {
+                CREAM
+            } else {
+                0x8fb8ff
+            },
+        );
+        c.text_right(212, 216, &clock(t), CREAM);
+        c.bar(126, 228, 86, left.clamp(0.0, 1.0), if t < HOT { 0xf07a3c } else { 0x7fc8f0 });
+    } else if g.flags[F_BIKE]
+        && w.rides < 4
+        && w.still > 50
+        && !g.host.failing()
+        && rides(m)
+        && !g.afloat()
+        && g.ev.is_empty()
+        && g.banner_gone()
+    {
+        let s = if riding { "B: get off   A: bell" } else { "B: ride" };
+        c.panel(6, 212, text_w(s) + 22, 22);
+        c.text(17, 218, s, CREAM);
     }
 }

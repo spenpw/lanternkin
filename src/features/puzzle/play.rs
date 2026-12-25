@@ -81,7 +81,7 @@ impl Game {
         self.synth.sfx(Sfx::Roll);
         true
     }
-    pub(crate) fn poke(&mut self, x: i32, y: i32) {
+    pub(crate) fn touch_piece(&mut self, x: i32, y: i32) {
         let me = (self.x, self.y);
         let l = &mut self.puzzle;
         let done = l.done_at(x, y);

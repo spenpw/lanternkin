@@ -1,9 +1,10 @@
 //! The game as text and back. Lines are only ever added, so that every old save still loads.
 
 use super::events::newcomer;
+use crate::data::FIRST_KIN;
 use crate::data::{Goal, Prize, Status, CHARMS, KEEPERS, MOVES, N_ITEMS, QUESTS, SPECIES, TEMPERS};
 use crate::engine::rng::Rng;
-use crate::features::village::Village;
+use crate::features::hooks;
 use crate::features::{flame, lessons, names, skills};
 use crate::game::{Ev, Game, Mode};
 use crate::game::{N_CHARMS, N_QUESTS};
@@ -12,6 +13,51 @@ use crate::platform::host::Word;
 use crate::story;
 use crate::world::maps::{F_ALWAYS, F_BEACON, F_NONE, F_START, LODGE, MAPS, N_FLAGS};
 use crate::world::worldmap;
+
+/// The order in which files have always had their first lines. A new key needs no place here: it follows after these.
+const ORDER: [&str; 27] = [
+    "lanternkin",
+    "pos",
+    "home",
+    "coins",
+    "bag",
+    "flags",
+    "seen",
+    "friend",
+    "opts",
+    "charms",
+    "mats",
+    "quests",
+    "more",
+    "village",
+    "vfish",
+    "vrace",
+    "vglass",
+    "vpaid",
+    "vsold",
+    "embers",
+    "gather",
+    "leaf",
+    "candlewood",
+    "been",
+    "cleared",
+    "wheels",
+    "first",
+];
+
+fn in_order(text: String) -> String {
+    let place = |line: &&str| {
+        let key = line.split(' ').next().unwrap_or_default();
+        ORDER.iter().position(|known| *known == key).unwrap_or(ORDER.len())
+    };
+    let mut lines: Vec<&str> = text.split_inclusive('\n').collect();
+    lines.sort_by_key(place);
+    lines.concat()
+}
+
+fn bits(flags: &[bool]) -> String {
+    flags.iter().map(|up| if *up { '1' } else { '0' }).collect()
+}
 
 /// Everything a scene can still hand out, for `to_save`.
 struct Owed {
@@ -70,7 +116,7 @@ impl Owed {
     /// The first kin, if they are only just joining.
     fn first(&self) -> Option<u16> {
         if self.party.len() == 1 && self.lodge.is_empty() {
-            Some(self.party[0].sp).filter(|s| matches!(s, 0 | 2 | 4))
+            Some(self.party[0].sp).filter(|s| FIRST_KIN.contains(s))
         } else {
             None
         }
@@ -98,7 +144,6 @@ impl Game {
         for e in &self.ev {
             o.take(e);
         }
-        let story = story::State { first: self.story.first.or(o.first()), ..self.story.clone() };
         let dots = |v: &[u8]| v.iter().map(|m| m.to_string()).collect::<Vec<_>>().join(".");
         let kin = |k: &Kin| {
             format!(
@@ -117,7 +162,6 @@ impl Game {
                 k.knack
             )
         };
-        let bits = |v: &[bool]| v.iter().map(|b| if *b { '1' } else { '0' }).collect::<String>();
         let mut s = format!(
             "lanternkin 1\n\
             pos {} {} {} {}\n\
@@ -152,14 +196,11 @@ impl Game {
             self.trial,
             self.level
         );
-        s += &self.village.to_save();
-        s += &self.embers.to_save();
-        s += &self.gathering.to_save();
-        s += &format!("leaf {}\n", bits(&self.leaf));
-        s += &self.wood.to_save();
-        s += &format!("been {}\ncleared {}\n", bits(&self.been), bits(&self.cleared));
-        s += &self.wheels.to_save();
-        s += &story.to_save();
+        s += &format!("leaf {}\nbeen {}\ncleared {}\n", bits(&self.leaf), bits(&self.been), bits(&self.cleared));
+        if let Some(first) = self.story.first.or(o.first()) {
+            s += &format!("first {first}\n");
+        }
+        s = in_order(s + &hooks::save(self));
         for k in &o.party {
             s += &format!("party {}\n", kin(k));
         }
@@ -180,10 +221,8 @@ impl Game {
             return false;
         }
         let (mut party, mut lodge, mut counted) = (vec![], vec![], false);
-        self.wheels = Default::default();
-        self.wood = Default::default();
-        self.village = Village::new(0); // what a save from before village life gets
         self.story = Default::default();
+        hooks::forget(self);
         for l in lines {
             let Some((key, val)) = l.split_once(' ') else { continue };
             let n: Vec<i32> = val.split(' ').filter_map(|v| v.parse().ok()).collect();
@@ -223,13 +262,10 @@ impl Game {
                     self.level = n[1].clamp(0, 2) as u8;
                 }
                 "flags" => bits(&mut self.flags),
-                "embers" => self.embers.load(&n),
-                "gather" => self.gathering.load(&n),
                 "leaf" => bits(&mut self.leaf),
                 "seen" => bits(&mut self.seen),
                 "friend" => bits(&mut self.friend),
                 "cleared" => bits(&mut self.cleared),
-                "wheels" => self.wheels.load(&n),
                 "been" => {
                     bits(&mut self.been);
                     counted = true;
@@ -281,11 +317,8 @@ impl Game {
                         lodge.push(k)
                     }
                 }
-                "candlewood" => self.wood.load(&n),
-                _ => {
-                    self.village.load(key, &n);
-                    self.story.load(key, &n);
-                }
+                "first" => self.story.first = n.first().map(|v| *v as u16).filter(|kind| FIRST_KIN.contains(kind)),
+                _ => hooks::load(self, key, &n),
             }
         }
         lessons::load(s, &mut self.lessons, &mut party, &mut lodge);
@@ -309,8 +342,7 @@ impl Game {
                 }
             }
         }
-        skills::settle(self);
-        self.embers.settle(&self.flags, self.village.day());
+        hooks::mend(self);
         if !counted {
             self.been = worldmap::retrace(&self.flags, &self.quests, &[self.map, self.home.0]);
         }
@@ -325,7 +357,7 @@ impl Game {
             self.story.first = story::guess_first(self);
         }
         self.settle_pos();
-        story::loaded(self);
+        hooks::loaded(self);
         true
     }
 

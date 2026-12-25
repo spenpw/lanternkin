@@ -1,9 +1,8 @@
 //! What is where at this point in the story, and where somebody can stand.
 
 use crate::features::puzzle::Live;
-use crate::features::{bicycle, lessons, skills};
+use crate::features::{hooks, skills};
 use crate::game::Game;
-use crate::story;
 use crate::world::maps::{delta, item_flag, solid, Ent, Map, F_END, F_START, MAPS};
 
 impl Game {
@@ -50,10 +49,8 @@ impl Game {
     pub fn blocked(&self, m: usize, x: i32, y: i32) -> bool {
         solid(self.tile(m, x, y))
             || self.here(m, x, y).is_some_and(|e| self.present(e))
-            || (m == self.puzzle.map && self.puzzle.solid(x, y))
-            || (m == self.map && story::blocks(self, x, y))
-            || lessons::at(m, x, y, &self.lessons).is_some()
-            || bicycle::at(m, x, y, &self.flags).is_some()
+            || hooks::fixed(self, m, x, y)
+            || (m == self.map && hooks::blocks(self, x, y))
     }
 
     /// This spot if someone can stand there, or else the nearest one that isn't walled in. None if the whole map is.
@@ -63,8 +60,7 @@ impl Game {
             !solid(self.tile(m, x, y))
                 && !live.solid(x, y)
                 && !self.here(m, x, y).is_some_and(|e| self.present(e))
-                && lessons::at(m, x, y, &self.lessons).is_none()
-                && bicycle::at(m, x, y, &self.flags).is_none()
+                && !hooks::fixed(self, m, x, y)
         };
         // In an unsolved puzzle room, `settle_pos` goes to the bell from wherever this is.
         if open(x, y) || live.safe(x, y).is_some() || skills::swimmable(m, x, y) {

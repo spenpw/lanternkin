@@ -8,7 +8,7 @@
 //! Watch is won.
 use super::legends_a::{arch, step, waits, wheel, within, At, Clue, Legend, HOME, STONE};
 use super::trials_isles::{bolt, hero, line, place, tile};
-use super::{Chunk, Patch, Trick};
+use super::{Feature, Patch, Trick};
 use crate::battle::{Action, Battle, Foe, Kin, Outcome, Rng, Step};
 use crate::data::*;
 use crate::engine::audio::{Sfx, Tune};
@@ -473,7 +473,7 @@ const STAR_LAIR: Map = Map {
     ],
 };
 
-pub static CHUNK: Chunk = Chunk {
+pub static FEATURE: Feature = Feature {
     maps: &[ROCK_MAP, TEMPER_MAP, ELEVEN_MAP, STAR_LAIR],
     patches: &[
         // Where each of them used to stand there is a trace, and the way in is beside it.
@@ -603,7 +603,7 @@ pub static CHUNK: Chunk = Chunk {
         stand(g, c, t, true);
         above(g, c, t);
     },
-    ..Chunk::PLAIN
+    ..Feature::PLAIN
 };
 
 // ---------------------------------------------------------------- tricks
@@ -2702,7 +2702,7 @@ mod tests {
     #[test]
     fn every_line_can_be_printed() {
         let mut said = vec![];
-        for (i, m) in CHUNK.maps.iter().enumerate() {
+        for (i, m) in FEATURE.maps.iter().enumerate() {
             let map = BREATHROCK + i;
             said.push(stone(map).to_string());
             for e in m.all() {

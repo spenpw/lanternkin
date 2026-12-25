@@ -1,5 +1,6 @@
 //! A walk among the glades by the light of one candle, and the book of everyone met there.
 use super::*;
+use crate::game::WAYS;
 
 // ---------------------------------------------------------------------------- the visit
 pub enum Stage {
@@ -448,11 +449,7 @@ impl Visit {
             s.sfx(if self.shaded { Sfx::Puff } else { Sfx::Flicker });
             return vec![];
         }
-        let Some(d) = [(Pad::UP, UP), (Pad::DOWN, DOWN), (Pad::LEFT, LEFT), (Pad::RIGHT, RIGHT)]
-            .iter()
-            .find(|b| p.held(b.0))
-            .map(|b| b.1)
-        else {
+        let Some(d) = WAYS.iter().find(|b| p.held(b.0)).map(|b| b.1) else {
             self.step = 0;
             return vec![];
         };

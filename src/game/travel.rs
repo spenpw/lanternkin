@@ -1,113 +1,68 @@
 //! Getting from one thing to another through a fade: another map, a battle, a scene, the title screen.
-
-use crate::battle::arena::Arena;
-use crate::battle::{Battle, Foe};
-use crate::data::Weather;
+use crate::battle::Foe;
 use crate::engine::audio::Tune;
-use crate::features::candlewood;
 use crate::features::village::Play;
+use crate::features::{candlewood, hooks};
 use crate::game::{Game, Mode};
 use crate::kin::Kin;
-use crate::story;
 use crate::story::Show;
-use crate::world::maps::{Biome, F_BEACON, F_START, UP};
+use crate::world::maps::{F_START, UP};
+
+/// Frames for which the name of a place stays up.
+const BANNER: i32 = 130;
 
 pub(crate) enum Go {
+    /// Map, x, y, facing.
     Warp(usize, i32, i32, u8),
     Fight(Foe, Vec<Kin>),
     EndFight,
     Ending,
     Title,
+    /// A pastime.
     Play(usize),
+    /// Back to the world from anything that hides it.
     Leave,
     Show(&'static Show),
     Wood(candlewood::Act),
 }
 
 impl Game {
-    pub(crate) fn fade_to(&mut self, g: Go) {
+    pub(crate) fn fade_to(&mut self, go: Go) {
         if self.fade.is_none() {
-            self.fade = Some((0, Some(g)));
+            self.fade = Some((0, Some(go)));
         }
     }
 
-    pub(super) fn go(&mut self, g: Go) {
-        match g {
-            Go::Warp(m, x, y, d) => {
-                let new = m != self.map || !self.in_world();
-                (self.map, self.x, self.y, self.dir) = (m, x, y, d);
-                self.settle_pos();
-                self.mode = Mode::World;
-                self.grace = 5;
-                self.synth.play(self.m().tune);
-                if new {
-                    self.banner = 130;
-                }
-                self.wheels_arrive();
-                self.arrived(new);
-                self.wood_arrived();
-                story::arrive(self);
-                self.gather();
-                if new {
-                    self.gather_news();
-                    self.relit_news();
-                    if self.toast.0 == 0 {
-                        self.leaf_news();
-                    }
-                }
-                if self.flags[F_START] {
-                    self.autosave();
-                }
-            }
-            Go::Fight(foe, theirs) => {
-                for k in &theirs {
-                    self.seen[k.sp as usize] = true;
-                }
-                let open_air = matches!(
-                    self.m().biome,
-                    Biome::Meadow | Biome::Shore | Biome::Forest | Biome::Orchard | Biome::Night | Biome::Star
-                );
-                let duel = foe.flag().and_then(story::duel);
-                let sky = match duel.and_then(|d| d.sky).unwrap_or_else(|| story::sky(self.map)) {
-                    w if duel.is_some_and(|d| d.sky.is_some()) => w,
-                    Weather::Clear if open_air && self.flags[F_BEACON] && self.rng.pct(15) => {
-                        [Weather::Sun, Weather::Rain, Weather::Gale][self.rng.below(3) as usize]
-                    }
-                    w => w,
-                };
-                let mut b = Battle::under(sky, foe, std::mem::take(&mut self.party), theirs);
-                b.edge = self.level as i32 * 15 - 15 + self.rematch_edge(foe);
-                story::ready(self, &mut b);
-                let a = Arena::new(b, self.m().biome, self.fast_text);
-                self.synth.play(a.tune());
-                self.mode = Mode::Battle(Box::new(a));
-            }
+    /// The screen is dark, and what comes next takes the place of what was there.
+    pub(super) fn go(&mut self, go: Go) {
+        match go {
+            Go::Warp(map, x, y, dir) => self.warp(map, (x, y), dir),
+            Go::Fight(foe, theirs) => self.start_fight(foe, theirs),
             Go::EndFight => {
-                let Mode::Battle(a) = std::mem::replace(&mut self.mode, Mode::World) else {
-                    return;
-                };
-                self.end_fight(a.b);
+                if let Mode::Battle(arena) = std::mem::replace(&mut self.mode, Mode::World) {
+                    self.end_fight(arena.b);
+                }
             }
-            Go::Play(n) => {
-                let a = Play::new(n, self.map, &self.party, self.level == 0);
-                self.synth.play(a.tune());
-                self.mode = Mode::Play(Box::new(a));
+            Go::Play(pastime) => {
+                let play = Play::new(pastime, self.map, &self.party, self.level == 0);
+                self.synth.play(play.tune());
+                self.mode = Mode::Play(Box::new(play));
+            }
+            Go::Wood(act) => {
+                if let Some(inside) = self.wood_open(act) {
+                    self.mode = Mode::Wood(Box::new(inside));
+                }
+            }
+            Go::Show(show) => {
+                if let Some(tune) = show.tune {
+                    self.synth.play(tune);
+                }
+                self.mode = Mode::Show(show, 0);
             }
             Go::Leave => {
                 self.mode = Mode::World;
                 self.synth.play(self.m().tune);
                 self.autosave();
-            }
-            Go::Show(s) => {
-                if let Some(t) = s.tune {
-                    self.synth.play(t);
-                }
-                self.mode = Mode::Show(s, 0);
-            }
-            Go::Wood(a) => {
-                if let Some(i) = self.wood_open(a) {
-                    self.mode = Mode::Wood(Box::new(i));
-                }
             }
             Go::Ending => {
                 self.mode = Mode::Ending(0);
@@ -122,16 +77,41 @@ impl Game {
         }
     }
 
+    fn warp(&mut self, map: usize, (x, y): (i32, i32), dir: u8) {
+        let new = map != self.map || !self.in_world();
+        (self.map, self.x, self.y, self.dir) = (map, x, y, dir);
+        self.settle_pos();
+        self.mode = Mode::World;
+        self.grace = 5;
+        self.synth.play(self.m().tune);
+        if new {
+            self.banner = BANNER;
+        }
+        hooks::enter(self, new);
+        hooks::arrive(self);
+        hooks::time(self, 0);
+        if new {
+            hooks::news(self);
+        }
+        if self.flags[F_START] {
+            self.autosave();
+        }
+    }
+
     /// Everyone is mended, and the player is back at the last hearth.
     pub(crate) fn go_home(&mut self) {
-        for k in &mut self.party {
-            k.heal_full();
-        }
+        self.mend_all();
         (self.map, self.x, self.y) = self.home;
         self.dir = UP;
         self.settle_pos();
         self.synth.play(self.m().tune);
-        self.banner = 130;
-        story::arrive(self);
+        self.banner = BANNER;
+        hooks::arrive(self);
+    }
+
+    pub(crate) fn mend_all(&mut self) {
+        for kin in &mut self.party {
+            kin.heal_full();
+        }
     }
 }

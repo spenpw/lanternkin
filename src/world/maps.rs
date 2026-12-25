@@ -31,11 +31,14 @@ pub fn delta(d: u8) -> (i32, i32) {
     [(0, -1), (0, 1), (-1, 0), (1, 0)][d as usize & 3]
 }
 
+/// What somebody says, by what has happened: flags and words. The last flag that is up counts.
+pub type Lines = &'static [(usize, &'static str)];
+
 #[derive(Clone, Copy)]
 pub enum Ent {
     /// Destination map, destination marker, direction to step off that marker.
     Warp(usize, char, u8),
-    Npc(Look, u8, &'static [(usize, &'static str)]),
+    Npc(Look, u8, Lines),
     Keeper(usize, u8),
     Item(usize, usize, i32),
     Sign(&'static str),
@@ -52,9 +55,9 @@ pub enum Ent {
     /// Runs the endless trial once the story is over.
     Trial,
     /// Offers one of the pastimes in village.rs, after a word about the news.
-    Pastime(usize, Look, u8, &'static [(usize, &'static str)]),
+    Pastime(usize, Look, u8, Lines),
     /// A villager who turns up once a flag is set.
-    Later(usize, Look, u8, &'static [(usize, &'static str)]),
+    Later(usize, Look, u8, Lines),
     /// A market cart three tiles wide: which one, who runs it, and the flag that brings it.
     Stall(usize, Look, usize),
     /// Part of a puzzle room: see puzzle.rs.
@@ -219,7 +222,7 @@ pub const LAMPROOM: usize = 55;
 pub const CANDLEWOOD: usize = 56;
 
 /// Every map, with the story's own people and doors already added: see `story::Patch`.
-pub static MAPS: LazyLock<Vec<Map>> = LazyLock::new(|| crate::story::settle_maps(super::home::DRAWN));
+pub static MAPS: LazyLock<Vec<Map>> = LazyLock::new(|| super::patches::settle_maps(super::home::DRAWN));
 
 impl Map {
     pub fn w(&self) -> i32 {

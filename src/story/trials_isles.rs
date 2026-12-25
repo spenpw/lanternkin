@@ -5,7 +5,7 @@
 //! a side passage back to the door, and that stays open: losing to the last apprentice never means solving the puzzle
 //! twice. The puzzle itself starts afresh on every visit. The rules (`Hall`, `chain`, `Vents`) know nothing about
 //! drawing, so the tests can search them.
-use super::{Chunk, Duel, Gate, Patch};
+use super::{Duel, Feature, Gate, Patch};
 use crate::battle::{Battle, Foe, Outcome};
 use crate::data::{look, Keeper, Look, Prize, Weather, BALM, BRIGHT, EMBERSEED, HONEY};
 use crate::engine::audio::{Sfx, Tune};
@@ -260,7 +260,7 @@ const fn apprentice(flag: usize, sight: i32, who: Keeper, then: fn(&mut Game)) -
     Duel { then: Some(then), sight, ..Duel::new(flag, who, FAIR) }
 }
 
-pub static CHUNK: Chunk = Chunk {
+pub static FEATURE: Feature = Feature {
     maps: &[QUIET_MAP, YARD_MAP, STAIR_MAP],
     patches: &[
         Patch::Add(RIME, &[(33, 15)], 'j', '.', Ent::Warp(QUIET, '1', RIGHT)),
@@ -447,22 +447,22 @@ pub static CHUNK: Chunk = Chunk {
         stand(g, c, t, true);
         above(g, c, t);
     },
-    save: |s| {
-        let n = s.trials_isles.open.map(|o| o as i32);
+    save: |g| {
+        let n = g.story.trials_isles.open.map(|o| o as i32);
         if n == [0; 3] {
             String::new()
         } else {
             format!("isles {} {} {}\n", n[0], n[1], n[2])
         }
     },
-    load: |s, k, n| {
+    load: |g, k, n| {
         if k == "isles" {
-            for (o, v) in s.trials_isles.open.iter_mut().zip(n) {
+            for (o, v) in g.story.trials_isles.open.iter_mut().zip(n) {
                 *o = *v == 1;
             }
         }
     },
-    ..Chunk::PLAIN
+    ..Feature::PLAIN
 };
 
 // ---------------------------------------------------------------- the Quiet Hall
@@ -2110,16 +2110,16 @@ mod tests {
     #[test]
     fn every_line_can_be_printed_and_fits() {
         let ok = |s: &str| assert!(s.chars().all(|c| c == '\n' || has_glyph(c)), "{s}");
-        for d in CHUNK.duels {
+        for d in FEATURE.duels {
             ok(d.who.intro);
             ok(d.who.beaten);
             ok(d.who.after);
             ok(d.who.name);
         }
-        for g in CHUNK.gates {
+        for g in FEATURE.gates {
             ok(g.text);
         }
-        for m in CHUNK.maps {
+        for m in FEATURE.maps {
             for (_, _, e) in m.ents {
                 if let Ent::Sign(s) = e {
                     ok(s);

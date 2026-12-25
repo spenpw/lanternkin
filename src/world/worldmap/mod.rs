@@ -6,6 +6,7 @@ mod paint;
 use crate::data::look;
 use crate::engine::gfx::*;
 use crate::game::Pad;
+use crate::game::WAYS;
 use crate::world::houses::region;
 use crate::world::maps::*;
 use crate::world::tiles::{self, blob, cloud, hash, put};
@@ -440,7 +441,7 @@ impl Chart {
         if self.turn.is_some() {
             return false;
         }
-        for (b, d) in [(Pad::UP, UP), (Pad::DOWN, DOWN), (Pad::LEFT, LEFT), (Pad::RIGHT, RIGHT)] {
+        for (b, d) in WAYS {
             if !p.hit(b) {
                 continue;
             }

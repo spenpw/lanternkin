@@ -6,11 +6,42 @@ use crate::battle::Kin;
 use crate::data::*;
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::*;
+use crate::features::Feature;
+use crate::game::Figure;
 use crate::game::{Ev, Game, Pad};
 use crate::kin;
 use crate::menus::draw_types;
 use crate::world::maps::*;
 pub use pages::*;
+
+pub static FEATURE: Feature = Feature {
+    fixed: |g, map, x, y| at(map, x, y, &g.lessons).is_some(),
+    touch: |g, x, y| {
+        let spot = at(g.map, x, y, &g.lessons);
+        if let Some(spot) = spot {
+            g.lesson_meet(spot);
+        }
+        spot.is_some()
+    },
+    greet: Game::lesson_gift,
+    beaten: |g, keeper, first| {
+        if first {
+            g.lesson_gift(&Ent::Keeper(keeper, 0));
+        }
+    },
+    stand: |g, figures| {
+        for (x, y, spot) in standing(g.map, &g.lessons) {
+            figures.push(match spot {
+                Spot::Scroll(i) => Figure::own(x, y, move |g, t| draw_scroll(&mut g.cv, i, t)),
+                Spot::Tutor(i) => {
+                    let dir = if g.talking_to(x, y) { g.dir ^ 1 } else { TUTORS[i].dir };
+                    Figure::person(x, y, TUTORS[i].look, dir)
+                }
+            });
+        }
+    },
+    ..Feature::PLAIN
+};
 
 /// Story flags: lessons explained, tutors explained.
 pub const F_TOLD_LESSON: usize = 177;

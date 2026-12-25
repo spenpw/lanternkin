@@ -4,10 +4,10 @@ use super::{choose, sideways, Menu, Turn};
 use crate::data::*;
 use crate::engine::gfx::*;
 use crate::engine::pad::Pad;
+use crate::features;
 use crate::features::{leaf, skills};
 use crate::game::Game;
 use crate::kin;
-use crate::story;
 use crate::world::maps::*;
 
 /// How many kinds the list shows at once.
@@ -106,8 +106,7 @@ fn habitat(kind: usize) -> String {
     match kind as u16 {
         WICKERLORN => "Found: Farwick".into(),
         STILLWICK => "Found: Wickhollow".into(),
-        // The three that Nana offers at the start.
-        0 | 2 | 4 => "Found: Nana Tallow's hearth".into(),
+        first if FIRST_KIN.contains(&first) => "Found: Nana Tallow's hearth".into(),
         _ => String::new(),
     }
 }
@@ -115,7 +114,7 @@ fn habitat(kind: usize) -> String {
 // Left and Right turn from the gold leaf through the open pages at the back and round to it again.
 
 fn open_pages(g: &Game) -> Vec<usize> {
-    story::pages()
+    features::pages()
         .iter()
         .enumerate()
         .filter(|(_, page)| (page.open)(g))
@@ -150,7 +149,7 @@ pub(super) fn page_keys(g: &mut Game, page: usize, pad: &Pad, turn: &mut Turn) {
     let by = sideways(pad);
     if by == 0 {
         if !turn.close {
-            (story::pages()[page].keys)(g, pad);
+            (features::pages()[page].keys)(g, pad);
         }
         return;
     }
@@ -162,7 +161,7 @@ pub(super) fn page_keys(g: &mut Game, page: usize, pad: &Pad, turn: &mut Turn) {
 }
 
 pub(super) fn draw_page(g: &Game, c: &mut Canvas, page: usize) {
-    let page = story::pages()[page];
+    let page = features::pages()[page];
     blank(c, page.title);
     c.text_right(308, 8, "< >", AMBER);
     (page.draw)(g, c, g.ticks as i32);

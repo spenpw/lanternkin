@@ -5,9 +5,9 @@ use crate::data::*;
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::*;
 use crate::engine::pad::Pad;
+use crate::features::hooks;
 use crate::features::{lessons, names::Naming};
 use crate::game::{Ev, Game};
-use crate::story;
 
 pub(super) fn keys(g: &mut Game, cursor: &mut usize, item: Option<usize>, pad: &Pad, turn: &mut Turn) {
     turn.moved = choose(cursor, g.party.len(), pad);
@@ -23,15 +23,15 @@ fn use_item(g: &mut Game, item: usize, kin: usize, turn: &mut Turn) {
     let grown = g.party[kin].species().alt.iter().find(|a| a.0 == item).map(|a| a.1);
     if let (true, true, Some(form)) = (g.bag[item] > 0, g.party[kin].alive(), grown) {
         g.bag[item] -= 1;
-        story::used(g, item);
+        hooks::used(g, item);
         turn.leave = true;
         g.ev.push_front(Ev::Evolve(kin, 0, form, true));
     } else if g.bag[item] > 0 && g.party[kin].can_use(item) {
         g.bag[item] -= 1;
         g.party[kin].apply(item);
-        story::used(g, item);
+        hooks::used(g, item);
         g.synth.sfx(Sfx::Heal);
-        turn.close |= g.bag[item] == 0 || story::bars(g, "Bag").is_some();
+        turn.close |= g.bag[item] == 0 || hooks::bars(g, "Bag").is_some();
     } else {
         g.synth.sfx(Sfx::Bump);
     }

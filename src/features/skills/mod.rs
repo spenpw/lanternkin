@@ -18,6 +18,7 @@
 //! - Water carries you only where `WATERS` lists the map, and only once its light is back.
 mod play;
 mod teachers;
+use crate::features::Feature;
 pub use {play::*, teachers::*};
 pub mod art;
 use crate::battle::{Foe, Kin};
@@ -25,6 +26,34 @@ use crate::data::*;
 use crate::engine::audio::Sfx;
 use crate::game::{Ev, Game, Go};
 use crate::world::maps::*;
+
+pub static FEATURE: Feature = Feature {
+    mend: settle,
+    enter: Game::arrived,
+    shove: |g, x, y, _| g.paddles(x, y).then_some(true),
+    bump: Game::across_the_road,
+    strolled: |g| {
+        let afloat = g.afloat();
+        if afloat {
+            g.bob();
+        }
+        afloat
+    },
+    // What the road needs comes before any scene: a skill still to learn, or a kin to lend.
+    poke: |g, x, y| g.offers(x, y) && g.field_skill(x, y),
+    touch: Game::field_skill,
+    beaten: |g, keeper, first| {
+        if let Some(light) = KEEPERS.get(keeper).and_then(|k| k.beacon).filter(|_| first) {
+            g.warden_teaches(light);
+        }
+    },
+    beckons: Game::beckons,
+    hero: |g| g.riding().then_some(Game::draw_afloat),
+    alone: Game::afloat,
+    lamp: Game::shine,
+    over: Game::draw_skill,
+    ..Feature::PLAIN
+};
 
 pub const PRUNE: usize = 0;
 pub const SHINE: usize = 1;

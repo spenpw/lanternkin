@@ -2,7 +2,7 @@
 //!
 //! Pages lie on a stack, and the one on top gets the buttons. To add a page, add it to `Menu`, write its `keys` and `draw`
 //! in a file here, and name both in `menu_keys` and `draw_menu`. A page that belongs to a feature can live with the feature.
-//! Something to read at the back of the journal needs none of this: see `Page` in features/mod.rs.
+//! Something to read at the back of the journal needs none of this: see `Page` in src/features/mod.rs.
 pub(crate) mod bag;
 mod craft;
 mod favours;

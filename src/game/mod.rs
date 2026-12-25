@@ -8,8 +8,10 @@ mod ending;
 mod events;
 mod favours;
 mod fights;
+mod figures;
 mod places;
 mod saving;
+mod scene;
 mod talking;
 mod testing;
 mod title;
@@ -18,7 +20,9 @@ mod walking;
 pub use crate::engine::pad::Pad;
 use crate::menus::Menu;
 pub use events::Ev;
+pub(crate) use figures::{Figure, What};
 pub(crate) use travel::Go;
+pub(crate) use walking::WAYS;
 
 use crate::battle::arena::Arena;
 use crate::battle::*;
@@ -126,6 +130,15 @@ pub struct Game {
 
 pub(crate) const N_CHARMS: usize = CHARMS.len();
 pub(crate) const N_QUESTS: usize = QUESTS.len();
+
+/// Frames that go by in a scene for each real one: holding A hurries it.
+fn hurry(pad: &Pad) -> i32 {
+    if pad.held(Pad::A) {
+        4
+    } else {
+        1
+    }
+}
 
 impl Game {
     pub fn new(seed: u64, save: Option<&str>) -> Self {
@@ -260,62 +273,46 @@ impl Game {
             self.draw();
             return;
         }
-        let p = self.pad.clone();
-        let was = match &self.mode {
-            Mode::Title(_) => 0,
-            Mode::World => 1,
-            Mode::Battle(_) => 2,
-            Mode::Ending(_) => 3,
-            Mode::Play(_) => 4,
-            Mode::Show(..) => 5,
-            Mode::Wood(_) => 6,
-        };
-        match was {
-            0 => self.title(&p),
-            2 => {
-                let mut done = false;
-                if let Mode::Battle(a) = &mut self.mode {
-                    a.tick(&p, &mut self.bag, &mut self.rng, &mut self.synth);
-                    done = a.done;
-                }
+        let pad = self.pad.clone();
+        match std::mem::replace(&mut self.mode, Mode::World) {
+            Mode::World => self.world(&pad),
+            Mode::Title(cursor) => {
+                self.mode = Mode::Title(cursor);
+                self.title(&pad);
+            }
+            Mode::Battle(mut arena) => {
+                arena.tick(&pad, &mut self.bag, &mut self.rng, &mut self.synth);
+                let done = arena.done;
+                self.mode = Mode::Battle(arena);
                 if done {
                     self.fade_to(Go::EndFight);
                 }
             }
-            3 => {
-                if let Mode::Ending(t) = &mut self.mode {
-                    *t += if p.held(Pad::A) { 4 } else { 1 };
-                    if *t > 1900 {
-                        self.fade_to(Go::Title);
-                    }
+            Mode::Play(mut play) => {
+                let gains = play.tick(&pad, &mut self.village, &mut self.rng, &mut self.synth);
+                self.mode = Mode::Play(play);
+                for gain in gains {
+                    self.gain(gain);
                 }
             }
-            4 => {
-                let got = if let Mode::Play(a) = &mut self.mode {
-                    a.tick(&p, &mut self.village, &mut self.rng, &mut self.synth)
-                } else {
-                    vec![]
-                };
-                for g in got {
-                    self.gain(g);
+            Mode::Wood(mut inside) => {
+                self.wood_tick(&mut inside, &pad);
+                self.mode = Mode::Wood(inside);
+            }
+            Mode::Ending(mut frame) => {
+                frame += hurry(&pad);
+                self.mode = Mode::Ending(frame);
+                if frame > ending::LENGTH {
+                    self.fade_to(Go::Title);
                 }
             }
-            5 => {
-                if let Mode::Show(s, t) = &mut self.mode {
-                    *t += if p.held(Pad::A) { 4 } else { 1 };
-                    if *t >= s.len {
-                        *t = s.len;
-                        self.fade_to(Go::Leave);
-                    }
+            Mode::Show(show, mut frame) => {
+                frame = (frame + hurry(&pad)).min(show.len);
+                self.mode = Mode::Show(show, frame);
+                if frame == show.len {
+                    self.fade_to(Go::Leave);
                 }
             }
-            6 => {
-                if let Mode::Wood(mut i) = std::mem::replace(&mut self.mode, Mode::World) {
-                    self.wood_tick(&mut i, &p);
-                    self.mode = Mode::Wood(i);
-                }
-            }
-            _ => self.world(&p),
         }
         self.veil();
         self.draw();

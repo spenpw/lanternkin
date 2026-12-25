@@ -22,4 +22,16 @@ impl Rng {
     pub fn pct(&mut self, p: u32) -> bool {
         self.below(100) < p
     }
+
+    /// One of these, each as likely as its weight says.
+    pub fn weighted<T: Copy>(&mut self, choices: &[(T, u32)]) -> T {
+        let mut left = self.below(choices.iter().map(|choice| choice.1).sum());
+        for &(what, weight) in choices {
+            if left < weight {
+                return what;
+            }
+            left -= weight;
+        }
+        panic!("nothing to choose from")
+    }
 }

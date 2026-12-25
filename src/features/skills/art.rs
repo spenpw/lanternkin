@@ -216,11 +216,16 @@ impl Game {
     }
 
     /// Whatever a skill is doing just now, over the finished picture of the place.
-    pub(crate) fn draw_skill(&mut self, cx: i32, cy: i32) {
-        let t0 = self.ticks as i32;
+    pub(crate) fn draw_skill(&mut self, t0: i32) {
+        let corner = std::mem::replace(&mut self.cv.org, (0, 0));
+        self.skill_scene((-corner.0, -corner.1), t0);
+        self.cv.org = corner;
+    }
+
+    fn skill_scene(&mut self, camera: (i32, i32), t0: i32) {
         match self.ev.front() {
-            Some(&Ev::Skill(Act::Clear(id, at, who, t))) => self.draw_clearing(id, at, who, t, (cx, cy)),
-            Some(&Ev::Skill(Act::Demo(sp, skill, at, t))) if t > 0 => self.draw_demo(sp, skill, at, t, (cx, cy)),
+            Some(&Ev::Skill(Act::Clear(id, at, who, t))) => self.draw_clearing(id, at, who, t, camera),
+            Some(&Ev::Skill(Act::Demo(sp, skill, at, t))) if t > 0 => self.draw_demo(sp, skill, at, t, camera),
             Some(&Ev::Skill(Act::Fly(to, who, t))) => {
                 let hero = self.person(look::HERO);
                 let k = &self.party[who.min(self.party.len() - 1)];

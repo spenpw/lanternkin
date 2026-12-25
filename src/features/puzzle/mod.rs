@@ -11,10 +11,43 @@
 mod play;
 mod ruins;
 use crate::data::Prize;
+use crate::features::Feature;
+use crate::game::{Figure, Game, What};
 use crate::world::maps::{delta, solid, Ent, DOWN, F_NONE, LEFT, MAPS, RIGHT, UP};
 pub use {play::*, ruins::*};
 pub mod art;
 use std::sync::LazyLock;
+
+pub static FEATURE: Feature = Feature {
+    tick: Game::puzzle_frame,
+    pace: |g, _| g.puzzle.rolling().then_some(3),
+    blocks: |g, x, y| g.map == g.puzzle.map && g.puzzle.solid(x, y),
+    shove: |g, x, y, dir| {
+        let gives = g.lean(x, y, dir);
+        (gives || g.puzzle.can_push(x, y, dir)).then_some(gives)
+    },
+    touch: |g, x, y| {
+        let mine = g.puzzle.solid(x, y);
+        if mine {
+            g.touch_piece(x, y);
+        }
+        mine
+    },
+    floor: |g, c, _| g.puzzle.draw_floor(c),
+    stand: |g, figures| {
+        let step = g.step_done();
+        for (depth, x, y, piece) in g.puzzle.standing(step) {
+            let draw = move |g: &mut Game, t| g.puzzle.draw(&mut g.cv, piece, step, t);
+            figures.push(Figure { depth, x, y, what: What::Own(Box::new(draw)) });
+        }
+    },
+    light: |g, c, t| {
+        let camera = (-c.org.0, -c.org.1);
+        c.org = (0, 0);
+        g.puzzle.draw_light(c, camera, t);
+    },
+    ..Feature::PLAIN
+};
 #[derive(Clone, Copy)]
 pub enum Piece {
     Boulder,

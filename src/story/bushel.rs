@@ -7,7 +7,7 @@
 //! open until then, and it opens for good once the Peck behind it is beaten.
 //!
 //! For whoever builds the second half (Farwick and the Granary):
-//! - Everybody here stands on their old map for good, at the markers in `CHUNK.patches`. `Patch::Swap` or `Patch::Drop`
+//! - Everybody here stands on their old map for good, at the markers in `FEATURE.patches`. `Patch::Swap` or `Patch::Drop`
 //!   moves them on. Only the recruiting desk at Low Harbour packs itself up, once Farwick is lit (232).
 //! - Skerry (228) says where Farwick is, and that shut-away light goes cold. Sprake (227) says he's off to the bigger
 //!   jars.
@@ -15,7 +15,7 @@
 //!   holds counts.
 //! - `jar` and `barrel` draw the gang's furniture. `State::did(MAREN)` tells whether Skerry knows that Maren is alive,
 //!   and `State::did(ADA)` whether the player has met Ada on the quay.
-use super::{Chunk, Duel, Gate, Line, Page, Patch};
+use super::{Duel, Feature, Gate, Line, Page, Patch};
 use crate::data::*;
 use crate::engine::audio::{Sfx, Tune};
 use crate::engine::gfx::*;
@@ -1903,7 +1903,7 @@ use Ent::{Actor, If, Keeper as K, Nook, Npc, Thing as It, Warp};
 
 /// The gang has gone out to the isles.
 const ABROAD: When = When::after(&[SKERRY]);
-pub static CHUNK: Chunk = Chunk {
+pub static FEATURE: Feature = Feature {
     maps: &[
         Map {
             name: "The Cooperage",
@@ -2127,19 +2127,19 @@ pub static CHUNK: Chunk = Chunk {
     floor,
     paint,
     blocks: |g, x, y| matches!(g.map, COOPERAGE | CELLAR) && (x, y) == DOOR && !passable(g),
-    save: |s| {
-        if s.bushel.done > 0 {
-            format!("bushel {}\n", s.bushel.done)
+    save: |g| {
+        if g.story.bushel.done > 0 {
+            format!("bushel {}\n", g.story.bushel.done)
         } else {
             String::new()
         }
     },
-    load: |s, k, n| {
+    load: |g, k, n| {
         if let ("bushel", Some(v)) = (k, n.first()) {
-            s.bushel.done = (*v).clamp(0, 255) as u8;
+            g.story.bushel.done = (*v).clamp(0, 255) as u8;
         }
     },
-    ..Chunk::PLAIN
+    ..Feature::PLAIN
 };
 
 #[cfg(test)]
@@ -2626,7 +2626,7 @@ mod tests {
     fn saves_made_where_they_stand_still_load() {
         for flags in [&[F_START, MOSS_LIT][..], &[F_START, MOSS_LIT, KILN_LIT, SALT_LIT, F_END, WILF, TIBB, SKERRY]] {
             let g = at(WICK, 6, 9, DOWN, ABLE, &[flags]);
-            for p in CHUNK.patches {
+            for p in FEATURE.patches {
                 let Patch::Add(map, spots, ..) = p else { continue };
                 for s in spots.iter().filter(|s| !solid(MAPS[*map].tile(s.0, s.1))) {
                     let h = resume(&save_at(&g, *map, s.0, s.1, DOWN));

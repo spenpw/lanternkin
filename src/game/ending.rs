@@ -5,6 +5,9 @@ use crate::engine::gfx::{mix, INK, PH, PW};
 use crate::game::Game;
 use crate::kin;
 
+/// Frames.
+pub(super) const LENGTH: i32 = 1900;
+
 impl Game {
     pub(super) fn draw_ending(&mut self, t: i32) {
         let c = &mut self.cv;

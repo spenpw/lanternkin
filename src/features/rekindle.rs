@@ -5,8 +5,42 @@ use crate::battle::{Foe, Kin, MAX_LVL};
 use crate::data::*;
 use crate::engine::gfx::*;
 use crate::features::village::Village;
+use crate::features::Feature;
+use crate::game::Figure;
 use crate::game::{Ev, Game};
 use crate::world::maps::*;
+
+pub static FEATURE: Feature = Feature {
+    save: |g| g.embers.to_save(),
+    load: |g, key, n| {
+        if key == "embers" {
+            g.embers.load(n);
+        }
+    },
+    mend: |g| g.embers.settle(&g.flags, g.village.day()),
+    news: Game::relit_news,
+    greet: |g, who| matches!(who, Ent::Keeper(k, _) if g.rematch_ask(*k)),
+    ready: |g, battle| battle.edge += g.rematch_edge(battle.foe),
+    beaten: |g, keeper, first| {
+        if first {
+            g.embers.beaten(keeper, g.village.day());
+        } else {
+            g.rematch_won(keeper);
+        }
+    },
+    stand: |g, figures| {
+        for (mark, _, ent) in g.m().ents {
+            let Ent::Keeper(keeper, _) = ent.core() else { continue };
+            let Some((x, y)) = g.m().find(*mark).filter(|_| g.relit(*keeper)) else {
+                continue;
+            };
+            if g.here(g.map, x, y).is_some() {
+                figures.push(Figure::above(x, y, |g, t| draw_mark(&mut g.cv, t)));
+            }
+        }
+    },
+    ..Feature::PLAIN
+};
 
 /// Story flag: the player has been told how relit lanterns work.
 pub const F_TOLD: usize = 182;

@@ -1,5 +1,6 @@
 //! The way in: the gate, its keeper, and how a visit begins and ends for the rest of the game.
 use super::*;
+use crate::features::Feature;
 
 // ---------------------------------------------------------------------------- the gate
 /// What the keeper can be asked for.
@@ -29,7 +30,19 @@ const HELLO: &[(usize, &str)] = &[
 ];
 
 /// How Candlewood joins the rest of the world: one map, numbered after the story's own.
-pub static CHUNK: crate::story::Chunk = crate::story::Chunk { maps: &[GATE_MAP], ..crate::story::Chunk::PLAIN };
+pub static FEATURE: Feature = Feature {
+    maps: &[GATE_MAP],
+    save: |g| g.wood.to_save(),
+    load: |g, key, n| {
+        if key == "candlewood" {
+            g.wood.load(n);
+        }
+    },
+    forget: |g| g.wood = Default::default(),
+    enter: |g, _| g.wood_arrived(),
+    touch: Game::wood_meet,
+    ..Feature::PLAIN
+};
 
 pub const GATE_MAP: Map = Map {
     name: "Candlewood",

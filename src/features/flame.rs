@@ -7,9 +7,12 @@ use crate::engine::audio::Sfx;
 use crate::engine::gfx::*;
 use crate::features::names::Who;
 use crate::features::rekindle::flame;
+use crate::features::Feature;
 use crate::game::{Ev, Game, Pad};
 use crate::kin;
 use crate::world::maps::*;
+
+pub static FEATURE: Feature = Feature { chat: |g, _, _| g.folder(), ..Feature::PLAIN };
 
 /// Story flag: the lantern folder has explained what she does.
 pub const F_TOLD: usize = 183;

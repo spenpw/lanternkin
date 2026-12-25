@@ -4,7 +4,7 @@
 //!
 //! Corrie waits on a map as an ordinary `Actor`. Running up and running off is done by `Stage`, which this file moves
 //! and draws by itself, so that Corrie can still be seen while saying goodbye after the flag of the bout is set.
-use super::{edge_kin, first_kin, grown, third_kin, Chunk, Duel, Patch};
+use super::{edge_kin, first_kin, grown, third_kin, Duel, Feature, Patch};
 use crate::data::{look, Keeper, Look, Weather, BRIGHT, DEW, EMBERSEED, HONEY, SPECIES};
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::{Canvas, AMBER, CREAM, INK};
@@ -631,7 +631,7 @@ static JAR: Thing = Thing {
     },
 };
 
-pub static CHUNK: Chunk = Chunk {
+pub static FEATURE: Feature = Feature {
     patches: &[
         Patch::Add(
             LODGE,
@@ -885,13 +885,13 @@ pub static CHUNK: Chunk = Chunk {
     blocks: standing,
     floor: |g, c, _| draw(g, c, false),
     paint: |g, c, _| draw(g, c, true),
-    save: |s| if s.corrie.met { "corrie 1\n".into() } else { String::new() },
-    load: |s, k, n| {
+    save: |g| if g.story.corrie.met { "corrie 1\n".into() } else { String::new() },
+    load: |g, k, n| {
         if k == "corrie" {
-            s.corrie.met = n.first() == Some(&1);
+            g.story.corrie.met = n.first() == Some(&1);
         }
     },
-    ..Chunk::PLAIN
+    ..Feature::PLAIN
 };
 
 #[cfg(test)]

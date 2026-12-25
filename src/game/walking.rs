@@ -1,201 +1,161 @@
 //! A frame out in the world: the player walks, and is noticed.
-
 use crate::battle::Foe;
 use crate::engine::audio::Sfx;
 use crate::engine::pad::Pad;
+use crate::features::hooks;
 use crate::game::{Ev, Game, Go};
 use crate::kin::Kin;
 use crate::menus::Menu;
 use crate::story;
 use crate::world::maps::{delta, wild_tile, Ent, DOWN, LEFT, MAPS, RIGHT, UP};
 
+/// The buttons that walk, and which way.
+pub(crate) const WAYS: [(u16, u8); 4] = [(Pad::UP, UP), (Pad::DOWN, DOWN), (Pad::LEFT, LEFT), (Pad::RIGHT, RIGHT)];
+/// A step is over once it has covered this much.
+const TILE: i32 = 48;
+/// How much of a step each frame covers.
+const WALK: i32 = 4;
+const RUN: i32 = 7;
+/// Frames for which a tap on a button only turns the player round.
+const TURN: i32 = 5;
+/// How likely each step through the grass is to meet somebody, in a hundred.
+const WILD: u32 = 10;
+
 impl Game {
-    pub(super) fn world(&mut self, p: &Pad) {
+    pub(super) fn world(&mut self, pad: &Pad) {
         self.banner = (self.banner - 1).max(0);
         self.toast.0 = (self.toast.0 - 1).max(0);
-        self.puzzle_frame();
-        story::tick(self);
-        if let Some(d) = &mut self.dlg {
-            let total: usize = d.pages[d.page].iter().map(|l| l.len()).sum();
-            let last = d.page + 1 == d.pages.len();
-            if d.typed < total {
-                if d.typed % 3 == 0 {
-                    self.synth.sfx(Sfx::Blip);
-                }
-                d.typed += if self.fast_text || p.held(Pad::B) { 4 } else { 1 };
-                if p.hit(Pad::A) {
-                    d.typed = total;
-                }
-            } else {
-                let ask = last && d.yes.is_some();
-                if ask && (p.hit(Pad::UP) || p.hit(Pad::DOWN)) {
-                    d.cur = 1 - d.cur;
-                    self.synth.sfx(Sfx::Blip);
-                }
-                if p.hit(Pad::A) || (p.hit(Pad::B)) {
-                    if !last {
-                        d.page += 1;
-                        d.typed = 0;
-                    } else {
-                        let yes = d.yes.take().filter(|_| d.cur == 0 && !p.hit(Pad::B));
-                        self.dlg = None;
-                        if let Some(v) = yes {
-                            self.synth.sfx(Sfx::Ok);
-                            for e in v.into_iter().rev() {
-                                self.ev.push_front(e);
-                            }
-                        }
-                    }
-                }
-            }
-            return;
+        hooks::tick(self);
+        if self.dlg.is_some() {
+            return self.dialog_keys(pad);
         }
         if !self.menu.is_empty() {
-            return self.menu_keys(p);
+            return self.menu_keys(pad);
         }
-        self.wheels_frame(p);
+        hooks::frame(self, pad);
         if self.prog > 0 {
-            return self.walk(p);
+            return self.walk(pad);
         }
-        if let Some(e) = self.ev.pop_front() {
-            return self.event(e, p);
+        if let Some(event) = self.ev.pop_front() {
+            return self.event(event, pad);
         }
-        if p.hit(Pad::START) || p.hit(Pad::SELECT) {
+        if pad.hit(Pad::START | Pad::SELECT) {
             self.menu.push(Menu::Main(0));
-            self.synth.sfx(Sfx::Ok);
-            return;
+            return self.synth.sfx(Sfx::Ok);
         }
-        if p.hit(Pad::A) {
+        if pad.hit(Pad::A) {
             return self.interact();
         }
+        self.set_off(pad);
+    }
+
+    /// Standing still, with nothing going on: turns or takes a step if a button says so.
+    fn set_off(&mut self, pad: &Pad) {
         self.turn_wait = (self.turn_wait - 1).max(0);
-        let want = if self.cycling() {
-            self.steer()
-        } else {
-            [(Pad::UP, UP), (Pad::DOWN, DOWN), (Pad::LEFT, LEFT), (Pad::RIGHT, RIGHT)]
-                .iter()
-                .find(|b| p.held(b.0))
-                .map(|b| b.1)
-        };
-        let Some(d) = want else {
+        let held = || WAYS.iter().find(|way| pad.held(way.0)).map(|way| way.1);
+        let Some(dir) = hooks::steer(self).unwrap_or_else(held) else {
             self.step = 0;
             return;
         };
-        if d != self.dir {
-            self.dir = d;
+        if dir != self.dir {
+            self.dir = dir;
             if self.step == 0 {
-                self.turn_wait = 5;
+                self.turn_wait = TURN;
             }
         }
         if self.turn_wait > 0 {
             return;
         }
-        let (dx, dy) = delta(d);
-        let (nx, ny) = (self.x + dx, self.y + dy);
-        // Something solid may give way: `None` if it doesn't, `Some(false)` while it is thinking about it.
-        let gives = if !self.blocked(self.map, nx, ny) || self.paddles(nx, ny) || self.lean(nx, ny, d) {
-            Some(true)
+        let (dx, dy) = delta(dir);
+        let (x, y) = (self.x + dx, self.y + dy);
+        let gives = if self.blocked(self.map, x, y) {
+            hooks::shove(self, x, y, dir)
         } else {
-            story::shove(self, nx, ny, d)
+            Some(true)
         };
-        if gives != Some(true) {
-            if gives.is_none()
-                && p.hit(Pad::UP | Pad::DOWN | Pad::LEFT | Pad::RIGHT)
-                && !self.puzzle.can_push(nx, ny, d)
-            {
-                self.synth.sfx(Sfx::Bump);
-                if matches!(self.here(self.map, nx, ny), Some(Ent::Fog(_) | Ent::Mist(..)))
-                    || self.across_the_road(nx, ny)
-                {
-                    self.interact();
-                }
-            }
-            self.step = 0;
-            return;
+        if gives == Some(true) {
+            self.glide(x, y);
+            self.step += 1;
+            return self.walk(pad);
         }
-        self.glide(nx, ny);
-        self.step += 1;
-        self.walk(p);
+        self.step = 0;
+        if gives.is_none() && pad.hit(Pad::UP | Pad::DOWN | Pad::LEFT | Pad::RIGHT) {
+            self.synth.sfx(Sfx::Bump);
+            let fog = matches!(self.here(self.map, x, y), Some(Ent::Fog(_) | Ent::Mist(..)));
+            if fog || hooks::bump(self, x, y) {
+                self.interact();
+            }
+        }
     }
 
     /// Sets off for the next tile, with the lead kin close behind.
-    pub(crate) fn glide(&mut self, nx: i32, ny: i32) {
+    pub(crate) fn glide(&mut self, x: i32, y: i32) {
         self.tail_from = (self.tail.0, self.tail.1);
-        let (tx, ty) = (self.x - self.tail.0, self.y - self.tail.1);
-        let td = if tx > 0 {
-            RIGHT
-        } else if tx < 0 {
-            LEFT
-        } else if ty > 0 {
-            DOWN
-        } else if ty < 0 {
-            UP
-        } else {
-            self.tail.2
+        let dir = match (self.x - self.tail.0, self.y - self.tail.1) {
+            (1.., _) => RIGHT,
+            (..=-1, _) => LEFT,
+            (0, 1..) => DOWN,
+            (0, ..=-1) => UP,
+            (0, 0) => self.tail.2,
         };
-        self.tail = (self.x, self.y, td);
+        self.tail = (self.x, self.y, dir);
         self.from = (self.x, self.y);
-        (self.x, self.y) = (nx, ny);
+        (self.x, self.y) = (x, y);
         self.prog = 1;
     }
 
-    fn walk(&mut self, p: &Pad) {
-        self.prog += if self.puzzle.rolling() { 3 } else { self.pace(p) };
-        if self.prog < 48 {
-            return;
+    fn walk(&mut self, pad: &Pad) {
+        let run = pad.held(Pad::B) != self.wheels.always;
+        self.prog += hooks::pace(self, pad).unwrap_or(if run { RUN } else { WALK });
+        if self.prog >= TILE {
+            self.prog = 0;
+            self.stepped();
         }
-        self.prog = 0;
-        self.village.pass(1);
-        self.gather();
+    }
+
+    /// A step is finished. The first thing that comes of it is the only one.
+    fn stepped(&mut self) {
+        hooks::time(self, 1);
         self.from = (self.x, self.y);
         self.tail_from = (self.tail.0, self.tail.1);
-        if let Some(Ent::Warp(to, mk, d)) = self.here(self.map, self.x, self.y) {
-            let (mx, my) = MAPS[*to].find(*mk).expect("checked by tests");
-            let (dx, dy) = delta(*d);
+        if let Some(Ent::Warp(to, marker, dir)) = self.here(self.map, self.x, self.y) {
+            let (x, y) = MAPS[*to].find(*marker).expect("checked by tests");
+            let (dx, dy) = delta(*dir);
             self.synth.sfx(Sfx::Door);
-            return self.fade_to(Go::Warp(*to, mx + dx, my + dy, *d));
+            return self.fade_to(Go::Warp(*to, x + dx, y + dy, *dir));
         }
-        if story::step(self) {
-            return;
-        }
-        if self.party.iter().any(|k| k.alive()) && self.spotted() {
+        if hooks::step(self) || self.can_fight() && self.spotted() {
             return;
         }
         self.grace -= 1;
-        if self.afloat() {
-            return self.bob();
+        if !hooks::strolled(self) {
+            self.rustle();
         }
-        if self.rolled() {
+    }
+
+    pub(crate) fn can_fight(&self) -> bool {
+        self.party.iter().any(|kin| kin.alive())
+    }
+
+    /// Now and then somebody steps out of the grass.
+    fn rustle(&mut self) {
+        let m = self.m();
+        if self.grace >= 0
+            || !wild_tile(self.tile(self.map, self.x, self.y))
+            || m.wild.is_empty()
+            || !self.can_fight()
+            || hooks::quiet(self)
+            || !self.rng.pct(WILD)
+        {
             return;
         }
-        let m = self.m();
-        if self.grace < 0
-            && wild_tile(self.tile(self.map, self.x, self.y))
-            && !m.wild.is_empty()
-            && self.party.iter().any(|k| k.alive())
-            && !story::quiet(self)
-            && self.rng.pct(10)
-        {
-            let mut r = self.rng.below(m.wild.iter().map(|w| w.1).sum());
-            let sp = m
-                .wild
-                .iter()
-                .find(|w| {
-                    if r < w.1 {
-                        true
-                    } else {
-                        r -= w.1;
-                        false
-                    }
-                })
-                .unwrap()
-                .0;
-            let l = m.lvls.0 + self.rng.below((m.lvls.1 - m.lvls.0 + 1) as u32) as u8;
-            self.synth.sfx(Sfx::Alert);
-            let k = Kin::wild(sp, l, &mut self.rng);
-            let k = self.flock(k);
-            self.fade_to(Go::Fight(Foe::Wild, vec![k]));
-        }
+        let kind = self.rng.weighted(m.wild);
+        let (least, most) = m.lvls;
+        let level = least + self.rng.below((most - least + 1) as u32) as u8;
+        self.synth.sfx(Sfx::Alert);
+        let kin = Kin::wild(kind, level, &mut self.rng);
+        let kin = hooks::wild(self, kin);
+        self.fade_to(Go::Fight(Foe::Wild, vec![kin]));
     }
 
     /// Keepers challenge anyone who crosses their line of sight.
@@ -203,23 +163,35 @@ impl Game {
         let m = self.m();
         for y in 0..m.h() {
             for x in 0..m.w() {
-                let Some(Ent::Keeper(k, d)) = self.here(self.map, x, y) else { continue };
-                if self.flags[*k] || self.story.rested.contains(k) || story::waits(*k, &self.flags).is_some() {
+                let Some(&Ent::Keeper(keeper, dir)) = self.here(self.map, x, y) else {
                     continue;
+                };
+                if self.wants_battle(keeper) && self.in_sight(keeper, (x, y), dir) {
+                    self.synth.sfx(Sfx::Alert);
+                    self.ev.push_back(Ev::Emote(x, y, 0));
+                    self.duel(keeper);
+                    return true;
                 }
-                let (dx, dy) = delta(*d);
-                for i in 1..=story::duel(*k).map_or(4, |d| d.sight) {
-                    let (sx, sy) = (x + dx * i, y + dy * i);
-                    if (sx, sy) == (self.x, self.y) {
-                        self.synth.sfx(Sfx::Alert);
-                        self.ev.push_back(Ev::Emote(x, y, 0));
-                        self.duel(*k);
-                        return true;
-                    }
-                    if self.blocked(self.map, sx, sy) {
-                        break;
-                    }
-                }
+            }
+        }
+        false
+    }
+
+    fn wants_battle(&self, keeper: usize) -> bool {
+        !self.flags[keeper] && !self.story.rested.contains(&keeper) && story::waits(keeper, &self.flags).is_none()
+    }
+
+    /// Whether the player stands where this keeper is looking, with nothing in between.
+    fn in_sight(&self, keeper: usize, (x, y): (i32, i32), dir: u8) -> bool {
+        let (dx, dy) = delta(dir);
+        let sight = story::duel(keeper).map_or(4, |duel| duel.sight);
+        for i in 1..=sight {
+            let (x, y) = (x + dx * i, y + dy * i);
+            if (x, y) == (self.x, self.y) {
+                return true;
+            }
+            if self.blocked(self.map, x, y) {
+                return false;
             }
         }
         false

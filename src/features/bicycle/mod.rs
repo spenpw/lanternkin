@@ -11,8 +11,47 @@ pub mod art;
 use crate::data::*;
 use crate::engine::audio::Sfx;
 use crate::features::skills;
-use crate::game::{Ev, Game, Pad};
+use crate::features::{hooks, Feature};
+use crate::game::Figure;
+use crate::game::{Ev, Game, Pad, WAYS};
 use crate::world::maps::*;
+
+pub static FEATURE: Feature = Feature {
+    save: |g| g.wheels.to_save(),
+    load: |g, key, n| {
+        if key == "wheels" {
+            g.wheels.load(n);
+        }
+    },
+    forget: |g| g.wheels = Default::default(),
+    enter: |g, _| g.wheels_arrive(),
+    frame: Game::wheels_frame,
+    steer: |g| g.cycling().then(|| g.steer()),
+    pace: |g, pad| (!g.puzzle.rolling()).then(|| g.pace(pad)),
+    fixed: |g, map, x, y| at(map, x, y, &g.flags).is_some(),
+    strolled: |g| !g.afloat() && g.rolled(),
+    touch: Game::wheel_talk,
+    idle: Game::ring,
+    floor: art::stones,
+    stand: |g, figures| {
+        for (x, y, spot) in standing(g.map, &g.flags) {
+            let Spot::Who(who) = spot else {
+                figures.push(Figure::own(x, y, |g, _| art::parked(&mut g.cv)));
+                continue;
+            };
+            if g.wants_word(who) {
+                figures.push(Figure::mark(x, y, false));
+            }
+            figures.push(Figure::person(x, y, FOLK[who].look, g.facing_of(x, y, FOLK[who].dir)));
+        }
+    },
+    hero: |g| (g.cycling() && !g.riding()).then_some(Game::draw_rider),
+    alone: Game::cycling,
+    heed: Game::heed,
+    lamp: Game::headlamp,
+    signs: art::errand,
+    ..Feature::PLAIN
+};
 
 /// The bicycle is yours; Tansy has talked about running; warm buns have been delivered once.
 pub const F_BIKE: usize = 179;
@@ -227,7 +266,6 @@ fn why_not(map: usize) -> &'static str {
     }
 }
 
-const DIRS: [(u16, u8); 4] = [(Pad::UP, UP), (Pad::DOWN, DOWN), (Pad::LEFT, LEFT), (Pad::RIGHT, RIGHT)];
 /// A rising scale for the stones, five notes to the octave.
 fn note(i: i32) -> f32 {
     392.0 * 2f32.powf(([0, 2, 4, 7, 9][i as usize % 5] + 12 * (i / 5)) as f32 / 12.0)
@@ -248,7 +286,7 @@ impl Game {
             (w.press, w.still) = (0, 0);
         }
         w.seen = self.ticks;
-        for (b, d) in DIRS {
+        for (b, d) in WAYS {
             if !p.held(b) {
                 w.held.retain(|h| *h != d);
             } else if !w.held.contains(&d) {
@@ -376,9 +414,7 @@ impl Game {
         let (ahead, next) = ((self.x + on.0, self.y + on.1), (self.x + q.0, self.y + q.1));
         let m = self.m();
         // Stop for people and things worth facing, and never roll through a door nobody asked for.
-        let company = m.ent(next.0, next.1).is_some()
-            || at(self.map, next.0, next.1, &self.flags).is_some()
-            || crate::features::lessons::at(self.map, next.0, next.1, &self.lessons).is_some();
+        let company = m.ent(next.0, next.1).is_some() || hooks::fixed(self, self.map, next.0, next.1);
         if want >> 1 != self.dir >> 1
             && self.wheels.run > 0
             && self.wheels.coast < COAST

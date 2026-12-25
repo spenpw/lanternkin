@@ -5,8 +5,8 @@ use crate::data::*;
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::*;
 use crate::engine::pad::Pad;
+use crate::features::hooks;
 use crate::game::Game;
-use crate::story;
 
 const MOST: i32 = 99;
 /// Every recipe, then every charm but the first, which is none at all.
@@ -68,7 +68,7 @@ pub(super) fn keys(g: &mut Game, cursor: &mut usize, pad: &Pad, turn: &mut Turn)
     for (have, need) in g.mats.iter_mut().zip(needs) {
         *have -= need;
     }
-    let more = story::spare(g);
+    let more = hooks::spare(g);
     let count = match good {
         Good::Item(item) => &mut g.bag[item],
         Good::Charm(charm) => &mut g.charms[charm],

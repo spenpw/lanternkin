@@ -1,50 +1,107 @@
-//! The box at the bottom of the screen: pages of words, typed out, and a question at the end.
-
-use crate::engine::gfx::{has_glyph, wrap, AMBER, CREAM, DIM, W};
+//! The box at the bottom of the screen: pages of words, typed out, and perhaps a question at the end.
+use crate::engine::audio::Sfx;
+use crate::engine::gfx::{has_glyph, wrap, Canvas, AMBER, CREAM, DIM, W};
+use crate::engine::pad::Pad;
 use crate::game::{Ev, Game};
 
+const WIDTH: i32 = 292;
+const LINES: usize = 3;
+
 pub(crate) struct Dialog {
-    pub(super) pages: Vec<Vec<String>>,
-    pub(super) page: usize,
-    pub(super) typed: usize,
-    pub(super) yes: Option<Vec<Ev>>,
-    pub(super) cur: usize,
+    pages: Vec<Vec<String>>,
+    page: usize,
+    /// Letters of this page shown so far.
+    typed: usize,
+    /// For a question: what follows a yes, and where the cursor is. 0 is "Yes".
+    yes: Option<Vec<Ev>>,
+    cursor: usize,
+}
+
+impl Dialog {
+    fn letters(&self) -> usize {
+        self.pages[self.page].iter().map(|line| line.len()).sum()
+    }
+
+    fn on_last_page(&self) -> bool {
+        self.page + 1 == self.pages.len()
+    }
+
+    fn draw(&self, c: &mut Canvas, ticks: u64) {
+        c.panel(2, 180, W - 4, 58);
+        let mut left = self.typed;
+        for (i, line) in self.pages[self.page].iter().enumerate() {
+            let shown = line.len().min(left);
+            left -= shown;
+            c.text(13, 188 + i as i32 * 15, &line[..shown], CREAM);
+        }
+        if self.typed < self.letters() {
+            return;
+        }
+        if self.on_last_page() && self.yes.is_some() {
+            c.panel(252, 138, 62, 42);
+            for (i, answer) in ["Yes", "Not yet"].iter().enumerate() {
+                let y = 143 + i as i32 * 16;
+                if i == self.cursor {
+                    c.select(256, y, 54, 15);
+                }
+                c.text(261, y + 3, answer, if i == self.cursor { AMBER } else { DIM });
+            }
+        } else if ticks / 16 % 2 == 0 {
+            c.text(302, 226, "_", AMBER);
+        }
+    }
 }
 
 impl Game {
-    pub(crate) fn open(&mut self, s: &str, yes: Option<Vec<Ev>>) {
-        debug_assert!(s.chars().all(|c| c == '\n' || has_glyph(c)), "the font can't print this: {s}");
+    /// Shows words at once. Each line of them starts a page. With `yes` it's a question.
+    pub(crate) fn open(&mut self, words: &str, yes: Option<Vec<Ev>>) {
+        debug_assert!(words.chars().all(|c| c == '\n' || has_glyph(c)), "the font can't print this: {words}");
         let mut pages = vec![];
-        for part in s.split('\n') {
-            for ch in wrap(part, 292).chunks(3) {
-                pages.push(ch.to_vec());
+        for part in words.split('\n') {
+            pages.extend(wrap(part, WIDTH).chunks(LINES).map(<[String]>::to_vec));
+        }
+        self.dlg = Some(Dialog { pages, page: 0, typed: 0, yes, cursor: 0 });
+    }
+
+    pub(super) fn dialog_keys(&mut self, pad: &Pad) {
+        let Some(dialog) = &mut self.dlg else { return };
+        let letters = dialog.letters();
+        if dialog.typed < letters {
+            if dialog.typed % 3 == 0 {
+                self.synth.sfx(Sfx::Blip);
+            }
+            dialog.typed += if self.fast_text || pad.held(Pad::B) { 4 } else { 1 };
+            if pad.hit(Pad::A) {
+                dialog.typed = letters;
+            }
+            return;
+        }
+        let last = dialog.on_last_page();
+        if last && dialog.yes.is_some() && pad.hit(Pad::UP | Pad::DOWN) {
+            dialog.cursor = 1 - dialog.cursor;
+            self.synth.sfx(Sfx::Blip);
+        }
+        if !pad.hit(Pad::A | Pad::B) {
+            return;
+        }
+        if !last {
+            dialog.page += 1;
+            dialog.typed = 0;
+            return;
+        }
+        let agreed = dialog.yes.take().filter(|_| dialog.cursor == 0 && !pad.hit(Pad::B));
+        self.dlg = None;
+        if let Some(events) = agreed {
+            self.synth.sfx(Sfx::Ok);
+            for event in events.into_iter().rev() {
+                self.ev.push_front(event);
             }
         }
-        self.dlg = Some(Dialog { pages, page: 0, typed: 0, yes, cur: 0 });
     }
 
     pub(super) fn draw_dialog(&mut self) {
-        let Some(d) = &self.dlg else { return };
-        self.cv.panel(2, 180, W - 4, 58);
-        let mut left = d.typed;
-        for (i, l) in d.pages[d.page].iter().enumerate() {
-            let n = l.len().min(left);
-            left -= n;
-            self.cv.text(13, 188 + i as i32 * 15, &l[..n], CREAM);
-        }
-        let total: usize = d.pages[d.page].iter().map(|l| l.len()).sum();
-        if d.typed >= total {
-            if d.page + 1 == d.pages.len() && d.yes.is_some() {
-                self.cv.panel(252, 138, 62, 42);
-                for (i, s) in ["Yes", "Not yet"].iter().enumerate() {
-                    if i == d.cur {
-                        self.cv.select(256, 143 + i as i32 * 16, 54, 15);
-                    }
-                    self.cv.text(261, 146 + i as i32 * 16, s, if i == d.cur { AMBER } else { DIM });
-                }
-            } else if self.ticks / 16 % 2 == 0 {
-                self.cv.text(302, 226, "_", AMBER);
-            }
+        if let Some(dialog) = &self.dlg {
+            dialog.draw(&mut self.cv, self.ticks);
         }
     }
 }

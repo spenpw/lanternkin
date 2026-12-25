@@ -4,10 +4,30 @@
 use crate::battle::{Kin, Rng};
 use crate::data::*;
 use crate::engine::gfx::*;
+use crate::features::Feature;
 use crate::game::Game;
 use crate::kin;
 use crate::world::maps::*;
 use crate::world::tiles::{hash, P};
+
+pub static FEATURE: Feature = Feature {
+    save: |g| g.gathering.to_save(),
+    load: |g, key, n| {
+        if key == "gather" {
+            g.gathering.load(n);
+        }
+    },
+    time: |g, _| g.gather(),
+    news: Game::gather_news,
+    wild: Game::flock,
+    chat: |g, x, y| {
+        if let Some(words) = g.gossip().filter(|_| g.hears_gossip(x, y)) {
+            g.say(&words);
+        }
+    },
+    floor: Game::draw_gathering,
+    ..Feature::PLAIN
+};
 
 /// Market days from the start of one gathering to the next, and how many of them it lasts.
 const EVERY: i32 = 5;
@@ -137,13 +157,14 @@ impl Game {
     }
 
     /// Lights drifting over the grass, and a few of them peeping out of it until you come close.
-    pub(crate) fn draw_gathering(&mut self, (cx, cy): (i32, i32), t: i32) {
+    pub(crate) fn draw_gathering(&self, c: &mut Canvas, t: i32) {
         let Some((m, sp)) = self.gathered() else { return };
         if m != self.map {
             return;
         }
         let map = &MAPS[m];
-        let (org, me) = (self.cv.org, (self.x, self.y));
+        let (org, me) = (c.org, (self.x, self.y));
+        let (cx, cy) = (-org.0, -org.1);
         for ty in cy / P - 1..=(cy + PH) / P + 1 {
             for tx in cx / P - 1..=(cx + PW) / P + 1 {
                 if !wild_tile(map.tile(tx, ty)) || map.ent(tx, ty).is_some() {
@@ -155,14 +176,14 @@ impl Game {
                     let k = (t + (n >> 4) as i32 % 300) % 300;
                     let up = (k.min(150 - k) * 2 / 3).clamp(0, 15);
                     if up > 0 {
-                        self.cv.org = (tx * P - cx, ty * P - cy);
+                        c.org = (tx * P - cx, ty * P - cy);
                         let s = kin::art::finish(sp, 22, false);
-                        self.cv.blit_fx(&s, -3, 12 - up, n >> 7 & 1 == 0, INK, 0.0, up);
+                        c.blit_fx(&s, -3, 12 - up, n >> 7 & 1 == 0, INK, 0.0, up);
                     }
                 }
             }
         }
-        self.cv.org = org;
+        c.org = org;
         for ty in cy / P - 1..=(cy + PH) / P + 1 {
             for tx in cx / P - 1..=(cx + PW) / P + 1 {
                 let n = hash(tx * 3 + 11, ty * 13 + self.gathering.round) as i32;
@@ -172,7 +193,7 @@ impl Game {
                 let a = t as f32 * 0.021 + (n % 628) as f32 * 0.01;
                 let (x, y) = (tx * P + P / 2 + (a.sin() * 13.0) as i32, ty * P + 2 + ((a * 1.7).cos() * 9.0) as i32);
                 let k = 0.55 + 0.45 * (a * 2.3).sin();
-                mote(&mut self.cv, x, y, k);
+                mote(c, x, y, k);
             }
         }
     }

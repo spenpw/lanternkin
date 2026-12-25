@@ -4,14 +4,14 @@
 //!
 //! The way through the chapter: the fog at Starfall lifts (`OPEN`), the Granary has Mags, a dark corridor, Orrin, the
 //! lids (`Lids`), Tibb and Sprake; Wilf opens the last door; Ada is beaten (231) and opens her own basket; that battle
-//! (`BASKET`) is won by not fighting it (232); Farwick lights up (`DAWNING`) and everybody finds a job (`CHUNK.patches`
+//! (`BASKET`) is won by not fighting it (232); Farwick lights up (`DAWNING`) and everybody finds a job (`FEATURE.patches`
 //! and `lines`).
 //!
 //! The Long Watch (watch.rs) leads back here: once 247 is set, the player is carrying Nana's reply. There is no flag
 //! for that. Ada takes it from them the next time they talk (233), and after that Wickerlorn can be asked along from
-//! the lamp (240). Nana's words at the lodge before and after are in `CHUNK.lines`. A later chunk's line for the same
+//! the lamp (240). Nana's words at the lodge before and after are in `FEATURE.lines`. A later chunk's line for the same
 //! person wins over these.
-use super::{bushel, late, Chunk, Duel, Gate, Line, Patch, Show, Trick};
+use super::{bushel, late, Duel, Feature, Gate, Line, Patch, Show, Trick};
 use crate::battle::{Action, Battle, Foe, Outcome, Step};
 use crate::data::*;
 use crate::engine::audio::{Sfx, Tune};
@@ -1483,7 +1483,7 @@ use Ent::{Actor, If, Keeper as K, Mist, Nook, Npc, Shop, Sign, Thing as It, Warp
 const OPEN: When = When::after(&[F_END, SKERRY_DONE, SPRAKE_FIRST, CORRIE_FLATS]);
 const HUSHED: When = When::before(&[LIT]);
 const HOME: When = When::after(&[LIT]);
-pub static CHUNK: Chunk = Chunk {
+pub static FEATURE: Feature = Feature {
     maps: &[
         Map {
             name: "Farwick",
@@ -1797,19 +1797,19 @@ pub static CHUNK: Chunk = Chunk {
     floor,
     paint,
     ended,
-    save: |s| {
-        if s.farwick.done > 0 {
-            format!("farwick {}\n", s.farwick.done)
+    save: |g| {
+        if g.story.farwick.done > 0 {
+            format!("farwick {}\n", g.story.farwick.done)
         } else {
             String::new()
         }
     },
-    load: |s, k, n| {
+    load: |g, k, n| {
         if let ("farwick", Some(v)) = (k, n.first()) {
-            s.farwick.done = (*v).clamp(0, 255) as u8;
+            g.story.farwick.done = (*v).clamp(0, 255) as u8;
         }
     },
-    ..Chunk::PLAIN
+    ..Feature::PLAIN
 };
 
 #[cfg(test)]
@@ -2361,7 +2361,7 @@ mod tests {
             let p = mark(m, c);
             assert!(g.here(m, p.0, p.1).is_none(), "{} {c}", MAPS[m].name);
         }
-        for l in CHUNK.lines {
+        for l in FEATURE.lines {
             let p = mark(l.map, l.mark);
             assert!(g.here(l.map, p.0, p.1).is_some());
             assert!(l.text.chars().all(|c| c == '\n' || has_glyph(c)), "{}", l.text);

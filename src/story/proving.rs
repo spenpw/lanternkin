@@ -1,6 +1,6 @@
 //! A chunk for unit tests only, and one to copy from: a small map with one of everything that mod.rs offers, and the
 //! tests that keep each of those working. It borrows the spare flags, 249 to 254.
-use super::{Chunk, Duel, Gate, Line, Page, Patch, Show, Trick};
+use super::{Duel, Feature, Gate, Line, Page, Patch, Show, Trick};
 use crate::battle::{Action, Outcome};
 use crate::data::{look, Keeper, Weather, DEW};
 use crate::engine::audio::Tune;
@@ -67,7 +67,7 @@ const RIVAL_IS: Keeper = Keeper {
     beacon: None,
 };
 
-pub static CHUNK: Chunk = Chunk {
+pub static FEATURE: Feature = Feature {
     maps: &[Map {
         name: "Proving Ground",
         biome: Biome::Indoor,
@@ -207,19 +207,19 @@ pub static CHUNK: Chunk = Chunk {
     },
     quiet: |g| g.story.proving.wards,
     spare: |g| g.story.proving.wards as i32,
-    save: |s| {
-        if s.proving.taps > 0 {
-            format!("proving {}\n", s.proving.taps)
+    save: |g| {
+        if g.story.proving.taps > 0 {
+            format!("proving {}\n", g.story.proving.taps)
         } else {
             String::new()
         }
     },
-    load: |s, k, n| {
+    load: |g, k, n| {
         if let ("proving", Some(v)) = (k, n.first()) {
-            s.proving.taps = (*v).clamp(0, 999);
+            g.story.proving.taps = (*v).clamp(0, 999);
         }
     },
-    ..Chunk::PLAIN
+    ..Feature::PLAIN
 };
 
 mod tests {

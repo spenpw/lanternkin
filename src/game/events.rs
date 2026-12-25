@@ -1,6 +1,7 @@
 //! What happens in a scene, one thing after another. Anything can queue an `Ev`, and `event` plays the one at the front.
 
 use crate::battle::Foe;
+use crate::data::FIRST_KIN;
 use crate::data::{a, Goal, Prize, CHARMS, ITEMS, QUESTS};
 use crate::engine::audio::Sfx;
 use crate::engine::pad::Pad;
@@ -14,21 +15,29 @@ use crate::menus::Menu;
 use crate::story::Show;
 use crate::world::maps::F_BEACON;
 
+/// One thing that happens. Whatever is decided by these but not yet shown still gets into the save: see `Game::to_save`.
 pub enum Ev {
     Say(String),
+    /// A question, and what follows a yes.
     Ask(String, Vec<Ev>),
+    /// Somebody is surprised: where, and the frame.
     Emote(i32, i32, i32),
     Fight(Foe, Vec<Kin>),
     Flag(usize),
+    /// An item, and how many.
     Give(usize, i32),
     Pay(i32),
+    /// A kin of this species and level travels along from now on.
     Join(u16, u8),
+    /// A rest at a hearth.
     Heal,
+    /// A beacon catches: which one, and the frame.
     Light(usize, i32),
     Shop,
     Lodge,
     /// Party slot, frame, new form, and whether a heartstone did it.
     Evolve(usize, i32, u16, bool),
+    /// A favour, by number: taken on, or done.
     Accept(usize),
     Reward(usize),
     Charm(u8),
@@ -58,202 +67,162 @@ pub enum Ev {
     Wood(candlewood::Act),
 }
 
+/// How good the gifts of a kin that joins as part of the story are, at the least.
+const STORY_GIFT: u8 = 6;
+/// Frames that somebody's surprise shows for.
+const EMOTE: i32 = 36;
+/// The frame on which a beacon's colour comes back, and the one on which it has finished lighting.
+const LIT: i32 = 60;
+const LIGHT: i32 = 130;
+
 /// A kin that joins as part of the story, so none of its gifts is poor.
-pub(super) fn newcomer(sp: u16, l: u8, rng: &mut Rng) -> Kin {
-    let mut k = Kin::wild(sp, l, rng);
-    for g in &mut k.gift {
-        *g = (*g).max(6);
-    }
-    k.hp = k.max_hp();
-    k
+pub(super) fn newcomer(kind: u16, level: u8, rng: &mut Rng) -> Kin {
+    Kin::wild(kind, level, rng).gifted(STORY_GIFT)
 }
 
 impl Game {
-    pub fn say(&mut self, s: &str) {
-        self.ev.push_back(Ev::Say(s.to_string()));
+    pub fn say(&mut self, words: &str) {
+        self.ev.push_back(Ev::Say(words.to_string()));
     }
 
-    pub(super) fn event(&mut self, e: Ev, p: &Pad) {
-        match e {
-            Ev::Say(s) => self.open(&s, None),
-            Ev::Ask(s, v) => self.open(&s, Some(v)),
-            Ev::Emote(x, y, t) => {
-                if t < 36 {
-                    self.ev.push_front(Ev::Emote(x, y, t + 1))
-                }
-            }
-            Ev::Fight(f, k) => {
-                self.synth.sfx(Sfx::Alert);
-                self.fade_to(Go::Fight(f, k))
-            }
-            Ev::Flag(f) => self.flags[f] = true,
-            Ev::Give(it, n) => {
-                self.bag[it] = (self.bag[it] + n).min(99);
-                self.synth.sfx(Sfx::Level);
-                self.open(
-                    &if n == 1 {
-                        format!("You found {}!", a(ITEMS[it].name))
-                    } else {
-                        format!("You found {n} {}s!", ITEMS[it].name)
-                    },
-                    None,
-                );
-            }
-            Ev::Pay(n) => {
-                self.coins += n;
+    /// Plays one event for a frame. Those that take longer put themselves back at the front of the queue.
+    pub(super) fn event(&mut self, event: Ev, pad: &Pad) {
+        match event {
+            Ev::Say(words) => self.open(&words, None),
+            Ev::Ask(question, yes) => self.open(&question, Some(yes)),
+            Ev::Emote(x, y, frame) if frame < EMOTE => self.ev.push_front(Ev::Emote(x, y, frame + 1)),
+            Ev::Wait(frames) if frames > 1 => self.ev.push_front(Ev::Wait(frames - 1)),
+            Ev::Emote(..) | Ev::Wait(_) => {}
+            Ev::Flag(flag) => self.flags[flag] = true,
+            Ev::Do(act) => act(self),
+
+            Ev::Give(item, count) => self.receive_item(item, count),
+            Ev::Pay(coins) => {
+                self.coins += coins;
                 self.synth.sfx(Sfx::Coin);
-                self.open(&format!("You received {n} coins."), None);
+                self.open(&format!("You received {coins} coins."), None);
             }
-            Ev::Join(sp, l) => {
-                let k = newcomer(sp, l, &mut self.rng);
-                (self.seen[sp as usize], self.friend[sp as usize]) = (true, true);
-                self.synth.sfx(Sfx::Catch);
-                if self.party.is_empty() && self.lodge.is_empty() && matches!(sp, 0 | 2 | 4) {
-                    self.story.first = Some(sp);
-                }
-                let n = k.name();
-                let lodge = self.party.len() >= 6;
-                if lodge {
-                    self.lodge.push(k)
-                } else {
-                    self.party.push(k)
-                }
-                self.ev.push_front(Ev::Name((lodge, if lodge { self.lodge.len() } else { self.party.len() } - 1)));
-                self.open(&format!("{n} joined you!"), None);
+            Ev::Charm(charm) => self.receive_charm(charm as usize),
+            Ev::Lesson(lesson) => self.lesson_get(lesson),
+            Ev::Accept(quest) => {
+                self.quests[quest] = (1, 0);
+                self.synth.sfx(Sfx::Level);
+                self.open(&format!("Favour noted: {}.", QUESTS[quest].name), None);
                 self.autosave();
             }
-            Ev::Heal => {
-                for k in &mut self.party {
-                    k.heal_full();
-                }
-                self.home = (self.map, self.x, self.y);
-                self.synth.sfx(Sfx::Heal);
-                if !self.party.is_empty() {
-                    self.open("Everyone is rested and glowing.", None);
-                    self.autosave();
-                }
+            Ev::Reward(quest) => self.reward(quest),
+
+            Ev::Join(kind, level) => self.join(kind, level),
+            Ev::Heal => self.rest(),
+            Ev::Light(beacon, frame) => self.light_beacon(beacon, frame),
+            Ev::Evolve(kin, frame, form, heartstone) => self.evolve(kin, frame, form, heartstone, pad),
+            Ev::Puzzle(act) => self.puzzle_act(act),
+            Ev::Skill(act) => self.skill_act(act, pad.hit(Pad::A | Pad::B)),
+            Ev::Wheels(act) => self.wheels_act(act),
+            Ev::Wood(act) => self.wood_event(act),
+
+            Ev::Fight(foe, team) => {
+                self.synth.sfx(Sfx::Alert);
+                self.fade_to(Go::Fight(foe, team));
             }
-            Ev::Light(n, t) => {
-                if t == 0 {
-                    self.synth.sfx(Sfx::Beacon);
-                }
-                if t == 60 && n < 3 {
-                    self.flags[F_BEACON + n] = true;
-                }
-                if t < 130 {
-                    self.ev.push_front(Ev::Light(n, t + 1));
-                } else if n < 3 {
-                    self.open(
-                        &format!(
-                            "The {} Light burns again! Colour floods back, and somewhere nearby the fog lets go.",
-                            ["Moss", "Kiln", "Salt"][n]
-                        ),
-                        None,
-                    );
-                    if F_BEACON + n == flame::F_ABLE {
-                        self.ev.push_front(Ev::Say(flame::ABLE.into()));
-                    }
-                    self.autosave();
-                }
-            }
+            Ev::Go(map, x, y, dir) => self.fade_to(Go::Warp(map, x, y, dir)),
+            Ev::Show(show) => self.fade_to(Go::Show(show)),
+            Ev::Play(pastime) => self.fade_to(Go::Play(pastime)),
+            Ev::Ending => self.fade_to(Go::Ending),
+
             Ev::Shop => self.menu.push(Menu::Shop(0)),
             Ev::Lodge => self.menu.push(Menu::Lodge(0, 0)),
-            Ev::Accept(q) => {
-                self.quests[q] = (1, 0);
-                self.synth.sfx(Sfx::Level);
-                self.open(&format!("Favour noted: {}.", QUESTS[q].name), None);
-                self.autosave();
-            }
-            Ev::Reward(q) => {
-                self.quests[q].0 = 2;
-                if let Goal::Bring(m, n) = QUESTS[q].goal {
-                    self.mats[m] = (self.mats[m] - n).max(0);
-                }
-                self.ev.push_front(Ev::Pay(QUESTS[q].coins));
-                self.ev.push_front(match QUESTS[q].prize {
-                    Prize::Item(i, n) => Ev::Give(i, n),
-                    Prize::Charm(c) => Ev::Charm(c),
-                });
-                self.autosave();
-            }
-            Ev::Charm(c) => {
-                self.charms[c as usize] = (self.charms[c as usize] + 1).min(99);
-                self.synth.sfx(Sfx::Level);
-                self.open(
-                    &format!(
-                        "You received {}! {}\nGive it to a kin from the Kin menu.",
-                        a(CHARMS[c as usize].name),
-                        CHARMS[c as usize].desc
-                    ),
-                    None,
-                );
-            }
-            Ev::Evolve(i, t, to, stone) => {
-                if i >= self.party.len() {
-                    return;
-                }
-                if !stone && (30..150).contains(&t) && p.hit(Pad::B) {
-                    self.synth.sfx(Sfx::Back);
-                    return self.open(
-                        &format!(
-                            "{} settled back down. It can always try again after its next level.",
-                            self.party[i].name()
-                        ),
-                        None,
-                    );
-                }
-                if t == 0 {
-                    self.synth.sfx(Sfx::Flicker);
-                }
-                if t == 150 {
-                    let k = &mut self.party[i];
-                    {
-                        let (old, hp) = (k.name(), k.max_hp());
-                        let knew = k.known();
-                        k.sp = to;
-                        k.keep(&knew);
-                        k.hp += k.max_hp() - hp;
-                        let new = k.species().name;
-                        (self.seen[to as usize], self.friend[to as usize]) = (true, true);
-                        self.synth.sfx(Sfx::Catch);
-                        self.toast = (0, format!("{old} blazed up into {new}!"));
-                        for (q, s) in QUESTS.iter().zip(&mut self.quests) {
-                            if matches!(q.goal, Goal::Blaze(_)) && s.0 == 1 {
-                                s.1 += 1;
-                            }
-                        }
-                    }
-                }
-                if t > 200 && (p.hit(Pad::A) || t > 420) {
-                    self.autosave();
-                    return;
-                }
-                self.ev.push_front(Ev::Evolve(i, t + 1, to, stone));
-            }
-            Ev::Puzzle(a) => self.puzzle_act(a),
-            Ev::Skill(a) => self.skill_act(a, p.hit(Pad::A | Pad::B)),
-            Ev::Wheels(a) => self.wheels_act(a),
-            Ev::Ending => self.fade_to(Go::Ending),
-            Ev::Wait(n) => {
-                if n > 1 {
-                    self.ev.push_front(Ev::Wait(n - 1))
-                }
-            }
-            Ev::Go(m, x, y, d) => self.fade_to(Go::Warp(m, x, y, d)),
-            Ev::Do(f) => f(self),
-            Ev::Show(s) => self.fade_to(Go::Show(s)),
-            Ev::Play(n) => self.fade_to(Go::Play(n)),
-            Ev::Wood(a) => self.wood_event(a),
-            Ev::Market(i) => self.menu.push(Menu::Market(i, 0)),
-            Ev::Lesson(i) => self.lesson_get(i),
-            Ev::Tutor(i) => self.menu.push(Menu::Lesson(lessons::Page::Tutor(i, 0))),
+            Ev::Market(cart) => self.menu.push(Menu::Market(cart, 0)),
+            Ev::Tutor(tutor) => self.menu.push(Menu::Lesson(lessons::Page::Tutor(tutor, 0))),
             Ev::Flame => self.menu.push(Menu::Flame(Reading::choose())),
-            Ev::Name(w) => {
-                if let Some(k) = self.whose(w) {
-                    let n = Naming::new(w, k, true, self.reads_flames());
-                    self.menu.push(Menu::Name(n));
+            Ev::Name(who) => {
+                if let Some(kin) = self.whose(who) {
+                    let naming = Naming::new(who, kin, true, self.reads_flames());
+                    self.menu.push(Menu::Name(naming));
                 }
             }
+        }
+    }
+
+    fn receive_item(&mut self, item: usize, count: i32) {
+        self.bag[item] = (self.bag[item] + count).min(99);
+        self.synth.sfx(Sfx::Level);
+        let name = ITEMS[item].name;
+        let words = if count == 1 {
+            format!("You found {}!", a(name))
+        } else {
+            format!("You found {count} {name}s!")
+        };
+        self.open(&words, None);
+    }
+
+    fn receive_charm(&mut self, charm: usize) {
+        self.charms[charm] = (self.charms[charm] + 1).min(99);
+        self.synth.sfx(Sfx::Level);
+        let about = &CHARMS[charm];
+        let words = format!("You received {}! {}\nGive it to a kin from the Kin menu.", a(about.name), about.desc);
+        self.open(&words, None);
+    }
+
+    /// A favour is handed in: materials go, and coins and a prize come.
+    fn reward(&mut self, quest: usize) {
+        let favour = &QUESTS[quest];
+        self.quests[quest].0 = 2;
+        if let Goal::Bring(mat, count) = favour.goal {
+            self.mats[mat] = (self.mats[mat] - count).max(0);
+        }
+        self.ev.push_front(Ev::Pay(favour.coins));
+        self.ev.push_front(match favour.prize {
+            Prize::Item(item, count) => Ev::Give(item, count),
+            Prize::Charm(charm) => Ev::Charm(charm),
+        });
+        self.autosave();
+    }
+
+    fn join(&mut self, kind: u16, level: u8) {
+        let kin = newcomer(kind, level, &mut self.rng);
+        (self.seen[kind as usize], self.friend[kind as usize]) = (true, true);
+        self.synth.sfx(Sfx::Catch);
+        if self.party.is_empty() && self.lodge.is_empty() && FIRST_KIN.contains(&kind) {
+            self.story.first = Some(kind);
+        }
+        let name = kin.name();
+        let place = self.take_in(kin);
+        self.ev.push_front(Ev::Name(place));
+        self.open(&format!("{name} joined you!"), None);
+        self.autosave();
+    }
+
+    /// A rest at a hearth, which is home from now on.
+    fn rest(&mut self) {
+        self.mend_all();
+        self.home = (self.map, self.x, self.y);
+        self.synth.sfx(Sfx::Heal);
+        if !self.party.is_empty() {
+            self.open("Everyone is rested and glowing.", None);
+            self.autosave();
+        }
+    }
+
+    /// One frame of a beacon catching. The last light, at the top of the tower, has words of its own.
+    fn light_beacon(&mut self, beacon: usize, frame: i32) {
+        let last = beacon == 3;
+        match frame {
+            0 => self.synth.sfx(Sfx::Beacon),
+            LIT if !last => self.flags[F_BEACON + beacon] = true,
+            _ => {}
+        }
+        if frame < LIGHT {
+            self.ev.push_front(Ev::Light(beacon, frame + 1));
+        } else if !last {
+            let name = ["Moss", "Kiln", "Salt"][beacon];
+            let words =
+                format!("The {name} Light burns again! Colour floods back, and somewhere nearby the fog lets go.");
+            self.open(&words, None);
+            if F_BEACON + beacon == flame::F_ABLE {
+                self.ev.push_front(Ev::Say(flame::ABLE.into()));
+            }
+            self.autosave();
         }
     }
 }

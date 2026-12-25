@@ -23,7 +23,7 @@
 //!   listed.
 //! - A clue comes from anyone who already stands on a map. Leave `say` empty if their usual words tell it.
 use super::trials_isles::{hero, place, tile};
-use super::{Chunk, Page, Patch, Trick};
+use super::{Feature, Page, Patch, Trick};
 use crate::battle::{Action, Battle, Foe, Kin, Outcome, Rng, Step};
 use crate::data::*;
 use crate::engine::audio::{Sfx, Tune};
@@ -500,7 +500,7 @@ const WOOD_MAP: Map = Map {
     ],
 };
 
-pub static CHUNK: Chunk = Chunk {
+pub static FEATURE: Feature = Feature {
     maps: &[SHELF_MAP, BELOW_MAP, WINTER_MAP, WOOD_MAP],
     patches: &[
         // Where each of them used to stand there is a trace, and the way in is beside it.
@@ -592,22 +592,22 @@ pub static CHUNK: Chunk = Chunk {
         stand(g, c, t, true);
         above(g, c, t);
     },
-    save: |s| {
-        let c = &s.legends_a.clues;
+    save: |g| {
+        let c = &g.story.legends_a.clues;
         if c.iter().all(|c| *c == 0) {
             String::new()
         } else {
             format!("legends {}\n", c.map(|c| c.to_string()).join(" "))
         }
     },
-    load: |s, k, n| {
+    load: |g, k, n| {
         if k == "legends" {
-            for (c, v) in s.legends_a.clues.iter_mut().zip(n) {
+            for (c, v) in g.story.legends_a.clues.iter_mut().zip(n) {
                 *c = (*v & 7) as u8;
             }
         }
     },
-    ..Chunk::PLAIN
+    ..Feature::PLAIN
 };
 
 // ---------------------------------------------------------------- clues and pages
@@ -2978,11 +2978,11 @@ pub(super) mod tests {
         }
         // Silly lines in a save do no harm.
         let mut s = State::default();
-        let mut st = super::super::State::default();
-        (CHUNK.load)(&mut st, "legends", &[-1, 900, 3]);
+        let mut st = Game::new(1, None);
+        (FEATURE.load)(&mut st, "legends", &[-1, 900, 3]);
         s.clues[..3].copy_from_slice(&[7, 4, 3]);
-        assert_eq!(st.legends_a, s);
-        assert_eq!((CHUNK.save)(&super::super::State::default()), "");
+        assert_eq!(st.story.legends_a, s);
+        assert_eq!((FEATURE.save)(&Game::new(1, None)), "");
     }
 
     #[test]
@@ -3010,7 +3010,7 @@ pub(super) mod tests {
                 );
             }
         }
-        for m in CHUNK.maps {
+        for m in FEATURE.maps {
             let mut g = Game::new(1, None);
             g.map = MAPS.iter().position(|n| n.name == m.name).unwrap();
             for t in [&STONE, &PLAQUE, &TRACE] {

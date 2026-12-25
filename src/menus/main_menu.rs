@@ -4,12 +4,12 @@ use super::{choose, guide, Menu, Turn};
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::*;
 use crate::engine::pad::Pad;
+use crate::features::hooks;
 use crate::features::lessons;
 use crate::game::Game;
-use crate::story;
 use crate::world::maps::F_BEACON;
 
-/// Each entry, and what choosing it does. Something in the story may close one for a while: see `Chunk::bars`.
+/// Each entry, and what choosing it does. Something in the story may close one for a while: see `Feature::bars`.
 const ENTRIES: [(&str, fn(&mut Game, &mut Turn)); 10] = [
     ("Kin", |g, turn| turn.open = (!g.party.is_empty()).then_some(Menu::Party(0, None))),
     ("Bag", |_, turn| turn.open = Some(Menu::Bag(0))),
@@ -37,7 +37,7 @@ pub(super) fn keys(g: &mut Game, cursor: &mut usize, pad: &Pad, turn: &mut Turn)
         return;
     }
     let (name, open) = ENTRIES[*cursor];
-    if let Some(why) = story::bars(g, name) {
+    if let Some(why) = hooks::bars(g, name) {
         g.toast = (150, why.into());
         g.synth.sfx(Sfx::Bump);
         turn.close = true;
