@@ -11,4 +11,5 @@ for f in ce/gen/LK*.bin; do n=$(basename "$f" .bin); "$SDK/.tools/CEdev/bin/conv
 (cd "$SDK" && source ./env.sh > /dev/null 2>&1; cd "$OLDPWD/ce" && "$SDK/compiler/bin/cargo" ce build)
 python3 -I ce/frames.py ce/target/ez80-none-elf/release/ce/LANTERN.s 900
 cp ce/target/ez80-none-elf/release/ce/LANTERN*.8x? ce/dist/
+bash ce/repack.sh "$SDK/.tools/CEdev/bin/convbin" ce/dist
 ls -l ce/dist
