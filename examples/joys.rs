@@ -24,6 +24,7 @@ fn main() {
     if on("names") { names(&out); }
     if on("rivals") { rivals(&out); }
     if on("gather") { gather(&out); }
+    if on("leaf") { leaf(&out); }
 }
 fn names(out: &dyn Fn(&str, &Game)) {
     let wide = |g: &mut Game| { g.party[1].nick = lanternkin::names::clean("Miss Ember"); g.party[2].nick = lanternkin::names::clean("WWWWWWWWWWWWWWWWW"); g.lodge[0].nick = g.party[2].nick; };
@@ -86,5 +87,25 @@ fn gather(out: &dyn Fn(&str, &Game)) {
             wait(&mut g, 10);
             out("gather5", &g);
         }
+    }
+}
+fn leaf(out: &dyn Fn(&str, &Game)) {
+    for (i, n) in [(0, 60), (1, 256)] {
+        let mut g = start(WICK, 6, 9, &ALL, "", |g| { for j in 0..n { (g.friend[j], g.seen[j]) = (true, true); } if i == 0 { g.leaf[0] = true; } });
+        taps(&mut g, &[Pad::START]);
+        if i == 0 { out("leaf0", &g); }
+        taps(&mut g, &[Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::DOWN, Pad::A]);
+        if i == 0 { out("leaf1", &g); }
+        taps(&mut g, &[Pad::A]);
+        out(if i == 0 { "leaf2" } else { "leaf3" }, &g);
+        if i == 0 { continue; }
+        taps(&mut g, &[Pad::UP, Pad::A]);
+        wait(&mut g, 200);
+        out("leaf4", &g);
+        for _ in 0..12 { tap(&mut g, Pad::A); wait(&mut g, 60); }
+        taps(&mut g, &[Pad::B, Pad::B, Pad::B, Pad::START, Pad::A, Pad::A, Pad::UP, Pad::UP]);
+        out("leaf5", &g);
+        taps(&mut g, &[Pad::A, Pad::A, Pad::A]);
+        out("leaf6", &g);
     }
 }

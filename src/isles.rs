@@ -32,7 +32,7 @@ pub const DOWN_MAP: Map = Map { name: "Buttercup Down", biome: Biome::Meadow, tu
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     ], ents: &[('1', ':', Warp(WICK, '8', RIGHT)), ('A', '.', Keeper(16, UP)), ('B', '.', Item(14, DEW, 2)), ('C', '.', Item(15, LANTERN, 3)), ('E', '.', Item(16, HONEY, 1)), ('F', '.', Npc(look::ELDER, DOWN, &[(F_ALWAYS, "Every kin has a temper. Eager ones are quick, Sturdy ones are tough. Look at their details page."), (F_BEACON, "Points! Each level earns a kin one training point. Spend them from the Kin menu, and change your mind any time.")])), ('g', '.', Nook(3, Find(&[Prize::Item(HONEY, 1)]))), ('d', '.', Nook(4, Snag(PRUNE))), ('e', '.', Nook(5, Find(&[Prize::Item(BALM, 2), Prize::Item(DEW, 2)])))] };
 #[rustfmt::skip]
-pub const WHISPER_MAP: Map = Map { name: "Whisperwood", biome: Biome::Forest, tune: Tune::Whisper, roof: 0, lit_by: F_BEACON, dark: false, wild: &[(26, 14), (107, 13), (28, 12), (30, 11), (71, 10), (122, 9), (129, 8), (186, 7), (44, 6), (36, 5), (133, 4), (188, 3), (119, 3), (128, 3)], lvls: (10, 13), rows: &[
+pub const WHISPER_MAP: Map = Map { name: "Whisperwood", biome: Biome::Forest, tune: Tune::Whisper, roof: 0, lit_by: F_BEACON, dark: false, wild: &[(26, 14), (107, 13), (28, 12), (30, 11), (71, 10), (122, 9), (129, 8), (186, 7), (44, 6), (36, 5), (133, 4), (188, 3), (119, 3), (128, 3), (4, 3)], lvls: (10, 13), rows: &[
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",
     "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT",

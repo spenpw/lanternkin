@@ -9,6 +9,7 @@ use crate::gfx::*;
 use crate::host::{Host, Word};
 use crate::kin_art;
 use crate::isles::local_sky;
+use crate::leaf;
 use crate::lessons;
 use crate::maps::*;
 use crate::names::{self, Naming};
@@ -103,6 +104,7 @@ enum Menu {
     Market(usize, usize),
     Lesson(lessons::Page),
     Name(Naming),
+    Leaf(usize),
 }
 
 enum Mode { Title(usize), World, Battle(Box<Arena>), Ending(i32), Play(Box<Play>) }
@@ -134,6 +136,8 @@ pub struct Game {
     /// Keepers who will want a rematch, and when.
     pub embers: rekindle::Embers,
     pub gathering: gather::Gathering,
+    /// Prizes taken for filling the journal.
+    pub leaf: [bool; leaf::N],
     /// Lessons owned.
     pub lessons: [bool; lessons::N],
     /// 0 gentle, 1 standard, 2 fierce.
@@ -204,7 +208,8 @@ pub fn draw_party(c: &mut Canvas, list: &[Kin], cur: usize, title: &str, t: u64)
 }
 
 const MAIN: [&str; 10] = ["Kin", "Bag", "Craft", "Lessons", "Favours", "Journal", "Map", "Save", "Options", "Close"];
-const ACTS: [&str; 7] = ["Details", "Train", "Charm", "Teach", "Name", "Lead party", "Cancel"];
+/// What can be done with a kin. Gilding takes a brush.
+fn acts(brush: bool) -> &'static [&'static str] { if brush { &["Details", "Train", "Charm", "Teach", "Name", "Lead party", "Gild", "Cancel"] } else { &["Details", "Train", "Charm", "Teach", "Name", "Lead party", "Cancel"] } }
 /// Name, amount made and materials for a row of the crafting list: items first, then charms.
 fn recipe(i: usize) -> (&'static str, i32, [i32; 4]) {
     if i < RECIPES.len() { let r = &RECIPES[i]; (ITEMS[r.0].name, r.1, r.2) } else { let c = &CHARMS[i - RECIPES.len() + 1]; (c.name, 1, c.mats) }
@@ -225,7 +230,7 @@ impl Game {
     pub fn new(seed: u64, save: Option<&str>) -> Self {
         let mut g = Game {
             cv: Canvas::new(), synth: Synth::new(), save_out: None, host: Host::default(), quit: false, drawing: true, flags: [false; N_FLAGS], map: WICK, x: 6, y: 9, dir: DOWN,
-            party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, village: Village::new(seed), embers: Default::default(), gathering: Default::default(), lessons: [false; lessons::N], level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()], been: (0..MAPS.len()).map(|m| m == WICK).collect(),
+            party: vec![], lodge: vec![], bag: std::array::from_fn(|i| [2, 0, 0, 0, 3].get(i).copied().unwrap_or(0)), charms: [0; N_CHARMS], mats: [0; 4], quests: [(0, 0); N_QUESTS], trial: 0, village: Village::new(seed), embers: Default::default(), gathering: Default::default(), leaf: [false; leaf::N], lessons: [false; lessons::N], level: 1, coins: 200, seen: vec![false; SPECIES.len()], friend: vec![false; SPECIES.len()], been: (0..MAPS.len()).map(|m| m == WICK).collect(),
             rng: Rng(seed | 1), ticks: 0, puzzle: Live::default(), cleared: vec![false; skills::N_NOOKS], home: (LODGE, 7, 7), from: (6, 9), prog: 0, step: 0, turn_wait: 0, tail: (6, 9, DOWN), tail_from: (6, 9), grace: 6,
             fast_text: false, pad: Pad::default(), mode: Mode::Title(0), menu: vec![], ev: VecDeque::new(), dlg: None, fade: None, banner: 0,
             toast: (0, String::new()), saved: save.map(|s| s.to_string()),
@@ -251,6 +256,7 @@ impl Game {
         s += &self.village.to_save();
         s += &self.embers.to_save();
         s += &self.gathering.to_save();
+        s += &format!("leaf {}\n", bits(&self.leaf));
         s += &format!("been {}\ncleared {}\n", bits(&self.been), bits(&self.cleared));
         for k in &self.party { s += &format!("party {}\n", kin(k)); }
         for k in &self.lodge { s += &format!("lodge {}\n", kin(k)); }
@@ -281,6 +287,7 @@ impl Game {
                 "flags" => bits(&mut self.flags),
                 "embers" => self.embers.load(&n),
                 "gather" => self.gathering.load(&n),
+                "leaf" => bits(&mut self.leaf),
                 "seen" => bits(&mut self.seen),
                 "friend" => bits(&mut self.friend),
                 "cleared" => bits(&mut self.cleared),
@@ -485,7 +492,7 @@ impl Game {
                 if new { self.banner = 130; }
                 self.arrived(new);
                 self.gather();
-                if new { self.gather_news(); self.relit_news(); }
+                if new { self.gather_news(); self.relit_news(); if self.toast.0 == 0 { self.leaf_news(); } }
                 if self.flags[F_START] { self.autosave(); }
             }
             Go::Fight(foe, theirs) => {
@@ -600,7 +607,7 @@ impl Game {
                 let n = k.name();
                 let first = !self.friend[k.sp as usize];
                 self.friend[k.sp as usize] = true;
-                if first { self.ev.push_back(Ev::Say(format!("{n}'s page was added to your journal!"))); }
+                if first { self.ev.push_back(Ev::Say(format!("{n}'s page was added to your journal!"))); self.leaf_news(); }
                 let lodge = self.party.len() >= 6;
                 if lodge { k.heal_full(); self.lodge.push(k); self.ev.push_back(Ev::Say(format!("Your party is full, so {n} went ahead to the hearth lodge."))); }
                 else { self.party.push(k); }
@@ -1058,8 +1065,8 @@ impl Game {
                 } }
             }
             Menu::PartyAct(i, c) => {
-                moved = mv(c, ACTS.len());
-                if a { keep = false; match *c { 0 => push = Some(Menu::Info(*i, 0)), 1 => push = Some(Menu::Train(*i, 0)), 2 => push = Some(Menu::Charm(*i, 0)), 3 => push = Some(Menu::Lesson(lessons::Page::Book(0, Some(*i)))), 4 => push = Some(Menu::Name(Naming::new((false, *i), &self.party[*i], false))), 5 => { let k = self.party.remove(*i); self.party.insert(0, k); } _ => {} } }
+                moved = mv(c, acts(self.has_brush()).len());
+                if a { keep = false; match *c { 0 => push = Some(Menu::Info(*i, 0)), 1 => push = Some(Menu::Train(*i, 0)), 2 => push = Some(Menu::Charm(*i, 0)), 3 => push = Some(Menu::Lesson(lessons::Page::Book(0, Some(*i)))), 4 => push = Some(Menu::Name(Naming::new((false, *i), &self.party[*i], false))), 5 => { let k = self.party.remove(*i); self.party.insert(0, k); } 6 => self.gild(*i), _ => {} } }
             }
             Menu::Info(i, c) => {
                 let n = self.party[*i].moves.len();
@@ -1119,6 +1126,7 @@ impl Game {
                 moved = mv(c, SPECIES.len());
                 if p.hit(Pad::RIGHT) { *c = (*c + 13).min(SPECIES.len() - 1); moved = true; }
                 if p.hit(Pad::LEFT) { *c = c.saturating_sub(13); moved = true; }
+                if a { push = Some(Menu::Leaf(leaf::first(self))); }
             }
             Menu::Map => {
                 let v = self.chart_view();
@@ -1170,6 +1178,7 @@ impl Game {
             }
             Menu::Lesson(page) => { let t = self.lesson_page(page, p); (moved, keep, push) = (t.moved, !t.close, t.push.map(Menu::Lesson)); }
             Menu::Name(n) => keep = !self.naming(n, p),
+            Menu::Leaf(c) => { let (m, done) = self.leaf_page(c, p); moved = m; if done { return self.menu.clear(); } }
             Menu::Lodge(col, c) => {
                 if (p.hit(Pad::LEFT) || p.hit(Pad::RIGHT)) && (*col == 1 || !self.lodge.is_empty()) { *col = 1 - *col; *c = 0; moved = true; }
                 moved |= mv(c, if *col == 0 { n_party } else { self.lodge.len() });
@@ -1470,6 +1479,7 @@ impl Game {
         for i in 0..self.menu.len() {
             // Full-screen pages hide whatever is below them.
             let (stock, goals): (Vec<usize>, Vec<_>) = (self.stock(), (0..N_QUESTS).map(|q| (self.progress(q), self.goal_line(q))).collect());
+            let (waiting, pages) = (self.leaves_waiting(), self.pages());
             let view = matches!(self.menu[i], Menu::Map).then(|| self.chart_view());
             let c = &mut self.cv;
             let page = |c: &mut Canvas, title: &str| { c.clear(0x352c63); for i in 0..15 { c.rect(0, i * 16, W, 8, 0x3a3069); } c.text(12, 8, title, AMBER); };
@@ -1482,6 +1492,7 @@ impl Game {
                         let y = 12 + i as i32 * 15;
                         if i == *cur { c.select(226, y - 2, 84, 15); }
                         c.text(236, y + 1, s, if i == *cur { AMBER } else { CREAM });
+                        if *s == "Journal" && waiting > 0 { c.pip(300, y + 6, if t / 16 % 2 == 0 { 0xffe9a0 } else { AMBER }); }
                     }
                     c.panel(222, 171, 92, 40);
                     c.text(232, 178, &format!("$ {}", self.coins), AMBER);
@@ -1494,8 +1505,9 @@ impl Game {
                     }
                 }
                 Menu::PartyAct(_, cur) => {
-                    c.panel(214, 78, 98, 9 + ACTS.len() as i32 * 17);
-                    for (i, s) in ACTS.iter().enumerate() {
+                    let acts = acts(self.leaf[leaf::N - 1]);
+                    c.panel(214, 78, 98, 9 + acts.len() as i32 * 17);
+                    for (i, s) in acts.iter().enumerate() {
                         let y = 85 + i as i32 * 17;
                         if i == *cur { c.select(218, y - 2, 90, 16); }
                         c.text(226, y + 1, s, if i == *cur { AMBER } else { CREAM });
@@ -1669,6 +1681,7 @@ impl Game {
                 Menu::Lesson(pg) => lessons::draw(c, pg, &lessons::View { party: &self.party, have: &self.lessons, coins: self.coins, mats: &self.mats }),
                 Menu::Journal(cur) => {
                     page(c, "Kin journal");
+                    c.text(96, 8, if waiting > 0 { "A: gold leaf, a prize!" } else { "A: gold leaf" }, if waiting > 0 && t / 16 % 2 == 0 { 0xffe9a0 } else { DIM });
                     c.text_right(308, 8, &format!("Friends {}/{}", self.friend.iter().filter(|b| **b).count(), SPECIES.len()), CREAM);
                     c.panel(8, 24, 122, 210);
                     let top = cur.saturating_sub(6).min(SPECIES.len() - 13);
@@ -1694,6 +1707,7 @@ impl Game {
                     if let Some(s) = self.fly_hint(worldmap::PLACES[self.chart.cur].map) { crate::skill_art::hint(&mut self.cv, s); }
                 },
                 Menu::Name(n) => if let Some(k) = if n.who.0 { self.lodge.get(n.who.1) } else { self.party.get(n.who.1) } { n.draw(c, k, t) },
+                Menu::Leaf(cur) => leaf::draw(c, &leaf::View { pages, taken: self.leaf, bag: self.bag }, *cur, t as i32),
                 Menu::Controls => self.host.draw_controls(c),
                 Menu::Options(cur) => {
                     let v = |f: f32| format!("< {} >", (f * 10.0).round() as i32);
