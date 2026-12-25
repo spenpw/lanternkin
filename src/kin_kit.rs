@@ -33,7 +33,7 @@ impl Kit {
     fn view(&self) -> View {
         let plan = self.plan.split(' ').next().unwrap_or("");
         if matches!(plan, "drake" | "serp" | "fish" | "gemfish" | "whale") || ["snoot", "beak", "hook", "bill", "long", "spear"].iter().any(|f| self.has(f)) { View::Side }
-        else if matches!(plan, "moth" | "owl" | "golem" | "jelly" | "crab" | "bulb" | "menhir" | "kite" | "fog" | "octo") { View::Front }
+        else if matches!(plan, "moth" | "owl" | "golem" | "jelly" | "crab" | "bulb" | "menhir" | "kite" | "fog" | "octo" | "wicker" | "post") { View::Front }
         else { View::Turned }
     }
     /// Centre line of the face, in head radii from the middle of the skull.
@@ -503,6 +503,52 @@ fn plan(k: &mut Kit, name: &str, size: f32) -> Option<At> {
                 k.p(ON, E(x - 1., y - w * 0.55, 1.5, 1.4, 0., 3));
             }
             at([54., 38., 13.], [26., 53., 13.], [4., 66.], [34., 62., 22., 8.]) }
+        "wicker" => {
+            // A lidded basket on two small feet, with something looking out of the gap.
+            skull = false;
+            k.now = Stuff::Wool;
+            for (x, y, w) in [(13f32, 68f32, 6f32), (67., 69., 6.5), (9., 60., 3.6), (72., 61., 3.4)] { k.p(BEHIND, E(x, y, w, w * 0.62, 0., 4)); }
+            k.now = Stuff::Smooth;
+            for x in [29f32, 51.] { k.limb(FAR, 4, &[(x, 66., 5.), (x, 72., 4.4)]); k.p(FAR, E(x + 0.6, 73.4, 6.4, 2.8, 0., 4)); }
+            k.limb(BEHIND, 1, &[(17., 42., 2.2), (11., 24., 2.2), (22., 7., 2.2), (40., 2., 2.4), (58., 7., 2.2), (69., 24., 2.2), (63., 42., 2.2)]);
+            k.curve(TORSO, 0, &[(14., 43.), (24., 39.), (40., 38.), (56., 39.), (66., 43.), (67., 55.), (60., 67.), (50., 72.), (30., 72.), (20., 67.), (13., 55.)]);
+            for (j, y) in [48.5f32, 53.5, 58.5, 63.5, 68.5].into_iter().enumerate() {
+                k.p(MARK, M(40., y + 2.5, 28., 0.45, 0., 4));
+                for i in 0..10 { let x = 11. + i as f32 * 6.8 + if j % 2 == 0 { 0. } else { 3.4 }; k.p(MARK, M(x + 1.7, y, 0.42, 2.2, 0., 1)); k.p(MARK, M(x - 1.7, y, 0.42, 2.2, 0., 1)); if (i + j) % 3 == 0 { k.p(MARK, M(x, y, 1.3, 1.5, 0., 1)); } }
+            }
+            k.limb(ON, 1, &[(13., 43.5, 2.), (26., 46., 2.4), (40., 47., 2.5), (54., 46., 2.4), (67., 43.5, 2.)]);
+            for i in 0..8 { let x = 17. + i as f32 * 6.6; k.p(ON, M(x, 45.6 - (x - 40.).abs() * 0.06, 0.4, 2.2, 28., 4)); }
+            k.curve(RIDGE, 4, &[(13., 43.), (15., 30.), (40., 24.), (65., 30.), (67., 43.), (40., 47.)]);
+            k.p(RIDGE, D(40., 36.5, 25., 9., 4, 0)); k.p(FACE, D(40., 38.5, 24., 6.5, 4, 0));
+            // The lid sits askew, with light along its edge.
+            k.limb(NEAR, 3, &[(13., 31.6, 0.9), (26., 30.4, 1.1), (42., 28.6, 1.1), (56., 25.4, 1.1), (67., 21.6, 0.9)]);
+            k.curve(CROWN, 0, &[(9., 30.), (15., 20.), (28., 12.5), (44., 9.), (59., 11.), (69., 17.), (71., 21.), (56., 25.), (42., 28.), (26., 30.), (12., 32.)]);
+            for (a, b, c, d) in [(16f32, 24f32, 66f32, 14.5f32), (22., 19., 62., 10.5)] { k.limb(CROWN, 1, &[(a, b, 0.5), ((a + c) / 2., (b + d) / 2. - 1.5, 0.6), (c, d + 2., 0.5)]); }
+            for i in 0..6 { let x = 19. + i as f32 * 8.6; k.p(CROWN, M(x, 25.4 - i as f32 * 1.6, 0.42, 2.6, -11., 1)); k.p(CROWN, M(x + 4., 20.2 - i as f32 * 1.5, 0.42, 2.4, -11., 1)); }
+            k.p(CROWN, E(38.5, 9., 4.4, 3.2, -11., 1)); k.p(CROWN, E(38.3, 7.6, 2.2, 1.4, -11., 3));
+            at([40., 37.5, 13.], [40., 18., 14.], [14., 64.], [40., 58., 20., 10.]) }
+        "post" => {
+            // Every inch a lamp post, until you look at the glass for long enough.
+            skull = false;
+            k.now = Stuff::Metal;
+            for (x, t) in [(33.5f32, -14f32), (46.5, 14.)] { k.p(FAR, E(x, 73.4, 5.4, 2.4, t, 0)); k.p(FAR, L(x - 1.4, 73., 0.4, x - 1.4, 75., 0.4, 4)); k.p(FAR, L(x + 1.4, 73., 0.4, x + 1.4, 75., 0.4, 4)); }
+            k.slab(TORSO, 0, 1.4, &[(32., 74.), (34., 66.), (46., 66.), (48., 74.)]);
+            k.limb(TORSO, 0, &[(40., 68., 3.4), (40., 54., 2.8), (40., 38., 2.6)]);
+            for y in [65.5f32, 62.5, 43.] { k.p(ON, E(40., y, 4.8, 1.5, 0., 1)); }
+            for y in [48f32, 52., 56.] { k.p(MARK, L(40.8, y, 0.35, 40.8, y + 2.6, 0.35, 1)); }
+            // The ladder rest is a pair of arms, politely held out.
+            k.limb(TORSO, 0, &[(40., 46.5, 2.2), (30., 46., 1.7), (24.5, 48.6, 1.6)]); k.limb(TORSO, 0, &[(40., 46.5, 2.2), (50., 46., 1.7), (55.5, 48.6, 1.6)]);
+            for x in [23.8f32, 56.2] { k.p(ON, E(x, 49.6, 2.4, 2.4, 0., 1)); }
+            k.slab(CROWN, 1, 1.2, &[(31., 41.), (33., 37.), (47., 37.), (49., 41.)]);
+            k.now = Stuff::Smooth;
+            k.p(BEHIND, E(40., 25., 23., 20., 0., 2)); // a soft halo
+            k.slab(CROWN, 3, 2., &[(24., 14.), (56., 14.), (50.5, 38.), (29.5, 38.)]);
+            k.p(CROWN, M(40., 25., 12., 10., 0., 5));
+            k.now = Stuff::Metal;
+            for (a, b) in [((24f32, 13f32), (29.5f32, 38.5f32)), ((56., 13.), (50.5, 38.5))] { k.limb(FRONT, 0, &[(a.0, a.1, 1.5), (b.0, b.1, 1.3)]); }
+            k.slab(FRONT, 0, 1.6, &[(19.5, 14.5), (28., 6.5), (52., 6.5), (60.5, 14.5)]); k.limb(FRONT, 1, &[(20.5, 14.6, 1.2), (59.5, 14.6, 1.2)]);
+            k.slab(FRONT, 0, 1., &[(33., 7.), (36., 2.), (44., 2.), (47., 7.)]); k.p(FRONT, E(40., 0.4, 2.3, 2.3, 0., 1));
+            at([40., 25., 11.], [40., 8., 10.], [40., 66.], [40., 56., 4., 10.]) }
         _ => return None,
     };
     // The young have big heads for their bodies; the grown look out from smaller ones.
@@ -791,7 +837,9 @@ pub fn build(recipe: &str, size: f32, body: Stuff) -> Option<Vec<S>> {
         (View::Turned, _) => vec![(ax - 0.45, -0.04, 1.), (ax + 0.41, -0.05, 0.84)],
         _ => vec![(-0.42, -0.04, 0.96), (0.42, -0.04, 0.96)],
     };
-    if has("sleepy") { for (d, t, k2) in &eyes { k.p(EYES, U(x + d * r, y + t * r, r * 0.22 * k2)); } }
+    if recipe.starts_with("wicker") { for (w, h, c, l) in [(8.2, 5.4, 3, 1), (6.6, 4.2, 3, 3), (3.4, 2.4, 5, 4)] { k.p(EYES, D(41., 37.2, w, h, c, l)); } k.p(EYES, D(41., 37.2, 1.3, 3.4, 4, 0)); }
+    else if recipe.starts_with("post") { for d in [-5.2f32, 5.2] { k.p(EYES, U(40. + d, 24., 2.7)); } }
+    else if has("sleepy") { for (d, t, k2) in &eyes { k.p(EYES, U(x + d * r, y + t * r, r * 0.22 * k2)); } }
     else if has("ember") || golem { for (i, (d, t, _)) in eyes.iter().enumerate() { let tilt = if i == 0 { 16. } else { -16. }; k.p(EYES, M(x + d * r, y + t * r, r * 0.3, r * 0.24, tilt, 4)); k.p(EYES, D(x + d * r, y + t * r, r * 0.21, r * 0.14, 3, 4)); } }
     else if has("one") { k.p(EYES, E(x + ax * r, y - r * 0.05, r * 0.46, r * 0.46, 0., 5)); k.p(EYES, I(x + (ax + 0.02) * r, y - r * 0.05, r * 0.32)); }
     else if recipe.starts_with("frog") {

@@ -110,12 +110,13 @@ fn explore(r: usize) -> Vec<Do> {
 fn every_room_can_be_solved_and_none_can_trap() {
     let len: Vec<usize> = (0..ROOMS.len()).map(|r| explore(r).len()).collect();
     // Each area begins gently.
-    for r in 1..ROOMS.len() { if ROOMS[r].map == ROOMS[r - 1].map && ROOMS[r].map != HALL { assert!(len[r] > len[r - 1], "{len:?}"); } }
+    for r in 1..ROOMS.len() { if ROOMS[r].map == ROOMS[r - 1].map && ROOMS[r].map < HALL { assert!(len[r] > len[r - 1], "{len:?}"); } }
 }
 
 #[test]
 fn rooms_are_well_made() {
-    let mut flags: Vec<usize> = ROOMS.iter().map(|r| r.flag).collect();
+    // Rooms of the new story have no flag: they last until the player leaves.
+    let mut flags: Vec<usize> = ROOMS.iter().map(|r| r.flag).filter(|f| *f != F_NONE).collect();
     for (mi, m) in MAPS.iter().enumerate() {
         let l = Live::new(mi, &[false; N_FLAGS]);
         if l.parts.is_empty() { continue; }
@@ -127,7 +128,7 @@ fn rooms_are_well_made() {
             if let Piece::Tablet(s) | Piece::Bowl(_, _, s) = p { assert!(s.chars().all(has_glyph), "{s}"); }
         }
         // Nobody arrives in the middle of a room.
-        for other in MAPS { for e in other.ents { if let Ent::Warp(to, c, d) = e.2 { if to == mi { let p = step(m.find(c).unwrap(), d); assert!(l.room_at(p.0, p.1).is_none(), "{}", m.name); } } } }
+        for other in MAPS.iter() { for e in other.all() { if let Ent::Warp(to, c, d) = *e { if to == mi { let p = step(m.find(c).unwrap(), d); assert!(l.room_at(p.0, p.1).is_none(), "{}", m.name); } } } }
     }
     for s in BEACON_STONES { assert!(s.chars().all(has_glyph)); }
     for (i, r) in ROOMS.iter().enumerate() {

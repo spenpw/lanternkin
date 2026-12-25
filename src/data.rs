@@ -195,15 +195,15 @@ pub struct Species {
     pub traits: [Trait; 2],
     /// hp, attack, guard, speed
     pub base: [i32; 4],
-    pub evo: Option<(u8, u8)>,
+    pub evo: Option<(u8, u16)>,
     /// Other forms a heartstone can bring out: (item, species).
-    pub alt: Vec<(usize, u8)>,
+    pub alt: Vec<(usize, u16)>,
     pub learn: Vec<(u8, u8)>,
     pub catch: u32,
     pub note: &'static str,
 }
-type Hand = (&'static str, Ty, [i32; 4], Option<(u8, u8)>, &'static [(u8, u8)], u32, &'static str);
-const fn s(name: &'static str, ty: Ty, base: [i32; 4], evo: Option<(u8, u8)>, learn: &'static [(u8, u8)], catch: u32, note: &'static str) -> Hand {
+type Hand = (&'static str, Ty, [i32; 4], Option<(u8, u16)>, &'static [(u8, u8)], u32, &'static str);
+const fn s(name: &'static str, ty: Ty, base: [i32; 4], evo: Option<(u8, u16)>, learn: &'static [(u8, u8)], catch: u32, note: &'static str) -> Hand {
     (name, ty, base, evo, learn, catch, note)
 }
 
@@ -222,7 +222,7 @@ pub static SPECIES: LazyLock<Vec<Species>> = LazyLock::new(|| {
         let (a, b) = (trait_pool(r.ty), trait_pool(r.ty2.unwrap_or(r.ty)));
         let first = a[id % 4];
         let second = *b.iter().cycle().skip(id / 4 % 4 + 1).find(|t| **t != first).unwrap();
-        v.push(Species { name: r.name, ty: r.ty, ty2: r.ty2, traits: [first, second], base, evo: (r.up > 0).then_some((r.up, (id + 1) as u8)), alt: vec![],
+        v.push(Species { name: r.name, ty: r.ty, ty2: r.ty2, traits: [first, second], base, evo: (r.up > 0).then_some((r.up, (id + 1) as u16)), alt: vec![],
             learn: study(id, r.ty, r.ty2.unwrap_or(r.ty), from), catch: [0, 68, 45, 28, 15, 14][r.tier as usize], note: r.note });
         from = r.up;
     }
@@ -232,7 +232,7 @@ pub static SPECIES: LazyLock<Vec<Species>> = LazyLock::new(|| {
 
 /// Heartstone changes: (from, stone, into).
 #[rustfmt::skip]
-const HEARTS: &[(usize, usize, u8)] = &[
+const HEARTS: &[(usize, usize, u16)] = &[
     (72, COALHEART, 141), (72, DAYHEART, 246), (206, BOLTHEART, 184), (192, GALEHEART, 193), (98, NIGHTHEART, 234), (181, CRAGHEART, 227), (183, NIGHTHEART, 229),
     (110, FERNHEART, 224), (51, CRAGHEART, 173), (51, NIGHTHEART, 196), (164, DAYHEART, 201), (119, COALHEART, 212), (114, COALHEART, 240), (210, NIGHTHEART, 236), (174, BOLTHEART, 242),
     (84, DAYHEART, 249), (169, COALHEART, 218), (42, RILLHEART, 150), (122, FERNHEART, 91), (18, GALEHEART, 157), (59, RILLHEART, 187), (34, BOLTHEART, 238),
@@ -384,7 +384,7 @@ pub fn mat_of(t: Ty) -> usize { match t { Moss | Glow | Plain => 0, Ember | Spar
 /// Item recipes: item, how many it makes, materials.
 pub const RECIPES: &[(usize, i32, [i32; 4])] = &[(DEW, 2, [2, 0, 1, 0]), (HONEY, 1, [3, 0, 1, 0]), (BALM, 2, [2, 0, 2, 0]), (EMBERSEED, 1, [2, 4, 0, 1]), (LANTERN, 3, [2, 2, 0, 0]), (BRIGHT, 1, [0, 2, 0, 3])];
 
-pub enum Goal { Bring(usize, i32), Befriend(u8), Friends(usize), Defeat(Ty, i32), Blaze(i32) }
+pub enum Goal { Bring(usize, i32), Befriend(u16), Friends(usize), Defeat(Ty, i32), Blaze(i32) }
 pub enum Prize { Item(usize, i32), Charm(u8) }
 pub struct Quest { pub name: &'static str, pub place: &'static str, pub ask: &'static str, pub goal: Goal, pub done: &'static str, pub prize: Prize, pub coins: i32 }
 #[rustfmt::skip]
@@ -438,7 +438,7 @@ pub const ITEMS: &[Item] = &[
     it("Day Heart", 1800, "A heartstone that is always warm. Certain kin blaze up into something new near it."),
 ];
 
-/// Overworld costume: hat/hair, coat, skin, trousers.
+/// Overworld costume: hat/hair, coat, skin, trousers. The top byte of the first says how hair and hat are cut.
 pub type Look = [u32; 4];
 #[rustfmt::skip]
 pub mod look {
@@ -451,11 +451,44 @@ pub mod look {
     pub const ROSE: Look = [0xb04a3a, 0xe87f9a, 0xf4cda8, 0x6a4a70];
     pub const INDIGO: Look = [0x2a2448, 0x5f6fc0, 0x7a5038, 0x3a3560];
     pub const KEEPER: Look = [0xd8b060, 0x3f8f8a, 0xe8b890, 0x5a4a40];
+
+    // Cuts for new people: `look::wear(look::BUN, [hair, coat, skin, trousers])`. SHORT is plain short hair.
+    pub const SHORT: u32 = 0;
+    pub const CAP: u32 = 1;
+    pub const HARD: u32 = 2;
+    pub const HOOD: u32 = 3;
+    pub const LONG: u32 = 4;
+    pub const BUN: u32 = 5;
+    pub(crate) const PINT: u32 = 6;
+    const RED: u32 = 7;
+    const SEA: u32 = 8;
+    const MUSTARD: u32 = 9;
+    pub(crate) const ADA_CUT: u32 = 10;
+    pub(crate) const SATCHEL: u32 = 11;
+    pub(crate) const SATCHEL_BASKET: u32 = 12;
+    pub const fn wear(cut: u32, l: Look) -> Look { [l[0] & 0xffffff | cut << 24, l[1], l[2], l[3]] }
+    /// A look's cut and its plain colours.
+    pub(crate) fn cut(l: Look) -> (u32, Look) {
+        let old = match l { SAILOR => CAP, MINER => HARD, INDIGO => HOOD, ROSE => LONG, ELDER => BUN, _ => l[0] >> 24 };
+        (old, [l[0] & 0xffffff, l[1], l[2], l[3]])
+    }
+    /// The coloured band on a Peck's basket.
+    pub(crate) fn band(cut: u32) -> Option<u32> { match cut { RED => Some(0xc8453c), SEA => Some(0x3f86b8), MUSTARD => Some(0xe0b030), _ => None } }
+
+    // The Bushel. A Pint's hair is hidden, so vary skin with `pint`.
+    const SACKING: u32 = 0x8a7a58;
+    pub const fn pint(skin: u32) -> Look { wear(PINT, [0x6a4a34, SACKING, skin, 0x3a3444]) }
+    pub const TIBB: Look = wear(RED, [0x5a5a66, SACKING, 0xf0c8a4, 0x3a3444]);
+    pub const SKERRY: Look = wear(SEA, [0x2f2a3a, SACKING, 0x9a6a4a, 0x2f3f55]);
+    pub const SPRAKE: Look = wear(MUSTARD, [0x9a4a2a, SACKING, 0xe8b890, 0x3a3444]);
+    pub const ADA: Look = wear(ADA_CUT, [0xa6a4b0, 0x6f3f68, 0xe6b894, 0x4a3f56]);
+    pub const CORRIE: Look = wear(SATCHEL, [0xd9b878, 0x4f8f5c, 0xf2c8a0, 0x54463c]);
+    pub const CORRIE_BASKET: Look = wear(SATCHEL_BASKET, [0xd9b878, 0x4f8f5c, 0xf2c8a0, 0x54463c]);
 }
 
 pub struct Keeper {
     pub name: &'static str, pub look: Look, pub intro: &'static str, pub beaten: &'static str, pub after: &'static str,
-    pub pay: i32, pub skill: u32, pub team: &'static [(u8, u8)], pub beacon: Option<usize>,
+    pub pay: i32, pub skill: u32, pub team: &'static [(u16, u8)], pub beacon: Option<usize>,
 }
 #[rustfmt::skip]
 pub const KEEPERS: &[Keeper] = &[
@@ -494,6 +527,16 @@ pub const KEEPERS: &[Keeper] = &[
     Keeper { name: "Dreamer Ilex", look: look::ROSE, intro: "I came here in a dream and never quite woke up. Fight me? It might do the trick.", beaten: "Still dreaming. But a better one.", after: "Voidle aren't scary. They're just very, very far away.", pay: 1300, skill: 84, team: &[(248,39),(246,40),(162,39)], beacon: None },
     Keeper { name: "Sister Maren", look: look::SAILOR, intro: "I sailed into the Hush and came out here, under these stars. Marlo's sister, yes. Show me the light that found me!", beaten: "So that's the light I saw. Tell Marlo the tea can go on.", after: "I'll take the morning ferry home. Save me a seat by the beacon.", pay: 2500, skill: 94, team: &[(94,41),(204,40),(244,42),(249,41),(209,41)], beacon: None },
 ];
+
+/// The first 256 kin live wild, grow from those that do, or are met in the first story. The two after them are legends
+/// of the new one. They stay out of the grass, the trials and the journal's count until the player has seen them.
+pub const N_COMMON: usize = 256;
+pub const WICKERLORN: u16 = 256;
+pub const STILLWICK: u16 = 257;
+
+/// A keeper's number is also the flag that says they are beaten. Below 40 they are listed here; the rest belong to the
+/// new story, in the files under src/story/.
+pub fn keeper(k: usize) -> Option<&'static Keeper> { KEEPERS.get(k).or_else(|| crate::story::duel(k).map(|d| &d.who)) }
 
 impl Species {
     pub fn types(&self) -> [Ty; 2] { [self.ty, self.ty2.unwrap_or(self.ty)] }

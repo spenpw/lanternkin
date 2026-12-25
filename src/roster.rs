@@ -1,4 +1,4 @@
-//! The other two hundred kin. Each row is a hand-chosen design: name, types, temperament, strength tier,
+//! The other two hundred kin, and two legends. Each row is a hand-chosen design: name, types, temperament, strength tier,
 //! level it blazes up into the next row (0 = never), size, kit recipe, three colours and a journal note.
 use crate::data::Ty::{self, *};
 
@@ -228,4 +228,7 @@ pub static ROSTER: &[Row] = &[
     r("Eldergrove", Moss, Glow, Hearty, 5, 0, 1.0, "golem antler leafy moss glow bed", [0x7a6048, 0x4a8a48, 0xffe880], "The first tree on the isle got up one evening to see what lay beyond the hill."),
     r("Chronocog", Stone, Spark, Sturdy, 5, 0, 1.0, "golem cog halo rune one crown", [0xd8b060, 0x5a5f88, 0xa0ffff], "Wound once, at the beginning. It is keeping the minutes safe."),
     r("Starwarden", Gloom, Glow, Even, 5, 0, 1.0, "drake antler wing rays star ember", [0x3a3478, 0x7a68c8, 0xfff0a8], "Lit the first star so that the dark would have somebody to talk to."),
+    // ---------------------------------------------------------------- legends of the new story, numbers 256 and 257
+    r("Wickerlorn", Gloom, Glow, Sturdy, 5, 0, 0.94, "wicker glow", [0xb98a50, 0x8a5f3c, 0xffa040], "The last light of Farwick, kept so safe that it forgot it was a light."),
+    r("Stillwick", Plain, Glow, Hearty, 5, 0, 1.0, "post", [0x5a4f7c, 0x8a7a9a, 0xffd86a], "Stands where a lamp post would, very patiently. The village only ever paid for two."),
 ];

@@ -1,6 +1,9 @@
 //! The island of Tarnholm. Maps are ASCII; digits and symbols mark entities.
 use crate::audio::Tune;
 use crate::data::{look, Look, BRIGHT, DEW, EMBERSEED, HONEY, LANTERN};
+use crate::game::Game;
+use crate::gfx::Canvas;
+use std::sync::LazyLock;
 
 pub const F_ITEM: usize = 40;
 pub const F_START: usize = 80;
@@ -32,10 +35,10 @@ pub enum Ent {
     Beacon(usize),
     Host(Look),
     Shop(Look),
-    Starter(u8),
+    Starter(u16),
     Boss,
     /// One of a kind: species, level, and the flag set once it is befriended.
-    Guardian(u8, u8, usize),
+    Guardian(u16, u8, usize),
     /// Someone with a favour to ask: index into QUESTS.
     Asker(usize, Look, u8),
     /// Runs the endless trial once the story is over.
@@ -48,12 +51,48 @@ pub enum Ent {
     Stall(usize, Look, usize),
     /// Part of a puzzle room: see puzzle.rs.
     Piece(crate::puzzle::Piece),
+    /// Anything above, but only while the condition holds. Until then the tile is the one given here.
+    If(When, char, &'static Ent),
+    /// Fog that lifts once its condition holds, and what it says before that.
+    Mist(When, &'static str),
+    /// Someone whose words and deeds are written in code.
+    Actor(Look, u8, Act),
+    /// An object with its own drawing, such as a jar or a scale.
+    Thing(&'static Thing),
 }
 use Ent::*;
+impl Ent {
+    /// What this is, whether or not it is there at the moment.
+    pub fn core(&'static self) -> &'static Ent { if let If(_, _, e) = self { e.core() } else { self } }
+}
+
+/// What happens when the player faces something at this spot and presses A.
+pub type Act = fn(&mut Game, (i32, i32));
+pub struct Thing {
+    /// Solid things block the way; the others are drawn flat on the ground, below everyone.
+    pub solid: bool,
+    /// Draws it. The canvas is already moved, so (0, 0) to (16, 16) is its tile. Also given: its spot, and the time in frames.
+    pub draw: fn(&Game, &mut Canvas, (i32, i32), i32),
+    pub act: Act,
+}
+
+/// A condition on the story flags: all of `on` set and none of `off`.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct When { pub on: &'static [usize], pub off: &'static [usize] }
+impl When {
+    pub const ALWAYS: When = When { on: &[], off: &[] };
+    /// Once every one of these has happened.
+    pub const fn after(on: &'static [usize]) -> When { When { on, off: &[] } }
+    /// Until any one of these happens.
+    pub const fn before(off: &'static [usize]) -> When { When { on: &[], off } }
+    pub const fn until(self, off: &'static [usize]) -> When { When { on: self.on, off } }
+    pub fn holds(&self, flags: &[bool]) -> bool { self.on.iter().all(|f| flags[*f]) && !self.off.iter().any(|f| flags[*f]) }
+}
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Biome { Meadow, Indoor, Cave, Shore, Marsh, Tower, Forest, Fell, Snow, Ash, Flats, Orchard, Night, Foundry, Star }
 
+#[derive(Clone, Copy)]
 pub struct Map {
     pub name: &'static str,
     pub rows: &'static [&'static str],
@@ -64,7 +103,7 @@ pub struct Map {
     /// Colours stay muted until this flag is set.
     pub lit_by: usize,
     pub dark: bool,
-    pub wild: &'static [(u8, u32)],
+    pub wild: &'static [(u16, u32)],
     pub lvls: (u8, u8),
 }
 
@@ -104,6 +143,27 @@ pub const GALLERY: usize = 32;
 pub const HALL: usize = 33;
 pub const LOFT: usize = 34;
 pub const BAKERY: usize = 35;
+// The new story. Each map is drawn in the file under src/story/ that owns it.
+pub const FROGWALK: usize = 36;
+pub const KILNWAY: usize = 37;
+pub const ROPELOFT: usize = 38;
+pub const QUIET: usize = 39;
+pub const RODYARD: usize = 40;
+pub const STAIR: usize = 41;
+pub const COOPERAGE: usize = 42;
+pub const CELLAR: usize = 43;
+pub const FARWICK: usize = 44;
+pub const GRANARY: usize = 45;
+pub const FROSTLIGHT: usize = 46;
+pub const LAMPBELOW: usize = 47;
+pub const WINTER: usize = 48;
+pub const WALKWOOD: usize = 49;
+pub const BREATHROCK: usize = 50;
+pub const TEMPER: usize = 51;
+pub const ELEVEN: usize = 52;
+pub const FIRSTSTAR: usize = 53;
+pub const LONGWATCH: usize = 54;
+pub const LAMPROOM: usize = 55;
 
 const HEARTH: &[&str] = &[
     "||||||||||||||",
@@ -116,8 +176,11 @@ const HEARTH: &[&str] = &[
     "||||||1|||||||",
 ];
 
+/// Every map, with the story's own people and doors already added: see `story::Patch`.
+pub static MAPS: LazyLock<Vec<Map>> = LazyLock::new(|| crate::story::settle_maps(DRAWN));
+
 #[rustfmt::skip]
-pub static MAPS: &[Map] = &[
+static DRAWN: &[Map] = &[
     Map { name: "Wickhollow", biome: Biome::Meadow, tune: Tune::Town, roof: 0xc65a45, lit_by: F_START, dark: false, wild: &[], lvls: (0, 0), rows: &[
         "TTTTTTTTTT11TTTTTTTTTTTTTTTTTTTT",
         "TTT,..T..T&&T..T..,..TTTTTTTTTTT",
@@ -475,10 +538,17 @@ impl Map {
         let c = self.raw(x, y);
         self.ents.iter().find(|e| e.0 == c).map_or(c, |e| e.1)
     }
-    pub fn ent(&self, x: i32, y: i32) -> Option<&'static Ent> {
+    /// The same, for a game that has come this far: something conditional leaves its other tile until its time.
+    pub fn tile_in(&self, x: i32, y: i32, flags: &[bool]) -> char {
         let c = self.raw(x, y);
-        MAPS.iter().find(|m| std::ptr::eq(*m, self)).and_then(|m| m.ents.iter().find(|e| e.0 == c)).map(|e| &e.2)
+        match self.ents.iter().find(|e| e.0 == c) { Some((_, _, If(w, shut, _))) if !w.holds(flags) => *shut, Some(e) => e.1, None => c }
     }
+    pub fn ent(&self, x: i32, y: i32) -> Option<&'static Ent> {
+        let (c, ents) = (self.raw(x, y), self.ents);
+        ents.iter().find(|e| e.0 == c).map(|e| &e.2)
+    }
+    /// Everyone and everything on the map, there now or not.
+    pub fn all(&self) -> impl Iterator<Item = &'static Ent> { let ents = self.ents; ents.iter().map(|e| e.2.core()) }
     pub fn find(&self, c: char) -> Option<(i32, i32)> {
         self.rows.iter().enumerate().find_map(|(y, r)| r.find(c).map(|x| (x as i32, y as i32)))
     }
@@ -501,12 +571,12 @@ mod tests {
             }
             for (c, _, e) in m.ents {
                 assert!(m.find(*c).is_some(), "{}: marker {c} unused", m.name);
-                if let Warp(to, mk, d) = e {
+                if let Warp(to, mk, d) = e.core() {
                     let t = &MAPS[*to];
                     let (x, y) = t.find(*mk).unwrap_or_else(|| panic!("{} -> {} {mk}", m.name, t.name));
                     let (dx, dy) = delta(*d);
                     assert!(!solid(t.tile(x + dx, y + dy)), "{} -> {}: lands in a wall", m.name, t.name);
-                    assert!(t.ents.iter().any(|(k, _, e)| k == mk && matches!(e, Warp(b, ..) if *b == mi)), "one-way warp from {}", m.name);
+                    assert!(t.ents.iter().any(|(k, _, e)| k == mk && matches!(e.core(), Warp(b, ..) if *b == mi)), "one-way warp from {}", m.name);
                 }
             }
         }
@@ -524,12 +594,13 @@ fn entities_resolve() {
 #[cfg(test)]
 #[test]
 fn doors_open_and_fog_holds() {
-    for m in MAPS {
+    let fog = |m: &Map, x: i32, y: i32| matches!(m.ent(x, y).map(Ent::core), Some(Fog(_) | Mist(..)));
+    for m in MAPS.iter() {
         for y in 0..m.h() { for x in 0..m.w() {
-            if m.tile(x, y) == 'D' { assert!(matches!(m.ent(x, y), Some(Warp(..))), "{}: door at {x},{y} leads nowhere", m.name); }
-            if let Some(Fog(_)) = m.ent(x, y) {
+            if m.tile(x, y) == 'D' { assert!(matches!(m.ent(x, y).map(Ent::core), Some(Warp(..))), "{}: door at {x},{y} leads nowhere", m.name); }
+            if fog(m, x, y) {
                 // Whatever lies behind a fog tile must be unreachable while the fog stands.
-                let open = |x: i32, y: i32| !solid(m.tile(x, y)) && !matches!(m.ent(x, y), Some(Fog(_)));
+                let open = |x: i32, y: i32| !solid(m.tile(x, y)) && !fog(m, x, y);
                 let sides: Vec<_> = (0..4).map(delta).map(|d| (x + d.0, y + d.1)).filter(|p| open(p.0, p.1)).collect();
                 let Some(&start) = sides.first() else { continue };
                 let (mut seen, mut q) = (vec![start], vec![start]);
@@ -538,36 +609,40 @@ fn doors_open_and_fog_holds() {
                     if open(n.0, n.1) && !seen.contains(&n) { seen.push(n); q.push(n); }
                 } }
                 assert!(sides.len() < 2 || sides.iter().any(|p| !seen.contains(p)), "{}: fog at {x},{y} can be walked around", m.name);
-                let gate = |p: &(i32, i32)| matches!(m.ent(p.0, p.1), Some(Warp(..)));
-                assert!(!seen.iter().any(|p| gate(p) && (0..4).map(delta).any(|d| matches!(m.ent(p.0 + d.0, p.1 + d.1), Some(Fog(_))))) || seen.len() < 6, "{}: exit behind the fog is reachable", m.name);
+                let gate = |p: &(i32, i32)| matches!(m.ent(p.0, p.1).map(Ent::core), Some(Warp(..)));
+                assert!(!seen.iter().any(|p| gate(p) && (0..4).map(delta).any(|d| fog(m, p.0 + d.0, p.1 + d.1))) || seen.len() < 6, "{}: exit behind the fog is reachable", m.name);
             }
         } }
     }
 }
 
-/// Every kin can be befriended somewhere, or grown from one that can.
+/// Every kin can be befriended somewhere, or grown from one that can. The two legends of the new story may still be
+/// waiting for theirs, but never turn up in the grass.
 #[cfg(test)]
 #[test]
 fn every_kin_is_obtainable() {
-    use crate::data::SPECIES;
+    use crate::data::{N_COMMON, SPECIES};
     let mut got = vec![false; SPECIES.len()];
     for i in [0, 2, 4, 25] { got[i] = true; }
-    for m in MAPS {
-        for w in m.wild { got[w.0 as usize] = true; }
-        for e in m.ents { if let Guardian(sp, ..) = e.2 { got[sp as usize] = true; } }
+    for m in MAPS.iter() {
+        for w in m.wild { assert!((w.0 as usize) < N_COMMON, "{} runs wild on {}", SPECIES[w.0 as usize].name, m.name); got[w.0 as usize] = true; }
+        for e in m.all() { if let Guardian(sp, ..) = e { got[*sp as usize] = true; } }
     }
     for _ in 0..4 { for (i, s) in SPECIES.iter().enumerate() { if got[i] { if let Some(e) = s.evo { got[e.1 as usize] = true; } for a in &s.alt { got[a.1 as usize] = true; } } } }
     got[24] = true; // the Hush itself
-    let missing: Vec<_> = (0..got.len()).filter(|&i| !got[i]).map(|i| SPECIES[i].name).collect();
+    let missing: Vec<_> = (0..N_COMMON).filter(|&i| !got[i]).map(|i| SPECIES[i].name).collect();
     assert!(missing.is_empty(), "{} kin cannot be found: {missing:?}", missing.len());
 }
 
 #[cfg(test)]
 #[test]
 fn treasures_keepers_and_quests_appear_once() {
+    use crate::{data::{KEEPERS, QUESTS}, story};
     let (mut items, mut keepers, mut quests, mut flags) = (vec![], vec![], vec![], vec![]);
-    for m in MAPS { for e in m.ents { match e.2 { Item(i, ..) => { items.push(i); flags.push(item_flag(i)); } Keeper(k, _) => { keepers.push(k); flags.push(k); } Asker(q, ..) => quests.push(q), Guardian(_, _, f) => flags.push(f), _ => {} } } }
-    for (v, n) in [(&mut items, 50), (&mut keepers, crate::data::KEEPERS.len()), (&mut quests, crate::data::QUESTS.len())] { v.sort(); assert_eq!(*v, (0..n).collect::<Vec<_>>()); }
+    for m in MAPS.iter() { for e in m.all() { match *e { Item(i, ..) => { items.push(i); flags.push(item_flag(i)); } Keeper(k, _) => { keepers.push(k); flags.push(k); } Asker(q, ..) => quests.push(q), Guardian(_, _, f) => flags.push(f), _ => {} } } }
+    // A story keeper may instead be called on from a scene, so not every one stands on a map.
+    keepers.retain(|k| *k < KEEPERS.len() || story::duel(*k).is_none());
+    for (v, n) in [(&mut items, 50), (&mut keepers, KEEPERS.len()), (&mut quests, QUESTS.len())] { v.sort(); assert_eq!(*v, (0..n).collect::<Vec<_>>()); }
     let n = flags.len(); flags.sort(); flags.dedup();
     assert!(n == flags.len() && flags.iter().all(|f| *f < N_FLAGS && !(F_START..=F_ALWAYS).contains(f)), "{flags:?}");
 }

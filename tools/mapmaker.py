@@ -5,7 +5,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 rd = lambda p: open(os.path.join(ROOT, p)).read()
 NAMES = re.findall(r'^    s\("([^"]+)"', rd('src/data.rs'), re.M) + re.findall(r'^    r\("([^"]+)"', rd('src/roster.rs'), re.M)
 ID = {n: i for i, n in enumerate(NAMES)}
-assert len(NAMES) == 256
+assert len(NAMES) == 258  # the last two are legends, and never go on a map's wild list
 U, D, L, R = 'UP', 'DOWN', 'LEFT', 'RIGHT'
 DV = {U: (0, -1), D: (0, 1), L: (-1, 0), R: (1, 0)}
 

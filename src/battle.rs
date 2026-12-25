@@ -1,6 +1,8 @@
 //! Battle rules. No drawing here: each turn yields a list of `Step`s the UI plays back.
 use crate::data::*;
+use crate::story::{self, Trick};
 
+#[derive(Clone)]
 pub struct Rng(pub u64);
 impl Rng {
     pub fn next(&mut self) -> u32 {
@@ -21,7 +23,7 @@ pub const MAX_LVL: u8 = 50;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Kin {
-    pub sp: u8,
+    pub sp: u16,
     pub lvl: u8,
     pub xp: i32,
     pub hp: i32,
@@ -40,7 +42,7 @@ pub struct Kin {
 }
 
 impl Kin {
-    pub fn new(sp: u8, lvl: u8) -> Self {
+    pub fn new(sp: u16, lvl: u8) -> Self {
         let mut k = Kin { sp, lvl, xp: 0, hp: 0, status: Status::Fine, moves: vec![], temper: 0, gift: [7; 4], train: [0; 4], charm: 0, gild: false, knack: 0 };
         let known = k.known();
         k.moves = known[known.len().saturating_sub(4)..].to_vec();
@@ -55,7 +57,7 @@ impl Kin {
         k
     }
     /// A kin met in the wild, with its own temper, gifts and trait. About one in two hundred is gilded.
-    pub fn wild(sp: u8, lvl: u8, r: &mut Rng) -> Self {
+    pub fn wild(sp: u16, lvl: u8, r: &mut Rng) -> Self {
         let mut k = Kin::new(sp, lvl);
         k.temper = r.below(TEMPERS.len() as u32) as u8;
         k.gild = r.below(200) == 0;
@@ -127,7 +129,11 @@ pub enum Foe {
     /// A round of the endless trial.
     Trial(u32),
 }
-impl Foe { pub fn wild(self) -> bool { matches!(self, Foe::Wild | Foe::Rare(_)) } }
+impl Foe {
+    pub fn wild(self) -> bool { matches!(self, Foe::Wild | Foe::Rare(_)) }
+    /// The story flag this battle is about, if any.
+    pub fn flag(self) -> Option<usize> { match self { Foe::Keeper(f) | Foe::Rare(f) => Some(f), _ => None } }
+}
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Outcome { Won, Lost, Fled, Caught }
@@ -174,14 +180,37 @@ pub struct Battle {
     foe_heals: u32,
     phase: u32,
     /// Species beaten, for quests and materials.
-    pub downed: Vec<u8>,
+    pub downed: Vec<u16>,
     /// Which of my kin gained a level.
     pub grew: Vec<bool>,
     /// Added to the rival's skill by the difficulty setting.
     pub edge: i32,
+
+    // What a trick (see story::Trick) needs to know, kept for every battle. Index 0 is the player.
+    pub trick: Option<&'static Trick>,
+    /// Turns finished so far.
+    pub turns: i32,
+    /// What each side chose this turn, the move it really got to use, and the HP that moves took from it.
+    pub acts: [Option<Action>; 2],
+    pub used: [Option<u8>; 2],
+    pub took: [i32; 2],
+    /// The trick's own memory.
+    pub notes: [i32; 8],
+    /// How many more things may be taken from the bag, where that is counted.
+    pub ration: Option<i32>,
+    /// Shows a wild kin's temper and trait.
+    pub reveal: bool,
+    /// How well lanterns work, in per cent.
+    pub warmth: i32,
 }
 
 const MAX_FOCUS: i32 = 6;
+
+/// Glow slows down for a kin ahead of its foe and speeds up for one behind, 15 per cent a level. That way keepers met
+/// late or in any number don't carry a party past the story. Wild kin never fall below `WILD_LEAST`: they are always
+/// some levels behind the next Warden, and training on them has to stay worth the walk.
+pub fn glow_pct(foe: i32, mine: i32, wild: bool) -> i32 { (100 + 15 * (foe - mine)).clamp(if wild { WILD_LEAST } else { 10 }, 130) }
+const WILD_LEAST: i32 = 70;
 
 impl Battle {
     pub fn new(foe: Foe, mine: Vec<Kin>, theirs: Vec<Kin>) -> Self { Self::under(Weather::Clear, foe, mine, theirs) }
@@ -191,6 +220,7 @@ impl Battle {
         let mut b = Battle {
             foe, side: [Side { at, ..s }, s], steps: vec![], over: None, need_swap: false,
             fought: vec![vec![false; mine.len()]; theirs.len()], grew: vec![false; mine.len()], edge: 0, mine, flee_tries: 0, sky, sky_left: 0, home_sky: sky, foe_swaps: 0, foe_heals: 0, phase: 0, downed: vec![], theirs,
+            trick: foe.flag().and_then(story::trick), turns: 0, acts: [None; 2], used: [None; 2], took: [0; 2], notes: [0; 8], ration: None, reveal: false, warmth: 100,
         };
         let n = b.kin(1).name();
         if b.kin(1).gild { b.say("Something glitters..."); }
@@ -198,26 +228,33 @@ impl Battle {
             Foe::Rare(_) => format!("The air goes very still. {n} is watching you."),
             Foe::Trial(r) => format!("Round {r}! {n} steps out of the lamplight!"),
             Foe::Wild => format!("A wild {n} wanders into the light!"),
-            Foe::Keeper(k) => format!("{} calls on {n}!", KEEPERS[k].name),
+            Foe::Keeper(k) => format!("{} calls on {n}!", keeper(k).map_or("Someone", |k| k.name)),
             Foe::Boss => "The Hush gathers itself into the shape of a stag. Umbrahart!".into(),
         });
         if sky != Weather::Clear { b.steps.push(Step::Sky(sky)); }
         b.enter(1, 0);
         b.enter(0, at);
+        if let Some(t) = b.trick { (t.start)(&mut b); }
         b
+    }
+    /// The weather this battle settles back to, from now on.
+    pub fn set_sky(&mut self, w: Weather) {
+        if w == self.home_sky && w == self.sky { return; }
+        (self.home_sky, self.sky, self.sky_left) = (w, w, 0);
+        self.steps.push(Step::Sky(w));
     }
     pub fn kin(&self, s: usize) -> &Kin {
         if s == 0 { &self.mine[self.side[0].at] } else { &self.theirs[self.side[1].at] }
     }
-    fn kin_mut(&mut self, s: usize) -> &mut Kin {
+    pub(crate) fn kin_mut(&mut self, s: usize) -> &mut Kin {
         if s == 0 { &mut self.mine[self.side[0].at] } else { &mut self.theirs[self.side[1].at] }
     }
-    fn say(&mut self, s: impl Into<String>) { self.steps.push(Step::Say(s.into())) }
-    fn label(&self, s: usize) -> String {
+    pub(crate) fn say(&mut self, s: impl Into<String>) { self.steps.push(Step::Say(s.into())) }
+    pub(crate) fn label(&self, s: usize) -> String {
         let n = self.kin(s).name();
         if s == 0 || matches!(self.foe, Foe::Boss | Foe::Rare(_)) { n.into() } else if self.foe == Foe::Wild { format!("Wild {n}") } else { format!("Rival {n}") }
     }
-    fn enter(&mut self, s: usize, at: usize) {
+    pub(crate) fn enter(&mut self, s: usize, at: usize) {
         let k = if s == 0 { &self.mine[at] } else { &self.theirs[at] };
         let (t, charm) = (k.talent(), k.charm);
         let focus = 2 + if t == Trait::Hoarder { 2 } else { 0 } + if charm == FOCUS_KNOT { 1 } else { 0 };
@@ -234,17 +271,17 @@ impl Battle {
         if sky != Weather::Clear && sky != self.sky { self.say(format!("{l}'s {}!", t.info().0)); self.call_sky(sky, charm == VANE); }
         if t == Trait::Quickstep { self.side[s].stage[2] = 1; self.say(format!("{l}'s Quickstep! It darts in.")); }
     }
-    fn call_sky(&mut self, w: Weather, long: bool) {
+    pub(crate) fn call_sky(&mut self, w: Weather, long: bool) {
         self.sky = w;
         self.sky_left = if long { 9 } else { 5 };
         self.steps.push(Step::Sky(w));
         self.say(match w { Weather::Sun => "The sun blazes down.", Weather::Rain => "Rain begins to fall.", Weather::Gale => "A high wind picks up.", Weather::Fog => "Fog rolls across the field.", _ => "The sky clears." });
     }
-    fn set_focus(&mut self, s: usize, f: i32) {
+    pub(crate) fn set_focus(&mut self, s: usize, f: i32) {
         self.side[s].focus = f.clamp(0, MAX_FOCUS);
         self.steps.push(Step::Focus(s, self.side[s].focus));
     }
-    fn stat(&self, s: usize, i: usize) -> f32 {
+    pub(crate) fn stat(&self, s: usize, i: usize) -> f32 {
         let st = self.side[s].stage[i] as f32;
         let m = if st >= 0.0 { 1.0 + st * 0.35 } else { 1.0 / (1.0 - st * 0.35) };
         let c = if i == 2 && self.kin(s).status == Status::Chill { 0.5 } else { 1.0 };
@@ -268,13 +305,14 @@ impl Battle {
         pow as f32 * self.stat(s, 0) / self.stat(1 - s, 1) * (14.0 + 2.2 * a.lvl as f32) / 125.0 * k
     }
     pub fn affordable(&self, s: usize, i: usize) -> bool {
-        self.kin(s).moves.get(i).is_some_and(|&m| self.cost(s, &MOVES[m as usize]) <= self.side[s].focus)
+        self.kin(s).moves.get(i).is_some_and(|&m| self.cost(s, &MOVES[m as usize]) <= self.side[s].focus) && self.trick.is_none_or(|t| (t.allowed)(self, s, i))
     }
 
     fn foe_choice(&self, rng: &mut Rng) -> Action {
-        let skill = match self.foe { Foe::Wild => 10, Foe::Keeper(k) => KEEPERS[k].skill, Foe::Boss => 85, Foe::Rare(_) => 70, Foe::Trial(r) => (45 + r * 3).min(95) };
+        let skill = match self.foe { Foe::Wild => 10, Foe::Keeper(k) => keeper(k).map_or(50, |k| k.skill), Foe::Boss => 85, Foe::Rare(_) => 70, Foe::Trial(r) => (45 + r * 3).min(95) };
         let skill = (skill as i32 + if self.foe.wild() { 0 } else { self.edge }).clamp(5, 98) as u32;
         let me = self.kin(1);
+        if let Some(a) = self.trick.and_then(|t| (t.choose)(self, rng)) { return a; }
         if skill >= 75 && !self.foe.wild() && self.foe != Foe::Boss && self.foe_heals == 0 && me.hp * 10 < me.max_hp() * 3 && rng.pct(70) { return Action::Item(HONEY, self.side[1].at); }
         if skill >= 60 && self.foe_swaps < 2 && !self.foe.wild() {
             // Pull a badly matched kin out if a friend would do better.
@@ -318,6 +356,8 @@ impl Battle {
     pub fn turn(&mut self, act: Action, rng: &mut Rng) {
         if self.over.is_some() || self.need_swap { return; }
         let theirs = self.foe_choice(rng);
+        (self.acts, self.used, self.took) = ([Some(act), Some(theirs)], [None; 2], [0; 2]);
+        if let Some(t) = self.trick { if !(t.before)(self, act, rng) { return; } }
         match theirs {
             Action::Swap(i) => {
                 self.foe_swaps += 1;
@@ -376,7 +416,7 @@ impl Battle {
         let prio = |b: &Battle, s: usize, a: Action| match a {
             Action::Move(i) => {
                 let f = b.kin(s).moves.get(i).is_some_and(|&m| MOVES[m as usize].fx == Fx::First);
-                b.stat(s, 2) + if f { 10000.0 } else { 0.0 }
+                b.stat(s, 2) + if f { 10000.0 } else { 0.0 } + b.trick.map_or(0.0, |t| (t.speed)(b, s))
             }
             _ => -1.0,
         };
@@ -406,6 +446,8 @@ impl Battle {
             self.set_focus(1, 3);
             self.call_sky(Weather::Fog, false);
         }
+        self.turns += 1;
+        if let Some(t) = self.trick { (t.after)(self, rng); if self.over.is_some() { return; } }
         self.settle();
     }
 
@@ -426,7 +468,7 @@ impl Battle {
         let f = self.side[s].focus + 1;
         self.set_focus(s, f);
     }
-    fn mend(&mut self, s: usize, n: i32) {
+    pub(crate) fn mend(&mut self, s: usize, n: i32) {
         let k = self.kin_mut(s);
         k.hp = (k.hp + n).min(k.max_hp());
         let hp = k.hp;
@@ -434,10 +476,10 @@ impl Battle {
         self.steps.push(Step::Hp(s, hp));
     }
     fn rival(&self) -> String {
-        match self.foe { Foe::Keeper(k) => KEEPERS[k].name.into(), _ => "The trial".into() }
+        match self.foe { Foe::Keeper(k) => keeper(k).map_or("Someone", |k| k.name).into(), _ => "The trial".into() }
     }
     /// Try to give `o` a status. `bounce` stops two Mirror Hides trading it forever.
-    fn afflict(&mut self, o: usize, st: Status, bounce: bool) -> bool {
+    pub(crate) fn afflict(&mut self, o: usize, st: Status, bounce: bool) -> bool {
         let l = self.label(o);
         if !self.kin(o).alive() || self.kin(o).status != Status::Fine { return false; }
         if self.kin(o).talent() == Trait::Steadfast { self.say(format!("{l} is Steadfast. It shrugs that off.")); return true; }
@@ -463,7 +505,7 @@ impl Battle {
         self.set_focus(s, f);
     }
 
-    fn hurt(&mut self, s: usize, d: i32) {
+    pub(crate) fn hurt(&mut self, s: usize, d: i32) {
         let k = self.kin_mut(s);
         k.hp = (k.hp - d).max(0);
         let hp = k.hp;
@@ -496,6 +538,7 @@ impl Battle {
             self.say(format!("{l} can't find the Focus!"));
             return;
         }
+        self.used[s] = Some(mi);
         self.say(format!("{l} used {}!", mv.name));
         let o = 1 - s;
         let raw = self.estimate(s, mv);
@@ -527,6 +570,7 @@ impl Battle {
             let shell = self.side[o].fresh && self.kin(o).talent() == Trait::RoundShell;
             self.side[o].fresh = false;
             self.hurt(o, dealt);
+            self.took[o] += dealt;
             if crit { self.say("A brilliant hit!"); }
             if shell { self.say(format!("{ol}'s Round Shell softened the blow.")); }
             if wick { self.say(format!("{ol} holds on by its Last Wick!")); }
@@ -630,8 +674,8 @@ impl Battle {
                 self.over = Some(Outcome::Won);
                 return;
             };
-            if let Foe::Keeper(k) = self.foe {
-                self.say(format!("{} calls on {}!", KEEPERS[k].name, self.theirs[next].name()));
+            if let Foe::Keeper(_) = self.foe {
+                self.say(format!("{} calls on {}!", self.rival(), self.theirs[next].name()));
             }
             self.enter(1, next);
         }
@@ -654,6 +698,7 @@ impl Battle {
         let (foe, out) = (self.side[1].at, self.side[0].at);
         let mut gains: Vec<(usize, i32)> = (0..self.mine.len()).filter(|&i| self.mine[i].alive() && self.mine[i].lvl < MAX_LVL).map(|i| {
             let gain = if self.fought[foe][i] { full } else { full / 2 };
+            let gain = (gain * glow_pct(l, self.mine[i].lvl as i32, self.foe.wild()) / 100).max(1);
             (i, if self.mine[i].charm == LOCKET { gain * 3 / 2 } else { gain })
         }).collect();
         // The kin on the field goes first, then everyone else, with equal shares told together.
@@ -709,7 +754,8 @@ impl Battle {
         let tired = 1.0 - 0.7 * k.hp as f32 / k.max_hp() as f32;
         let lamp = if item == BRIGHT { 1.8 } else { 1.0 };
         let mood = if k.status != Status::Fine { 1.35 } else { 1.0 };
-        ((k.species().catch as f32 * 1.25 * tired * lamp * mood) as u32).clamp(3, 100)
+        let c = ((k.species().catch as f32 * 1.25 * tired * lamp * mood * self.warmth as f32 / 100.0) as u32).clamp(3, 100);
+        self.trick.map_or(c, |t| (t.bond)(self, item, c))
     }
 
     /// Returns true when the battle ended.
@@ -737,8 +783,8 @@ impl Battle {
 #[cfg(test)]
 mod tests {
     use super::*;
-    /// Levels high enough that nobody grows, so xp is exactly what was earned.
-    fn trio() -> Battle { Battle::new(Foe::Keeper(8), vec![Kin::new(0, 40), Kin::new(2, 40), Kin::new(4, 40)], vec![Kin::new(6, 5), Kin::new(8, 5)]) }
+    /// Level with their foes and far from the next level, so xp is exactly what was earned.
+    fn trio() -> Battle { Battle::new(Foe::Keeper(8), vec![Kin::new(0, 40), Kin::new(2, 40), Kin::new(4, 40)], vec![Kin::new(6, 40), Kin::new(8, 40)]) }
     fn beat(b: &mut Battle) -> Vec<i32> {
         let old: Vec<i32> = b.mine.iter().map(|k| k.xp).collect();
         b.steps.clear();
@@ -752,11 +798,11 @@ mod tests {
     fn glow_goes_to_those_who_faced_each_foe() {
         // Alone: full for the one out, half for reserves, and everyone is told.
         let mut b = trio();
-        assert_eq!(beat(&mut b), [60, 30, 30]);
-        assert_eq!(said(&b), ["Cobbin gained 60 glow.", "Crickle and Tuffet gained 30 glow each."]);
+        assert_eq!(beat(&mut b), [375, 187, 187]);
+        assert_eq!(said(&b), ["Cobbin gained 375 glow.", "Crickle and Tuffet gained 187 glow each."]);
         // The one still out faces the next foe too; a switch adds the newcomer.
         b.enter(0, 1);
-        assert_eq!(beat(&mut b), [60, 60, 30]);
+        assert_eq!(beat(&mut b), [375, 375, 187]);
 
         // The keeper swaps before and after my switch, so each foe was faced by different kin.
         let mut b = trio();
@@ -765,17 +811,17 @@ mod tests {
         b.enter(0, 2); // Tuffet only the second
         b.mine[2].hp = 0;
         b.enter(0, 1);
-        assert_eq!(beat(&mut b), [60, 60, 0]); // Tuffet guttered out; the first foe returns to face Crickle
+        assert_eq!(beat(&mut b), [375, 375, 0]); // Tuffet guttered out; the first foe returns to face Crickle
         assert_eq!(b.side[1].at, 0);
-        assert_eq!(beat(&mut b), [60, 60, 0]);
+        assert_eq!(beat(&mut b), [375, 375, 0]);
 
         // Someone who only faced the foe that is still standing gets a reserve's share for the other.
         let mut b = trio();
         b.enter(0, 1);
         b.enter(1, 1);
         b.enter(0, 2);
-        assert_eq!(beat(&mut b), [30, 60, 60]);
-        assert_eq!(beat(&mut b), [60, 60, 60]);
+        assert_eq!(beat(&mut b), [187, 375, 375]);
+        assert_eq!(beat(&mut b), [375, 375, 375]);
     }
 
     #[test]
@@ -783,19 +829,32 @@ mod tests {
         let mut b = trio();
         b.mine[1].charm = LOCKET;
         b.mine[2].lvl = MAX_LVL;
-        assert_eq!(beat(&mut b), [60, 45, 0]);
-        assert_eq!(said(&b), ["Cobbin gained 60 glow.", "Crickle gained 45 glow."]);
+        assert_eq!(beat(&mut b), [375, 280, 0]);
+        assert_eq!(said(&b), ["Cobbin gained 375 glow.", "Crickle gained 280 glow."]);
         // Both fall at once: no glow for the fallen, and it hasn't faced whoever comes next.
         let mut b = trio();
         b.mine[0].hp = 0;
-        assert_eq!(beat(&mut b), [0, 30, 30]);
+        assert_eq!(beat(&mut b), [0, 187, 187]);
         assert!(b.need_swap && !b.fought[1][0]);
+    }
+
+    #[test]
+    fn glow_slows_down_when_ahead_and_speeds_up_when_behind() {
+        assert_eq!([(20, 20), (21, 20), (22, 20), (30, 20), (19, 20), (16, 20), (14, 20), (5, 20), (2, 50)].map(|(f, m)| glow_pct(f, m, false)), [100, 115, 130, 130, 85, 40, 10, 10, 10]);
+        assert_eq!([(20, 20), (22, 20), (19, 20), (18, 20), (5, 20)].map(|(f, m)| glow_pct(f, m, true)), [100, 130, 85, 70, 70]);
+        // The same foe: a kin ten levels above it, one level with it, and one far below.
+        let mut b = Battle::new(Foe::Keeper(8), vec![Kin::new(0, 30), Kin::new(2, 20), Kin::new(4, 19)], vec![Kin::new(6, 20), Kin::new(8, 20)]);
+        for k in &mut b.mine { k.xp = -9999; }
+        assert_eq!(beat(&mut b), [19, 97, 111]);
+        // Wild kin are worth meeting at any level.
+        let mut b = Battle::new(Foe::Wild, vec![Kin::new(0, 49)], vec![Kin::new(6, 2)]);
+        assert_eq!(beat(&mut b), [15]);
     }
 
     /// The message box shows three lines.
     #[test]
     fn a_full_party_of_long_names_fits_the_message_box() {
-        let widest = (0..SPECIES.len()).max_by_key(|&i| crate::gfx::text_w(SPECIES[i].name)).unwrap() as u8;
+        let widest = (0..SPECIES.len()).max_by_key(|&i| crate::gfx::text_w(SPECIES[i].name)).unwrap() as u16;
         let mut b = Battle::new(Foe::Trial(9), vec![Kin::new(widest, 49); 6], vec![Kin::new(6, 50)]);
         beat(&mut b);
         for t in said(&b) { assert!(crate::gfx::wrap(&t, 296).len() <= 3, "{t}"); }

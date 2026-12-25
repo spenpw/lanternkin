@@ -25,7 +25,9 @@ pub const PLACES: &[Place] = &[
     at(1, STAR, 138, 36, 15), at(1, FLATS, 226, 124, 26), at(1, FOUNDRY, 278, 92, 21),
 ];
 /// Maps that are not rooms but still share the spot of the place around them, as (map, place's map): a cellar, a hideout.
-const INSIDE: &[(usize, usize)] = &[(TUMBLE, CAVE), (GALLERY, GROTTO), (HALL, VAULT)];
+const INSIDE: &[(usize, usize)] = &[(TUMBLE, CAVE), (GALLERY, GROTTO), (HALL, VAULT),
+    (FROGWALK, MOSS), (KILNWAY, KILN), (ROPELOFT, SALT), (QUIET, RIME), (RODYARD, FLATS), (STAIR, ASH), (COOPERAGE, KILN), (CELLAR, SHORE), (FARWICK, STAR), (GRANARY, STAR),
+    (FROSTLIGHT, FELL), (LAMPBELOW, VAULT), (WINTER, RIME), (WALKWOOD, CIDER), (BREATHROCK, FLATS), (TEMPER, ASH), (ELEVEN, FOUNDRY), (FIRSTSTAR, STAR), (LONGWATCH, TALLOW), (LAMPROOM, TALLOW)];
 /// Hills and headlands with nothing to visit on them: (page, x, y, r).
 const LAND: &[(usize, i32, i32, i32)] = &[(0, 62, 66, 16), (0, 112, 78, 22), (0, 68, 112, 18), (0, 156, 80, 26), (0, 196, 66, 18), (0, 200, 104, 20), (0, 70, 86, 21), (0, 186, 86, 13), (0, 66, 140, 16), (1, 90, 118, 12), (1, 246, 116, 14)];
 /// Height of the chart in logical pixels; the text panel covers the rest.
@@ -37,7 +39,7 @@ pub struct View { pub flags: Vec<bool>, pub been: Vec<bool>, pub map: usize, pub
 /// `state` is 0 unasked, 1 under way, 2 done.
 pub struct Favour { pub quest: usize, pub state: u8, pub ready: bool, pub line: String }
 
-fn doors(m: usize) -> impl Iterator<Item = usize> { MAPS[m].ents.iter().filter_map(|e| if let Ent::Warp(to, ..) = e.2 { Some(to) } else { None }) }
+fn doors(m: usize) -> impl Iterator<Item = usize> { MAPS[m].all().filter_map(|e| if let Ent::Warp(to, ..) = e { Some(*to) } else { None }) }
 /// The first map, nearest first through the doors, for which `f` finds something.
 fn nearest<T>(from: usize, f: impl Fn(usize) -> Option<T>) -> Option<T> {
     let (mut seen, mut q) = (vec![from], VecDeque::from([from]));
@@ -71,14 +73,14 @@ fn light(p: usize) -> usize {
     if MAPS[m].biome != Biome::Cave { return MAPS[m].lit_by; }
     nearest(m, |n| Some(MAPS[n].lit_by).filter(|_| MAPS[n].biome != Biome::Cave)).unwrap_or(F_ALWAYS)
 }
-fn beacon(p: usize) -> Option<usize> { MAPS[PLACES[p].map].ents.iter().find_map(|e| if let Ent::Beacon(n) = e.2 { Some(n) } else { None }) }
+fn beacon(p: usize) -> Option<usize> { MAPS[PLACES[p].map].all().find_map(|e| if let Ent::Beacon(n) = e { Some(*n) } else { None }) }
 
 /// Which maps an adventure has surely passed through, for saves from before the game kept count.
 pub fn retrace(flags: &[bool], quests: &[(u8, i32)], at: &[usize]) -> Vec<bool> {
     let mut been = vec![false; MAPS.len()];
     let (mut from, mut q) = (vec![None; MAPS.len()], VecDeque::from([WICK]));
     while let Some(m) = q.pop_front() { for n in doors(m) { if n != WICK && from[n].is_none() { from[n] = Some(m); q.push_back(n); } } }
-    let left_mark = |m: usize| m == WICK || at.contains(&m) || (flags[F_START] && m == LODGE) || MAPS[m].ents.iter().any(|e| match e.2 {
+    let left_mark = |m: usize| m == WICK || at.contains(&m) || (flags[F_START] && m == LODGE) || MAPS[m].all().any(|e| match *e {
         Ent::Item(i, ..) => flags[item_flag(i)],
         Ent::Keeper(k, _) => flags[k],
         Ent::Guardian(_, _, f) => flags[f],
@@ -101,7 +103,7 @@ impl View {
     pub fn visible(&self, p: usize) -> bool { self.known(p) || next_to(p).any(|n| self.known(n)) }
     fn lit(&self, p: usize) -> bool { self.flags[light(p)] }
     fn favours(&self, p: usize) -> impl Iterator<Item = &Favour> {
-        self.favours.iter().filter(move |f| f.state < 2 && self.known(p) && (0..MAPS.len()).any(|m| place_of(m) == p && MAPS[m].ents.iter().any(|e| matches!(e.2, Ent::Asker(q, ..) if q == f.quest))))
+        self.favours.iter().filter(move |f| f.state < 2 && self.known(p) && (0..MAPS.len()).any(|m| place_of(m) == p && MAPS[m].all().any(|e| matches!(e, Ent::Asker(q, ..) if *q == f.quest))))
     }
     /// Where the cursor goes from `p`. Roads win over open country, and a road to the other page lies downwards.
     pub fn step(&self, p: usize, dir: u8) -> Option<usize> {
