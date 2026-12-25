@@ -122,5 +122,6 @@ fn main() {
     let out = format!("// Made by examples/ce_assets.rs.\npub const W: i32 = {};\npub const H: i32 = {};\npub const START: (i32, i32) = ({sx}, {sy});\npub static GRID: &[u8] = &{:?};\npub static PALETTE: [u16; {}] = {:?};\npub static TALK: &[(i32, i32, &[&str])] = &[\n{talk}];\n",
         m.w(), m.h(), grid.as_bytes(), colours.len(), colours);
     std::fs::write("ce/gen/map.rs", out).unwrap();
+    std::fs::write("ce/gen/LKBOOK.bin", lanternkin_core::book::bind()).unwrap();
     println!("{}: {}x{} pixels, {} colours, {} strips", m.name, ground.w, ground.h, colours.len(), ground.h.div_ceil(STRIP));
 }

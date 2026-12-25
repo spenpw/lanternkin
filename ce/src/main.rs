@@ -112,7 +112,7 @@ fn run() -> u8 {
         if let Some((t, page)) = talk {
             if pad.hit(Pad::A | Pad::B) { talk = (page + 1 < t.len()).then_some((t, page + 1)); }
         } else {
-            me.tick(&pad, if pad.held(Pad::B) { 4 } else { 2 }, blocked);
+            me.tick(&pad, if pad.held(Pad::B) { 5 } else { 3 }, blocked);
             if pad.hit(Pad::A) && !me.moving() {
                 let f = me.facing();
                 talk = TALK.iter().find(|t| (t.0, t.1) == f).map(|t| (t.2, 0));

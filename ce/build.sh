@@ -7,7 +7,7 @@ SDK=${FERRISCE:-$HOME/.local/opt/ferrisce}
 ln -sfn "$SDK" ce/ferrisce
 rm -rf ce/gen ce/dist; mkdir -p ce/dist
 cargo run -q --release --example ce_assets -- "$@"
-for f in ce/gen/LKMAP*.bin; do n=$(basename "$f" .bin); "$SDK/.tools/CEdev/bin/convbin" -j bin -k 8xv -i "$f" -o "ce/dist/$n.8xv" -n "$n" -r > /dev/null; done
+for f in ce/gen/LK*.bin; do n=$(basename "$f" .bin); "$SDK/.tools/CEdev/bin/convbin" -j bin -k 8xv -i "$f" -o "ce/dist/$n.8xv" -n "$n" -r > /dev/null; done
 (cd "$SDK" && source ./env.sh > /dev/null 2>&1; cd "$OLDPWD/ce" && "$SDK/compiler/bin/cargo" ce build)
 cp ce/target/ez80-none-elf/release/ce/LANTERN*.8x? ce/dist/
 ls -l ce/dist

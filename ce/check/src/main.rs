@@ -5,9 +5,13 @@ use core::fmt::Write;
 use ferrisce::{os, time};
 use lanternkin_core::check::{bout, BOUTS};
 
+#[path = "../../src/archive.rs"]
+mod archive;
+
 ferrisce::entry!(run);
 fn run() -> u8 {
     os::clear_home();
+    if !archive::file("LKBOOK").is_some_and(lanternkin_core::book::open) { os::print("LKBOOK is missing."); os::wait_key(); return 1; }
     let mut bad = 0;
     for (i, want) in BOUTS.iter().enumerate() {
         let t = time::ticks();

@@ -7,6 +7,7 @@ use alloc::{format, string::String, vec, vec::Vec};
 use Ty::*;
 
 impl Ty {
+    pub const ALL: [Ty; 9] = [Plain, Moss, Ember, Tide, Gale, Stone, Spark, Gloom, Glow];
     pub fn name(self) -> &'static str {
         ["Plain", "Moss", "Ember", "Tide", "Gale", "Stone", "Spark", "Gloom", "Glow"][self as usize]
     }
@@ -211,6 +212,8 @@ pub struct Species {
     pub evo: Option<(u8, u16)>,
     /// Other forms a heartstone can bring out: (item, species).
     pub alt: Vec<(usize, u16)>,
+    /// The kin it grows out of, whose moves it also knows.
+    pub from: Option<u16>,
     pub learn: Vec<(u8, u8)>,
     pub catch: u32,
     pub note: &'static str,
@@ -221,8 +224,9 @@ const fn s(name: &'static str, ty: Ty, base: [i32; 4], evo: Option<(u8, u16)>, l
 }
 
 /// Every kin: the hand-drawn fifty, then the roster built from the creature kit.
+#[cfg(not(target_arch = "ez80"))]
 pub static SPECIES: Lazy<Vec<Species>> = Lazy::new(|| {
-    let mut v: Vec<Species> = HAND.iter().zip(MAKEUP).map(|(h, m)| Species { name: h.0, ty: h.1, ty2: m.0, traits: [m.1, m.2], base: h.2, evo: h.3, alt: vec![], learn: h.4.to_vec(), catch: h.5, note: h.6 }).collect();
+    let mut v: Vec<Species> = HAND.iter().zip(MAKEUP).map(|(h, m)| Species { name: h.0, ty: h.1, ty2: m.0, traits: [m.1, m.2], base: h.2, evo: h.3, alt: vec![], from: None, learn: h.4.to_vec(), catch: h.5, note: h.6 }).collect();
     let mut from = 0; // level at which the row above blazes up into this one
     for (i, r) in ROSTER.iter().enumerate() {
         let id = HAND.len() + i;
@@ -235,13 +239,24 @@ pub static SPECIES: Lazy<Vec<Species>> = Lazy::new(|| {
         let (a, b) = (trait_pool(r.ty), trait_pool(r.ty2.unwrap_or(r.ty)));
         let first = a[id % 4];
         let second = *b.iter().cycle().skip(id / 4 % 4 + 1).find(|t| **t != first).unwrap();
-        v.push(Species { name: r.name, ty: r.ty, ty2: r.ty2, traits: [first, second], base, evo: (r.up > 0).then_some((r.up, (id + 1) as u16)), alt: vec![],
+        v.push(Species { name: r.name, ty: r.ty, ty2: r.ty2, traits: [first, second], base, evo: (r.up > 0).then_some((r.up, (id + 1) as u16)), alt: vec![], from: None,
             learn: study(id, r.ty, r.ty2.unwrap_or(r.ty), from), catch: [0, 68, 45, 28, 15, 14][r.tier as usize], note: r.note });
         from = r.up;
     }
     for &(from, stone, to) in HEARTS { v[from].alt.push((stone, to)); }
+    for i in (0..v.len()).rev() {
+        let on: Vec<u16> = v[i].evo.iter().map(|e| e.1).chain(v[i].alt.iter().map(|a| a.1)).collect();
+        for to in on { v[to as usize].from = Some(i as u16); }
+    }
     v
 });
+
+#[cfg(target_arch = "ez80")]
+pub static SPECIES: crate::book::Shelf<Species, N_SPECIES> = crate::book::Shelf::new();
+#[cfg(target_arch = "ez80")]
+pub static KEEPERS: crate::book::Shelf<Keeper, N_KEEPERS> = crate::book::Shelf::new();
+pub const N_SPECIES: usize = 258;
+pub const N_KEEPERS: usize = 34;
 
 /// Heartstone changes: (from, stone, into).
 #[rustfmt::skip]
@@ -342,6 +357,7 @@ const HAND: &[Hand] = &[
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Trait { Kindled, RoundShell, Quickstep, MirrorHide, DewDrinker, SunRunner, WindRider, FogBorn, Sunbringer, Rainbringer, Windcaller, Fogweaver, Spiny, Steadfast, Hoarder, Frugal, Lucky, HotTouch, Unshaken, Patient }
 impl Trait {
+    pub const ALL: [Trait; 20] = [Trait::Kindled, Trait::RoundShell, Trait::Quickstep, Trait::MirrorHide, Trait::DewDrinker, Trait::SunRunner, Trait::WindRider, Trait::FogBorn, Trait::Sunbringer, Trait::Rainbringer, Trait::Windcaller, Trait::Fogweaver, Trait::Spiny, Trait::Steadfast, Trait::Hoarder, Trait::Frugal, Trait::Lucky, Trait::HotTouch, Trait::Unshaken, Trait::Patient];
     #[rustfmt::skip]
     pub fn info(self) -> (&'static str, &'static str) {
         [("Kindled", "Own-type moves hit harder at low HP."), ("Round Shell", "Halves the first hit after coming in."), ("Quickstep", "Speed rises on coming in."), ("Mirror Hide", "Hands any status straight back."),
@@ -504,6 +520,7 @@ pub struct Keeper {
     pub pay: i32, pub skill: u32, pub team: &'static [(u16, u8)], pub beacon: Option<usize>,
 }
 #[rustfmt::skip]
+#[cfg(not(target_arch = "ez80"))]
 pub const KEEPERS: &[Keeper] = &[
     Keeper { name: "Rambler Odd", look: look::KEEPER, intro: "Hold up! That lantern is brand new. Let's see how it burns!", beaten: "Ha! Bright as a button.", after: "Weaken a wild kin first, then offer a lantern. Tired kin like the company.", pay: 90, skill: 20, team: &[(6,4)], beacon: None },
     Keeper { name: "Picker Wren", look: look::ROSE, intro: "These thistles are mine! Well, theirs. We'll defend them anyway!", beaten: "Pricked my own thumb.", after: "Brace when a big hit is coming. You take half, and gather Focus too.", pay: 110, skill: 25, team: &[(10,5),(6,5)], beacon: None },
@@ -553,7 +570,7 @@ impl Species {
     pub fn takes(&self, t: Ty) -> f32 { (t.against(self.ty) * self.ty2.map_or(1.0, |u| t.against(u))).clamp(0.4, 2.0) }
 }
 pub fn learnset(sp: usize) -> Vec<(u8, u8)> {
-    let mut v = SPECIES.iter().position(|s| matches!(s.evo, Some((_, to)) if to as usize == sp) || s.alt.iter().any(|a| a.1 as usize == sp)).map_or(vec![], learnset);
+    let mut v = SPECIES[sp].from.map_or(vec![], |f| learnset(f as usize));
     v.extend_from_slice(&SPECIES[sp].learn);
     v.sort_by_key(|m| m.0);
     v
