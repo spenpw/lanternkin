@@ -401,7 +401,7 @@ fn a_flight_from_the_pad_and_a_reload_in_the_air() {
     g.been = vec![true; MAPS.len()];
     g.drawing = true;
     let before = g.to_save();
-    tap(&mut g, Pad::START); for _ in 0..5 { tap(&mut g, Pad::DOWN); } tap(&mut g, Pad::A); run(&mut g, 0, 10); tap(&mut g, Pad::LEFT); run(&mut g, 0, 20);
+    tap(&mut g, Pad::START); for _ in 0..6 { tap(&mut g, Pad::DOWN); } tap(&mut g, Pad::A); run(&mut g, 0, 10); tap(&mut g, Pad::LEFT); run(&mut g, 0, 20);
     tap(&mut g, Pad::A); run(&mut g, 0, 90); tap(&mut g, Pad::A); run(&mut g, 0, 40);
     // In the air nothing has moved yet, so closing the game here loses nothing.
     assert_eq!(g.map, FELL);
