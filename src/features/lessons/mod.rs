@@ -11,7 +11,7 @@ pub use crate::flags::lessons::*;
 use crate::game::Figure;
 use crate::game::{Event, Game, Pad};
 use crate::kin;
-use crate::menus::draw_types;
+use crate::menus::{choose, draw_types};
 use crate::world::maps::*;
 pub use pages::*;
 
@@ -547,117 +547,90 @@ impl Game {
         }
     }
     pub(crate) fn lesson_page(&mut self, page: &mut Page, pad: &Pad) -> Turn {
-        let mut t = Turn { close: pad.hit(Pad::B), ..Default::default() };
-        let mut steer = |cur: &mut usize, n: usize| {
-            let old = *cur;
-            if pad.hit(Pad::DOWN) {
-                *cur = (*cur + 1) % n;
-            }
-            if pad.hit(Pad::UP) {
-                *cur = (*cur + n - 1) % n;
-            }
-            t.moved = old != *cur;
-        };
-        let a = pad.hit(Pad::A) && !t.close;
-        let mut bump = false;
-        match page {
-            Page::Book(cur, kin) => {
-                steer(cur, N);
+        let mut turn = Turn { close: pad.hit(Pad::B), ..Default::default() };
+        let chosen = pad.hit(Pad::A) && !turn.close;
+        // What A opens next. None if that can't be done.
+        let next = match page {
+            Page::Book(cursor, kin) => {
+                turn.moved = choose(cursor, N, pad);
                 if pad.hit(Pad::RIGHT) {
-                    *cur = (*cur + 8).min(N - 1);
-                    t.moved = true;
+                    *cursor = (*cursor + 8).min(N - 1);
+                    turn.moved = true;
                 }
                 if pad.hit(Pad::LEFT) {
-                    *cur = cur.saturating_sub(8);
-                    t.moved = true;
+                    *cursor = cursor.saturating_sub(8);
+                    turn.moved = true;
                 }
-                let i = order(&self.lessons)[*cur];
-                if a {
-                    match *kin {
-                        _ if !self.lessons[i] || self.party.is_empty() => bump = true,
-                        Some(k) => {
-                            if can(&self.party[k], LESSONS[i].mv) == Can::Yes {
-                                t.push = Some(Page::Slot(Source::Lesson(i), k, 0))
-                            } else {
-                                bump = true
-                            }
-                        }
-                        None => t.push = Some(Page::Who(Source::Lesson(i), 0)),
+                let lesson = order(&self.lessons)[*cursor];
+                let source = Source::Lesson(lesson);
+                match *kin {
+                    _ if !self.lessons[lesson] || self.party.is_empty() => None,
+                    Some(kin) => {
+                        (can(&self.party[kin], LESSONS[lesson].mv) == Can::Yes).then_some(Page::Slot(source, kin, 0))
                     }
+                    None => Some(Page::Who(source, 0)),
                 }
             }
-            Page::Tutor(who, cur) => {
-                steer(cur, TUTORS[*who].teach.len());
-                if a {
-                    if self.party.is_empty() {
-                        bump = true
-                    } else {
-                        t.push = Some(Page::Who(Source::Tutor(*who, *cur), 0))
-                    }
-                }
+            Page::Tutor(who, cursor) => {
+                turn.moved = choose(cursor, TUTORS[*who].teach.len(), pad);
+                (!self.party.is_empty()).then_some(Page::Who(Source::Tutor(*who, *cursor), 0))
             }
-            Page::Who(s, cur) => {
-                steer(cur, self.party.len().max(1));
-                if a {
-                    if self.affords(*s) && self.party.get(*cur).is_some_and(|k| can(k, s.mv()) == Can::Yes) {
-                        t.push = Some(Page::Slot(*s, *cur, 0))
-                    } else {
-                        bump = true
-                    }
-                }
+            Page::Who(source, cursor) => {
+                turn.moved = choose(cursor, self.party.len().max(1), pad);
+                let learns = self.party.get(*cursor).is_some_and(|kin| can(kin, source.mv()) == Can::Yes);
+                (self.affords(*source) && learns).then_some(Page::Slot(*source, *cursor, 0))
             }
-            Page::Slot(s, who, cur) => {
-                let (s, m) = (*s, s.mv());
-                let Some(k) = self.party.get(*who) else {
-                    t.close = true;
-                    return t;
+            Page::Slot(source, who, cursor) => {
+                let Some(kin) = self.party.get(*who) else {
+                    turn.close = true;
+                    return turn;
                 };
-                let n = slots(k);
-                steer(cur, n);
-                if a {
-                    if can(k, m) != Can::Yes || !self.affords(s) {
-                        self.synth.sfx(Sfx::Bump);
-                        return t;
-                    }
-                    if let Source::Tutor(w, i) = s {
-                        let (_, coins, need) = TUTORS[w].teach[i];
-                        self.coins -= coins;
-                        for j in 0..4 {
-                            self.mats[j] -= need[j];
-                        }
-                    }
-                    let k = &mut self.party[*who];
-                    let old = k.moves.get(*cur).map(|m| MOVES[*m as usize].name).filter(|_| n > 2 && *cur + 1 < n);
-                    // With room to spare, the first choice fills an empty place. Either way the last choice only
-                    // remembers.
-                    k.teach(
-                        m,
-                        if *cur + 1 == n {
-                            None
-                        } else if n == 2 {
-                            Some(k.moves.len())
-                        } else {
-                            Some(*cur)
-                        },
-                    );
-                    let mut said = format!("{} learned {}! It won't ever forget it.", k.name(), MOVES[m as usize].name);
-                    if let Some(old) = old {
-                        said += &format!(
-                            "\nIt still knows {old}, too. Swap moves any time from the Kin menu, under Details."
-                        );
-                    } else if *cur + 1 == n {
-                        said += "\nIt isn't using it yet. Swap it in from the Kin menu, under Details.";
-                    }
-                    self.synth.sfx(Sfx::Level);
-                    self.open(&said, None);
-                    self.autosave();
-                    t.close = true;
+                turn.moved = choose(cursor, slots(kin), pad);
+                if chosen {
+                    turn.close = self.learn(*source, *who, *cursor);
                 }
+                return turn;
+            }
+        };
+        if chosen {
+            if next.is_none() {
+                self.synth.sfx(Sfx::Bump);
+            }
+            turn.push = next;
+        }
+        turn
+    }
+
+    /// Teaches a kin the move in one of its `slots`, and takes the pay for it. False if it can't be done.
+    fn learn(&mut self, source: Source, who: usize, slot: usize) -> bool {
+        let mv = source.mv();
+        if can(&self.party[who], mv) != Can::Yes || !self.affords(source) {
+            self.synth.sfx(Sfx::Bump);
+            return false;
+        }
+        if let Source::Tutor(tutor, i) = source {
+            let (_, coins, needs) = TUTORS[tutor].teach[i];
+            self.coins -= coins;
+            for (mats, need) in self.mats.iter_mut().zip(needs) {
+                *mats -= need;
             }
         }
-        if bump {
-            self.synth.sfx(Sfx::Bump);
+        let kin = &mut self.party[who];
+        // With room to spare, the first choice fills an empty place. Either way the last choice only remembers.
+        let (count, only_remembers) = (slots(kin), slot + 1 == slots(kin));
+        let gives_way = kin.moves.get(slot).filter(|_| count > 2 && !only_remembers);
+        let old = gives_way.map(|old| MOVES[*old as usize].name);
+        let place = if count == 2 { kin.moves.len() } else { slot };
+        kin.teach(mv, (!only_remembers).then_some(place));
+        let mut words = format!("{} learned {}! It won't ever forget it.", kin.name(), MOVES[mv as usize].name);
+        if let Some(old) = old {
+            words += &format!("\nIt still knows {old}, too. Swap moves any time from the Kin menu, under Details.");
+        } else if only_remembers {
+            words += "\nIt isn't using it yet. Swap it in from the Kin menu, under Details.";
         }
-        t
+        self.synth.sfx(Sfx::Level);
+        self.open(&words, None);
+        self.autosave();
+        true
     }
 }

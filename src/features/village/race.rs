@@ -134,6 +134,22 @@ impl Runner {
             self.done = t;
         }
     }
+
+    /// Rivals look one stretch ahead, and don't always choose well.
+    fn think(&mut self, cup: usize, rng: &mut Rng) {
+        let stretch = ((self.x + 34.0) / SEG) as i32;
+        if stretch != self.seg {
+            self.seg = stretch;
+            if rng.pct(self.wit) {
+                let ahead = stretch as f32 * SEG + 1.0;
+                let likes =
+                    |lane: i32| footing(self.ty, ground(cup, lane, ahead)) - (lane - self.lane).abs() as f32 * 0.01;
+                self.lane = (0..3).max_by(|a, b| likes(*a).total_cmp(&likes(*b))).unwrap_or(1);
+            }
+        }
+        let good = footing(self.ty, self.on(cup)) >= 1.0;
+        self.sprint = good && if self.sprint { self.tank > 6.0 } else { self.tank > self.wind * 0.55 };
+    }
 }
 
 pub(super) fn ground(cup: usize, lane: i32, x: f32) -> char {
@@ -160,9 +176,9 @@ pub(super) enum Heat {
 pub(super) struct Race {
     kin: Vec<Kin>,
     gentle: bool,
-    cur: usize,
+    cursor: usize,
     cup: usize,
-    pub(super) st: Heat,
+    pub(super) state: Heat,
     run: Vec<Runner>,
     eaten: u32,
     t: i32,
@@ -170,11 +186,11 @@ pub(super) struct Race {
 
 impl Race {
     pub(super) fn new(kin: Vec<Kin>, gentle: bool) -> Self {
-        Race { kin, gentle, cur: 0, cup: 0, st: Heat::Pick, run: vec![], eaten: 0, t: 0 }
+        Race { kin, gentle, cursor: 0, cup: 0, state: Heat::Pick, run: vec![], eaten: 0, t: 0 }
     }
 
     fn start(&mut self, rng: &mut Rng) {
-        let me = &self.kin[self.cur];
+        let me = &self.kin[self.cursor];
         self.run = vec![Runner::new(me, 1, 0, 1.0)];
         let field: [&[u16]; 3] = [&[6, 10, 40, 59, 26], &[110, 22, 41, 60, 20, 68], &[149, 146, 60, 18, 31, 41]];
         let mut pool = field[self.cup].to_vec();
@@ -185,7 +201,7 @@ impl Race {
                 * (0.985 + rng.below(31) as f32 / 1000.0);
             self.run.push(Runner::new(&Kin::new(kind, me.level), i, [40, 55, 60][self.cup], scale));
         }
-        (self.st, self.eaten, self.t) = (Heat::Count(150), 0, 0);
+        (self.state, self.eaten, self.t) = (Heat::Count(150), 0, 0);
     }
 
     fn place(&self) -> usize {
@@ -203,147 +219,138 @@ impl Race {
 
     pub(super) fn tick(&mut self, pad: &Pad, village: &mut Village, rng: &mut Rng, synth: &mut Synth) -> Vec<Gain> {
         self.t += 1;
-        match &mut self.st {
-            Heat::Pick => {
-                let n = self.kin.len();
-                let old = (self.cur, self.cup);
-                if pad.hit(Pad::DOWN) {
-                    self.cur = (self.cur + 1) % n;
+        match &mut self.state {
+            Heat::Pick => self.pick(pad, village, rng, synth),
+            Heat::Count(left) => {
+                *left -= 1;
+                let left = *left;
+                if left % 45 == 15 {
+                    synth.sfx(if left < 20 { Sfx::Alert } else { Sfx::Blip });
                 }
-                if pad.hit(Pad::UP) {
-                    self.cur = (self.cur + n - 1) % n;
+                self.change_lane(pad);
+                for runner in &mut self.run {
+                    runner.y += (runner.lane as f32 - runner.y).clamp(-0.08, 0.08);
                 }
-                let open = (0..3).take_while(|c| *c == 0 || village.wins[c - 1] > 0).count();
-                if pad.hit(Pad::RIGHT) {
-                    if self.cup + 1 < open {
-                        self.cup += 1;
-                    } else {
-                        synth.sfx(Sfx::Bump);
-                    }
-                }
-                if pad.hit(Pad::LEFT) && self.cup > 0 {
-                    self.cup -= 1;
-                }
-                if old != (self.cur, self.cup) {
-                    synth.sfx(Sfx::Blip);
-                }
-                if pad.hit(Pad::A) {
-                    synth.sfx(Sfx::Ok);
-                    self.start(rng);
-                }
-            }
-            Heat::Count(n) => {
-                *n -= 1;
-                if *n % 45 == 15 {
-                    synth.sfx(if *n < 20 { Sfx::Alert } else { Sfx::Blip });
-                }
-                if pad.hit(Pad::UP) {
-                    self.run[0].lane = (self.run[0].lane - 1).max(0);
-                }
-                if pad.hit(Pad::DOWN) {
-                    self.run[0].lane = (self.run[0].lane + 1).min(2);
-                }
-                for k in &mut self.run {
-                    k.y += (k.lane as f32 - k.y).clamp(-0.08, 0.08);
-                }
-                if *n <= 0 {
+                if left <= 0 {
                     self.t = 0;
-                    self.st = Heat::Run;
+                    self.state = Heat::Run;
                 }
             }
-            Heat::Run => {
-                let t = self.t;
-                let me = &mut self.run[0];
-                let was = (me.lane, me.puff);
-                if pad.hit(Pad::UP) {
-                    me.lane = (me.lane - 1).max(0);
-                }
-                if pad.hit(Pad::DOWN) {
-                    me.lane = (me.lane + 1).min(2);
-                }
-                if me.lane != was.0 {
-                    synth.sfx(Sfx::Blip);
-                }
-                me.sprint = pad.held(Pad::A);
-                for (i, (lane, x)) in motes(self.cup).enumerate() {
-                    if self.eaten >> i & 1 == 0 && lane == me.lane && (x - me.x).abs() < 10.0 {
-                        self.eaten |= 1 << i;
-                        me.tank = (me.tank + 26.0).min(me.wind);
-                        synth.sfx(Sfx::Coin);
-                    }
-                }
-                for k in &mut self.run[1..] {
-                    // Rivals look one stretch ahead, and don't always choose well.
-                    let seg = ((k.x + 34.0) / SEG) as i32;
-                    if seg != k.seg {
-                        k.seg = seg;
-                        let at = seg as f32 * SEG + 1.0;
-                        if rng.pct(k.wit) {
-                            let ty = k.ty;
-                            k.lane = (0..3)
-                                .max_by(|a, b| {
-                                    let f = |l: i32| {
-                                        footing(ty, ground(self.cup, l, at)) - (l - k.lane).abs() as f32 * 0.01
-                                    };
-                                    f(*a).total_cmp(&f(*b))
-                                })
-                                .unwrap_or(1);
-                        }
-                    }
-                    let good = footing(k.ty, k.on(self.cup)) >= 1.0;
-                    k.sprint = good && if k.sprint { k.tank > 6.0 } else { k.tank > k.wind * 0.55 };
-                }
-                for k in &mut self.run {
-                    k.run(self.cup, t);
-                }
-                if self.run[0].puff > was.1 {
-                    synth.sfx(Sfx::Puff);
-                }
-                if self.run[0].done > 0 {
-                    let (place, cup) = (self.place(), self.cup);
-                    let new = village.laps[cup] == 0 || t < village.laps[cup];
-                    if new {
-                        village.laps[cup] = t;
-                    }
-                    if place == 1 {
-                        village.wins[cup] = (village.wins[cup] + 1).min(9999);
-                    }
-                    synth.sfx(if place == 1 { Sfx::Catch } else { Sfx::Level });
-                    let paid = village.claim(RACE);
-                    let coins = COURSES[cup].2 * [100, 60, 30, 15][place - 1] / 100;
-                    let mat = [2, 0, 3][cup];
-                    let mut out = vec![];
-                    if paid {
-                        out.push(Gain::Coins(coins));
-                        if place == 1 {
-                            out.push(Gain::Mat(mat));
-                        }
-                    }
-                    out.push(Gain::Save);
-                    self.st = Heat::Done(
-                        place as i32,
-                        new,
-                        purse(paid, coins, (place == 1).then(|| a(MATS[mat])).as_deref()),
-                    );
-                    return out;
-                }
-            }
+            Heat::Run => return self.race(pad, village, rng, synth),
             Heat::Done(..) => {
-                let t = self.t;
-                for k in &mut self.run {
-                    k.run(self.cup, t);
+                for runner in &mut self.run {
+                    runner.run(self.cup, self.t);
                 }
                 if pad.hit(Pad::A) {
                     synth.sfx(Sfx::Ok);
-                    self.st = Heat::Pick;
+                    self.state = Heat::Pick;
                 }
             }
         }
         vec![]
     }
 
+    /// Choosing a runner, and a cup among those that are open.
+    fn pick(&mut self, pad: &Pad, village: &Village, rng: &mut Rng, synth: &mut Synth) {
+        let count = self.kin.len();
+        let old = (self.cursor, self.cup);
+        if pad.hit(Pad::DOWN) {
+            self.cursor = (self.cursor + 1) % count;
+        }
+        if pad.hit(Pad::UP) {
+            self.cursor = (self.cursor + count - 1) % count;
+        }
+        let open = (0..3).take_while(|cup| *cup == 0 || village.wins[cup - 1] > 0).count();
+        if pad.hit(Pad::RIGHT) {
+            if self.cup + 1 < open {
+                self.cup += 1;
+            } else {
+                synth.sfx(Sfx::Bump);
+            }
+        }
+        if pad.hit(Pad::LEFT) && self.cup > 0 {
+            self.cup -= 1;
+        }
+        if old != (self.cursor, self.cup) {
+            synth.sfx(Sfx::Blip);
+        }
+        if pad.hit(Pad::A) {
+            synth.sfx(Sfx::Ok);
+            self.start(rng);
+        }
+    }
+
+    /// Up and down for the player's runner. True if that made a difference.
+    fn change_lane(&mut self, pad: &Pad) -> bool {
+        let me = &mut self.run[0];
+        let old = me.lane;
+        if pad.hit(Pad::UP) {
+            me.lane = (me.lane - 1).max(0);
+        }
+        if pad.hit(Pad::DOWN) {
+            me.lane = (me.lane + 1).min(2);
+        }
+        me.lane != old
+    }
+
+    fn race(&mut self, pad: &Pad, village: &mut Village, rng: &mut Rng, synth: &mut Synth) -> Vec<Gain> {
+        if self.change_lane(pad) {
+            synth.sfx(Sfx::Blip);
+        }
+        let me = &mut self.run[0];
+        me.sprint = pad.held(Pad::A);
+        for (i, (lane, x)) in motes(self.cup).enumerate() {
+            if self.eaten >> i & 1 == 0 && lane == me.lane && (x - me.x).abs() < 10.0 {
+                self.eaten |= 1 << i;
+                me.tank = (me.tank + 26.0).min(me.wind);
+                synth.sfx(Sfx::Coin);
+            }
+        }
+        let puffs = me.puff;
+        for rival in &mut self.run[1..] {
+            rival.think(self.cup, rng);
+        }
+        for runner in &mut self.run {
+            runner.run(self.cup, self.t);
+        }
+        if self.run[0].puff > puffs {
+            synth.sfx(Sfx::Puff);
+        }
+        if self.run[0].done > 0 {
+            return self.finish(village, synth);
+        }
+        vec![]
+    }
+
+    /// The player's runner is home. The first race of the day is paid for.
+    fn finish(&mut self, village: &mut Village, synth: &mut Synth) -> Vec<Gain> {
+        let (place, cup) = (self.place(), self.cup);
+        let record = village.laps[cup] == 0 || self.t < village.laps[cup];
+        if record {
+            village.laps[cup] = self.t;
+        }
+        let won = place == 1;
+        if won {
+            village.wins[cup] = (village.wins[cup] + 1).min(9999);
+        }
+        synth.sfx(if won { Sfx::Catch } else { Sfx::Level });
+        let paid = village.claim(RACE);
+        let coins = COURSES[cup].2 * [100, 60, 30, 15][place - 1] / 100;
+        let mat = [2, 0, 3][cup];
+        let mut gains = vec![];
+        if paid {
+            gains.push(Gain::Coins(coins));
+            if won {
+                gains.push(Gain::Mat(mat));
+            }
+        }
+        gains.push(Gain::Save);
+        self.state = Heat::Done(place as i32, record, purse(paid, coins, won.then(|| a(MATS[mat])).as_deref()));
+        gains
+    }
+
     pub(super) fn coach(&self) -> u16 {
-        match self.st {
+        match self.state {
             Heat::Pick => {
                 if self.t % 8 < 4 {
                     Pad::A
@@ -383,7 +390,7 @@ impl Race {
     }
 
     pub(super) fn draw(&self, c: &mut Canvas, village: &Village, t: i32) {
-        if let Heat::Pick = self.st {
+        if let Heat::Pick = self.state {
             return self.draw_pick(c, village, t);
         }
         let me = &self.run[0];
@@ -448,7 +455,7 @@ impl Race {
                 continue;
             }
             let y = 68 + (k.y * 43.0) as i32 + [22, 12, 18, 25][i];
-            let hop = if matches!(self.st, Heat::Count(_)) {
+            let hop = if matches!(self.state, Heat::Count(_)) {
                 0
             } else {
                 (((t + i as i32 * 7) as f32 * if k.sprint { 0.5 } else { 0.32 }).sin().abs() * 5.0) as i32
@@ -486,7 +493,7 @@ impl Race {
             8,
             &secs(if me.done > 0 {
                 me.done
-            } else if matches!(self.st, Heat::Run) {
+            } else if matches!(self.state, Heat::Run) {
                 self.t
             } else {
                 0
@@ -530,10 +537,10 @@ impl Race {
             },
             DIM,
         );
-        if let Heat::Count(n) = self.st {
+        if let Heat::Count(n) = self.state {
             c.text_big(160, 92, ["Go!", "1", "2", "3"][((n + 30) / 45).clamp(0, 3) as usize], 4, AMBER);
         }
-        if let Heat::Done(place, new, s) = &self.st {
+        if let Heat::Done(place, new, s) = &self.state {
             c.panel(60, 74, 200, 108);
             c.text_big(
                 160,
@@ -560,19 +567,19 @@ impl Race {
         c.text(18, 31, "Who will run?", AMBER);
         for (i, k) in self.kin.iter().enumerate() {
             let y = 44 + i as i32 * 25;
-            if i == self.cur {
+            if i == self.cursor {
                 c.select(12, y, 132, 24);
             }
             c.blit(
                 &kin::art::finish(k.kind as usize, 22, k.gild),
                 16,
-                y + 1 - if i == self.cur { t / 12 % 2 } else { 0 },
+                y + 1 - if i == self.cursor { t / 12 % 2 } else { 0 },
                 false,
             );
             c.text(42, y + 7, k.name(), CREAM);
         }
         c.panel(152, 24, 160, 92);
-        let k = &self.kin[self.cur];
+        let k = &self.kin[self.cursor];
         let (pace, push, wind) = gait(k);
         c.text(162, 31, "Runs on", DIM);
         draw_types(c, 304 - types_w(k.species()), 31, k.species());

@@ -116,7 +116,7 @@ pub(super) struct Fishing {
     gentle: bool,
     hook: f32,
     shoal: Vec<Swim>,
-    pub(super) st: Cast,
+    pub(super) state: Cast,
     t: i32,
 }
 
@@ -131,7 +131,7 @@ fn tug(kind: usize, beat: i32, vigour: f32) -> (bool, bool) {
 
 impl Fishing {
     pub(super) fn new(place: usize, wild: bool, gentle: bool) -> Self {
-        Fishing { place, wild, gentle, hook: TOP + 20.0, shoal: vec![], st: Cast::Book, t: 0 }
+        Fishing { place, wild, gentle, hook: TOP + 20.0, shoal: vec![], state: Cast::Book, t: 0 }
     }
 
     fn fish(&self, kind: usize) -> &'static Catch {
@@ -194,172 +194,191 @@ impl Fishing {
 
     pub(super) fn tick(&mut self, pad: &Pad, village: &mut Village, rng: &mut Rng, synth: &mut Synth) -> Vec<Gain> {
         self.t += 1;
-        if self.shoal.is_empty() {
-            for _ in 0..6 {
-                let f = self.spawn(rng, true);
-                self.shoal.push(f);
-            }
-        }
-        let held = match self.st {
-            Cast::Nibble(i, _) | Cast::Bite(i, _) => i,
-            _ => 99,
-        };
-        for i in 0..self.shoal.len() {
-            let f = &mut self.shoal[i];
-            f.shy = (f.shy - 1).max(0);
-            if i == held {
-                let to = HOOK_X - f.v.signum() * 13.0;
-                f.x += (to - f.x) * 0.06;
-                f.y += (self.hook - f.y) * 0.08;
-                continue;
-            }
-            f.x += f.v * if f.shy > 0 { 1.6 } else { 1.0 };
-            if !(-30.0..350.0).contains(&f.x) {
-                self.shoal[i] = self.spawn(rng, false);
-            }
-        }
-        match &mut self.st {
+        self.swim(rng);
+        match &mut self.state {
             Cast::Book => {
                 if pad.hit(Pad::A) {
-                    self.st = Cast::Lure;
+                    self.state = Cast::Lure;
                     synth.sfx(Sfx::Splash);
                 }
             }
-            Cast::Lure => {
-                if pad.held(Pad::UP) {
-                    self.hook = (self.hook - 1.0).max(TOP);
-                }
-                if pad.held(Pad::DOWN) {
-                    self.hook = (self.hook + 1.0).min(DEEP);
-                }
-                for i in 0..self.shoal.len() {
-                    let f = &mut self.shoal[i];
-                    if f.shy > 0 || (f.x - HOOK_X).abs() > 32.0 || (f.y - self.hook).abs() > 13.0 {
-                        f.heed = 0;
-                        continue;
-                    }
-                    f.heed += 1;
-                    if f.heed > 24 {
-                        synth.sfx(Sfx::Blip);
-                        self.st = Cast::Nibble(i, 60 + rng.below(70) as i32);
-                        break;
-                    }
-                }
-            }
-            Cast::Nibble(i, left) => {
-                let i = *i;
+            Cast::Lure => self.lure(pad, rng, synth),
+            Cast::Nibble(fish, left) => {
+                let fish = *fish;
                 *left -= 1;
                 if pad.hit(Pad::A) {
-                    self.spook(i);
+                    self.spook(fish);
                     synth.sfx(Sfx::Splash);
                 } else if *left <= 0 {
                     synth.sfx(Sfx::Alert);
-                    self.st = Cast::Bite(i, if self.gentle { 260 } else { 170 });
+                    self.state = Cast::Bite(fish, if self.gentle { 260 } else { 170 });
                 }
             }
-            Cast::Bite(i, left) => {
-                let i = *i;
+            Cast::Bite(fish, left) => {
+                let fish = *fish;
                 *left -= 1;
                 if pad.hit(Pad::A) {
                     synth.sfx(Sfx::Splash);
-                    let f = &self.shoal[i];
-                    self.st = Cast::Reel { kind: f.kind, mm: f.mm, far: 100.0, tense: 20.0, hot: 0, beat: 0 };
+                    let Swim { kind, mm, .. } = self.shoal[fish];
+                    self.state = Cast::Reel { kind, mm, far: 100.0, tense: 20.0, hot: 0, beat: 0 };
                 } else if *left <= 0 {
-                    self.spook(i);
+                    self.spook(fish);
                     synth.sfx(Sfx::Splash);
                 }
             }
-            Cast::Reel { kind, mm, far, tense, hot, beat } => {
-                let vig = if *kind == KIN { 1.0 } else { CATCHES[self.place * 5 + *kind].vigour };
-                let (warn, pull) = tug(*kind, *beat, vig);
-                *beat += 1;
-                if warn && !tug(*kind, *beat - 2, vig).0 {
-                    synth.sfx(Sfx::Flicker);
-                }
-                let soft = if self.gentle { 0.65 } else { 1.0 };
-                if pad.held(Pad::A) {
-                    *far -= if pull { 0.12 } else { 0.42 };
-                    *tense += soft * if pull { 1.3 + vig * 0.4 } else { 0.45 };
-                    if *beat % 12 == 0 {
-                        synth.sfx(Sfx::Reel);
-                    }
-                } else {
-                    *tense -= 1.1;
-                    if pull {
-                        *far = (*far + 0.06 * vig).min(100.0);
-                    }
-                }
-                *tense = tense.clamp(0.0, 100.0);
-                *hot = if *tense >= 100.0 { *hot + 1 } else { 0 };
-                let (kind, mm) = (*kind, *mm);
-                if *hot > 50 {
-                    synth.sfx(Sfx::Splash);
-                    self.shoal.retain(|f| f.kind != kind || f.mm != mm);
-                    let f = self.spawn(rng, false);
-                    self.shoal.push(f);
-                    self.st = Cast::Slip(110);
-                } else if *far <= 0.0 {
-                    self.shoal.clear();
-                    if kind == KIN {
-                        let w = &WATERS[self.place];
-                        synth.sfx(Sfx::Catch);
-                        self.st = Cast::Meet(Kin::wild(
-                            w.kin[rng.below(w.kin.len() as u32) as usize],
-                            w.lvls.0 + rng.below((w.lvls.1 - w.lvls.0 + 1) as u32) as u8,
-                            rng,
-                        ));
-                        return vec![];
-                    }
-                    let best = &mut village.fish[self.place * 5 + kind];
-                    let new = mm > *best;
-                    *best = mm.max(*best);
-                    synth.sfx(if new { Sfx::Catch } else { Sfx::Level });
-                    let (paid, mut out) = (village.claim(FISH), vec![]);
-                    let mat = [0, 2, 2][self.place];
-                    let extra = paid && rng.pct(35);
-                    let coins = self.fish(kind).coins;
-                    if paid {
-                        out.push(Gain::Coins(coins));
-                    }
-                    if extra {
-                        out.push(Gain::Mat(mat));
-                    }
-                    out.push(Gain::Save);
-                    self.st = Cast::Card(kind, mm, new, purse(paid, coins, extra.then(|| a(MATS[mat])).as_deref()));
-                    return out;
-                }
-            }
-            Cast::Slip(t) => {
-                *t -= 1;
-                if *t <= 0 {
-                    self.st = Cast::Lure;
+            Cast::Reel { .. } => return self.reel(pad, village, rng, synth),
+            Cast::Slip(left) => {
+                *left -= 1;
+                if *left <= 0 {
+                    self.state = Cast::Lure;
                 }
             }
             Cast::Card(..) => {
                 if pad.hit(Pad::A) {
                     self.hook = TOP + 20.0;
-                    self.st = Cast::Lure;
+                    self.state = Cast::Lure;
                     synth.sfx(Sfx::Splash);
                 }
             }
-            Cast::Meet(k) => {
+            Cast::Meet(kin) => {
                 if pad.hit(Pad::A) {
-                    return vec![Gain::Wild(k.clone())];
+                    return vec![Gain::Wild(kin.clone())];
                 }
             }
         }
         vec![]
     }
 
+    /// Everyone swims on, except whoever is at the hook.
+    fn swim(&mut self, rng: &mut Rng) {
+        if self.shoal.is_empty() {
+            for _ in 0..6 {
+                let fish = self.spawn(rng, true);
+                self.shoal.push(fish);
+            }
+        }
+        let held = match self.state {
+            Cast::Nibble(fish, _) | Cast::Bite(fish, _) => Some(fish),
+            _ => None,
+        };
+        for i in 0..self.shoal.len() {
+            let fish = &mut self.shoal[i];
+            fish.shy = (fish.shy - 1).max(0);
+            if held == Some(i) {
+                let mouth = HOOK_X - fish.v.signum() * 13.0;
+                fish.x += (mouth - fish.x) * 0.06;
+                fish.y += (self.hook - fish.y) * 0.08;
+                continue;
+            }
+            fish.x += fish.v * if fish.shy > 0 { 1.6 } else { 1.0 };
+            if !(-30.0..350.0).contains(&fish.x) {
+                self.shoal[i] = self.spawn(rng, false);
+            }
+        }
+    }
+
+    /// Up and down move the hook. A fish that has it near for long enough begins to nibble.
+    fn lure(&mut self, pad: &Pad, rng: &mut Rng, synth: &mut Synth) {
+        if pad.held(Pad::UP) {
+            self.hook = (self.hook - 1.0).max(TOP);
+        }
+        if pad.held(Pad::DOWN) {
+            self.hook = (self.hook + 1.0).min(DEEP);
+        }
+        for (i, fish) in self.shoal.iter_mut().enumerate() {
+            if fish.shy > 0 || (fish.x - HOOK_X).abs() > 32.0 || (fish.y - self.hook).abs() > 13.0 {
+                fish.heed = 0;
+                continue;
+            }
+            fish.heed += 1;
+            if fish.heed > 24 {
+                synth.sfx(Sfx::Blip);
+                self.state = Cast::Nibble(i, 60 + rng.below(70) as i32);
+                break;
+            }
+        }
+    }
+
+    /// Holding A winds the line in and strains it, most of all while the fish pulls.
+    fn reel(&mut self, pad: &Pad, village: &mut Village, rng: &mut Rng, synth: &mut Synth) -> Vec<Gain> {
+        let Cast::Reel { kind, mm, far, tense, hot, beat } = &mut self.state else {
+            return vec![];
+        };
+        let (kind, mm) = (*kind, *mm);
+        let vigour = if kind == KIN { 1.0 } else { CATCHES[self.place * 5 + kind].vigour };
+        let (warns, pulls) = tug(kind, *beat, vigour);
+        *beat += 1;
+        if warns && !tug(kind, *beat - 2, vigour).0 {
+            synth.sfx(Sfx::Flicker);
+        }
+        if pad.held(Pad::A) {
+            let strain = if self.gentle { 0.65 } else { 1.0 };
+            *far -= if pulls { 0.12 } else { 0.42 };
+            *tense += strain * if pulls { 1.3 + vigour * 0.4 } else { 0.45 };
+            if *beat % 12 == 0 {
+                synth.sfx(Sfx::Reel);
+            }
+        } else {
+            *tense -= 1.1;
+            if pulls {
+                *far = (*far + 0.06 * vigour).min(100.0);
+            }
+        }
+        *tense = tense.clamp(0.0, 100.0);
+        *hot = if *tense >= 100.0 { *hot + 1 } else { 0 };
+        let (snaps, lands) = (*hot > 50, *far <= 0.0);
+        if snaps {
+            synth.sfx(Sfx::Splash);
+            self.shoal.retain(|fish| fish.kind != kind || fish.mm != mm);
+            let fish = self.spawn(rng, false);
+            self.shoal.push(fish);
+            self.state = Cast::Slip(110);
+        } else if lands {
+            self.shoal.clear();
+            if kind != KIN {
+                return self.land(kind, mm, village, rng, synth);
+            }
+            let water = &WATERS[self.place];
+            let (least, most) = water.lvls;
+            synth.sfx(Sfx::Catch);
+            let who = water.kin[rng.below(water.kin.len() as u32) as usize];
+            let level = least + rng.below((most - least + 1) as u32) as u8;
+            self.state = Cast::Meet(Kin::wild(who, level, rng));
+        }
+        vec![]
+    }
+
+    /// A fish is out of the water: it is measured, and the first of the day is paid for.
+    fn land(&mut self, kind: usize, mm: i32, village: &mut Village, rng: &mut Rng, synth: &mut Synth) -> Vec<Gain> {
+        let best = &mut village.fish[self.place * 5 + kind];
+        let record = mm > *best;
+        *best = mm.max(*best);
+        synth.sfx(if record { Sfx::Catch } else { Sfx::Level });
+        let paid = village.claim(FISH);
+        let mat = [0, 2, 2][self.place];
+        let extra = paid && rng.pct(35);
+        let coins = self.fish(kind).coins;
+        let mut gains = vec![];
+        if paid {
+            gains.push(Gain::Coins(coins));
+        }
+        if extra {
+            gains.push(Gain::Mat(mat));
+        }
+        gains.push(Gain::Save);
+        self.state = Cast::Card(kind, mm, record, purse(paid, coins, extra.then(|| a(MATS[mat])).as_deref()));
+        gains
+    }
+
     fn spook(&mut self, i: usize) {
         let f = &mut self.shoal[i];
         f.shy = 200;
         f.heed = 0;
-        self.st = Cast::Lure;
+        self.state = Cast::Lure;
     }
 
     pub(super) fn coach(&self) -> u16 {
-        match &self.st {
+        match &self.state {
             Cast::Lure => {
                 // Go to the depth of whichever fish is due at the hook soonest.
                 let due = |f: &Swim| {
@@ -409,7 +428,7 @@ impl Fishing {
 
     pub(super) fn draw(&self, c: &mut Canvas, village: &Village, hero: &Sprite, t: i32) {
         let w = &WATERS[self.place];
-        if let Cast::Book = self.st {
+        if let Cast::Book = self.state {
             page(c, w.name);
             c.text_right(308, 8, &format!("Paid today {}/{}", village.paid(FISH), PAID[FISH]), CREAM);
             c.panel(8, 24, 304, 176);
@@ -505,7 +524,7 @@ impl Fishing {
         }
         c.ellipse(91, 66, 8, 2, INK, 0.3);
         c.blit(hero, 79, 43, false);
-        let (bend, reeling) = if let Cast::Reel { tense, .. } = self.st {
+        let (bend, reeling) = if let Cast::Reel { tense, .. } = self.state {
             (tense as i32 / 8, true)
         } else {
             (0, false)
@@ -522,8 +541,8 @@ impl Fishing {
                 if i < 14 { 0x6d4a35 } else { 0xc89058 },
             );
         }
-        let hot = matches!(self.st, Cast::Reel { tense, .. } if tense > 72.0);
-        let (hx, hy) = match &self.st {
+        let hot = matches!(self.state, Cast::Reel { tense, .. } if tense > 72.0);
+        let (hx, hy) = match &self.state {
             Cast::Reel { far, beat, kind, .. } => {
                 let (_, pull) = tug(*kind, *beat, self.vigour(*kind));
                 let shake = if pull {
@@ -547,7 +566,11 @@ impl Fishing {
             );
         }
         if !reeling {
-            let dip = if matches!(self.st, Cast::Bite(..)) { 5 + (t / 5) % 3 } else { (t / 24) % 2 };
+            let dip = if matches!(self.state, Cast::Bite(..)) {
+                5 + (t / 5) % 3
+            } else {
+                (t / 24) % 2
+            };
             c.ellipse(HOOK_X as i32, 76 + dip, 3, 3, INK, 1.0);
             c.ellipse(HOOK_X as i32, 75 + dip, 2, 2, RED, 1.0);
             c.ellipse(HOOK_X as i32, 77 + dip, 2, 1, CREAM, 1.0);
@@ -556,7 +579,7 @@ impl Fishing {
             c.ellipse(hx, hy + 2, 2, 2, 0xffd86a, 1.0);
         }
         for f in &self.shoal {
-            if let Cast::Reel { kind, mm, .. } = self.st {
+            if let Cast::Reel { kind, mm, .. } = self.state {
                 if f.kind == kind && f.mm == mm {
                     continue;
                 }
@@ -567,15 +590,15 @@ impl Fishing {
             }
             draw_fish(c, f.x as i32, f.y as i32, length(f), self.fish(f.kind), f.v < 0.0, t / 8, Some(deep));
         }
-        if let Cast::Reel { kind, mm, .. } = self.st {
+        if let Cast::Reel { kind, mm, .. } = self.state {
             if kind == KIN {
                 c.ellipse(hx, hy + 4, 16, 12, 0xffe9a0, 0.4);
             }
             let l = length(&Swim { kind, mm, x: 0.0, y: 0.0, v: 0.0, heed: 0, shy: 0 });
             draw_fish(c, hx, hy + 4, l, self.fish(kind), true, t / 4, Some(mix(w.sea[1], INK, 0.45)));
         }
-        if let Cast::Nibble(..) | Cast::Bite(..) = self.st {
-            let bite = matches!(self.st, Cast::Bite(..));
+        if let Cast::Nibble(..) | Cast::Bite(..) = self.state {
+            let bite = matches!(self.state, Cast::Bite(..));
             c.panel(HOOK_X as i32 + 12, 78 - if bite { (t / 5) % 3 } else { 0 }, 22, 20);
             c.text_center(
                 HOOK_X as i32 + 23,
@@ -585,7 +608,7 @@ impl Fishing {
             );
         }
         c.panel(2, 200, W - 4, 38);
-        match &self.st {
+        match &self.state {
             Cast::Reel { far, tense, kind, beat, .. } => {
                 let (warn, pull) = tug(*kind, *beat, self.vigour(*kind));
                 c.text(12, 208, "Line", CREAM);
@@ -626,7 +649,7 @@ impl Fishing {
                 c.text(12, 222, b, if matches!(st, Cast::Bite(..)) { AMBER } else { DIM });
             }
         }
-        match &self.st {
+        match &self.state {
             Cast::Card(k, mm, new, s) => {
                 let fish = self.fish(*k);
                 c.panel(50, 70, 220, 122);

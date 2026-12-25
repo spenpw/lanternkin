@@ -349,9 +349,9 @@ impl Play {
     /// In the middle of a round, where leaving asks first.
     pub fn busy(&self) -> bool {
         match &self.kind {
-            Kind::Fish(f) => !matches!(f.st, Cast::Book | Cast::Card(..) | Cast::Meet(_)),
-            Kind::Race(r) => matches!(r.st, Heat::Count(_) | Heat::Run),
-            Kind::Glass(g) => matches!(g.st, Blow::Work | Blow::Show(_)),
+            Kind::Fish(f) => !matches!(f.state, Cast::Book | Cast::Card(..) | Cast::Meet(_)),
+            Kind::Race(r) => matches!(r.state, Heat::Count(_) | Heat::Run),
+            Kind::Glass(g) => matches!(g.state, Blow::Work | Blow::Show(_)),
         }
     }
 
@@ -362,7 +362,7 @@ impl Play {
     /// Which screen is up, for tests and screenshots.
     pub fn debug(&self) -> &'static str {
         match &self.kind {
-            Kind::Fish(f) => match f.st {
+            Kind::Fish(f) => match f.state {
                 Cast::Book => "book",
                 Cast::Lure => "lure",
                 Cast::Nibble(..) => "nibble",
@@ -372,13 +372,13 @@ impl Play {
                 Cast::Slip(_) => "slip",
                 Cast::Meet(_) => "meet",
             },
-            Kind::Race(r) => match r.st {
+            Kind::Race(r) => match r.state {
                 Heat::Pick => "pick",
                 Heat::Count(_) => "count",
                 Heat::Run => "run",
                 Heat::Done(..) => "done",
             },
-            Kind::Glass(g) => match g.st {
+            Kind::Glass(g) => match g.state {
                 Blow::Bench => "bench",
                 Blow::Work => "work",
                 Blow::Show(_) => "show",
@@ -413,7 +413,7 @@ impl Play {
         }
         let busy = self.busy();
         if pad.hit(Pad::B | Pad::START | Pad::SELECT) {
-            if let Kind::Fish(Fishing { st: st @ Cast::Meet(_), .. }) = &mut self.kind {
+            if let Kind::Fish(Fishing { state: st @ Cast::Meet(_), .. }) = &mut self.kind {
                 *st = Cast::Book;
                 synth.sfx(Sfx::Splash);
                 self.hush = 12;

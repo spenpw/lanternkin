@@ -71,7 +71,7 @@ pub(crate) struct Turn {
 }
 
 /// Moves a cursor up and down through a list, round its ends. True if it moved.
-fn choose(cursor: &mut usize, rows: usize, pad: &Pad) -> bool {
+pub(crate) fn choose(cursor: &mut usize, rows: usize, pad: &Pad) -> bool {
     if rows == 0 {
         return false;
     }

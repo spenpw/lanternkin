@@ -177,9 +177,39 @@ impl Game {
 
     /// What A does in front of anything to do with skills. False if there is nothing of the kind here.
     pub(crate) fn field_skill(&mut self, x: i32, y: i32) -> bool {
-        if let Some(l) = self.lesson(x, y) {
-            self.say(l.says);
-            self.events.push_back(Event::Skill(Act::Learn(l.skill)));
+        if self.teacher_here(x, y) {
+            return true;
+        }
+        if self.wet(self.map, x, y) {
+            if !self.afloat() {
+                return self.shore(x, y);
+            }
+            if !self.paddles(x, y) {
+                self.say("The Hush still lies thick on the open water. Your kin keeps close to the old posts.");
+                return true;
+            }
+        }
+        match self.this_map().ent(x, y) {
+            Some(&Entity::Nook(nook, thing)) if !self.cleared[nook] => match thing {
+                Thing::Find(loot) => {
+                    self.cleared[nook] = true;
+                    self.events.extend(loot.iter().map(|prize| match *prize {
+                        Prize::Item(item, count) => Event::Give(item, count),
+                        Prize::Charm(charm) => Event::Charm(charm),
+                    }));
+                }
+                Thing::Snag(skill) => self.meet_snag(nook, skill, (x, y)),
+            },
+            _ => return false,
+        }
+        true
+    }
+
+    /// Somebody here has a skill to teach, or something left over from teaching it.
+    fn teacher_here(&mut self, x: i32, y: i32) -> bool {
+        if let Some(lesson) = self.lesson(x, y) {
+            self.say(lesson.says);
+            self.events.push_back(Event::Skill(Act::Learn(lesson.skill)));
             return true;
         }
         if let Some(&Lesson { spare: Some((kind, level, says)), .. }) = self.spare(x, y) {
@@ -193,77 +223,48 @@ impl Game {
             self.events.push_back(Event::Join(kind, level));
             return true;
         }
-        if let Some(n) = self.owing(x, y) {
+        if let Some(warden) = self.owing(x, y) {
             // A move of theirs, if that is still owed too.
-            if let Some(e) = self.here(self.map, x, y) {
-                self.lesson_gift(e);
+            if let Some(ent) = self.here(self.map, x, y) {
+                self.lesson_gift(ent);
             }
-            self.wardens_scene(n, WARDENS[n].late, "");
+            self.wardens_scene(warden, WARDENS[warden].late, "");
             return true;
         }
-        if self.wet(self.map, x, y) {
-            if !self.afloat() {
-                return self.shore(x, y);
-            }
-            if !self.paddles(x, y) {
-                self.say("The Hush still lies thick on the open water. Your kin keeps close to the old posts.");
-                return true;
-            }
-        }
-        let Some(&Entity::Nook(id, t)) = self.this_map().ent(x, y) else {
-            return false;
+        false
+    }
+
+    /// Something in the way: says what it is, and offers to have a kin clear it.
+    fn meet_snag(&mut self, nook: usize, skill: usize, at: (i32, i32)) {
+        let (usual, how, from_behind) = match skill {
+            PRUNE => (
+                "Brambles have grown right across the way.",
+                "prune it back",
+                "From this side, the brambles pull apart easily.",
+            ),
+            SHINE => (
+                "The dark here is old and thick. Your lantern won't go in.",
+                "shine a way through",
+                "From this side, the dark just sighs and thins away.",
+            ),
+            _ => ("A great stone, cracked right through.", "crumble it", "From this side, one good push is enough."),
         };
-        if self.cleared[id] {
-            return false;
-        }
-        match t {
-            Thing::Find(loot) => {
-                self.cleared[id] = true;
-                for p in loot {
-                    self.events.push_back(match *p {
-                        Prize::Item(it, n) => Event::Give(it, n),
-                        Prize::Charm(c) => Event::Charm(c),
-                    });
-                }
-            }
-            Thing::Snag(k) => {
-                let road = ROADS.iter().find(|r| r.nook == id);
-                let what = if let Some(r) = road {
-                    r.what
-                } else {
-                    match k {
-                        PRUNE => "Brambles have grown right across the way.",
-                        SHINE => "The dark here is old and thick. Your lantern won't go in.",
-                        _ => "A great stone, cracked right through.",
-                    }
-                };
-                let how = match k {
-                    PRUNE => "prune it back",
-                    SHINE => "shine a way through",
-                    _ => "crumble it",
-                };
-                if self.cut_off() {
-                    self.say(match k {
-                        PRUNE => "From this side, the brambles pull apart easily.",
-                        SHINE => "From this side, the dark just sighs and thins away.",
-                        _ => "From this side, one good push is enough.",
-                    });
-                    self.events.push_back(Event::Skill(Act::Clear(id, (x, y), None, 0)));
-                } else if !self.knows(k) {
-                    let s = self.ask_whom(k);
-                    self.say(&format!("{what}\n{s}"));
-                } else {
-                    match self.helper(k) {
-                        Ok(i) => self.events.push_back(Event::Ask(
-                            format!("{what}\nAsk {} to {how}?", self.party[i].name()),
-                            vec![Event::Skill(Act::Clear(id, (x, y), Some(i), 0))],
-                        )),
-                        Err(e) => self.no_helper(what, k, e),
-                    }
-                }
+        let what = ROADS.iter().find(|road| road.nook == nook).map_or(usual, |road| road.what);
+        if self.cut_off() {
+            self.say(from_behind);
+            self.events.push_back(Event::Skill(Act::Clear(nook, at, None, 0)));
+        } else if !self.knows(skill) {
+            let whom = self.ask_whom(skill);
+            self.say(&format!("{what}\n{whom}"));
+        } else {
+            match self.helper(skill) {
+                Ok(kin) => self.events.push_back(Event::Ask(
+                    format!("{what}\nAsk {} to {how}?", self.party[kin].name()),
+                    vec![Event::Skill(Act::Clear(nook, at, Some(kin), 0))],
+                )),
+                Err(why) => self.no_helper(what, skill, why),
             }
         }
-        true
     }
 
     fn no_helper(&mut self, what: &str, skill: usize, tired: Option<usize>) {
