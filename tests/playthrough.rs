@@ -684,12 +684,13 @@ fn mash_3() {
 fn bad_saves_are_rejected() {
     let good = "lanternkin 1\npos 0 6 9 1\nhome 1 7 7\nparty 0,5,0,20,0,0.23";
     assert!(Game::new(1, None).load(good));
+    let nobody = format!("lanternkin 1\nparty {},5,0,9,0,1", SPECIES.len());
     for bad in [
         "",
         "nope",
         "lanternkin 1\npos 99 1 1 1",
         "lanternkin 1\nparty 300,5,0,9,0,1",
-        "lanternkin 1\nparty 258,5,0,9,0,1",
+        &nobody,
         "lanternkin 1\nparty 1",
     ] {
         assert!(!Game::new(1, None).load(bad), "{bad:?}");

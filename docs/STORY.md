@@ -563,7 +563,7 @@ Uses only characters the font has. The box wraps text and splits it into pages b
 ## 10. Build plan
 
 Chunk A goes first, alone. Then B to I can run at the same time. J is last. Sizes: S is under 200 lines, M is 200 to 500, L is over 500,
-maps and dialogue included.
+maps and dialogue included. File names are from before the code was sorted into folders: see `docs/ARCHITECTURE.md`.
 
 ### A. Groundwork (M, first, alone)
 
@@ -622,6 +622,8 @@ The bot plays the new story from start to finish with each first kin, and old sa
 store text that says "256 kin", old people's new lines.
 
 ### Flags
+
+The plan as it was made. What is used today is in `src/flags.rs`, where a test finds clashes.
 
 Checked: nothing in the game uses 190 to 255 today, apart from one save test that sets 250 on its own copy.
 
