@@ -12,8 +12,8 @@ fn main() {
     (F_START..F_BEACON + 3).for_each(|flag| g.flags[flag] = true);
     g.friend.iter_mut().take(41).for_each(|friend| *friend = true);
     g.village.fish[..9].fill(300);
-    let mut g = shown(&moved(&g.to_save(), LODGE, 6, 8, DOWN), 7, 200);
-    run(&mut g, Pad::DOWN, 60);
+    let mut g = shown(&moved(&g.to_save(), LODGE, 6, 7, DOWN), 7, 200);
+    run(&mut g, Pad::DOWN, 20);
     run(&mut g, 0, 60);
     shot(&g, "news");
     g.show_page("Feats");

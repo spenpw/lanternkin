@@ -1,5 +1,5 @@
 //! Feats: things worth being proud of, from the first beacon to the last fish. Each shows how far along it is, and has
-//! a purse of coins waiting once it's done. They are kept on the last page of the journal.
+//! a purse of coins waiting once it's done. They are kept on a page in the back of the journal.
 //!
 //! To add one, put it at the end of `FEATS`: a save remembers them by number.
 use super::{candlewood, friendship, Feature};
