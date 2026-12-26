@@ -26,6 +26,7 @@ use puzzle::Room;
 pub mod bicycle;
 pub mod candlewood;
 pub mod flame;
+pub mod friendship;
 pub mod gather;
 pub(crate) mod hooks;
 pub mod leaf;
@@ -41,10 +42,12 @@ pub mod wardrobe;
 /// - lessons before rekindle: a keeper gives what they promised before asking for a rematch.
 /// - bicycle before skills: a flight cools the buns, and skills then takes the flight off the queue.
 /// - gather before rekindle before leaf: only the first piece of news on arriving is shown.
+/// - friendship first: it hears how every battle ended, whoever deals with it.
 /// - village before gather: a new day may bring a new gathering.
 /// - the story in the order its maps are numbered, with Candlewood after it, and then
 ///   any newer feature with maps.
 static FEATURES: &[&Feature] = &[
+    &friendship::FEATURE,
     &village::FEATURE,
     &lessons::FEATURE,
     &bicycle::FEATURE,

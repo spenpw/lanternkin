@@ -4,6 +4,7 @@ pub mod kit;
 
 use crate::data::*;
 use crate::engine::rng::Rng;
+use crate::features::friendship;
 
 pub const MAX_LEVEL: u8 = 50;
 
@@ -35,6 +36,8 @@ pub struct Kin {
     pub nick: Option<&'static str>,
     /// Its flame has been read, so its page shows its gifts. See features/flame.rs.
     pub read: bool,
+    /// How warmly it feels about the player. See features/friendship.
+    pub bond: u8,
 }
 
 impl Kin {
@@ -55,6 +58,7 @@ impl Kin {
             taught: vec![],
             nick: None,
             read: false,
+            bond: friendship::NEW,
         };
         let known = kin.known();
         kin.moves = known[known.len().saturating_sub(4)..].to_vec();
