@@ -52,8 +52,8 @@ walk/09-The_Tallow_Light/tangled 962 00d1e8cd3e0839cc aed1b9a3e3df1416 7fce526ac
 touch/10-Mossmere_Hearth/finished 1635 61df8d5fa49df5d1 990b7d482c249504 f0aa32e5b49d5378
 touch/10-Mossmere_Hearth/tangled 1635 166163761e672dfd a163bf6b96e708fd 17215cf6fe9bdcd1
 walk/10-Mossmere_Hearth/start 570 d9588bc124493d00 6bb957cb02f5e861 9086c86a5c359108
-walk/10-Mossmere_Hearth/finished 963 06a43f930650a80b 6ca31537f5a53076 467683325c5db085
-walk/10-Mossmere_Hearth/tangled 963 c537d85cd0c502e5 29e0d72485d57398 bc96f63f621135ce
+walk/10-Mossmere_Hearth/finished 963 06a43f930650a80b 6ca31537f5a53076 4e1f7a225f011785
+walk/10-Mossmere_Hearth/tangled 963 c537d85cd0c502e5 29e0d72485d57398 7b884e2b05d095b8
 touch/11-Kilnrow_Hearth/finished 1394 bc19f002da52eafa 94c3940418e5bb76 1cab885110e19af8
 touch/11-Kilnrow_Hearth/tangled 1394 69a5055ab814e56d 91d793c18594b2f8 e6e0d3804abc7959
 walk/11-Kilnrow_Hearth/start 553 dfd310feb364728d 4d4dbad07be14f17 583783d5471027ef
@@ -71,7 +71,7 @@ walk/13-Baker's_Cottage/finished 963 e8321688f77677b7 4aee2573d7f1be43 473cdd7e8
 walk/13-Baker's_Cottage/tangled 963 8b98aa8485758149 9ea6c6f5c6cfb747 dcbf32d49b716f3b
 touch/14-Frogkeeper's_Cottage/finished 701 3eddb0ab74646845 4797884e1f3e50fa fa8f6a1dd5ee346f
 touch/14-Frogkeeper's_Cottage/tangled 701 150c576af7e1a823 47f05d465ad88eea 57f80a445285ae5b
-walk/14-Frogkeeper's_Cottage/start 559 d264edbaa53b3843 9dd22c783877c058 c11c662826cb3dc3
+walk/14-Frogkeeper's_Cottage/start 559 b57395e549a57fad acfd3a03e0e523aa c11c662826cb3dc3
 walk/14-Frogkeeper's_Cottage/finished 959 69f56f018029fb71 55fd2a9456fcd36b bd1f8851601cf9d2
 walk/14-Frogkeeper's_Cottage/tangled 959 7dceaf2dc5e3ca2f 51168e1731d123af 0d441a9b3d14aaee
 touch/15-Glazier's_Workshop/finished 701 9674741816d83595 7ef0d7fe1f803f47 e045dc0abdeb584d
@@ -171,9 +171,9 @@ walk/33-Lampwrights'_Hall/finished 969 d7d7f502c5ceef20 d22677439987dd82 b5b7db8
 walk/33-Lampwrights'_Hall/tangled 969 208df06cbaee7ca2 d93de6097fb525e4 c111472e5d7e4904
 touch/34-Record_Loft/finished 701 02fedc199284f688 134912d2dff9edec ac2fe09f4debd649
 touch/34-Record_Loft/tangled 701 d4231ddb8ed4e213 cb9f78e35e078e4d 1a952a4ff6c33d89
-walk/34-Record_Loft/start 554 63ca59611430d74d 1cef29a89686f6e7 f7cb39256c49c1ad
-walk/34-Record_Loft/finished 951 99530d7f88b69ce3 e962185e74af0257 d3f95e1471fe32a8
-walk/34-Record_Loft/tangled 951 b92b7c6fabab4b38 e962185e74af0257 45d8c5b4ebcff9f4
+walk/34-Record_Loft/start 554 19ef9ba06a2e6ed3 6f8dc629276bcd02 aa20f1bf037f0812
+walk/34-Record_Loft/finished 951 246eec8e42b5b5fc 4800652983d58484 2ea57f663f66fa05
+walk/34-Record_Loft/tangled 951 d8f47ff22629e8f7 4800652983d58484 9fb97ef2f1e32ee6
 touch/35-Old_Bakehouse/finished 713 b8511f72af2de7d7 13353005a6d7eb6c a430825df6212d44
 touch/35-Old_Bakehouse/tangled 713 33a6e147a7a0e152 1957f09658e4a897 4aac2ed9f42b6133
 walk/35-Old_Bakehouse/start 553 7d084a3b64400108 2d30e15060414ff7 40c57c05ed16fd40
@@ -314,9 +314,9 @@ menu/3/tangled 1490 c69fbaa287cc0e52 229d69159236aadf bcbed599ce29b98c
 menu/4/half-way 1508 f915ebebf58ca8d9 ea8467e2eff37314 0c5813ebb889395e
 menu/4/finished 1508 24d3b77072c22040 406ba2c5c5bcc57b f1adf74abe498eac
 menu/4/tangled 1508 00edd669e9a3d99a 596128e7f8ba5fd7 f33013fe3489bb7b
-menu/5/half-way 1580 31f33de26600b495 274aa93976ce9863 6d1dafe93a0a5565
-menu/5/finished 1550 f658d2747d0b2239 a26689838820da37 931a73969f760bab
-menu/5/tangled 1580 64fe7a75d44a0edf 4e7ea753a0aa3b61 250a850dd8ceb494
+menu/5/half-way 1580 4c63f4c4389a925c 274aa93976ce9863 6d1dafe93a0a5565
+menu/5/finished 1550 51650a74bf299de0 a26689838820da37 931a73969f760bab
+menu/5/tangled 1580 4cedf1a988222bdb 4e7ea753a0aa3b61 250a850dd8ceb494
 menu/6/half-way 1550 fbbd186c4bb0322c 9d8d7fe03e5549ee 8edd8d099246cb41
 menu/6/finished 1550 a94a0843e661bf83 57cd32bacb9e0c16 5607ecf7fed2bde3
 menu/6/tangled 1550 9eec9c2f14234a5b 9d8d7fe03e5549ee 9bf41950c3aa5fd7

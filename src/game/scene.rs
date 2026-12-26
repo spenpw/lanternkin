@@ -22,6 +22,12 @@ impl Game {
         }
     }
 
+    /// Where the player's lantern hangs. A tile is 16 across.
+    pub(crate) fn lantern_at(&self) -> (i32, i32) {
+        let hero = slide(self.from, (self.x, self.y), self.step_done());
+        (hero.0 / RES + 8, hero.1 / RES + 6)
+    }
+
     pub(super) fn draw_world(&mut self) {
         let (m, t) = (self.this_map(), self.ticks as i32);
         self.settle_ground();

@@ -44,11 +44,6 @@ pub static FEATURE: Feature = Feature {
             figures.push(Figure::person(x, y, festival.look, DOWN));
         }
     },
-    paint: |g, c, _| {
-        if g.festive().is_some() {
-            c.fade(0x2a2060, 0.26);
-        }
-    },
     light: |g, c, t| {
         if let Some(festival) = g.festive() {
             draw_sky(g, c, festival.colours, t);
@@ -148,7 +143,7 @@ impl Game {
     }
 
     /// The same, if the player is there.
-    fn festive(&self) -> Option<&'static Festival> {
+    pub(crate) fn festive(&self) -> Option<&'static Festival> {
         self.festival_on().filter(|festival| festival.map == self.map)
     }
 

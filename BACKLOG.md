@@ -15,8 +15,6 @@ the Hush and kin. The names here are working names.
 17. **Kin looking for a new hearth.** Villagers swap a kin of yours for one that is hard to find, each with a reason of its own.
 19. **The Warming House.** Two kin left by its hearth may bring a glowing egg, which hatches as you carry it by lantern light. The baby
     takes after its parents and can know a move it wouldn't normally learn.
-20. **Lamplighting hour.** Day turns to dusk and night, some kin only come out in the dark, and villages light their lamps. A village
-    whose beacon is out has much darker nights.
 21. **Two lanterns.** Two-on-two battles, with moves that hit both or help a partner. The largest of these.
 22. **The Shuttered Hall.** Battles with special rules behind each shuttered window: borrowed teams, one type only, small kin only.
 23. **Your own hearth.** A house to fill with furniture, trophies and your blown-glass lanterns, with your kin wandering about.

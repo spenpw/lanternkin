@@ -1,6 +1,6 @@
 //! Whole buildings, foliage and regional colours. A building is drawn in one piece over the
 //! block of roof and wall tiles that marks it on the map, so no two towns look alike.
-use crate::engine::gfx::{mix, ramp, Sprite, INK};
+use crate::engine::gfx::{mix, ramp, Sprite, INK, RES};
 use crate::world::maps::{Biome, Entity, Map, MAPS};
 use crate::world::tiles::{blob, block, cloud, hash, put, rect, P};
 
@@ -111,9 +111,27 @@ enum Style {
     Clap,
 }
 
-/// Finds every building on the map and draws it whole.
+/// Draws every building on the map.
 /// With `empty`, nobody is home: no smoke, and no light in any window.
 pub fn all(sprite: &mut Sprite, m: &Map, phase: i32, empty: bool) {
+    for house in on(m, phase, empty) {
+        house.draw(sprite);
+    }
+}
+
+/// The middle of every window and porch lamp on the map. A tile is 16 across.
+pub fn windows(m: &Map) -> Vec<(i32, i32)> {
+    let lights = |house: House| {
+        let lamp = (house.x + house.door + 21, house.foot - 28);
+        let panes = house.panes().into_iter().map(move |x| (x + 10, house.wall_top + 27));
+        panes.chain([lamp]).map(|(x, y)| (x / RES, y / RES))
+    };
+    on(m, 0, false).into_iter().flat_map(lights).collect()
+}
+
+/// Finds every building on the map.
+fn on(m: &Map, phase: i32, empty: bool) -> Vec<House> {
+    let mut houses = vec![];
     for ty in 0..m.h() {
         for tx in 0..m.w() {
             let r = |x: i32, y: i32| m.tile(x, y) == 'R';
@@ -143,7 +161,7 @@ pub fn all(sprite: &mut Sprite, m: &Map, phase: i32, empty: bool) {
             let hearth = |map: &usize| MAPS[*map].all().any(|e| matches!(e, Entity::Host(_) | Entity::Starter(_)));
             let inn = matches!(m.ent(tx + door, ty + h + walls - 1), Some(Entity::Warp(to, ..)) if hearth(to));
             let (y, wall_top) = (ty * P, (ty + h) * P);
-            House {
+            houses.push(House {
                 x: tx * P,
                 y,
                 w: w * P,
@@ -157,10 +175,10 @@ pub fn all(sprite: &mut Sprite, m: &Map, phase: i32, empty: bool) {
                 trim: style.trim(),
                 phase,
                 empty,
-            }
-            .draw(sprite);
+            });
         }
     }
+    houses
 }
 
 fn shingle(style: Style, base: u32, x: i32, y: i32) -> u32 {
@@ -541,19 +559,21 @@ impl House {
         }
     }
 
-    /// Windows either side of the door.
+    /// Where the windows either side of the door begin.
+    fn panes(&self) -> Vec<i32> {
+        let &House { x, w, door, .. } = self;
+        [x + 26, x + w - 46].into_iter().filter(|wx| (wx + 10 - x - door).abs() >= 30).collect()
+    }
+
     fn windows(&self, sprite: &mut Sprite) {
-        let &House { x, w, door, style, trim, wall_top, .. } = self;
+        let &House { style, trim, wall_top, .. } = self;
         let shutter = match style {
             Style::Thatch => Some(0x5f8a6a),
             Style::Clap => Some(0x4a7fc0),
             Style::Brick => Some(0x4f6a5a),
             Style::Log => None,
         };
-        for wx in [x + 26, x + w - 46] {
-            if (wx + 10 - x - door).abs() < 30 {
-                continue;
-            }
+        for wx in self.panes() {
             window(
                 sprite,
                 wx,
