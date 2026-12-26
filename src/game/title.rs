@@ -1,11 +1,16 @@
-//! The title screen: going on, or beginning a new game.
-use crate::data::FIRST_KIN;
+//! The title screen: going on, or beginning a new game. With a save, the hill shows how that journey is going: who
+//! travels along, how much of the Hush is left and what time of the story's day it is.
+use crate::data::{look, FIRST_KIN};
 use crate::engine::audio::Sfx;
-use crate::engine::gfx::{mix, Canvas, AMBER, CREAM, DIM, INK, PH, PW, RES};
+use crate::engine::gfx::{mix, Canvas, Rgb, AMBER, CREAM, DIM, INK, PH, PW, RES};
 use crate::engine::pad::Pad;
 use crate::features::wardrobe;
 use crate::game::{Event, Game, Go, Mode};
 use crate::kin;
+use crate::world::maps::{F_BEACON, F_END};
+
+/// The Long Watch has been won.
+const WATCH_WON: usize = crate::flags::watch::WON;
 
 /// Where the lighthouse stands, in real pixels.
 const TOWER: i32 = 524;
@@ -55,22 +60,52 @@ impl Game {
         self.events.push_back(Event::Do(wardrobe::first_look));
     }
 
+    /// How the island looks, from how far the saved story has come.
+    fn weather(&self) -> Weather {
+        let lit = [0, 1, 2].map(|beacon| self.saved.is_some() && self.flags[F_BEACON + beacon]);
+        if self.saved.is_none() {
+            Weather { fog: 0, ..DUSK }
+        } else if self.flags[WATCH_WON] {
+            Weather { lit, ..DAY }
+        } else if self.flags[F_END] {
+            Weather { lit, ..DAWN }
+        } else {
+            Weather { lit, fog: 3 - lit.iter().filter(|lit| **lit).count() as i32, ..DUSK }
+        }
+    }
+
     pub(super) fn draw_title(&mut self, cursor: usize) {
+        let weather = self.weather();
+        let hero = self.saved.is_some().then(|| self.figure(look::HERO));
         let c = &mut self.canvas;
         if self.host.open {
             return self.host.draw_controls(c);
         }
         let t = self.ticks as f32;
-        draw_sky(c, self.ticks as i32);
-        draw_hill(c, |x| 168.0 + (x * 0.02).sin() * 12.0 + (x * 0.05).sin() * 5.0, 0x4a3468, 0x6a4a80);
+        draw_sky(c, &weather, self.ticks as i32);
+        draw_hill(c, far_hill, weather.far.0, weather.far.1);
+        draw_beacons(c, &weather, self.ticks as i32);
         draw_beam(c, t);
-        draw_hill(c, |x| 194.0 + (x * 0.016 + 2.0).sin() * 9.0, 0x2a2048, 0x43336a);
+        draw_hill(c, |x| 194.0 + (x * 0.016 + 2.0).sin() * 9.0, weather.near.0, weather.near.1);
         draw_lighthouse(c);
-        for (i, kind) in FIRST_KIN.into_iter().enumerate() {
+        draw_hush(c, weather.fog, t);
+        let friends: Vec<(usize, bool)> = if hero.is_some() && !self.party.is_empty() {
+            self.party.iter().map(|kin| (kin.kind as usize, kin.gild)).collect()
+        } else {
+            FIRST_KIN.iter().map(|kind| (*kind as usize, false)).collect()
+        };
+        if let Some(hero) = hero {
+            c.ellipse(18, 199, 7, 2, INK, 0.35);
+            c.blit(&hero[1][0], 6, 177, false);
+            c.org = (10 * RES, 186 * RES);
+            wardrobe::art::lantern(c, self.wardrobe.outfit(), (-1, 6));
+            c.org = (0, 0);
+        }
+        for (i, (kind, gild)) in friends.into_iter().enumerate() {
             let hop = ((t * 0.05 + i as f32 * 2.1).sin().max(0.0) * 5.0) as i32;
             let (x, y) = (34 + i as i32 * 32, (i as i32 % 2) * 4);
             c.ellipse(x + 12, 195 + y, 9, 2, INK, 0.35);
-            c.blit(&kin::art::sprite(kind as usize, 24), x, 172 + y - hop, false);
+            c.blit(&kin::art::finish(kind, 24, gild), x, 172 + y - hop, false);
         }
         c.text_big(160, 34, "Lanternkin", 4, AMBER);
         c.text_center(160, 82, "A small light goes a long way", CREAM);
@@ -87,12 +122,79 @@ impl Game {
     }
 }
 
-/// Dusk, and seventy stars that twinkle.
-fn draw_sky(c: &mut Canvas, t: i32) {
-    for y in 0..PH {
-        c.fine(0, y, PW, 1, mix(0x1a1440, 0xe07a5a, ((y / 8 * 8) as f32 / 400.0).powf(1.6).min(1.0)));
+struct Weather {
+    sky: (Rgb, Rgb),
+    stars: i32,
+    /// The hills: each with its edge.
+    far: (Rgb, Rgb),
+    near: (Rgb, Rgb),
+    /// Which of the three beacons burn.
+    lit: [bool; 3],
+    /// Banks of the Hush that still lie on the island.
+    fog: i32,
+}
+
+/// Until the first story is over.
+const DUSK: Weather = Weather {
+    sky: (0x1a1440, 0xe07a5a),
+    stars: 70,
+    far: (0x4a3468, 0x6a4a80),
+    near: (0x2a2048, 0x43336a),
+    lit: [false; 3],
+    fog: 3,
+};
+/// Once the Tallow Light burns.
+const DAWN: Weather = Weather {
+    sky: (0x3a3f8a, 0xffb878),
+    stars: 24,
+    far: (0x6a5a90, 0x9a80a8),
+    near: (0x33305e, 0x565088),
+    fog: 0,
+    ..DUSK
+};
+/// After the Long Watch.
+const DAY: Weather = Weather {
+    sky: (0x2f6aa8, 0xffe0a0),
+    stars: 0,
+    far: (0x5a9088, 0x8ac0a0),
+    near: (0x2a5050, 0x4a8068),
+    fog: 0,
+    ..DUSK
+};
+
+/// The beacons on the far hill, those that burn.
+fn draw_beacons(c: &mut Canvas, weather: &Weather, t: i32) {
+    for (i, lit) in weather.lit.into_iter().enumerate() {
+        let x = [176, 206, 236][i];
+        let y = far_hill(x as f32) as i32 - 5;
+        if lit {
+            let flicker = (t / 9 + i as i32) % 2;
+            c.ellipse(x, y - 4, 9 + flicker, 9 + flicker, 0xffd070, 0.28);
+            c.ellipse(x, y - 4, 4, 5, 0xffb040, 0.8);
+            c.ellipse(x, y - 3, 2, 3, 0xfff6c0, 1.0);
+            c.rect(x - 2, y + 1, 5, 6, INK);
+        }
     }
-    for i in 0..70 {
+}
+
+/// The Hush, drifting over the hills.
+fn draw_hush(c: &mut Canvas, banks: i32, t: f32) {
+    for bank in 0..banks {
+        for puff in 0..9 {
+            let phase = t * 0.006 + (bank * 5 + puff) as f32;
+            let x = puff * 40 + bank * 14 + (phase.sin() * 10.0) as i32 - 10;
+            let y = 158 + bank * 9 + ((phase * 1.7).cos() * 3.0) as i32;
+            c.ellipse(x, y, 30, 8, [0x8f97ba, 0xb4bad4, 0xa2a9c8][(puff % 3) as usize], 0.22);
+        }
+    }
+}
+
+/// The sky, and its stars, which twinkle.
+fn draw_sky(c: &mut Canvas, weather: &Weather, t: i32) {
+    for y in 0..PH {
+        c.fine(0, y, PW, 1, mix(weather.sky.0, weather.sky.1, ((y / 8 * 8) as f32 / 400.0).powf(1.6).min(1.0)));
+    }
+    for i in 0..weather.stars {
         if (t / 20 + i) % 9 == 0 {
             continue;
         }
@@ -104,6 +206,11 @@ fn draw_sky(c: &mut Canvas, t: i32) {
             }
         }
     }
+}
+
+/// The top of the ridge behind the lighthouse.
+fn far_hill(x: f32) -> f32 {
+    168.0 + (x * 0.02).sin() * 12.0 + (x * 0.05).sin() * 5.0
 }
 
 /// `height` gives the top of the hill for each place across the screen.
