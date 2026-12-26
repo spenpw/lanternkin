@@ -65,7 +65,10 @@ impl Game {
         let mut battle = Battle::under(sky, foe, std::mem::take(&mut self.party), theirs);
         battle.edge = self.difficulty as i32 * 15 - 15;
         hooks::ready(self, &mut battle);
-        let arena = Arena::new(battle, self.this_map().biome, self.fast_text);
+        let mut arena = Arena::new(battle, self.this_map().biome, self.fast_text);
+        if let Some(air) = self.shade() {
+            arena = arena.in_air(air);
+        }
         self.synth.play(arena.tune());
         self.mode = Mode::Battle(Box::new(arena));
     }

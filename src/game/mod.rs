@@ -37,6 +37,7 @@ use crate::engine::gfx::*;
 use crate::features::bicycle;
 use crate::features::candlewood;
 use crate::features::cooking::Cooking;
+use crate::features::evening::Evening;
 use crate::features::feats::Feats;
 use crate::features::festival::Calendar;
 use crate::features::friendship::Friends;
@@ -132,6 +133,7 @@ pub struct Game {
     pub(crate) cooking: Cooking,
     pub treasure: Treasure,
     pub letters: Letters,
+    pub(crate) evening: Evening,
     pub(crate) festival: Calendar,
     pub(crate) feats: Feats,
     /// The last hearth: map, x, y.
@@ -232,6 +234,7 @@ impl Game {
             cooking: Default::default(),
             treasure: Default::default(),
             letters: Default::default(),
+            evening: Default::default(),
             festival: Default::default(),
             feats: Default::default(),
             home: (LODGE, 7, 7),

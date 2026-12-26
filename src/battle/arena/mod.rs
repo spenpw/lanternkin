@@ -160,6 +160,14 @@ impl Arena {
         }
     }
 
+    /// The same place in this light.
+    pub fn in_air(mut self, air: Rgb) -> Self {
+        let mut c = Canvas { px: self.backdrop, org: (0, 0) };
+        c.tint(air);
+        self.backdrop = c.px;
+        self
+    }
+
     /// The kin a side shows, which may not be the one it has out by now.
     fn kin(&self, side: usize) -> &Kin {
         let team = if side == PLAYER { &self.battle.mine } else { &self.battle.theirs };

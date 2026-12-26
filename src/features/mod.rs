@@ -26,6 +26,7 @@ use puzzle::Room;
 pub mod bicycle;
 pub mod candlewood;
 pub mod cooking;
+pub mod evening;
 pub mod feats;
 pub mod festival;
 pub mod flame;
@@ -48,11 +49,13 @@ pub mod wardrobe;
 /// - bicycle before skills: a flight cools the buns, and skills then takes the flight off the queue.
 /// - festival and feats before gather, rekindle and leaf: only the first piece of news on arriving is shown, and those
 ///   two say theirs just once.
-/// - friendship first: it hears how every battle ended, whoever deals with it.
+/// - evening first: it darkens the picture, and whatever else shines goes on top.
+/// - friendship next: it hears how every battle ended, whoever deals with it.
 /// - village before gather: a new day may bring a new gathering.
 /// - the story in the order its maps are numbered, with Candlewood after it, and then
 ///   any newer feature with maps.
 static FEATURES: &[&Feature] = &[
+    &evening::FEATURE,
     &friendship::FEATURE,
     &village::FEATURE,
     &lessons::FEATURE,

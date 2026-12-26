@@ -118,6 +118,41 @@ impl Canvas {
         }
     }
 
+    /// Lays coloured air over the whole picture: white changes nothing, and black hides everything.
+    pub fn tint(&mut self, c: Rgb) {
+        let (r, g, b) = ((c >> 16 & 255) + 1, (c >> 8 & 255) + 1, (c & 255) + 1);
+        for p in self.px.iter_mut() {
+            let red = ((*p >> 16 & 255) * r) >> 8;
+            let green = ((*p >> 8 & 255) * g) >> 8;
+            let blue = ((*p & 255) * b) >> 8;
+            *p = 0xff000000 | red << 16 | green << 8 | blue;
+        }
+    }
+
+    /// Light of this colour falls on whatever is drawn there, and fades out towards the edge. At a strength of 1, the
+    /// middle comes out up to three times as bright.
+    pub fn glow(&mut self, cx: i32, cy: i32, reach: i32, c: Rgb, strength: f32) {
+        let (cx, cy, reach) = (cx * RES + self.org.0, cy * RES + self.org.1, reach * RES);
+        let gain = [16, 8, 0].map(|s| ((c >> s & 255) as f32 * 1.9 * strength) as i32);
+        let full = reach * reach;
+        for y in (cy - reach).max(0)..(cy + reach).min(PH) {
+            for x in (cx - reach).max(0)..(cx + reach).min(PW) {
+                let left = full - (x - cx) * (x - cx) - (y - cy) * (y - cy);
+                if left <= 0 {
+                    continue;
+                }
+                let near = (left << 8) / full;
+                let near = (near * near) >> 8;
+                let p = &mut self.px[(y * PW + x) as usize];
+                let lit = |s: u32, gain: i32| {
+                    let v = (*p >> s & 255) as i32;
+                    ((v + ((v * gain * near) >> 16)).min(255) as u32) << s
+                };
+                *p = 0xff000000 | lit(16, gain[0]) | lit(8, gain[1]) | lit(0, gain[2]);
+            }
+        }
+    }
+
     pub fn ellipse(&mut self, cx: i32, cy: i32, rx: i32, ry: i32, c: Rgb, t: f32) {
         let (rx, ry, k) = ((rx * RES) as f32 + 0.5, (ry * RES) as f32 + 0.5, alpha(t));
         for y in -(ry as i32)..=ry as i32 {

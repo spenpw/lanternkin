@@ -197,6 +197,10 @@ impl Village {
         self.seed
     }
 
+    pub fn steps(&self) -> i32 {
+        self.steps
+    }
+
     pub fn day(&self) -> i32 {
         self.steps / DAY
     }

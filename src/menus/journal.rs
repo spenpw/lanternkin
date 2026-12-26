@@ -5,7 +5,7 @@ use crate::data::*;
 use crate::engine::gfx::*;
 use crate::engine::pad::Pad;
 use crate::features;
-use crate::features::{leaf, skills};
+use crate::features::{evening, leaf, skills};
 use crate::game::Game;
 use crate::kin;
 use crate::world::maps::*;
@@ -89,6 +89,7 @@ fn habitat(kind: usize) -> String {
     let lives_on = |(number, map): (usize, &Map)| {
         skills::lives_in_water(number, kind)
             || map.wild.iter().any(|wild| wild.0 as usize == kind)
+            || evening::comes_out(number, kind)
             || map
                 .entities
                 .iter()
