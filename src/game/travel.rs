@@ -84,6 +84,7 @@ impl Game {
         self.mode = Mode::World;
         self.grace = 5;
         (self.watch, self.challenger) = (0, None);
+        self.pacers.clear();
         self.synth.play(self.this_map().tune);
         if new {
             self.banner = BANNER;

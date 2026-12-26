@@ -15,8 +15,14 @@ impl Game {
         MAPS[map].tile_in(x, y, &self.flags)
     }
 
-    /// Who or what is at this spot at this point in the story, seen through any condition.
+    /// Who or what is at this spot just now, seen through any condition.
     pub fn here(&self, map: usize, x: i32, y: i32) -> Option<&'static Entity> {
+        let paced = if map == self.map { self.paced((x, y)) } else { None };
+        paced.unwrap_or_else(|| self.posted(map, x, y))
+    }
+
+    /// The same, but with everybody at their post, even those who are walking about.
+    pub(super) fn posted(&self, map: usize, x: i32, y: i32) -> Option<&'static Entity> {
         let mut entity = MAPS[map].ent(x, y)?;
         while let Entity::If(when, _, inner) = entity {
             if !when.holds(&self.flags) {
@@ -78,7 +84,7 @@ impl Game {
     fn open_ground(&self, live: &Live, map: usize, (x, y): (i32, i32)) -> bool {
         !solid(self.tile(map, x, y))
             && !live.solid(x, y)
-            && !self.here(map, x, y).is_some_and(|entity| self.present(entity))
+            && !self.posted(map, x, y).is_some_and(|entity| self.present(entity))
             && !hooks::fixed(self, map, x, y)
     }
 

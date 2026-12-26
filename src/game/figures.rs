@@ -178,6 +178,13 @@ impl Game {
                 let (x, y) = who.place();
                 Figure { depth: y, x, y, what: What::Walker(look, who.dir, who.foot()) }
             }
+            (None, What::Person(look, dir)) => match self.pacers.iter().find(|pacer| pacer.at == (x, y)) {
+                Some(pacer) => {
+                    let (x, y) = pacer.place();
+                    Figure { depth: y, x, y, what: What::Walker(look, dir, pacer.foot()) }
+                }
+                None => Figure::at(x, y, What::Person(look, dir)),
+            },
             (_, what) => Figure::at(x, y, what),
         });
     }
