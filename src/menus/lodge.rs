@@ -27,7 +27,8 @@ pub(super) fn keys(g: &mut Game, side: &mut usize, cursor: &mut usize, pad: &Pad
         g.lodge.push(kin);
         g.synth.sfx(Sfx::Ok);
     } else if *side == RESTING && party < 6 && *cursor < g.lodge.len() {
-        let kin = g.lodge.remove(*cursor);
+        let mut kin = g.lodge.remove(*cursor);
+        kin.by_fire = false;
         g.party.push(kin);
         g.synth.sfx(Sfx::Ok);
     } else {
@@ -57,6 +58,9 @@ pub(super) fn draw(g: &Game, c: &mut Canvas, side: usize, cursor: usize) {
             let mut about = format!("Lv{}", kin.level);
             if kin.nick.is_some() {
                 about = format!("{about} {}", kin.species().name);
+            }
+            if kin.by_fire {
+                about = format!("Lv{} by the fire", kin.level);
             }
             c.text(x + 38, y + 16, &about, DIM);
         }

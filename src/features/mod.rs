@@ -37,6 +37,7 @@ pub mod leaf;
 pub mod lessons;
 pub mod letters;
 pub mod names;
+pub mod nursery;
 pub mod puzzle;
 pub mod rekindle;
 pub mod skills;
@@ -81,6 +82,7 @@ static FEATURES: &[&Feature] = &[
     &story::legends_b::FEATURE,
     &story::watch::FEATURE,
     &candlewood::FEATURE,
+    &nursery::FEATURE,
     &feats::PAGE,
     #[cfg(test)]
     &story::proving::FEATURE,

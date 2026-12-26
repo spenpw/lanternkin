@@ -45,6 +45,7 @@ use crate::features::gather;
 use crate::features::leaf;
 use crate::features::lessons;
 use crate::features::letters::Letters;
+use crate::features::nursery::Nursery;
 use crate::features::puzzle::Live;
 use crate::features::rekindle;
 use crate::features::skills;
@@ -134,6 +135,7 @@ pub struct Game {
     pub treasure: Treasure,
     pub letters: Letters,
     pub(crate) evening: Evening,
+    pub(crate) nursery: Nursery,
     pub(crate) festival: Calendar,
     pub(crate) feats: Feats,
     /// The last hearth: map, x, y.
@@ -235,6 +237,7 @@ impl Game {
             treasure: Default::default(),
             letters: Default::default(),
             evening: Default::default(),
+            nursery: Default::default(),
             festival: Default::default(),
             feats: Default::default(),
             home: (LODGE, 7, 7),

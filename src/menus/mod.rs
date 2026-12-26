@@ -15,6 +15,7 @@ mod map_page;
 mod options;
 mod parts;
 mod party;
+pub(crate) use parts::{blank, icon, window};
 pub use parts::{draw_party, draw_types, types_w};
 
 use crate::engine::audio::Sfx;
@@ -24,6 +25,7 @@ use crate::features::cooking;
 use crate::features::flame::Reading;
 use crate::features::lessons;
 use crate::features::names::Naming;
+use crate::features::nursery;
 use crate::features::village;
 use crate::features::wardrobe;
 use crate::game::{Event, Game};
@@ -60,6 +62,8 @@ pub(crate) enum Menu {
     Flame(Reading),
     Wardrobe(Box<wardrobe::Page>),
     Cook(cooking::Pot),
+    /// Who sits by the fire in the Warming House: the cursor among the party and the lodge.
+    Fireside(usize),
 }
 
 /// What a page made of the buttons.
@@ -136,6 +140,7 @@ impl Game {
             Menu::Flame(reading) => turn.close = self.reading(reading, pad),
             Menu::Wardrobe(page) => turn.close = page.keys(self, pad),
             Menu::Cook(pot) => turn.close = self.cook(pot, pad),
+            Menu::Fireside(cursor) => self.choose_guests(cursor, pad, &mut turn),
         }
         if turn.leave {
             return self.menu.clear();
@@ -221,5 +226,6 @@ fn draw_menu(g: &Game, c: &mut Canvas, page: &Menu) {
         },
         Menu::Wardrobe(page) => page.draw(g, c),
         Menu::Cook(pot) => g.draw_pot(c, pot),
+        Menu::Fireside(cursor) => nursery::draw_list(g, c, *cursor),
     }
 }
