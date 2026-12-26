@@ -3,18 +3,17 @@ use crate::battle::Foe;
 use crate::engine::audio::Sfx;
 use crate::engine::pad::Pad;
 use crate::features::hooks;
-use crate::game::{Event, Game, Go};
+use crate::game::{Game, Go};
 use crate::kin::Kin;
 use crate::menus::Menu;
-use crate::story;
 use crate::world::maps::{delta, wild_tile, Entity, DOWN, LEFT, MAPS, RIGHT, UP};
 
 /// The buttons that walk, and which way.
 pub(crate) const WAYS: [(u16, u8); 4] = [(Pad::UP, UP), (Pad::DOWN, DOWN), (Pad::LEFT, LEFT), (Pad::RIGHT, RIGHT)];
 /// A step is over once it has covered this much.
-const TILE: i32 = 48;
+pub(super) const TILE: i32 = 48;
 /// How much of a step each frame covers.
-const WALK: i32 = 4;
+pub(super) const WALK: i32 = 4;
 const RUN: i32 = 7;
 /// Frames for which a tap on a button only turns the player round.
 const TURN: i32 = 5;
@@ -33,6 +32,7 @@ impl Game {
             return self.menu_keys(pad);
         }
         hooks::frame(self, pad);
+        self.keep_watch();
         if self.stride > 0 {
             return self.walk(pad);
         }
@@ -124,7 +124,7 @@ impl Game {
             self.synth.sfx(Sfx::Door);
             return self.fade_to(Go::Warp(*to, x + dx, y + dy, *dir));
         }
-        if hooks::step(self) || self.can_fight() && self.spotted() {
+        if hooks::step(self) || self.can_fight() && self.spotted(false) {
             return;
         }
         self.grace -= 1;
@@ -156,45 +156,5 @@ impl Game {
         let kin = Kin::wild(kind, level, &mut self.rng);
         let kin = hooks::wild(self, kin);
         self.fade_to(Go::Fight(Foe::Wild, vec![kin]));
-    }
-
-    /// Keepers challenge anyone who crosses their line of sight.
-    fn spotted(&mut self) -> bool {
-        let m = self.this_map();
-        for y in 0..m.h() {
-            for x in 0..m.w() {
-                let Some(&Entity::Keeper(keeper, dir)) = self.here(self.map, x, y) else {
-                    continue;
-                };
-                let sight = story::duel(keeper).map_or(4, |duel| duel.sight);
-                if self.wants_battle(keeper) && self.in_sight((x, y), dir, sight) {
-                    self.synth.sfx(Sfx::Alert);
-                    self.events.push_back(Event::Emote(x, y, 0));
-                    self.duel(keeper);
-                    return true;
-                }
-            }
-        }
-        false
-    }
-
-    fn wants_battle(&self, keeper: usize) -> bool {
-        !self.flags[keeper] && !self.story.rested.contains(&keeper) && story::waits(keeper, &self.flags).is_none()
-    }
-
-    /// Whether the player stands right where someone at this spot is looking, at most `sight` tiles away and with
-    /// nothing in between. Nobody may start a battle with a player they can't see.
-    pub(crate) fn in_sight(&self, (x, y): (i32, i32), dir: u8, sight: i32) -> bool {
-        let (dx, dy) = delta(dir);
-        for i in 1..=sight {
-            let (x, y) = (x + dx * i, y + dy * i);
-            if (x, y) == (self.x, self.y) {
-                return true;
-            }
-            if self.blocked(self.map, x, y) {
-                return false;
-            }
-        }
-        false
     }
 }

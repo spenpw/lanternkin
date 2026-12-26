@@ -545,8 +545,8 @@ fn step(g: &mut Game) -> bool {
     g.story.rested.push(bout);
     g.synth.sfx(Sfx::Alert);
     g.events.push_back(Event::Emote(at.0, at.1, 0));
-    face(g, at);
-    begin(g, bout, at);
+    let beside = g.challenge_from(at, *dir);
+    begin(g, bout, beside);
     true
 }
 
