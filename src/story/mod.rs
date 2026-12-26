@@ -332,5 +332,7 @@ mod tests {
             assert_eq!(MAPS[FROGWALK + i].name, *n);
         }
         assert_eq!(FROGWALK + names.len(), LAMPROOM + 1);
+        // The last one is the tests' own, from proving.rs.
+        assert_eq!(MAPS.len(), N_MAPS + 1, "N_MAPS in src/world/maps.rs has to count every map");
     }
 }

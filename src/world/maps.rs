@@ -204,6 +204,8 @@ pub const FIRSTSTAR: usize = 53;
 pub const LONGWATCH: usize = 54;
 pub const LAMPROOM: usize = 55;
 pub const CANDLEWOOD: usize = 56;
+/// How many there are. A new map takes this number, and this goes up by one.
+pub const N_MAPS: usize = 57;
 
 /// Every map, with the story's own people and doors already added: see `story::Patch`.
 pub static MAPS: LazyLock<Vec<Map>> = LazyLock::new(|| super::patches::settle_maps(super::home::DRAWN));

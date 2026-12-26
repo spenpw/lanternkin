@@ -713,7 +713,7 @@ mod tests {
         }
     }
 
-    const HOW: &str = "src/worldmap.rs draws the map screen. Add a line to PLACES there, such as `at(0, NEW_MAP, x, \
+    const HOW: &str = "src/world/worldmap/mod.rs draws the map screen. Add a line to PLACES there, such as `at(0, NEW_MAP, x, \
         y, 20),` (page 0 is Tarnholm, 1 the outer isles; keep 30 from its neighbours, on the side its exit points \
         to), or, if it is a cellar or hideout that shares a place's spot, add `(NEW_MAP, PLACE_MAP)` to INSIDE.";
 
@@ -814,7 +814,7 @@ mod tests {
                     assert!(
                         seen.contains(&p),
                         "the map screen's cursor cannot get from {} to {} (been: {been:?}). Move one of them in \
-                        PLACES, src/worldmap.rs, so that one lies within 45 degrees of straight up, down, left or \
+                        PLACES, src/world/worldmap/mod.rs, so that one lies within 45 degrees of straight up, down, left or \
                         right of the other.",
                         MAPS[PLACES[from].map].name,
                         MAPS[PLACES[p].map].name

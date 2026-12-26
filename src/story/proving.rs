@@ -9,7 +9,7 @@ use crate::flags::proving::*;
 use crate::game::{Event, Pad};
 use crate::world::maps::*;
 
-const PROVING: usize = CANDLEWOOD + 1;
+const PROVING: usize = N_MAPS;
 
 #[derive(Clone, Default, PartialEq, Debug)]
 pub struct State {

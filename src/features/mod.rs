@@ -9,6 +9,8 @@
 //! 3. Fill in the hooks you need. Something to remember goes in a struct of your own, as a field of `Game`, with `save`,
 //!    `load` and `forget`. Flags go in `flags.rs`.
 //!
+//! CONTRIBUTING.md walks through a whole small one, with a map and somebody to talk to.
+//!
 //! leaf.rs is a small one to look at. The parts of the story are features too: src/story/mod.rs tells how they are made.
 use crate::battle::Battle;
 use crate::data::Weather;
@@ -39,7 +41,8 @@ pub mod village;
 /// - bicycle before skills: a flight cools the buns, and skills then takes the flight off the queue.
 /// - gather before rekindle before leaf: only the first piece of news on arriving is shown.
 /// - village before gather: a new day may bring a new gathering.
-/// - the story in the order its maps are numbered, with Candlewood after it.
+/// - the story in the order its maps are numbered, with Candlewood after it, and then
+///   any newer feature with maps.
 static FEATURES: &[&Feature] = &[
     &village::FEATURE,
     &lessons::FEATURE,
