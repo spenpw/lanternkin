@@ -22,6 +22,7 @@ fn beside(map: usize, c: char, flags: &[usize], seed: u64) -> Game {
     let mut h = Game::new(seed, None);
     h.party = vec![Kin::new(10, 12), Kin::new(7, 14), Kin::new(18, 13)];
     h.flags[F_START] = true;
+    h.flags[F_POLE] = true;
     for f in flags {
         h.flags[*f] = true;
     }
@@ -478,6 +479,68 @@ fn village_records_survive_a_save_and_old_or_broken_lines_do_no_harm() {
         assert!(h.village.glass <= 300 && h.village.fish.iter().all(|f| (0..10_000).contains(f)));
         assert_eq!(Game::new(2, Some(&h.to_save())).village, h.village);
     }
+}
+
+/// Answers everything with A until the player can walk again. True if a pastime began on the way.
+fn talk(g: &mut Game) -> bool {
+    let t = g.ticks;
+    tap(g, Pad::A);
+    while !g.idle() {
+        if g.pastime().is_some() {
+            return true;
+        }
+        tap(g, Pad::A);
+        assert!(g.ticks < t + 9000, "{}", g.debug());
+    }
+    false
+}
+
+/// The same game, seen by someone who has never had a pole.
+fn without_pole(map: usize, mark: char, flags: &[usize]) -> Game {
+    let mut g = beside(map, mark, flags, 5);
+    g.flags[F_POLE] = false;
+    g
+}
+
+#[test]
+fn nobody_fishes_before_old_withy_has_given_them_a_pole() {
+    let spots = || HOSTS.iter().filter(|host| host.2 == FISH);
+    assert_eq!(spots().count(), 3);
+    for flags in [&[][..], &[F_BEACON]] {
+        for &(map, mark, _) in spots() {
+            let mut g = without_pole(map, mark, flags);
+            assert!(!talk(&mut g), "fished without a pole on {}", MAPS[map].name);
+            assert!(!g.flags[F_POLE] && !g.flags[F_TOLD + FISH]);
+        }
+    }
+    // Withy has nothing to give while it is dark.
+    let mut g = without_pole(MOSS, '(', &[]);
+    talk(&mut g);
+    assert!(!g.flags[F_POLE]);
+    // Once the light burns the pole is handed over, and it is kept, even if the game stops in mid-sentence.
+    let mut g = without_pole(MOSS, '(', &[F_BEACON]);
+    tap(&mut g, Pad::A);
+    assert!(Game::new(1, Some(&g.to_save())).flags[F_POLE]);
+    talk(&mut g);
+    let save = g.to_save();
+    assert!(Game::new(1, Some(&save)).flags[F_POLE]);
+    assert_eq!(Game::new(1, Some(&save)).to_save(), save);
+    for &(map, mark, _) in spots() {
+        let mut h = without_pole(map, mark, &[F_BEACON]);
+        h.flags[F_POLE] = g.flags[F_POLE];
+        assert!(talk(&mut h), "couldn't fish on {}", MAPS[map].name);
+    }
+}
+
+#[test]
+fn a_save_that_has_fished_before_keeps_its_pole() {
+    let mut g = without_pole(WICK, '5', &[]);
+    assert!(!Game::new(1, Some(&g.to_save())).flags[F_POLE], "nobody gets one for nothing");
+    g.village.fish[4] = 120;
+    assert!(Game::new(1, Some(&g.to_save())).flags[F_POLE]);
+    g.village.fish[4] = 0;
+    g.flags[F_TOLD + FISH] = true;
+    assert!(Game::new(1, Some(&g.to_save())).flags[F_POLE]);
 }
 
 #[test]

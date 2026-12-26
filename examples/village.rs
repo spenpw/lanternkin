@@ -107,6 +107,17 @@ fn main() {
             }
         }
     }
+    let mut g = go(MOSS, 5, 8, UP, &lit);
+    g.flags[lanternkin::features::village::F_POLE] = false;
+    run(&mut g, 0, 10);
+    shot(&g, "withy");
+    tap(&mut g, Pad::A);
+    // The picture of the pole is up by the last words.
+    while !g.idle() {
+        shot(&g, "pole");
+        tap(&mut g, Pad::A);
+        run(&mut g, 0, 20);
+    }
     let mut g = go(MOSS, 9, 7, UP, &lit);
     begin(&mut g);
     tap(&mut g, Pad::DOWN);
