@@ -408,7 +408,8 @@ fn foe(foe: Foe, kin: u16, map: usize) -> String {
 }
 
 fn pastime(which: usize) -> String {
-    let mut p = Player::at(Stage::HalfWay, [WICK, MOSS, CKILN][which], walkable([WICK, MOSS, CKILN][which]), UP);
+    let map = [WICK, MOSS, CKILN, WICK, WICK, WICK][which];
+    let mut p = Player::at(Stage::HalfWay, map, walkable(map), UP);
     p.every = 10;
     p.game.party[2].heal_full();
     p.game.debug_event(Event::Play(which));
@@ -648,6 +649,7 @@ fn scenarios() -> Vec<(String, Scenario)> {
         debug_assert!(which <= village::GLASS);
         add(format!("pastime/{name}"), Box::new(move || pastime(which)));
     }
+    add("pastime/shadows".into(), Box::new(|| pastime(village::SHADOWS)));
     add("candlewood/first".into(), Box::new(|| wood("candlewood 0 0 0 0 0", false)));
     add("candlewood/later".into(), Box::new(|| wood("candlewood 3 7 4095 0 0 9000 2 0 0 1 1 1 0", false)));
     add("candlewood/clumsy".into(), Box::new(|| wood("candlewood 1 7 4095 7 0 5000 0 0 0 1 0 2 0", true)));

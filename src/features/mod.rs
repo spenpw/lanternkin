@@ -44,6 +44,7 @@ pub mod pairs;
 pub mod puzzle;
 pub mod rekindle;
 pub mod skills;
+pub mod stage;
 pub mod treasure;
 pub mod village;
 pub mod wardrobe;
@@ -67,6 +68,7 @@ static FEATURES: &[&Feature] = &[
     &skills::FEATURE,
     &puzzle::FEATURE,
     &festival::FEATURE,
+    &stage::FEATURE,
     &feats::FEATURE,
     &gather::FEATURE,
     &rekindle::FEATURE,
