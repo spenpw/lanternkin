@@ -134,16 +134,17 @@ impl Canvas {
     pub fn glow(&mut self, cx: i32, cy: i32, reach: i32, c: Rgb, strength: f32) {
         let (cx, cy, reach) = (cx * RES + self.org.0, cy * RES + self.org.1, reach * RES);
         let gain = [16, 8, 0].map(|s| ((c >> s & 255) as f32 * 1.9 * strength) as i32);
+        // This runs for many lights a frame on handhelds: one division for each light, and no branches within a row.
         let full = reach * reach;
+        let scale = (1 << 24) / full.max(1);
         for y in (cy - reach).max(0)..(cy + reach).min(PH) {
-            for x in (cx - reach).max(0)..(cx + reach).min(PW) {
-                let left = full - (x - cx) * (x - cx) - (y - cy) * (y - cy);
-                if left <= 0 {
-                    continue;
-                }
-                let near = (left << 8) / full;
+            let row = full - (y - cy) * (y - cy);
+            let half = (row as f32).sqrt() as i32;
+            let (from, to) = ((cx - half).clamp(0, PW), (cx + half + 1).clamp(0, PW));
+            let pixels = &mut self.px[(y * PW + from) as usize..(y * PW + to) as usize];
+            for (x, p) in (from - cx..).zip(pixels) {
+                let near = ((row - x * x).max(0) * scale) >> 16;
                 let near = (near * near) >> 8;
-                let p = &mut self.px[(y * PW + x) as usize];
                 let lit = |s: u32, gain: i32| {
                     let v = (*p >> s & 255) as i32;
                     ((v + ((v * gain * near) >> 16)).min(255) as u32) << s
