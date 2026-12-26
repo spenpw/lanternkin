@@ -78,6 +78,7 @@ static FEATURES: &[&Feature] = &[
     &story::legends_b::FEATURE,
     &story::watch::FEATURE,
     &candlewood::FEATURE,
+    &feats::PAGE,
     #[cfg(test)]
     &story::proving::FEATURE,
 ];

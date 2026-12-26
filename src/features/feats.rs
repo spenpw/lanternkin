@@ -1,5 +1,5 @@
 //! Feats: things worth being proud of, from the first beacon to the last fish. Each shows how far along it is, and has
-//! a purse of coins waiting once it's done. They are kept on a page in the back of the journal.
+//! a purse of coins waiting once it's done. They are kept on the last page of the journal.
 //!
 //! To add one, put it at the end of `FEATS`: a save remembers them by number.
 use super::{candlewood, friendship, Feature};
@@ -16,7 +16,6 @@ use crate::menus::choose;
 use crate::world::maps::{F_BEACON, F_END, F_START};
 
 pub static FEATURE: Feature = Feature {
-    pages: &[Page { title: "Feats", open: |g| g.flags[F_START], draw: draw_page, keys: page_keys }],
     save: |g| match g.feats.taken {
         0 => String::new(),
         taken => format!("feats {taken}\n"),
@@ -28,6 +27,12 @@ pub static FEATURE: Feature = Feature {
     },
     forget: |g| g.feats = Feats::default(),
     news: Game::feat_news,
+    ..Feature::PLAIN
+};
+
+/// The page by itself, so that it can come after everyone else's: the others have things to use on them.
+pub static PAGE: Feature = Feature {
+    pages: &[Page { title: "Feats", open: |g| g.flags[F_START], draw: draw_page, keys: page_keys }],
     ..Feature::PLAIN
 };
 
