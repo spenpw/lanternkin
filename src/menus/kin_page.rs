@@ -6,7 +6,7 @@ use crate::data::*;
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::*;
 use crate::engine::pad::Pad;
-use crate::features::{flame, skills};
+use crate::features::{flame, friendship, skills};
 use crate::game::Game;
 use crate::kin::{self, Kin};
 
@@ -67,6 +67,9 @@ pub(super) fn draw(g: &Game, c: &mut Canvas, kin: usize, cursor: usize) {
     c.panel(8, 24, 112, 104);
     let top = if kin.nick.is_some() { 26 } else { 30 };
     c.blit(&kin::art::finish(kin.kind as usize, 92, kin.gild), 18, top, false);
+    for i in 0..friendship::HEARTS {
+        friendship::heart(c, 25 + i as i32 * 18, 57, i < friendship::hearts(kin));
+    }
     if kin.nick.is_some() {
         c.text_center(64, 115, kin.species().name, CREAM);
     }
