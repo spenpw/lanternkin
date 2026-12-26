@@ -1,0 +1,90 @@
+diff --git a/compiler/bootstrap.sh b/compiler/bootstrap.sh
+index b98ee67..f84c0c2 100755
+--- a/compiler/bootstrap.sh
++++ b/compiler/bootstrap.sh
+@@ -1,5 +1,5 @@
+ #!/bin/bash
+-# Apple Silicon, using this workspace's pinned host Rust and CEdev.
++# Linux x86-64 (adapted from the Apple Silicon original), using this workspace's pinned host Rust and CEdev.
+ set -euo pipefail
+ cd "$(dirname "$0")/.."
+ root="$PWD"
+@@ -19,7 +19,7 @@ if [[ ! -d rustc-ce ]]; then
+ fi
+ if [[ ! -d llvm-ce ]]; then
+     mkdir llvm-ce
+-    tar -xzf ce-llvm.tar.gz -C llvm-ce --strip-components 1 '*/llvm' '*/cmake' '*/third-party'
++    tar -xzf ce-llvm.tar.gz -C llvm-ce --strip-components 1 --wildcards --no-wildcards-match-slash '*/llvm' '*/cmake' '*/third-party'
+     patch -d llvm-ce -p1 < "$root/compiler/llvm.patch"
+ fi
+ cmake -S llvm-ce/llvm -B llvm-ce/out -G Ninja -DCMAKE_BUILD_TYPE=Release \
+@@ -27,6 +27,10 @@ cmake -S llvm-ce/llvm -B llvm-ce/out -G Ninja -DCMAKE_BUILD_TYPE=Release \
+     -DLLVM_EXPERIMENTAL_TARGETS_TO_BUILD=Z80 -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_ZLIB=OFF \
+     -DLLVM_INCLUDE_TESTS=OFF -DLLVM_BUILD_LLVM_DYLIB=ON -DLLVM_ENABLE_LIBXML2=OFF -DLLVM_ENABLE_BINDINGS=OFF
+ ninja -C llvm-ce/out -j "${JOBS:-12}" LLVM llvm-config llc opt llvm-extract llvm-nm
++# On Linux llvm-config looks for libLLVM-19.so, but this build only makes libLLVM.so.19.1.
++if [[ ! -e llvm-ce/out/lib/libLLVM-19.so ]]; then
++    ln -s libLLVM.so.19.1 llvm-ce/out/lib/libLLVM-19.so
++fi
+ cd "$root"
+ compiler/build-opt.sh
+ compiler/build-rustc.sh build --features llvm
+diff --git a/compiler/build-opt.sh b/compiler/build-opt.sh
+index b4ad5b7..5b96e37 100755
+--- a/compiler/build-opt.sh
++++ b/compiler/build-opt.sh
+@@ -5,7 +5,7 @@ llvm="$PWD/.tools/llvm-ce"
+ out="$llvm/out"
+ tmp=$(mktemp .tools/ce-opt.XXXXXX)
+ trap 'rm -f "$tmp"' EXIT
+-"${CXX:-clang++}" -std=c++17 -O2 -DNDEBUG -fno-rtti -fno-exceptions \
++"${CXX:-g++}" -std=c++17 -O2 -DNDEBUG -fno-rtti -fno-exceptions \
+     -I"$llvm/llvm/include" -I"$out/include" compiler/ce-opt.cpp \
+     -L"$out/lib" -Wl,-rpath,"$out/lib" -lLLVM -o "$tmp"
+ mv "$tmp" .tools/ce-opt
+diff --git a/compiler/build-rustc.sh b/compiler/build-rustc.sh
+index c5f3cd9..86973a7 100755
+--- a/compiler/build-rustc.sh
++++ b/compiler/build-rustc.sh
+@@ -1,13 +1,13 @@
+ #!/bin/bash
+ set -eu
+ cd "$(dirname "$0")/../.tools/rustc-ce"
+-export PATH="$PWD/../rust/bin:$PATH" RUSTC_BOOTSTRAP=1 CFG_RELEASE=1.83.0 CFG_RELEASE_CHANNEL=dev CFG_VERSION=1.83.0-ferrisce CFG_COMPILER_HOST_TRIPLE=aarch64-apple-darwin RUSTC_INSTALL_BINDIR=bin
++export PATH="$PWD/../rust/bin:$PATH" RUSTC_BOOTSTRAP=1 CFG_RELEASE=1.83.0 CFG_RELEASE_CHANNEL=dev CFG_VERSION=1.83.0-ferrisce CFG_COMPILER_HOST_TRIPLE=x86_64-unknown-linux-gnu RUSTC_INSTALL_BINDIR=bin
+ export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_DEBUG_ASSERTIONS=false CARGO_PROFILE_DEV_INCREMENTAL=true
+ export RUSTFLAGS="-Zunstable-options --check-cfg=cfg(bootstrap) -Awarnings"
+-export LLVM_CONFIG="$PWD/../../compiler/llvm-config" LLVM_LINK_SHARED=1 REAL_LIBRARY_PATH_VAR=DYLD_LIBRARY_PATH
++export LLVM_CONFIG="$PWD/../../compiler/llvm-config" LLVM_LINK_SHARED=1 REAL_LIBRARY_PATH_VAR=LD_LIBRARY_PATH
+ short=$(mktemp -d /tmp/ferrisce-llvm.XXXXXXXX)
+ export CE_LLVM_SHORT="$short/llvm"
+ ln -s "$(cd ../llvm-ce && pwd)" "$CE_LLVM_SHORT"
+ trap 'unlink "$CE_LLVM_SHORT"; rmdir "$short"' EXIT
+ touch "$LLVM_CONFIG"
+-cargo "$@" --offline -j 6 -p rustc-main
++cargo "$@" --offline -j "${JOBS:-6}" -p rustc-main
+diff --git a/compiler/rustc-ce b/compiler/rustc-ce
+index 969694e..0ef7d8f 100755
+--- a/compiler/rustc-ce
++++ b/compiler/rustc-ce
+@@ -1,6 +1,6 @@
+ #!/bin/bash
+ set -eu
+ base="$(cd "$(dirname "$0")/../.tools" && pwd)"
+-export DYLD_LIBRARY_PATH="$base/llvm-ce/out/lib:$base/rust/lib/rustlib/aarch64-apple-darwin/lib:$base/rustc-ce/target/debug/deps"
++export LD_LIBRARY_PATH="$base/llvm-ce/out/lib:$base/rust/lib/rustlib/x86_64-unknown-linux-gnu/lib:$base/rustc-ce/target/debug/deps"
+ export RUSTC_BOOTSTRAP=1
+ exec "$base/rustc-ce/target/debug/rustc-main" --sysroot "$base/sysroot" "$@"
+diff --git a/env.sh b/env.sh
+index 032f820..fb6521d 100644
+--- a/env.sh
++++ b/env.sh
+@@ -1,7 +1,7 @@
+ # Source from the FerrisCE root in bash or zsh.
+ export PATH="$PWD/compiler/bin:$PWD/.tools/rust/bin:$PWD/target/debug:$PATH"
+ export CE_RUN="${CE_RUN:-$HOME/Downloads/ClaudeProjects/TI84-Workspace/bin/ce-run}"
+-if [[ -f .tools/llvm-ce/out/lib/libLLVM.dylib && ( ! -x .tools/ce-opt || compiler/ce-opt.cpp -nt .tools/ce-opt || compiler/build-opt.sh -nt .tools/ce-opt ) ]]; then
++if [[ -f .tools/llvm-ce/out/lib/libLLVM.so && ( ! -x .tools/ce-opt || compiler/ce-opt.cpp -nt .tools/ce-opt || compiler/build-opt.sh -nt .tools/ce-opt ) ]]; then
+     compiler/build-opt.sh || return 1
+ fi
+ cargo build --offline -p cargo-ce || return 1

@@ -1,0 +1,1 @@
+cd ~/dev/lanternkin-ce; SDK=$HOME/.local/opt/ferrisce; (cd "$SDK" && source ./env.sh > /dev/null 2>&1; cd "$OLDPWD/ce" && "$SDK/compiler/bin/cargo" ce size $1 2>&1 | grep -E '^ +[0-9]+  ' | sed -E 's/^ +//; s/ code +/ /' | cut -c1-105)
