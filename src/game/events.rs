@@ -22,6 +22,8 @@ pub enum Event {
     Ask(String, Vec<Event>),
     /// Somebody is surprised: where, and the frame.
     Emote(i32, i32, i32),
+    /// Whoever noticed the player walks over.
+    Approach,
     Fight(Foe, Vec<Kin>),
     Flag(usize),
     /// An item, and how many.
@@ -93,6 +95,11 @@ impl Game {
             Event::Emote(x, y, frame) if frame < EMOTE => self.events.push_front(Event::Emote(x, y, frame + 1)),
             Event::Wait(frames) if frames > 1 => self.events.push_front(Event::Wait(frames - 1)),
             Event::Emote(..) | Event::Wait(_) => {}
+            Event::Approach => {
+                if !self.approach() {
+                    self.events.push_front(Event::Approach);
+                }
+            }
             Event::Flag(flag) => self.flags[flag] = true,
             Event::Do(act) => act(self),
 

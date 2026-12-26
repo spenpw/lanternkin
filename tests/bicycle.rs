@@ -229,11 +229,12 @@ fn speed_never_skips_a_tile_or_a_keeper() {
                 // Settled on a tile that a keeper watches? Then they have spoken.
                 if g.prog() == 0 && g.idle_but_moving() && (g.x, g.y) != (x, y) {
                     for (c, _, e) in m.entities {
-                        if let Entity::Keeper(j, d) = e {
+                        if let Entity::Keeper(j, _) = e {
                             if !g.flags[*j] && lanternkin::story::waits(*j, &g.flags).is_none() {
                                 let (kx, ky) = m.find(*c).unwrap();
+                                let Some(d) = g.noticing((kx, ky)) else { continue };
                                 for n in 1..=4 {
-                                    let p = (kx + delta(*d).0 * n, ky + delta(*d).1 * n);
+                                    let p = (kx + delta(d).0 * n, ky + delta(d).1 * n);
                                     assert!(p != (g.x, g.y), "{}: {} never looked up", m.name, KEEPERS[*j].name);
                                     if g.blocked(map, p.0, p.1) {
                                         break;
@@ -256,28 +257,35 @@ fn speed_never_skips_a_tile_or_a_keeper() {
     assert!(spotted >= 8, "only {spotted} keepers met");
 }
 
-/// Straight at full speed through the longest view there is.
+/// Straight at full speed through the longest view there is, after waiting a little longer each time. Pim looks round,
+/// so some riders are seen and some get past.
 #[test]
 fn a_keeper_sees_a_rider_at_full_tilt() {
-    let mut h = Game::new(3, None);
-    assert!(h.load(&save(SHORE, 4, 6, RIGHT, &[F_BIKE, F_RUN], false)));
-    h.flags[7] = false;
-    let mut g = boot(&h.to_save(), 7, 60);
-    tap(&mut g, Pad::B);
-    for _ in 0..200 {
-        g.tick(Pad::RIGHT);
-        if !g.idle_but_moving() {
-            break;
+    let (mut seen, mut past) = (0, 0);
+    let view = MAPS[SHORE].find('4').unwrap().0;
+    for wait in (0..440).step_by(40) {
+        let mut h = Game::new(3, None);
+        assert!(h.load(&save(SHORE, 4, 6, RIGHT, &[F_BIKE, F_RUN], false)));
+        h.flags[7] = false;
+        let mut g = boot(&h.to_save(), 7, 60);
+        tap(&mut g, Pad::B);
+        run(&mut g, Pad::RIGHT, 12);
+        run(&mut g, 0, wait);
+        while g.idle_but_moving() && g.x < view + 3 {
+            g.tick(Pad::RIGHT);
         }
-    }
-    assert_eq!((g.x, g.y), (MAPS[SHORE].find('4').unwrap().0, 6));
-    for _ in 0..200 {
-        tap(&mut g, Pad::A);
-        if g.in_battle() {
-            return;
+        if g.x == view + 3 {
+            past += 1;
+            continue;
         }
+        assert_eq!((g.x, g.y), (view, 6));
+        while !g.in_battle() {
+            tap(&mut g, Pad::A);
+            assert!(g.ticks < 4000, "{}", g.debug());
+        }
+        seen += 1;
     }
-    panic!("{}", g.debug());
+    assert!(seen >= 3 && past >= 2, "seen {seen} times, past {past} times");
 }
 
 #[test]

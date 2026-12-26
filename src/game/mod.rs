@@ -21,6 +21,7 @@ mod testing;
 mod title;
 mod travel;
 mod walking;
+mod watching;
 pub use crate::engine::pad::Pad;
 use crate::menus::Menu;
 pub use events::Event;
@@ -145,6 +146,9 @@ pub struct Game {
     /// The lead kin, one tile behind: where it is, where it looks, and which tile it is leaving.
     pub(crate) tail: (i32, i32, u8),
     pub(crate) tail_from: (i32, i32),
+    /// Frames for which keepers have been on the watch here, and the one who has left their post to challenge the player.
+    pub(crate) watch: i32,
+    pub(crate) challenger: Option<watching::Challenger>,
     /// Steps left before wild kin come out again.
     pub(crate) grace: i32,
     pub(crate) fast_text: bool,
@@ -237,6 +241,8 @@ impl Game {
             turn_wait: 0,
             tail: (6, 9, DOWN),
             tail_from: (6, 9),
+            watch: 0,
+            challenger: None,
             grace: 6,
             fast_text: false,
             pad: Pad::default(),

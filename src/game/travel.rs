@@ -83,6 +83,7 @@ impl Game {
         self.settle_pos();
         self.mode = Mode::World;
         self.grace = 5;
+        (self.watch, self.challenger) = (0, None);
         self.synth.play(self.this_map().tune);
         if new {
             self.banner = BANNER;

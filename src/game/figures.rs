@@ -25,6 +25,8 @@ pub(crate) enum What {
     Beacon(bool),
     Crystal,
     Person(Look, u8),
+    /// Somebody on the move, and which foot is forward.
+    Walker(Look, u8, i32),
     /// The player, and which foot is forward.
     Hero(i32),
     /// Species, facing, whether it is on the up, and whether it is gilded.
@@ -123,7 +125,8 @@ impl Game {
         if !self.present(ent) {
             return;
         }
-        if hooks::beckons(self, x, y) {
+        let away = self.challenger.as_ref().filter(|who| who.home == (x, y));
+        if away.is_none() && hooks::beckons(self, x, y) {
             figures.push(Figure::mark(x, y, false));
         }
         let person = |look: Look, dir: u8| What::Person(look, self.facing_of(x, y, dir));
@@ -146,7 +149,11 @@ impl Game {
             // Keepers never look round for a bell: where they look is where they'd see you.
             Entity::Keeper(number, dir) => What::Person(
                 keeper(number).map_or(look::HERO, |k| k.look),
-                if self.talking_to(x, y) { self.dir ^ 1 } else { dir },
+                if self.talking_to(x, y) {
+                    self.dir ^ 1
+                } else {
+                    self.gaze(number, (x, y), dir)
+                },
             ),
             Entity::Stall(cart, look, _) if m.raw(x - 1, y) != m.raw(x, y) => What::Stall(cart, look),
             Entity::Fog(_) | Entity::Mist(..) => What::Fog,
@@ -159,7 +166,13 @@ impl Game {
             Entity::Boss if m.raw(x - 1, y) != '3' && m.raw(x, y + 1) == '3' => What::Boss,
             _ => return,
         };
-        figures.push(Figure::at(x, y, what));
+        figures.push(match (away, what) {
+            (Some(who), What::Person(look, _)) => {
+                let (x, y) = who.place();
+                Figure { depth: y, x, y, what: What::Walker(look, who.dir, who.foot()) }
+            }
+            (_, what) => Figure::at(x, y, what),
+        });
     }
 
     /// The player, and the lead kin behind them.
@@ -220,6 +233,7 @@ impl Game {
                 }
             }
             What::Person(look, dir) => self.draw_person(look, dir, 0),
+            What::Walker(look, dir, foot) => self.draw_person(look, dir, foot),
             What::Hero(stride) => {
                 self.draw_person(look::HERO, self.dir, stride);
                 self.draw_lantern();
