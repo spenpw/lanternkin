@@ -523,7 +523,7 @@ fn step(g: &mut Game) -> bool {
         return false;
     }
     if g.y == WAY_DOWN {
-        g.events.push_back(Event::Ask(ASK_DOWN.into(), vec![Event::Do(|g| down(g))]));
+        g.events.push_back(Event::Ask(ASK_DOWN.into(), vec![Event::Do(down)]));
         return true;
     }
     hour(g, watch_at(g.y));
@@ -1300,7 +1300,11 @@ fn flags(c: &mut Canvas, x: i32, y: i32, night: bool) {
         let d = (dx * dx + dy * dy).sqrt();
         let base = if (d * 0.42) as i32 % 2 == 0 { 0xb8987a } else { 0x9c7c74 };
         let k = mix(mix(base, 0xffe0a0, (0.35 - d * 0.022).max(0.0)), 0x5a4a78, if night { 0.22 } else { 0.0 });
-        let k = if hash(x * 2 + sx, y * 2 + sy) % 4 == 0 { mix(k, INK, 0.07) } else { k };
+        let k = if hash(x * 2 + sx, y * 2 + sy).is_multiple_of(4) {
+            mix(k, INK, 0.07)
+        } else {
+            k
+        };
         c.fine(sx * 16, sy * 16, 16, 16, mix(k, INK, 0.28));
         c.fine(sx * 16, sy * 16, 15, 15, k);
         c.fine(sx * 16, sy * 16, 15, 1, mix(k, 0xffffff, 0.2));

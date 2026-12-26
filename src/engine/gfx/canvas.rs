@@ -171,7 +171,6 @@ impl Canvas {
     }
 
     /// Blit with tint `c` at strength `t`, showing only the first `rows` logical rows.
-    #[allow(clippy::too_many_arguments)]
     pub fn blit_fx(&mut self, sprite: &Sprite, x: i32, y: i32, flip: bool, c: Rgb, t: f32, rows: i32) {
         let (x, y, k) = (x * RES + self.org.0, y * RES + self.org.1, alpha(t));
         let (sx0, sx1) = ((-x).clamp(0, sprite.w), (PW - x).clamp(0, sprite.w));

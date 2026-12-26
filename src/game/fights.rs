@@ -237,7 +237,7 @@ impl Game {
         for kin in self.party.iter_mut().filter(|kin| kin.alive()) {
             kin.hp = (kin.hp + kin.max_hp() * 3 / 10).min(kin.max_hp());
         }
-        if round % 5 == 0 {
+        if round.is_multiple_of(5) {
             self.mend_all();
             let charm = 1 + self.rng.below(N_CHARMS as u32 - 1) as u8;
             self.say(&format!("Round {round}! The lamps flare, and your whole party is made whole."));

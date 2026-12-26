@@ -46,7 +46,7 @@ impl Dialog {
                 }
                 c.text(261, y + 3, answer, if i == self.cursor { AMBER } else { DIM });
             }
-        } else if ticks / 16 % 2 == 0 {
+        } else if (ticks / 16).is_multiple_of(2) {
             c.text(302, 226, "_", AMBER);
         }
     }

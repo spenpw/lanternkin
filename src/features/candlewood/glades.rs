@@ -26,7 +26,6 @@ pub struct Shy {
     pub note: &'static str,
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) const fn shy(
     kind: usize,
     busy: (i32, i32),

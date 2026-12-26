@@ -31,7 +31,7 @@ impl Arena {
                 if right && self.cursor % 3 < 2 && self.cursor < 4 {
                     self.cursor += 1;
                 }
-                if left && self.cursor % 3 > 0 {
+                if left && !self.cursor.is_multiple_of(3) {
                     self.cursor -= 1;
                 }
                 if down && self.cursor < 3 {
@@ -44,7 +44,7 @@ impl Arena {
             // Up to four moves, two by two.
             Ui::Fight => {
                 let count = self.battle.kin(PLAYER).moves.len();
-                if right && self.cursor % 2 == 0 && self.cursor + 1 < count {
+                if right && self.cursor.is_multiple_of(2) && self.cursor + 1 < count {
                     self.cursor += 1;
                 }
                 if left && self.cursor % 2 == 1 {

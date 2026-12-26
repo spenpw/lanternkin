@@ -187,7 +187,7 @@ fn light(p: usize) -> usize {
     if MAPS[m].biome != Biome::Cave {
         return MAPS[m].lit_by;
     }
-    nearest(m, |n| Some(MAPS[n].lit_by).filter(|_| MAPS[n].biome != Biome::Cave)).unwrap_or(F_ALWAYS)
+    nearest(m, |n| (MAPS[n].biome != Biome::Cave).then_some(MAPS[n].lit_by)).unwrap_or(F_ALWAYS)
 }
 
 fn beacon(p: usize) -> Option<usize> {

@@ -149,7 +149,7 @@ impl Game {
         self.this_map().wild.is_empty()
             && self.map != LODGE
             && !self.this_map().dark
-            && hash(x + self.gathering.round, y) % 3 == 0
+            && hash(x + self.gathering.round, y).is_multiple_of(3)
     }
     pub(crate) fn gather_news(&mut self) {
         if let Some((m, kind)) = self.gathered() {
@@ -174,7 +174,7 @@ impl Game {
                     continue;
                 }
                 let n = hash(tx * 7 + 3, ty * 5 + self.gathering.round);
-                if n % 9 == 0 && (tx - me.0).abs().max((ty - me.1).abs()) > 2 {
+                if n.is_multiple_of(9) && (tx - me.0).abs().max((ty - me.1).abs()) > 2 {
                     // Up and down behind the blades, each in its own time.
                     let k = (t + (n >> 4) as i32 % 300) % 300;
                     let up = (k.min(150 - k) * 2 / 3).clamp(0, 15);

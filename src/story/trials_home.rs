@@ -1281,10 +1281,10 @@ fn draw_ponds(g: &Game, c: &mut Canvas, t: i32) {
     let m = g.this_map();
     for y in 0..m.h() {
         for x in 0..m.w() {
-            if m.raw(x, y) == '~' && hash(x * 3, y * 5) % 5 == 0 {
+            if m.raw(x, y) == '~' && hash(x * 3, y * 5).is_multiple_of(5) {
                 at_tile(c, (x, y), |c| {
                     c.blit(&a.pad[2], 0, 0, x % 2 == 0);
-                    if hash(x, y) % 3 == 0 {
+                    if hash(x, y).is_multiple_of(3) {
                         c.blit(&a.bloom, 2, -1, false);
                     }
                 });
@@ -1426,7 +1426,7 @@ fn draw_loft(g: &Game, c: &mut Canvas, t: i32) {
     // Nets and floats along the walls.
     for y in 0..m.h() - 1 {
         for x in 1..m.w() - 1 {
-            if m.raw(x, y) == '|' && m.raw(x, y + 1) != '|' && hash(x / 3, y) % 2 == 0 {
+            if m.raw(x, y) == '|' && m.raw(x, y + 1) != '|' && hash(x / 3, y).is_multiple_of(2) {
                 at_tile(c, (x, y), |c| {
                     for k in 0..P {
                         for w in [0, 8, 16, 24] {

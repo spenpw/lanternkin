@@ -183,7 +183,7 @@ fn shingle(style: Style, base: u32, x: i32, y: i32) -> u32 {
             let gx = q.rem_euclid(14);
             let h = hash(q.div_euclid(14), row);
             let c = [0x5f8a4e, 0x54805a, 0x6c955a, 0x4c7650][(h % 4) as usize];
-            let c = if h % 6 == 0 { 0x8fae58 } else { c };
+            let c = if h.is_multiple_of(6) { 0x8fae58 } else { c };
             let end = 7 + (h % 3) as i32 / 2;
             if y.rem_euclid(9) >= end || gx == 0 {
                 ramp(c, 0)
@@ -199,7 +199,7 @@ fn shingle(style: Style, base: u32, x: i32, y: i32) -> u32 {
             // Barrel tiles in long columns.
             let gx = x.rem_euclid(10);
             let row = (y + (x.div_euclid(10) & 1) * 4).rem_euclid(12);
-            let c = if hash(x.div_euclid(10), (y + (x.div_euclid(10) & 1) * 4).div_euclid(12)) % 5 == 0 {
+            let c = if hash(x.div_euclid(10), (y + (x.div_euclid(10) & 1) * 4).div_euclid(12)).is_multiple_of(5) {
                 mix(base, 0x8a3a2a, 0.35)
             } else {
                 base
@@ -208,9 +208,7 @@ fn shingle(style: Style, base: u32, x: i32, y: i32) -> u32 {
                 ramp(c, 0)
             } else if gx < 3 {
                 ramp(c, 1)
-            } else if (4..6).contains(&gx) {
-                ramp(c, 3)
-            } else if row == 0 {
+            } else if (4..6).contains(&gx) || row == 0 {
                 ramp(c, 3)
             } else {
                 c
@@ -255,7 +253,7 @@ fn wall(style: Style, x: i32, y: i32, wy: i32) -> u32 {
                 mix(c, 0xfff0b8, 0.14)
             } else if r > 7 {
                 ramp(c, 1)
-            } else if hash(x / 7, y) % 6 == 0 {
+            } else if hash(x / 7, y).is_multiple_of(6) {
                 mix(c, INK, 0.14)
             } else {
                 c
@@ -275,7 +273,7 @@ fn wall(style: Style, x: i32, y: i32, wy: i32) -> u32 {
         }
         Style::Clap => {
             let r = wy.rem_euclid(8);
-            let c = if hash(wy.div_euclid(8), 9) % 3 == 0 { 0xe8eef0 } else { 0xf2f5f2 };
+            let c = if hash(wy.div_euclid(8), 9).is_multiple_of(3) { 0xe8eef0 } else { 0xf2f5f2 };
             if r == 7 {
                 0xa8b8c4
             } else if r == 0 {
@@ -321,7 +319,7 @@ fn planter(sprite: &mut Sprite, x: i32, y: i32, w: i32, seed: i32) {
     for i in 0..w / 4 {
         let h = hash(seed + i, 4);
         blob(sprite, x + 2 + i * 4, y - 1 - (h % 2) as i32, 2, 2, 0x4f9a5c);
-        if h % 3 != 0 {
+        if !h.is_multiple_of(3) {
             rect(
                 sprite,
                 x + 1 + i * 4,
@@ -598,9 +596,7 @@ impl House {
                     mix(c, 0xfff0b8, 0.4)
                 } else if xx - a < 6 {
                     ramp(c, 3)
-                } else if b - xx < 10 {
-                    ramp(c, 1)
-                } else if t > 0.86 {
+                } else if b - xx < 10 || t > 0.86 {
                     ramp(c, 1)
                 } else {
                     c

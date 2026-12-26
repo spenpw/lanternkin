@@ -50,7 +50,7 @@ pub fn draw_party(c: &mut Canvas, party: &[Kin], cursor: usize, title: &str, tic
         if i == cursor {
             c.select(11, y + 4, 298, 27);
         }
-        let bob = if i == cursor && ticks / 12 % 2 == 0 { 1 } else { 0 };
+        let bob = if i == cursor && (ticks / 12).is_multiple_of(2) { 1 } else { 0 };
         let faded = if kin.alive() { 0.0 } else { 0.6 };
         c.blit_fx(&icon(kin), 15, y + 4 - bob, false, INK, faded, 28);
         c.text(48, y + 6, kin.name(), CREAM);

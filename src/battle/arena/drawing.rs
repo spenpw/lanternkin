@@ -54,7 +54,7 @@ impl Arena {
             0
         };
         let shake = if shown.flash > 0 { (shown.flash % 4) - 2 } else { 0 };
-        let bob = if shown.sink == 0 && (t / 24 + side as u64) % 2 == 0 { 1 } else { 0 };
+        let bob = if shown.sink == 0 && (t / 24 + side as u64).is_multiple_of(2) { 1 } else { 0 };
         let slide = shown.enter * 6 * -forward;
         let (x, y) = (middle - size / 2 + forward * lunge + shake + slide, bottom - size + bob);
         c.ellipse(middle + slide, bottom - 4, size / 3, 5, INK, 0.3);

@@ -647,6 +647,7 @@ impl Ledger {
 }
 
 /// Either screen that Candlewood puts up in place of the world.
+#[allow(clippy::large_enum_variant)] // there is only ever one
 pub enum Inside {
     Walk(Visit),
     Book(Ledger),

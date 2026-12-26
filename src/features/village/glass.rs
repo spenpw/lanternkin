@@ -411,7 +411,6 @@ fn profile(r: &[f32; 3], u: f32) -> f32 {
     k[i].1 + (k[i + 1].1 - k[i].1) * f * f * (3.0 - 2.0 * f)
 }
 
-#[allow(clippy::too_many_arguments)]
 fn vessel(c: &mut Canvas, x: i32, y: i32, h: i32, scale: f32, r: &[f32; 3], tint: u32, heat: f32, lit: bool) {
     let hot = mix(0xe8583a, 0xffd070, (heat * 1.3 - 0.3).clamp(0.0, 1.0));
     let col = mix(tint, hot, (heat * 1.8).min(0.92));

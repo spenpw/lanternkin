@@ -670,7 +670,6 @@ impl Race {
 }
 
 /// One stretch of ground in one lane.
-#[allow(clippy::too_many_arguments)]
 fn stretch(c: &mut Canvas, x: i32, y: i32, w: i32, h: i32, g: char, seed: i32, t: i32) {
     let col = GROUND.iter().find(|q| q.0 == g).map_or(0, |q| q.2);
     c.rect(x, y, w, h, col);

@@ -594,7 +594,7 @@ fn by_hearth(g: &Game, at: (i32, i32)) -> Option<u16> {
     if at.0 < 5 {
         Some(third_kin(first_kin(g)))
     } else {
-        Some(edge_kin(first_kin(g))).filter(|_| !g.flags[F_BEACON])
+        (!g.flags[F_BEACON]).then(|| edge_kin(first_kin(g)))
     }
 }
 

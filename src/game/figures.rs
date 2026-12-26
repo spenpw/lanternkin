@@ -95,7 +95,7 @@ impl Game {
         for y in rows {
             for x in columns.clone() {
                 let scenery = match self.tile(self.map, x, y) {
-                    'T' => Some(What::Tree(region(self.this_map().biome).trees[(hash(x, y) % 4 == 0) as usize])),
+                    'T' => Some(What::Tree(region(self.this_map().biome).trees[hash(x, y).is_multiple_of(4) as usize])),
                     'L' => Some(What::Lamp),
                     '^' => Some(What::Crystal),
                     _ => None,

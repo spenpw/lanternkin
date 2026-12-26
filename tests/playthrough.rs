@@ -275,7 +275,7 @@ impl Bot {
         }
         if gap {
             // Up to the last plank, onto the water, and across to the winch.
-            let p = self.path(m, |x, y| self.g.wet(m, x, y - 1) && (x, y) == (12, 11)).unwrap_or_else(|| vec![]);
+            let p = self.path(m, |x, y| self.g.wet(m, x, y - 1) && (x, y) == (12, 11)).unwrap_or_default();
             for d in p {
                 self.step(d);
                 if self.g.map != m {

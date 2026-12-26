@@ -54,7 +54,7 @@ fn loose_tufts(sprite: &mut Sprite, spot: &Spot) {
     let (x, y) = (spot.x, spot.y);
     for i in 0..2 {
         let h = hash(spot.tx * 5 + i, spot.ty * 3 + 1);
-        if h % 3 != 0 {
+        if !h.is_multiple_of(3) {
             continue;
         }
         let (gx, gy) = (x + 4 + (h >> 4) as i32 % 22, y + 8 + (h >> 10) as i32 % 20);
@@ -81,7 +81,7 @@ fn embers(sprite: &mut Sprite, spot: &Spot) {
     for (i, (fx, fy)) in [(8, 10), (21, 17), (12, 24)].into_iter().enumerate() {
         blob(sprite, x + fx, y + fy + 1, 5, 3, 0x2f2430);
         blob(sprite, x + fx, y + fy, 4, 3, 0x6f5f66);
-        if (spot.luck as usize + i) % 3 == 0 {
+        if (spot.luck as usize + i).is_multiple_of(3) {
             rect(sprite, x + fx - 1, y + fy - 1, 3, 1, 0xff9a4a);
             put(sprite, x + fx + 1, y + fy, 0xffd36b);
         }
@@ -376,7 +376,7 @@ fn table(sprite: &mut Sprite, spot: &Spot) {
                     } else {
                         0xa0683f
                     }
-                } else if (yy + hash(spot.tx, yy / 5) as i32 % 3) % 9 == 0 && hash(xx / 5, y + yy) % 3 != 0 {
+                } else if (yy + hash(spot.tx, yy / 5) as i32 % 3) % 9 == 0 && !hash(xx / 5, y + yy).is_multiple_of(3) {
                     0xb97f4c
                 } else {
                     0xc88d58
@@ -398,7 +398,7 @@ fn table(sprite: &mut Sprite, spot: &Spot) {
         rect(sprite, x, y + 22, P, 1, 0x6d4a35);
         rect(sprite, x, y + 31, P, 1, 0x4f3428);
     }
-    if spot.luck % 2 == 0 {
+    if spot.luck.is_multiple_of(2) {
         blob(sprite, x + 13, y + 11, 5, 4, 0xfdf3e0);
         blob(sprite, x + 13, y + 10, 3, 1, 0x8a5a40);
         rect(sprite, x + 19, y + 10, 2, 3, 0xe4d6c0);

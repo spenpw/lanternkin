@@ -29,7 +29,7 @@ fn limb(sprite: &mut Sprite, bark: u32, (x0, y0): (i32, i32), (x1, y1): (i32, i3
             let u = (xx as f32 - cx) / r;
             let c = if u.abs() > 1.0 {
                 mix(bark, INK, 0.7)
-            } else if (hash(xx / 2, y / 5) % 5) == 0 {
+            } else if hash(xx / 2, y / 5).is_multiple_of(5) {
                 ramp(bark, 0)
             } else if u < -0.35 {
                 ramp(bark, 3)
@@ -63,7 +63,7 @@ fn pine(sprite: &mut Sprite, kind: usize) {
                 let l = -d / rw as f32 * 0.6 + (0.6 - t) * 0.9 + ((hash(x / 3, y / 4) % 5) as f32 - 2.0) * 0.16;
                 let c = if edge {
                     mix(base, INK, 0.62)
-                } else if kind == 6 && (t < 0.42 || (l > 0.35 && hash(x / 4, y / 3) % 3 > 0)) {
+                } else if kind == 6 && (t < 0.42 || (l > 0.35 && !hash(x / 4, y / 3).is_multiple_of(3))) {
                     if d > 3.0 {
                         0xc8d8ec
                     } else {

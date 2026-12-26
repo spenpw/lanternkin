@@ -141,9 +141,8 @@ pub(super) fn backs(k: &mut Kit, at: &Spots, name: &str) -> bool {
         "reed" => {
             for (dx, t) in [(-0.8f32, 15f32), (0.0, 21.), (0.7, 14.)] {
                 let q = bx + dx * bw;
-                let c = if k.has("chick") || k.has("heron") { 1 } else { 1 };
                 k.now = Stuff::Leaf;
-                k.blade(RIDGE, c, (q + 2., by + 6.), (q - 7. + dx * 5., by - t * 0.8), 2.4);
+                k.blade(RIDGE, 1, (q + 2., by + 6.), (q - 7. + dx * 5., by - t * 0.8), 2.4);
                 k.now = Stuff::Smooth;
                 k.limb(RIDGE, 4, &[(q, by + 5., 1.), (q + dx * 5., by - t, 0.8)]);
                 k.p(RIDGE, E(q + dx * 5., by - t, 2.4, 5., dx * 14., 3));

@@ -496,9 +496,11 @@ fn scenery(at: usize, tx: i32, ty: i32) -> Option<(Tall, i32, i32)> {
         'M' => Some((Tall::Stone, -6, -12)),
         // The oak fills its own patch, and nothing grows across the way out, or you would vanish behind it.
         _ if at == 3 && (8..=12).contains(&tx) && (7..=8).contains(&ty) || ty > 12 && (tx - ex).abs() < 2 => None,
-        'T' | ' ' => {
-            Some((Tall::Tree(region(m.biome).trees[(hash(tx, ty + at as i32 * 31) % 4 == 0) as usize]), -12, -30))
-        }
+        'T' | ' ' => Some((
+            Tall::Tree(region(m.biome).trees[hash(tx, ty + at as i32 * 31).is_multiple_of(4) as usize]),
+            -12,
+            -30,
+        )),
         _ => None,
     }
 }
@@ -783,7 +785,7 @@ fn scene(at: usize, th: &mut Things) -> Sprite {
     for i in 0..60 {
         let h = hash(i, at as i32 + 5);
         let (x, y) = ((h % PW as u32) as i32, (h / 700 % 150) as i32);
-        c.fine(x, y, 1 + (h % 3 == 0) as i32, 1 + (h % 3 == 0) as i32, 0xc8c8e8);
+        c.fine(x, y, 1 + h.is_multiple_of(3) as i32, 1 + h.is_multiple_of(3) as i32, 0xc8c8e8);
     }
 
     // Trunks, paler the further away.

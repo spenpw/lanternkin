@@ -613,7 +613,7 @@ impl Painter {
                             if joined && t < 0.0 {
                                 return (FAR, 0.0, 0.0);
                             }
-                            let t = t.min(1.0).max(0.0);
+                            let t = t.clamp(0.0, 1.0);
                             let (px, py) = (x - x0 - ax * t, y - y0 - ay * t);
                             let r = r0 + (r1 - r0) * t;
                             let q = (px.hypot(py) / r).max(1.0);

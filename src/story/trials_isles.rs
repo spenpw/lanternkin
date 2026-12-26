@@ -894,16 +894,13 @@ fn blocks(g: &Game, x: i32, y: i32) -> bool {
 
 fn ended(g: &mut Game, battle: &Battle) -> bool {
     let s = &mut g.story.trials_isles;
-    match (battle.over, battle.foe) {
-        (Some(Outcome::Won), Foe::Keeper(k)) => {
-            if let Some(i) = TRIALS.iter().position(|t| t.1 == k) {
-                if !g.flags[KEEP + i] {
-                    g.flags[KEEP + i] = true;
-                    s.won = Some(i);
-                }
+    if let (Some(Outcome::Won), Foe::Keeper(k)) = (battle.over, battle.foe) {
+        if let Some(i) = TRIALS.iter().position(|t| t.1 == k) {
+            if !g.flags[KEEP + i] {
+                g.flags[KEEP + i] = true;
+                s.won = Some(i);
             }
         }
-        _ => {}
     }
     false
 }

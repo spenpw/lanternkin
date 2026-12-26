@@ -717,7 +717,6 @@ fn length(f: &Swim) -> i32 {
 }
 
 /// A fish `len` units long, centred. `flat` draws it as a plain shadow.
-#[allow(clippy::too_many_arguments)]
 fn draw_fish(c: &mut Canvas, x: i32, y: i32, len: i32, f: &Catch, left: bool, wag: i32, flat: Option<u32>) {
     let l = len * RES;
     let thick = [0.17, 0.30, 0.10, 0.20][f.shape as usize] * l as f32;

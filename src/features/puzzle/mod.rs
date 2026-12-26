@@ -308,10 +308,10 @@ impl Live {
             && m.tile(t.0, t.1) == 'q'
             && self.room_at(x, y) == self.room_at(t.0, t.1)
             && !self.st.at.contains(&t)
-            && match (m.ent(t.0, t.1), self.part_at(t.0, t.1).map(|i| self.parts[i].2)) {
-                (None | Some(Entity::Piece(Boulder)), _) | (_, Some(Plate | Pit)) => true,
-                _ => false,
-            }
+            && matches!(
+                (m.ent(t.0, t.1), self.part_at(t.0, t.1).map(|i| self.parts[i].2)),
+                (None | Some(Entity::Piece(Boulder)), _) | (_, Some(Plate | Pit))
+            )
     }
 
     /// Moves a boulder one tile. Check `can_push` first.

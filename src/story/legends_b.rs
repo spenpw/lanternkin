@@ -1898,7 +1898,7 @@ fn sky(c: &mut Canvas, s: &Thread, t: i32) {
                             }
                         }
                         let h = crate::world::tiles::hash(x * 7, y * 3);
-                        if h % 3 == 0 {
+                        if h.is_multiple_of(3) {
                             let k = ((t + h as i32 % 200) as f32 * 0.04).sin();
                             c.fine(
                                 4 + (h >> 4) as i32 % 24,
@@ -2171,7 +2171,7 @@ fn above(g: &Game, c: &mut Canvas, t: i32) {
 
 /// The rock breathing: streaks of air towards the summit, and back out over the field.
 fn breeze(c: &mut Canvas, t: i32, inward: bool) {
-    let org = std::mem::replace(&mut c.org, (0, 0));
+    let org = std::mem::take(&mut c.org);
     for i in 0..16 {
         let h = crate::world::tiles::hash(i * 5, 9) as i32;
         let (x, y) = (
@@ -2187,7 +2187,7 @@ fn breeze(c: &mut Canvas, t: i32, inward: bool) {
 
 /// Ten studs along the top of the screen, one for every spark that is out. Whatever is too much runs over, in red.
 fn studs(c: &mut Canvas, out: i32, t: i32) {
-    let org = std::mem::replace(&mut c.org, (0, 0));
+    let org = std::mem::take(&mut c.org);
     let n = out.max(TEN);
     let (w, y) = (n * 20 + 14, 12);
     let x = (PW - w) / 2;

@@ -55,7 +55,7 @@ pub(super) fn draw(g: &Game, c: &mut Canvas, cursor: usize) {
         }
         c.text(236, y + 1, name, if i == cursor { AMBER } else { CREAM });
         if *name == "Journal" && g.leaves_waiting() > 0 {
-            c.pip(300, y + 6, if g.ticks / 16 % 2 == 0 { GOLD } else { AMBER });
+            c.pip(300, y + 6, if (g.ticks / 16).is_multiple_of(2) { GOLD } else { AMBER });
         }
     }
     c.panel(6, 184, 210, 48);

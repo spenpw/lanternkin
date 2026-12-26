@@ -39,7 +39,7 @@ pub(super) fn draw(g: &Game, c: &mut Canvas, cursor: usize) {
     blank(c, "Kin journal");
     let prize = g.leaves_waiting() > 0;
     let hint = if prize { "A: gold leaf, a prize!" } else { "A: gold leaf" };
-    c.text(96, 8, hint, if prize && g.ticks / 16 % 2 == 0 { GOLD } else { DIM });
+    c.text(96, 8, hint, if prize && (g.ticks / 16).is_multiple_of(2) { GOLD } else { DIM });
     let friends = g.friend.iter().filter(|friend| **friend).count();
     c.text_right(308, 8, &format!("Friends {friends}/{}", kinds.len()), CREAM);
     c.panel(8, 24, 122, 210);

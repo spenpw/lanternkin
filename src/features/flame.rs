@@ -81,7 +81,7 @@ pub fn to_save(party: &[Kin], lodge: &[Kin]) -> String {
 }
 
 pub fn load(s: &str, party: &mut [Kin], lodge: &mut [Kin]) {
-    let Some(l) = s.lines().filter_map(|l| l.strip_prefix("flames ")).last() else {
+    let Some(l) = s.lines().filter_map(|l| l.strip_prefix("flames ")).next_back() else {
         return;
     };
     for (list, bits) in [party, lodge].into_iter().zip(l.split(' ')) {

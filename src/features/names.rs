@@ -300,7 +300,7 @@ impl Naming {
         } else {
             c.text_big(204, 53, &self.text, 2, 0xf08a4a);
         }
-        if t / 18 % 2 == 0 && !self.text.is_empty() && self.text.chars().count() < MAX {
+        if (t / 18).is_multiple_of(2) && !self.text.is_empty() && self.text.chars().count() < MAX {
             let w = text_w(&self.text) * RES;
             c.rounded(204 * RES + w + 4, 70 * RES, 14, 5, 2, 0x7a2f3a);
         }

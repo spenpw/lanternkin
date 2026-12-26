@@ -57,7 +57,7 @@ fn trail(a: &Place, b: &Place) -> Vec<(i32, i32)> {
     } else {
         (x0 + 8.0, (DEEP * RES) as f32)
     };
-    let bend = if hash(a.map as i32, b.map as i32) % 2 == 0 { 0.16 } else { -0.16 };
+    let bend = if hash(a.map as i32, b.map as i32).is_multiple_of(2) { 0.16 } else { -0.16 };
     let (mx, my) = ((x0 + x1) / 2.0 - (y1 - y0) * bend, (y0 + y1) / 2.0 + (x1 - x0) * bend);
     let n = (x1 - x0).hypot(y1 - y0) as i32 + 1;
     (0..=n)
@@ -219,7 +219,7 @@ impl<'a> Chart<'a> {
         } else if d > -1.1 {
             0xd6f2f2
         } else if d > -2.2 {
-            0x8accE4
+            0x8acce4
         } else {
             let deep = smooth(-4.0, -34.0, d);
             let base = mix(0x5aa2d2, 0x3a72ac, deep);
@@ -323,7 +323,7 @@ impl<'a> Chart<'a> {
                                         y + yy,
                                         if pass == 0 {
                                             0x9a7a58
-                                        } else if hash(x + xx, y + yy) % 7 == 0 {
+                                        } else if hash(x + xx, y + yy).is_multiple_of(7) {
                                             0xd4aa78
                                         } else {
                                             0xe9c896
@@ -641,7 +641,7 @@ impl Art {
                         }
                     } else if x >= ridge {
                         mix(c, 0x3a3058, 0.38)
-                    } else if hash(x / 2, y / 2) % 9 == 0 {
+                    } else if hash(x / 2, y / 2).is_multiple_of(9) {
                         ramp(rock, 1)
                     } else {
                         c

@@ -2017,24 +2017,22 @@ fn ground(g: &Game, c: &mut Canvas, t: i32) {
                 }
             }
         }
-        WALKWOOD => {
-            if s.wood.wrong >= HELP {
-                for p in s.wood.new.iter().flatten() {
-                    tile(c, *p, |c| {
-                        c.ellipse(8, 13, 13, 6, 0x5a4030, 0.9);
-                        for i in 0..9 {
-                            let a = i as f32 * 0.7;
-                            c.ellipse(
-                                8 + (a.cos() * 12.0) as i32,
-                                13 + (a.sin() * 5.0) as i32,
-                                2,
-                                1,
-                                if i % 2 == 0 { 0x8a6448 } else { 0x3f2c24 },
-                                1.0,
-                            );
-                        }
-                    });
-                }
+        WALKWOOD if s.wood.wrong >= HELP => {
+            for p in s.wood.new.iter().flatten() {
+                tile(c, *p, |c| {
+                    c.ellipse(8, 13, 13, 6, 0x5a4030, 0.9);
+                    for i in 0..9 {
+                        let a = i as f32 * 0.7;
+                        c.ellipse(
+                            8 + (a.cos() * 12.0) as i32,
+                            13 + (a.sin() * 5.0) as i32,
+                            2,
+                            1,
+                            if i % 2 == 0 { 0x8a6448 } else { 0x3f2c24 },
+                            1.0,
+                        );
+                    }
+                });
             }
         }
         _ => {}
@@ -2200,7 +2198,7 @@ fn stand(g: &Game, c: &mut Canvas, t: i32, front: bool) {
 
 /// A tree that may well walk off, at a spot in real pixels. Thinned out around `who`, as the wood's other trees are.
 fn tree(c: &mut Canvas, p: At, who: Option<At>, up: i32) {
-    let a = &art().trees[(crate::world::tiles::hash(p.0 / TILE * 3, 5) % 3 == 0) as usize];
+    let a = &art().trees[crate::world::tiles::hash(p.0 / TILE * 3, 5).is_multiple_of(3) as usize];
     place(c, p.0, p.1, |c| {
         c.ellipse(8, 14, 11, 4, INK, 0.25);
         match who {
@@ -2251,7 +2249,7 @@ fn above(g: &Game, c: &mut Canvas, t: i32) {
 
 /// Northern lights along the top of the screen.
 fn aurora(c: &mut Canvas, t: i32) {
-    let org = std::mem::replace(&mut c.org, (0, 0));
+    let org = std::mem::take(&mut c.org);
     for (n, (col, base, tall)) in [(0x9f8cf0, 34, 74), (0x6ff0c0, 58, 92), (0x7fd8f0, 20, 60)].into_iter().enumerate() {
         let n = n as f32;
         for x in 0..PW / 2 {
@@ -2460,7 +2458,7 @@ pub(super) mod tests {
                         .filter(|i| a.battle.affordable(0, *i))
                         .max_by_key(|i| {
                             let e = a.battle.estimate(0, &MOVES[a.battle.kin(0).moves[*i] as usize]) as i32;
-                            if win || e * 3 < a.battle.kin(1).hp as i32 * 2 {
+                            if win || e * 3 < a.battle.kin(1).hp * 2 {
                                 e
                             } else if e > 0 {
                                 -e

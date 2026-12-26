@@ -1366,7 +1366,7 @@ fn salt(g: &Game, c: &mut Canvas, at: (i32, i32), t: i32) {
             y,
             1,
             11,
-            if k < 2 || k > 23 {
+            if !(2..=23).contains(&k) {
                 edge
             } else if (k + 4) % 9 < 2 {
                 high
@@ -2388,7 +2388,7 @@ mod tests {
     fn from_the_pond_to_the_cave() {
         let mut g = at(WHISPER, 18, 13, LEFT, ABLE, &[&[F_START, MOSS_LIT], &[10, 11]]);
         g.flags[skills::F_SKILL + SHINE] = true;
-        assert!(dim(&g, MOSS) && (PAGE.open)(&g) == false && g.blocked(KILN, 7, 0));
+        assert!(dim(&g, MOSS) && !(PAGE.open)(&g) && g.blocked(KILN, 7, 0));
         assert_eq!(walk(&mut g, (13, 12)), [Foe::Keeper(WILF)]);
         assert!(g.flags[WILF] && !g.blocked(KILN, 7, 0));
         assert_eq!(lead(&g), "Wilf's label says: the Cooperage, Kilnrow. Knock on the cliff.");

@@ -41,7 +41,7 @@ fn until(g: &mut Game, max: usize, ok: impl Fn(&str) -> bool) -> bool {
     for _ in 0..max {
         let Some(p) = g.pastime() else { return false };
         let (b, now) = (p.coach(), p.debug());
-        if ok(&now) {
+        if ok(now) {
             return true;
         }
         g.tick(b);

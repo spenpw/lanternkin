@@ -440,7 +440,7 @@ mod tests {
                 }
             }
             let d = parse(s.drum).len();
-            if d > 0 && (d % bar != 0 || total % d != 0) {
+            if d > 0 && (!d.is_multiple_of(bar) || !total.is_multiple_of(d)) {
                 bad.push(format!("{t:?} drums do not fit: {d}"));
             }
             let secs = t.samples() as f32 / RATE as f32;

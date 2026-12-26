@@ -28,7 +28,6 @@ pub enum Role {
 
 use Role::*;
 
-#[allow(clippy::too_many_arguments)]
 const fn r(
     name: &'static str,
     ty: Ty,

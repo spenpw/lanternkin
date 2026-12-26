@@ -206,7 +206,7 @@ fn wardens_teach_as_their_beacon_burns() {
                     "{} at {checked}",
                     KEEPERS[w.keeper].name
                 );
-                assert!(ROADS.iter().all(|r| b.cleared[r.nook] == false) && b.flags[F_GAP] == (n == 2));
+                assert!(ROADS.iter().all(|r| !b.cleared[r.nook]) && b.flags[F_GAP] == (n == 2));
             }
         }
         assert!(checked > 60 && shown == mine.len(), "{checked} {shown}");

@@ -439,7 +439,7 @@ mod tests {
         // Things used from the bag are noticed.
         g.party[0].hp = 1;
         open(&mut g, 1);
-        assert!(DEW == 0);
+        const { assert!(DEW == 0) };
         press(&mut g, Pad::A);
         press(&mut g, Pad::A);
         assert_eq!(g.story.proving.used, 1);

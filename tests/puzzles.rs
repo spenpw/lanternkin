@@ -340,7 +340,7 @@ impl Bot {
             "standing inside something at {p:?} in {}",
             self.g.this_map().name
         );
-        if self.shots && self.frames % 11 == 0 {
+        if self.shots && self.frames.is_multiple_of(11) {
             lanternkin::engine::gfx::save_ppm(&self.g.canvas, &format!("shots/p{}_{:04}.ppm", self.g.map, self.n));
             self.n += 1;
         }

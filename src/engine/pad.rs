@@ -21,7 +21,7 @@ impl Pad {
         self.new = b & !self.now;
         if b & 15 != 0 && b & 15 == self.now & 15 {
             self.rep += 1;
-            if self.rep > 20 && self.rep % 6 == 0 {
+            if self.rep > 20 && self.rep.is_multiple_of(6) {
                 self.new |= b & 15;
             }
         } else {

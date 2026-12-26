@@ -210,14 +210,14 @@ impl Game {
         for x in -22..=22i32 {
             let y = (line + 1) * RES + 4 - x * x / 90 + ((x + t / 2).rem_euclid(9) == 0) as i32;
             c.blend_dot(16 + x, y, 0xffffff, 200);
-            c.blend_dot(16 + x, y + 1, 0x8accE4, 220);
+            c.blend_dot(16 + x, y + 1, 0x8acce4, 220);
             c.blend_dot(16 + x, y + 2, 0x4a90c8, 200);
         }
     }
 
     /// Whatever a skill is doing just now, over the finished picture of the place.
     pub(crate) fn draw_skill(&mut self, t0: i32) {
-        let corner = std::mem::replace(&mut self.canvas.org, (0, 0));
+        let corner = std::mem::take(&mut self.canvas.org);
         self.skill_scene((-corner.0, -corner.1), t0);
         self.canvas.org = corner;
     }
@@ -304,7 +304,7 @@ impl Game {
             from.0 * P - cam.0 + (dx as f32 * go * reach) as i32,
             from.1 * P - cam.1 + (dy as f32 * go * reach) as i32,
         );
-        let wading = skill == SWIM && t >= SMASH && t < 62;
+        let wading = skill == SWIM && (SMASH..62).contains(&t);
         c.org = (kx, ky);
         if wading {
             for k in 0..3 {

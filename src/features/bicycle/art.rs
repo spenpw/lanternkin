@@ -174,7 +174,7 @@ fn side(phase: usize) -> Sprite {
     machine(&mut p, a);
     let (n, f) = (foot(-1.0), foot(1.0));
     p.line(n, f, 0.5, 0x8a8098);
-    let bob = if phase % 2 == 0 { 0.0 } else { 0.4 };
+    let bob = if phase.is_multiple_of(2) { 0.0 } else { 0.4 };
     let y = 5.6 + bob;
     let mut v = leg(1.0, 3).to_vec();
     v.extend([
@@ -203,7 +203,7 @@ fn side(phase: usize) -> Sprite {
 fn ends(near: bool, phase: usize) -> Sprite {
     use S::*;
     let mut p = Pen::new();
-    let bob = if phase % 2 == 0 { 0.0 } else { 0.4 };
+    let bob = if phase.is_multiple_of(2) { 0.0 } else { 0.4 };
     let lift = [2.2, 0.0, -2.2, 0.0][phase];
     let y = 5.8 + bob;
     let (l, r) = (23.6 - lift, 23.6 + lift);

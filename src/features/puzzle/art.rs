@@ -421,7 +421,7 @@ pub(super) fn mirror(f: i32) -> Sprite {
         for k in 0..26 {
             let c = if l == 0 || r == 0 || k == 0 || k == 25 {
                 INK
-            } else if l < 3 || r < 3 || k < 3 || k > 22 {
+            } else if l < 3 || r < 3 || !(3..=22).contains(&k) {
                 if k > 22 || l < 3 {
                     0xe0ac68
                 } else {

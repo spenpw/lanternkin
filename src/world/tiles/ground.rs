@@ -126,7 +126,7 @@ impl<'a> Ground<'a> {
             return 0x3a72ac;
         }
         if self.edge(x, y, 5, Terrain::Water) {
-            return 0x8accE4;
+            return 0x8acce4;
         }
         let row = y.div_euclid(12);
         let along = (x + phase * 7 + row * 23).rem_euclid(64);
@@ -165,7 +165,7 @@ impl<'a> Ground<'a> {
             mix(self.region.path[0], INK, 0.22)
         } else if self.at(x, y - 5) != Terrain::Path {
             mix(self.region.path[0], INK, 0.05)
-        } else if n % 211 == 0 {
+        } else if n.is_multiple_of(211) {
             ramp(self.region.path[2], 3)
         } else {
             let g = cloud(x, y, 22);
@@ -188,9 +188,9 @@ impl<'a> Ground<'a> {
             let r = (y + (cloud(x, 7, 30) * 10.0) as i32).rem_euclid(15);
             if r == 0 && cloud(x, y, 26) > 0.5 {
                 0xe4c98e
-            } else if n % 173 == 0 {
+            } else if n.is_multiple_of(173) {
                 0xfff4d0
-            } else if n % 197 == 0 {
+            } else if n.is_multiple_of(197) {
                 0xdcc08a
             } else {
                 0xf0d8a0
@@ -206,7 +206,7 @@ impl<'a> Ground<'a> {
             0x5f4030
         } else if y % 11 == 1 {
             0xcfa074
-        } else if (n % 9 == 0) && y % 3 == 0 {
+        } else if n.is_multiple_of(9) && y % 3 == 0 {
             0x9c6f4c
         } else if (x + b * 37) % 64 == 0 {
             0x6d4a35
@@ -219,7 +219,7 @@ impl<'a> Ground<'a> {
     fn cave(&self, x: i32, y: i32) -> u32 {
         let n = hash(x, y);
         let g = cloud(x, y, 34);
-        if n % 149 == 0 {
+        if n.is_multiple_of(149) {
             0x9a8fa8
         } else if g > 0.68 {
             0x877a9a
@@ -258,7 +258,7 @@ impl<'a> Ground<'a> {
             0x766d8c
         } else if cloud(x, y, 9) > 0.86 {
             ramp(base, 1)
-        } else if n % 97 == 0 {
+        } else if n.is_multiple_of(97) {
             0xa49cb6
         } else {
             base
@@ -287,9 +287,7 @@ impl<'a> Ground<'a> {
                 } else {
                     ramp(top, 2)
                 }
-            } else if iy == 5 {
-                ramp(side, 0)
-            } else if iy > 29 {
+            } else if iy == 5 || iy > 29 {
                 ramp(side, 0)
             } else {
                 let row = (iy - 6) / 8;
@@ -327,7 +325,7 @@ impl<'a> Ground<'a> {
             0xa07048
         } else if y % 11 == 1 {
             0xdcae80
-        } else if n % 7 == 0 && (y + b) % 4 == 0 {
+        } else if n.is_multiple_of(7) && (y + b) % 4 == 0 {
             0xc28f62
         } else {
             [0xcb996a, 0xd0a072, 0xc69464][(hash(b, (x + b * 29) / 58) % 3) as usize]

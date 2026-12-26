@@ -42,7 +42,7 @@ fn old(g: &Game) -> String {
 }
 
 fn placed(s: &str, map: usize, x: i32, y: i32, d: u8) -> String {
-    moved(&s, map, x, y, d)
+    moved(s, map, x, y, d)
 }
 
 /// Where to stand to face a tile, and which way.
@@ -167,7 +167,7 @@ fn nothing_stands_in_the_way() {
             assert!(open.contains(&(x, y)) && m.ent(x, y).is_none(), "{}: {s:?} is not on open ground", m.name);
             assert!(!wild_tile(m.tile(x, y)), "{}: {s:?} hides in the grass", m.name);
             assert!(
-                (-1..=1).all(|a| (0..=2 - (a as i32).abs()).all(|b| !"TRL".contains(m.tile(x + a, y + b)))),
+                (-1..=1).all(|a: i32| (0..=2 - a.abs()).all(|b| !"TRL".contains(m.tile(x + a, y + b)))),
                 "{}: {s:?} is hidden behind something tall",
                 m.name
             );
@@ -362,12 +362,7 @@ fn every_kin_learns_a_sensible_number() {
 #[test]
 fn nothing_known_is_ever_lost() {
     for sp in 0..SPECIES.len() {
-        let ways: Vec<u16> = SPECIES[sp]
-            .evo
-            .iter()
-            .map(|e| e.1 as u16)
-            .chain(SPECIES[sp].alt.iter().map(|a| a.1 as u16))
-            .collect();
+        let ways: Vec<u16> = SPECIES[sp].evo.iter().map(|e| e.1).chain(SPECIES[sp].alt.iter().map(|a| a.1)).collect();
         for (n, to) in std::iter::once(None).chain(ways.into_iter().map(Some)).enumerate() {
             if to.is_none() && !SPECIES[sp].alt.is_empty() {
                 continue;
@@ -389,7 +384,7 @@ fn nothing_known_is_ever_lost() {
             if let Some(to) = to {
                 g.debug_event(Event::Evolve(1, 0, to as _, true));
                 run(&mut g, 0, 460);
-                assert!(g.idle() && g.party[1].kind as u16 == to);
+                assert!(g.idle() && g.party[1].kind == to);
             }
             // Off to the lodge and back.
             g.debug_event(Event::Lodge);
@@ -478,10 +473,7 @@ fn a_lesson_is_taught_through_the_menus() {
         assert_eq!(g.party[0].moves[0], if back { moves[0] } else { mv("Tail Sweep") });
         taps(&mut g, Pad::B, 4);
     }
-    assert_eq!(boot(&g.to_save(), 7, 60).to_save(), {
-        let s = g.to_save();
-        s
-    });
+    assert_eq!(boot(&g.to_save(), 7, 60).to_save(), { g.to_save() });
 }
 
 /// A tutor is paid once for each kin taught, and never when there is nothing to teach.
@@ -631,7 +623,7 @@ fn lessons_help_but_do_not_win_by_themselves() {
         let top = KEEPERS[k].team.iter().map(|t| t.1).max().unwrap();
         let mut wins = 0;
         for round in 0..200 {
-            let mut mine: Vec<Kin> = (0..4).map(|j| grown(top - (j as u8 + 1) / 2, round + j * 3)).collect();
+            let mut mine: Vec<Kin> = (0..4).map(|j| grown(top - (j as u8).div_ceil(2), round + j * 3)).collect();
             if taught {
                 for q in &mut mine {
                     for m in all_moves() {

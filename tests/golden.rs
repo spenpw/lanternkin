@@ -93,17 +93,17 @@ impl Player {
     }
 
     fn frame(&mut self, buttons: u16) {
-        self.game.drawing = self.game.ticks % self.every == 0;
+        self.game.drawing = self.game.ticks.is_multiple_of(self.every);
         self.game.tick(buttons);
         self.frames += 1;
         if self.game.drawing {
-            for pair in self.game.canvas.px.chunks_exact(2) {
+            for pair in self.game.canvas.px.as_chunks::<2>().0 {
                 self.pictures.add((pair[0] as u64) << 32 | pair[1] as u64);
             }
         }
         let mut heard = [0i16; SAMPLES];
         self.game.synth.fill(&mut heard);
-        for s in heard.chunks_exact(4) {
+        for s in heard.as_chunks::<4>().0 {
             self.sound.add(s.iter().fold(0, |n, s| n << 16 | *s as u16 as u64));
         }
         if let Some(s) = self.game.save_out.take() {

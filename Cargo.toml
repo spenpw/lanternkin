@@ -49,3 +49,11 @@ assets = [
     ["packaging/icons/512.png", "usr/share/icons/hicolor/512x512/apps/lanternkin.png", "644"],
     ["README.md", "usr/share/doc/lanternkin/", "644"],
 ]
+
+[lints.clippy]
+approx_constant = "allow" # 3.14 in old drawing code: exact pi would move pixels
+too_many_arguments = "allow" # drawing helpers take a place, a size and colours
+type_complexity = "allow" # tables of tuples are easiest to read where they are written
+needless_range_loop = "allow" # a loop over tile or row numbers often uses them for more than one list
+should_implement_trait = "allow" # Rng::next is the usual name, and an endless iterator would not read better
+chunks_exact_to_as_chunks = "allow" # chunks_exact is better known

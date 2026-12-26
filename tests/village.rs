@@ -262,7 +262,7 @@ fn pastimes_pay_less_than_battling() {
             };
             g.tick(b);
             for k in &mut g.party {
-                if g.ticks % 60 == 0 {
+                if g.ticks.is_multiple_of(60) {
                     k.heal_full();
                 }
             }
