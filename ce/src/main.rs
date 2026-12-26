@@ -30,6 +30,8 @@ pub struct Area {
     /// From where, to which area, and to where, facing which way.
     warps: &'static [(i32, i32, usize, i32, i32, u8)],
     keepers: &'static [(i32, i32, usize)],
+    /// Doors and roads to places that aren't on the calculator yet.
+    shut: &'static [(i32, i32)],
 }
 impl Area {
     fn blocked(&self, x: i32, y: i32) -> bool { x < 0 || y < 0 || x >= self.w || y >= self.h || solid(self.grid[(y * self.w + x) as usize] as char) }
@@ -44,12 +46,43 @@ const WHO: usize = 2 + 24 * 24;
 
 
 /// The map's picture, read where it lies in the archive.
-struct Picture { strips: Vec<&'static [u8]>, wide: usize }
+struct Picture { strips: Vec<&'static [u8]>, wide: usize, tops: &'static [u8] }
 impl Picture {
-    fn open(a: &Area) -> Option<Self> {
+    fn open(area: usize) -> Option<Self> {
+        let a = &AREAS[area];
         let (wide, tall) = (a.w as usize * 16, a.h as usize * 16);
         let strips = (0..tall.div_ceil(STRIP)).map(|i| archive::file(&format!("LKMAP{}", a.strip + i)).filter(|s| s.len() == STRIP.min(tall - i * STRIP) * wide)).collect::<Option<_>>()?;
-        Some(Picture { strips, wide })
+        let tops = archive::file(&format!("LKTOP{area}")).filter(|t| t.len() >= (a.w * a.h * 2) as usize)?;
+        Some(Picture { strips, wide, tops })
+    }
+    /// Puts back the treetops and the like that hide someone 24 dots wide and high, whose tile is at (x, y) on the map.
+    fn cover(&self, g: &mut Gfx, x: i32, y: i32, cx: i32, cy: i32) {
+        let to = hidden(g);
+        let (across, down) = (self.wide as i32 / 16, self.strips.iter().map(|s| s.len()).sum::<usize>() as i32 / self.wide as i32);
+        let row = (y + 15) / 16;
+        for (ty, half) in [(row - 1, 32), (row, 0)] {
+            for tx in (x - 4).div_euclid(16)..=(x + 19).div_euclid(16) {
+                if tx < 0 || ty < 0 || tx >= across || ty * 16 >= down { continue; }
+                let t = (ty * across + tx) as usize * 2;
+                let at = u16::from_le_bytes([self.tops[t], self.tops[t + 1]]) as usize;
+                let Some(mask) = self.tops.get(at + half..at + half + 32).filter(|_| at > 0) else { continue };
+                for (i, m) in mask.chunks_exact(2).enumerate() {
+                    let py = ty * 16 + i as i32;
+                    let sy = py - cy;
+                    if py < y - 9 || py >= y + 15 || !(0..240).contains(&sy) { continue; }
+                    let mut bits = u16::from_be_bytes([m[0], m[1]]);
+                    let from = &self.strips[py as usize / STRIP][py as usize % STRIP * self.wide + tx as usize * 16..][..16];
+                    let mut sx = tx * 16 - cx;
+                    for c in from {
+                        if bits == 0 { break; }
+                        // SAFETY: the dot was just found to be on the screen.
+                        if bits & 0x8000 != 0 && (0..320).contains(&sx) { unsafe { *to.add((sy * 320 + sx) as usize) = *c; } }
+                        bits <<= 1;
+                        sx += 1;
+                    }
+                }
+            }
+        }
     }
     /// Fill the hidden screen with the view from (cx, cy), which must lie on the map.
     fn draw(&self, g: &mut Gfx, cx: usize, cy: usize) {
@@ -114,14 +147,14 @@ impl Game {
         (bag[DEW], bag[LANTERN]) = (5, 10);
         Some(Game {
             looks: archive::file("LKHERO").filter(|b| b.len() == 9 * WHO)?,
-            area: 0, pic: Picture::open(&AREAS[0])?, me: Walker::new(AREAS[0].start, DOWN), grace: 5, party: vec![Kin::new(0, 5)], lodge: vec![], bag, coins: 100,
+            area: 0, pic: Picture::open(0)?, me: Walker::new(AREAS[0].start, DOWN), grace: 5, party: vec![Kin::new(0, 5)], lodge: vec![], bag, coins: 100,
             beaten: [false; N_KEEPERS], rng: Rng(time::ticks() as u64 | 1 << 40), talk: VecDeque::new(), dare: None, pet: None, pet_is: None, last: 0,
         })
     }
     fn a(&self) -> &'static Area { &AREAS[self.area] }
     fn say(&mut self, s: &str) { for p in wrap(s, 284).chunks(3) { self.talk.push_back(p.to_vec()); } }
     fn go(&mut self, area: usize, at: (i32, i32), dir: u8) -> bool {
-        let Some(p) = Picture::open(&AREAS[area]) else { return false };
+        let Some(p) = Picture::open(area) else { return false };
         (self.area, self.pic, self.me, self.grace) = (area, p, Walker::new(at, dir), 5);
         true
     }
@@ -146,9 +179,10 @@ impl Game {
         g.wait();
         self.pic.draw(g, cx as usize, cy as usize);
         let left = self.me.tail_dir == LEFT;
-        let mut kin = |g: &mut Gfx| if let (Some(p), true) = (&mut self.pet, (tx, ty) != (x, y)) { p[left as usize].draw(g, tx - cx - 4, ty - cy - 9, 24); };
+        let mut kin = |g: &mut Gfx| if let (Some(p), true) = (&mut self.pet, (tx, ty) != (x, y)) { p[left as usize].draw(g, tx - cx - 4, ty - cy - 9, 24); self.pic.cover(g, tx, ty, cx, cy); };
         if ty <= y { kin(g); }
         stand(g, &self.looks[((self.me.dir as usize).min(2) * 3 + self.me.stride()) * WHO..][..WHO], x - cx, y - cy, self.me.dir == LEFT);
+        self.pic.cover(g, x, y, cx, cy);
         if ty > y { kin(g); }
         if let Some(t) = self.talk.front() { dialog(g, t); }
         speed(g, &mut self.last);
@@ -165,6 +199,8 @@ impl Game {
         if let Some(i) = AREAS.iter().position(|a| a.id == id && !a.blocked(at.0, at.1)) { self.go(i, at, d); }
         (self.coins, self.bag, self.party, self.lodge, self.beaten) = (s.coins, s.bag, s.party, s.lodge, s.beaten);
     }
+    /// The door that everyone rests behind.
+    fn hearth(&self, f: (i32, i32)) -> bool { let s = AREAS[0].start; self.area == 0 && f == (s.0, s.1 - 1) }
     /// Pressing A towards something.
     fn look(&mut self, f: (i32, i32)) {
         let a = self.a();
@@ -174,7 +210,7 @@ impl Game {
             let fight = !self.beaten[k] && self.party.iter().any(|k| k.alive());
             self.say(&format!("{}: {}", who.name, if fight { who.intro } else { who.after }));
             self.dare = fight.then_some(k);
-        } else if self.area == 0 && f == (a.start.0, a.start.1 - 1) {
+        } else if self.hearth(f) {
             for k in &mut self.party { k.heal_full(); }
             self.say("You sit by the hearth for a while. Everyone is warm and well.");
         }
@@ -303,7 +339,10 @@ fn run() -> u8 {
                 }
             }
             s.me.begin(&pad, |x, y| a.blocked(x, y));
-            if pad.hit(Pad::A) && !s.me.moving() { s.look(s.me.facing()); }
+            let f = s.me.facing();
+            if s.me.moving() {}
+            else if pad.hit(Pad::A) { s.look(f); }
+            else if pad.hit(Pad::UP | Pad::DOWN | Pad::LEFT | Pad::RIGHT) && a.shut.contains(&f) && !s.hearth(f) { s.say("There is more this way in the full game, but the calculator hasn't got it yet."); }
         }
         s.draw(&mut g);
         if let Some(c) = &mut clock { c.wait(); }

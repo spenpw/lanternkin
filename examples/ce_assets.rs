@@ -114,18 +114,50 @@ fn standing(l: data::Look, hero: bool, d: u8) -> Sprite {
     if d == LEFT { for r in s.px.chunks_exact_mut(s.w as usize) { r.reverse(); } }
     s
 }
+/// Which dots hide someone behind them. For each tile, where its two masks are, or 0 for none. A mask has 16 rows of 16
+/// bits, leftmost on top: the first for someone standing on this tile, the second for the head of someone one row down.
+fn covers(owner: &[i32], w: usize, h: usize) -> Vec<u8> {
+    let (mut places, mut masks) = (vec![], Vec::<Vec<u8>>::new());
+    for t in 0..w * h {
+        let mut mask = vec![];
+        for below in 0..2 {
+            for y in 0..16 {
+                let mut bits = 0u16;
+                for x in 0..16 {
+                    let at = (t / w * 16 + y) * 2 * (w * 32) + (t % w * 16 + x) * 2;
+                    if owner[at] > (t / w + below) as i32 + 1 { bits |= 0x8000 >> x; }
+                }
+                mask.extend(bits.to_be_bytes());
+            }
+        }
+        if mask.iter().all(|b| *b == 0) { places.push(0); continue; }
+        let i = masks.iter().position(|m| *m == mask).unwrap_or_else(|| { masks.push(mask); masks.len() - 1 });
+        places.push((w * h * 2 + i * 64) as u16);
+    }
+    places.iter().flat_map(|p| p.to_le_bytes()).chain(masks.into_iter().flatten()).collect()
+}
 /// Draws a map and writes down what is on it. `first` is the number of its first strip.
-fn area(id: usize, all: &[usize], first: usize, back: usize) -> (String, usize) {
+fn area(place: usize, all: &[usize], first: usize, back: usize) -> (String, usize) {
+    let id = all[place];
     let m = &MAPS[id];
     let mut flags = vec![false; N_FLAGS];
     (flags[F_ALWAYS], flags[F_START]) = (true, true);
     let mut pic = tiles::ground(m, &flags)[0].clone();
+    // For each dot, the row of whatever stands there, plus one: it hides anyone further back.
+    let mut owner = vec![0i32; pic.px.len()];
     let props = tiles::Props::new();
-    let (mut grid, mut talk, mut warps, mut keepers) = (String::new(), String::new(), String::new(), String::new());
+    let (mut grid, mut talk, mut warps, mut keepers, mut shut) = (String::new(), String::new(), String::new(), String::new(), String::new());
     for y in 0..m.h() {
         for x in 0..m.w() {
             let (px, py) = (x * tiles::P, y * tiles::P);
-            let mut put = |s: &Sprite, dx: i32, dy: i32| stamp(&mut pic, s, px + dx * 2, py + dy * 2);
+            let mut put = |s: &Sprite, dx: i32, dy: i32| {
+                let (x0, y0) = (px + dx * 2, py + dy * 2);
+                stamp(&mut pic, s, x0, y0);
+                for i in (0..s.px.len() as i32).filter(|i| s.px[*i as usize] >> 24 != 0) {
+                    let (x, yy) = (x0 + i % s.w, y0 + i / s.w);
+                    if x >= 0 && yy >= 0 && x < pic.w && yy < pic.h { owner[(yy * pic.w + x) as usize] = y + 1; }
+                }
+            };
             let mut c = m.tile_in(x, y, &flags);
             match c {
                 'T' => put(&props.tree[houses::region(m.biome).trees[(tiles::hash(x, y) % 4 == 0) as usize]], -12, -30),
@@ -150,7 +182,7 @@ fn area(id: usize, all: &[usize], first: usize, back: usize) -> (String, usize) 
                 // Doors and roads to places that aren't there yet stay closed.
                 Some(Ent::Warp(to, mark, d)) => match (all.iter().position(|a| a == to), MAPS[*to].find(*mark)) {
                     (Some(i), Some((tx, ty))) => { let (dx, dy) = delta(*d); write!(warps, "({x}, {y}, {i}, {}, {}, {d}), ", tx + dx, ty + dy).unwrap(); }
-                    _ => c = '#',
+                    _ => { c = '#'; write!(shut, "({x}, {y}), ").unwrap(); }
                 },
                 _ => {}
             }
@@ -161,9 +193,11 @@ fn area(id: usize, all: &[usize], first: usize, back: usize) -> (String, usize) 
     let pal = palette(&[&ground], LAND.1);
     let strips = ground.h.div_ceil(STRIP);
     for (i, s) in index(&ground, &pal, LAND.0).chunks(ground.w * STRIP).enumerate() { write(&format!("LKMAP{}.bin", first + i), s); }
-    println!("{}: {}x{} pixels, {strips} strips", m.name, ground.w, ground.h);
+    let covers = covers(&owner, m.w() as usize, m.h() as usize);
+    write(&format!("LKTOP{place}.bin"), &covers);
+    println!("{}: {}x{} pixels, {strips} strips, {} bytes of cover", m.name, ground.w, ground.h, covers.len());
     let (sx, sy) = m.ents.iter().find_map(|e| matches!(e.2, Ent::Warp(LODGE, ..)).then(|| m.find(e.0)).flatten()).map_or((m.w() / 2, m.h() / 2), |(x, y)| (x, y + 1));
-    (format!("    Area {{ id: {id}, w: {}, h: {}, strip: {first}, back: {back}, start: ({sx}, {sy}), wild: &{:?}, lvls: {:?},\n        grid: b{:?},\n        palette: &{:?},\n        talk: &[{talk}],\n        warps: &[{warps}],\n        keepers: &[{keepers}] }},\n",
+    (format!("    Area {{ id: {id}, w: {}, h: {}, strip: {first}, back: {back}, start: ({sx}, {sy}), wild: &{:?}, lvls: {:?},\n        grid: b{:?},\n        palette: &{:?},\n        talk: &[{talk}],\n        warps: &[{warps}],\n        keepers: &[{keepers}],\n        shut: &[{shut}] }},\n",
         m.w(), m.h(), m.wild, m.lvls, grid, colours(&pal)), strips)
 }
 
@@ -182,8 +216,8 @@ fn main() {
     }
     out += "];\npub static AREAS: &[Area] = &[\n";
     let mut strip = 0;
-    for i in &ids {
-        let (s, n) = area(*i, &ids, strip, kinds.iter().position(|k| *k == MAPS[*i].biome).unwrap());
+    for (place, i) in ids.iter().enumerate() {
+        let (s, n) = area(place, &ids, strip, kinds.iter().position(|k| *k == MAPS[*i].biome).unwrap());
         out += &s;
         strip += n;
     }
