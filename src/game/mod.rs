@@ -40,6 +40,7 @@ use crate::features::friendship::Friends;
 use crate::features::gather;
 use crate::features::leaf;
 use crate::features::lessons;
+use crate::features::letters::Letters;
 use crate::features::puzzle::Live;
 use crate::features::rekindle;
 use crate::features::skills;
@@ -127,6 +128,7 @@ pub struct Game {
     pub(crate) friends: Friends,
     pub(crate) cooking: Cooking,
     pub treasure: Treasure,
+    pub letters: Letters,
     /// The last hearth: map, x, y.
     pub(crate) home: (usize, i32, i32),
     /// The tile being left, and how far the step has got, in 48ths. 0 is standing still.
@@ -221,6 +223,7 @@ impl Game {
             friends: Default::default(),
             cooking: Default::default(),
             treasure: Default::default(),
+            letters: Default::default(),
             home: (LODGE, 7, 7),
             from: (6, 9),
             stride: 0,

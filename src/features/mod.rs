@@ -32,6 +32,7 @@ pub mod gather;
 pub(crate) mod hooks;
 pub mod leaf;
 pub mod lessons;
+pub mod letters;
 pub mod names;
 pub mod puzzle;
 pub mod rekindle;
@@ -62,6 +63,7 @@ static FEATURES: &[&Feature] = &[
     &wardrobe::FEATURE,
     &cooking::FEATURE,
     &treasure::FEATURE,
+    &letters::FEATURE,
     &story::corrie::FEATURE,
     &story::trials_home::FEATURE,
     &story::trials_isles::FEATURE,
