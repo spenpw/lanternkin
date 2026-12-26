@@ -364,6 +364,11 @@ impl Arena {
         (screen, self.cursor)
     }
 
+    /// The place that waits for its orders.
+    pub fn whose(&self) -> usize {
+        self.whose
+    }
+
     pub fn tune(&self) -> Tune {
         match self.battle.foe {
             Foe::Wild | Foe::Trial(_) => Tune::Battle,
