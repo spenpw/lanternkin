@@ -14,10 +14,16 @@ pub struct Save {
     pub lodge: Vec<Kin>,
     /// Which keepers have been beaten.
     pub beaten: [bool; N_KEEPERS],
+    /// Which things lying about have been picked up, a bit for each.
+    pub found: u64,
+    /// Goes up with every save, so that the latest of several can be told.
+    pub stamp: u32,
 }
 
-/// The format's own number is at the end; raise it when the format changes.
-const MARK: [u8; 4] = *b"LKS1";
+/// The format's own number is at the end; raise it when the format changes, and keep reading the old ones.
+const MARK: [u8; 4] = *b"LKS2";
+/// Without `found` and `stamp`.
+const FIRST: [u8; 4] = *b"LKS1";
 const KIN: usize = 24;
 
 fn sum(b: &[u8]) -> u32 { b.iter().fold(0x811c_9dc5, |s, b| (s ^ *b as u32).wrapping_mul(0x0100_0193)) }
@@ -65,6 +71,8 @@ impl Save {
         for n in self.bag { o.extend((n.clamp(0, 9999) as u16).to_le_bytes()); }
         o.extend(self.beaten.map(|b| b as u8));
         for l in [&self.party, &self.lodge] { o.extend((l.len() as u16).to_le_bytes()); for k in l { put(&mut o, k); } }
+        o.extend(self.found.to_le_bytes());
+        o.extend(self.stamp.to_le_bytes());
         let s = sum(&o);
         o.extend(s.to_le_bytes());
         o
@@ -72,7 +80,8 @@ impl Save {
     pub fn open(b: &[u8]) -> Option<Save> {
         let (b, s) = b.split_at_checked(b.len().checked_sub(4)?)?;
         if sum(b).to_le_bytes() != *s { return None; }
-        let mut b = Bytes(b.strip_prefix(&MARK)?);
+        let old = b.starts_with(&FIRST);
+        let mut b = Bytes(b.strip_prefix(if old { &FIRST } else { &MARK })?);
         let at = (b.u8()?, b.u8()?, b.u8()?, b.below(4)?);
         let coins = i32::from_le_bytes([b.u8()?, b.u8()?, b.u8()?, b.u8()?]);
         let (mut bag, mut beaten) = ([0; N_ITEMS], [false; N_KEEPERS]);
@@ -80,7 +89,12 @@ impl Save {
         for f in &mut beaten { *f = b.below(2)? == 1; }
         let party: Vec<Kin> = (0..b.u16()?).map(|_| b.kin()).collect::<Option<_>>()?;
         let lodge = (0..b.u16()?).map(|_| b.kin()).collect::<Option<_>>()?;
-        ((1..=6).contains(&party.len()) && b.0.is_empty()).then_some(Save { at, coins, bag, party, lodge, beaten })
+        let (mut found, mut stamp) = (0, 0);
+        if !old {
+            for i in 0..8 { found |= (b.u8()? as u64) << (i * 8); }
+            for i in 0..4 { stamp |= (b.u8()? as u32) << (i * 8); }
+        }
+        ((1..=6).contains(&party.len()) && b.0.is_empty()).then_some(Save { at, coins, bag, party, lodge, beaten, found, stamp })
     }
 }
 
@@ -96,12 +110,22 @@ mod tests {
             k.taught.push(5);
             k
         }).collect() };
-        let mut s = Save { at: (2, 11, 13, 3), coins: 123456, bag: [7; N_ITEMS], party: kin(6), lodge: kin(300), beaten: [false; N_KEEPERS] };
+        let mut s = Save { at: (2, 11, 13, 3), coins: 123456, bag: [7; N_ITEMS], party: kin(6), lodge: kin(300), beaten: [false; N_KEEPERS], found: 0x8000_0000_0000_0401, stamp: 70000 };
         s.beaten[3] = true;
         s
     }
     #[test]
     fn comes_back_as_it_was() { let s = some(); assert_eq!(Save::open(&s.pack()), Some(s)); }
+    #[test]
+    fn the_first_format_still_opens() {
+        let mut s = some();
+        let b = s.pack();
+        let mut b = b[..b.len() - 16].to_vec();
+        b[..4].copy_from_slice(&FIRST);
+        b.extend(sum(&b).to_le_bytes());
+        (s.found, s.stamp) = (0, 0);
+        assert_eq!(Save::open(&b), Some(s));
+    }
     #[test]
     fn damage_is_refused() {
         let mut s = some();

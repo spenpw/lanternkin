@@ -1,16 +1,19 @@
-//! Kin and keepers as one block of bytes. The calculator keeps it in its archive and reads each record where it lies, so
+//! Kin, keepers and moves as one block of bytes. The calculator keeps it in its archive and reads each record where it lies, so
 //! names and notes take no memory and only those in play are ever unpacked. Everyone else uses the tables in data.rs.
 use crate::data::*;
 use alloc::{boxed::Box, vec::Vec};
 
-const MARK: &[u8; 4] = b"LKB1";
+const MARK: &[u8; 4] = b"LKB2";
 
 pub struct Reader { b: &'static [u8], at: usize }
 impl Reader {
-    fn u8(&mut self) -> u8 { self.at += 1; self.b[self.at - 1] }
-    fn u16(&mut self) -> u16 { u16::from_le_bytes([self.u8(), self.u8()]) }
+    pub fn new(b: &'static [u8]) -> Self { Reader { b, at: 0 } }
+    /// All that hasn't been read yet.
+    pub fn rest(&self) -> &'static [u8] { &self.b[self.at..] }
+    pub fn u8(&mut self) -> u8 { self.at += 1; self.b[self.at - 1] }
+    pub fn u16(&mut self) -> u16 { u16::from_le_bytes([self.u8(), self.u8()]) }
     fn u32(&mut self) -> u32 { self.u16() as u32 | (self.u16() as u32) << 16 }
-    fn text(&mut self) -> &'static str {
+    pub fn text(&mut self) -> &'static str {
         let n = self.u16() as usize;
         self.at += n;
         core::str::from_utf8(&self.b[self.at - n..self.at]).unwrap_or("?")
@@ -79,24 +82,76 @@ impl Entry for Keeper {
     }
 }
 
+impl Entry for Move {
+    const TABLE: usize = 2;
+    fn write(&self, o: &mut Vec<u8>) {
+        let Move { name, ty, pow, cost, acc, fx, desc } = self;
+        text(o, name);
+        o.extend([*ty as u8, *pow as u8, *cost as u8, *acc as u8]);
+        assert!(*pow < 256 && *cost < 256 && *acc < 256);
+        // Which effect, and its two numbers.
+        let (k, a, b) = match *fx {
+            Fx::None => (0, 0, 0),
+            Fx::Inflict(s, n) => (1, s as i32, n as i32),
+            Fx::Raise(s, n) => (2, s as i32, n),
+            Fx::Lower(s, n) => (3, s as i32, n),
+            Fx::Mend(n) => (4, n, 0),
+            Fx::Drain => (5, 0, 0),
+            Fx::Gather(n) => (6, n, 0),
+            Fx::Siphon => (7, 0, 0),
+            Fx::First => (8, 0, 0),
+            Fx::Sky(w) => (9, w as i32, 0),
+            Fx::Cleanse => (10, 0, 0),
+            Fx::Recoil => (11, 0, 0),
+            Fx::Spend => (12, 0, 0),
+        };
+        assert!((0..256).contains(&a) && (0..256).contains(&b));
+        o.extend([k, a as u8, b as u8]);
+        text(o, desc);
+    }
+    fn read(r: &mut Reader) -> Self {
+        let (name, ty) = (r.text(), Ty::ALL[r.u8() as usize]);
+        let (pow, cost, acc) = (r.u8() as i32, r.u8() as i32, r.u8() as u32);
+        let (k, a, b) = (r.u8(), r.u8(), r.u8());
+        let fx = match k {
+            1 => Fx::Inflict([Status::Fine, Status::Scorch, Status::Chill, Status::Snooze, Status::Daze][a as usize], b as u32),
+            2 => Fx::Raise(a as usize, b as i32),
+            3 => Fx::Lower(a as usize, b as i32),
+            4 => Fx::Mend(a as i32),
+            5 => Fx::Drain,
+            6 => Fx::Gather(a as i32),
+            7 => Fx::Siphon,
+            8 => Fx::First,
+            9 => Fx::Sky([Weather::Clear, Weather::Sun, Weather::Rain, Weather::Gale, Weather::Fog][a as usize]),
+            10 => Fx::Cleanse,
+            11 => Fx::Recoil,
+            12 => Fx::Spend,
+            _ => Fx::None,
+        };
+        Move { name, ty, pow, cost, acc, fx, desc: r.text() }
+    }
+}
+
 #[cfg(any(target_arch = "ez80", test))]
-/// Where a record starts: after the mark come both tables' lengths, then every record's place, all in two bytes each.
+/// Where a record starts: after the mark come the tables' lengths, then every record's place, all in two bytes each.
 fn find(b: &'static [u8], table: usize, i: usize) -> Option<Reader> {
     let n = |k: usize| { let at = 4 + k * 2; u16::from_le_bytes([b[at], b[at + 1]]) as usize };
     if i >= n(table) { return None; }
-    let before = if table == 1 { n(0) } else { 0 };
-    Some(Reader { b, at: n(2 + before + i) })
+    let before: usize = (0..table).map(n).sum();
+    Some(Reader { b, at: n(3 + before + i) })
 }
-pub fn sound(b: &[u8]) -> bool { b.len() > 8 && b[..4] == MARK[..] }
+pub fn sound(b: &[u8]) -> bool { b.len() > 10 && b[..4] == MARK[..] }
 
 /// Everything in the tables of this build, bound into a book.
 pub fn bind() -> Vec<u8> {
     let mut all: Vec<Vec<u8>> = Vec::new();
     for s in SPECIES.iter() { let mut o = Vec::new(); s.write(&mut o); all.push(o); }
     for k in KEEPERS.iter() { let mut o = Vec::new(); k.write(&mut o); all.push(o); }
+    for m in MOVES.iter() { let mut o = Vec::new(); m.write(&mut o); all.push(o); }
     let mut b = MARK.to_vec();
     u16(&mut b, SPECIES.len());
     u16(&mut b, KEEPERS.len());
+    u16(&mut b, MOVES.len());
     let mut at = b.len() + all.len() * 2;
     for r in &all { u16(&mut b, at); at += r.len(); }
     b.extend(all.into_iter().flatten());
@@ -160,7 +215,12 @@ mod tests {
             assert_eq!((r.name, r.ty, r.ty2, r.traits, r.base, r.evo, &r.alt, r.from, &r.learn, r.catch, r.note), (s.name, s.ty, s.ty2, s.traits, s.base, s.evo, &s.alt, s.from, &s.learn, s.catch, s.note));
         }
         for (i, k) in KEEPERS.iter().enumerate() { same(b, i, k); }
-        assert!(find(b, 0, SPECIES.len()).is_none() && find(b, 1, KEEPERS.len()).is_none());
-        assert!((SPECIES.len(), KEEPERS.len()) == (N_SPECIES, N_KEEPERS));
+        for (i, m) in MOVES.iter().enumerate() {
+            same(b, i, m);
+            let r = Move::read(&mut find(b, 2, i).unwrap());
+            assert_eq!((r.name, r.ty, r.pow, r.cost, r.acc, r.fx, r.desc), (m.name, m.ty, m.pow, m.cost, m.acc, m.fx, m.desc));
+        }
+        assert!(find(b, 0, SPECIES.len()).is_none() && find(b, 1, KEEPERS.len()).is_none() && find(b, 2, MOVES.len()).is_none());
+        assert_eq!((SPECIES.len(), KEEPERS.len(), MOVES.len()), (N_SPECIES, N_KEEPERS, N_MOVES));
     }
 }

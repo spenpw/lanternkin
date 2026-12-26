@@ -1,5 +1,5 @@
 //! Draws battles. What happens in them is up to the core, as on every other target.
-use crate::{buttons, paint::*, pics::Pic, BACKS};
+use crate::{buttons, paint::*, pics::Pic};
 use alloc::{boxed::Box, format, string::String, vec::Vec};
 use ferrisce::{gfx::Gfx, keypad as key, time};
 use lanternkin_core::{battle::*, data::*, edition::LITE, font::{text_w, wrap}, stage::{Stage, Ui}, Pad};
@@ -9,7 +9,7 @@ const FEET: [(i32, i32); 2] = [(82, 176), (252, 134)];
 /// Ten ways out from the middle, 64 long.
 const ROUND: [(i32, i32); 10] = [(64, 0), (52, 38), (20, 61), (-20, 61), (-52, 38), (-64, 0), (-52, -38), (-20, -61), (20, -61), (52, -38)];
 
-struct Show { pic: [Option<Pic>; 2], looks: [Option<(u16, bool)>; 2], tint: [(u16, u8); 2], sky: Option<Weather>, back: &'static [u8], land: &'static [u16], t: i32, last: u32,
+struct Show { pic: [Option<Pic>; 2], looks: [Option<(u16, bool)>; 2], tint: [(u16, u8); 2], sky: Option<Weather>, back: &'static [u8], land: Vec<u16>, t: i32, last: u32,
     boxes: [(Option<Told>, Stamp); 2],
     /// What the window at the bottom says on the hidden screen, and on the one being shown.
     foot: [Option<Foot>; 2],
@@ -26,7 +26,10 @@ pub fn stage(foe: Foe, mine: Vec<Kin>, theirs: Vec<Kin>) -> Box<Stage> { Box::ne
 /// Fights to the end. False if the player switched the game off half-way.
 #[inline(never)]
 pub fn run(g: &mut Gfx, st: &mut Stage, back: usize, bag: &mut [i32; N_ITEMS], rng: &mut Rng) -> bool {
-    let mut show = Box::new(Show { pic: [None, None], looks: [None; 2], tint: [(0, 0); 2], sky: None, back: crate::archive::file(&format!("LKBACK{back}")).unwrap_or(&[]), land: BACKS[back], t: 0, last: 0, boxes: Default::default(), foot: [None; 2] });
+    let file = crate::archive::file(&format!("LKBACK{back}")).unwrap_or(&[0]);
+    let (land, dots) = file[1..].split_at(file[0] as usize * 2);
+    let land = land.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+    let mut show = Box::new(Show { pic: [None, None], looks: [None; 2], tint: [(0, 0); 2], sky: None, back: dots, land, t: 0, last: 0, boxes: Default::default(), foot: [None; 2] });
     let mut pad = Pad::default();
     let (mut last, mut spare, mut dark) = (time::ticks(), 0, true);
     g.wait();
@@ -49,7 +52,7 @@ pub fn run(g: &mut Gfx, st: &mut Stage, back: usize, bag: &mut [i32; N_ITEMS], r
         dark = false;
     }
 }
-fn show_colours(g: &mut Gfx) {
+pub fn show_colours(g: &mut Gfx) {
     g.set_palette(&BASE, 0);
     g.set_palette(&windows(), NAVY);
 }
@@ -115,7 +118,7 @@ impl Show {
             self.sky = Some(st.sky);
             let (to, k) = match st.sky { Weather::Clear => (0, 0), Weather::Sun => (0xfff0b0, 9), Weather::Rain => (0x4a5a80, 12), Weather::Gale => (0xdff4f0, 6), Weather::Fog => (0xc4c9de, 18) };
             let mut c = [0u16; 76];
-            for (a, b) in c.iter_mut().zip(self.land) { *a = blend(*b, rgb(to), k); }
+            for (a, b) in c.iter_mut().zip(&self.land) { *a = blend(*b, rgb(to), k); }
             g.set_palette(&c, LAND);
         }
     }
@@ -269,7 +272,7 @@ fn items(g: &mut Gfx, st: &Stage, bag: &[i32; N_ITEMS]) {
 #[inline(never)]
 fn help(g: &mut Gfx, st: &Stage) { for (i, l) in wrap(ITEMS[st.cur].desc, 296).iter().enumerate() { text(g, 12, 190 + i as i32 * 15, l, CREAM); } }
 #[inline(never)]
-fn party(g: &mut Gfx, list: &[Kin], cur: usize, title: &str) {
+pub fn party(g: &mut Gfx, list: &[Kin], cur: usize, title: &str) {
     g.fill_screen(TROUGH);
     text(g, 12, 8, title, AMBER);
     for (i, k) in list.iter().enumerate() {

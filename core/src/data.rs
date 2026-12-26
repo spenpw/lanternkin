@@ -88,10 +88,12 @@ pub fn a(name: &str) -> String { format!("{} {name}", if name.starts_with(['A', 
 pub const STAT: [&str; 3] = ["Attack", "Guard", "Speed"];
 
 pub struct Move { pub name: &'static str, pub ty: Ty, pub pow: i32, pub cost: i32, pub acc: u32, pub fx: Fx, pub desc: &'static str }
+#[cfg(not(target_arch = "ez80"))]
 const fn m(name: &'static str, ty: Ty, pow: i32, cost: i32, acc: u32, fx: Fx, desc: &'static str) -> Move {
     Move { name, ty, pow, cost, acc, fx, desc }
 }
 
+#[cfg(not(target_arch = "ez80"))]
 #[rustfmt::skip]
 pub const MOVES: &[Move] = &[
     m("Nudge", Plain, 30, 0, 100, Fx::None, "A friendly but firm shove."), // 0
@@ -255,8 +257,11 @@ pub static SPECIES: Lazy<Vec<Species>> = Lazy::new(|| {
 pub static SPECIES: crate::book::Shelf<Species, N_SPECIES> = crate::book::Shelf::new();
 #[cfg(target_arch = "ez80")]
 pub static KEEPERS: crate::book::Shelf<Keeper, N_KEEPERS> = crate::book::Shelf::new();
+#[cfg(target_arch = "ez80")]
+pub static MOVES: crate::book::Shelf<Move, N_MOVES> = crate::book::Shelf::new();
 pub const N_SPECIES: usize = 258;
 pub const N_KEEPERS: usize = 34;
+pub const N_MOVES: usize = 105;
 
 /// Heartstone changes: (from, stone, into).
 #[rustfmt::skip]

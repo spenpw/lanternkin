@@ -136,8 +136,13 @@ fn covers(owner: &[i32], w: usize, h: usize) -> Vec<u8> {
     }
     places.iter().flat_map(|p| p.to_le_bytes()).chain(masks.into_iter().flatten()).collect()
 }
-/// Draws a map and writes down what is on it. `first` is the number of its first strip.
-fn area(place: usize, all: &[usize], first: usize, back: usize) -> (String, usize) {
+/// How many there are, then each.
+fn list(o: &mut Vec<u8>, all: &[Vec<u8>]) { o.push(u8::try_from(all.len()).unwrap()); o.extend(all.iter().flatten()); }
+/// Where something is, then its other numbers.
+fn spot(x: i32, y: i32, more: &[i32]) -> Vec<u8> { [x, y].iter().chain(more).map(|n| u8::try_from(*n).unwrap()).collect() }
+/// Draws a map and writes down what is on it. `first` is the number of its first strip, which come after each other. Gives
+/// back how many those are, and where to stand below the hearth's door. `Area::open` in ce/src/main.rs reads LKLAND.
+fn area(place: usize, all: &[usize], first: usize, back: usize) -> (usize, (i32, i32)) {
     let id = all[place];
     let m = &MAPS[id];
     let mut flags = vec![false; N_FLAGS];
@@ -146,7 +151,8 @@ fn area(place: usize, all: &[usize], first: usize, back: usize) -> (String, usiz
     // For each dot, the row of whatever stands there, plus one: it hides anyone further back.
     let mut owner = vec![0i32; pic.px.len()];
     let props = tiles::Props::new();
-    let (mut grid, mut talk, mut warps, mut keepers, mut shut) = (String::new(), String::new(), String::new(), String::new(), String::new());
+    let mut grid = vec![];
+    let [mut talk, mut warps, mut keepers, mut shut, mut gifts, mut fires] = [const { Vec::<Vec<u8>>::new() }; 6];
     for y in 0..m.h() {
         for x in 0..m.w() {
             let (px, py) = (x * tiles::P, y * tiles::P);
@@ -165,9 +171,11 @@ fn area(place: usize, all: &[usize], first: usize, back: usize) -> (String, usiz
                 '^' => put(&props.crystal, -3, -6),
                 _ => {}
             }
-            let mut say = |s: &str| write!(talk, "({x}, {y}, {s:?}), ").unwrap();
+            let mut say = |s: &str| { let mut b = spot(x, y, &[]); b.extend((s.len() as u16).to_le_bytes()); b.extend(s.as_bytes()); talk.push(b); };
             let news = |list: &[(usize, &'static str)]| list.iter().filter(|l| flags[l.0]).last().map(|l| l.1);
+            if c == 'h' { fires.push(spot(x, y, &[])); }
             match m.ent(x, y) {
+                Some(Ent::Item(i, item, n)) => gifts.push(spot(x, y, &[*i as i32, *item as i32, *n as i32])),
                 Some(Ent::Sign(s)) => { if c != 'r' { put(&props.sign, -2, -5); } say(s); c = '#'; }
                 Some(Ent::Npc(l, d, list) | Ent::Pastime(_, l, d, list)) => {
                     put(&standing(*l, *l == look::HERO, *d), -4, -9);
@@ -176,17 +184,17 @@ fn area(place: usize, all: &[usize], first: usize, back: usize) -> (String, usiz
                 }
                 Some(Ent::Keeper(k, d)) => {
                     put(&standing(KEEPERS[*k].look, false, *d), -4, -9);
-                    write!(keepers, "({x}, {y}, {k}), ").unwrap();
+                    keepers.push(spot(x, y, &[*k as i32]));
                     c = '#';
                 }
                 // Doors and roads to places that aren't there yet stay closed.
                 Some(Ent::Warp(to, mark, d)) => match (all.iter().position(|a| a == to), MAPS[*to].find(*mark)) {
-                    (Some(i), Some((tx, ty))) => { let (dx, dy) = delta(*d); write!(warps, "({x}, {y}, {i}, {}, {}, {d}), ", tx + dx, ty + dy).unwrap(); }
-                    _ => { c = '#'; write!(shut, "({x}, {y}), ").unwrap(); }
+                    (Some(i), Some((tx, ty))) => { let (dx, dy) = delta(*d); warps.push(spot(x, y, &[i as i32, tx + dx, ty + dy, *d as i32])); }
+                    _ => { c = '#'; shut.push(spot(x, y, &[])); }
                 },
                 _ => {}
             }
-            grid.push(c);
+            grid.push(u8::try_from(c).unwrap());
         }
     }
     let ground = halve(&pic);
@@ -194,37 +202,44 @@ fn area(place: usize, all: &[usize], first: usize, back: usize) -> (String, usiz
     let strips = ground.h.div_ceil(STRIP);
     for (i, s) in index(&ground, &pal, LAND.0).chunks(ground.w * STRIP).enumerate() { write(&format!("LKMAP{}.bin", first + i), s); }
     let covers = covers(&owner, m.w() as usize, m.h() as usize);
-    write(&format!("LKTOP{place}.bin"), &covers);
     println!("{}: {}x{} pixels, {strips} strips, {} bytes of cover", m.name, ground.w, ground.h, covers.len());
     let (sx, sy) = m.ents.iter().find_map(|e| matches!(e.2, Ent::Warp(LODGE, ..)).then(|| m.find(e.0)).flatten()).map_or((m.w() / 2, m.h() / 2), |(x, y)| (x, y + 1));
-    (format!("    Area {{ id: {id}, w: {}, h: {}, strip: {first}, back: {back}, start: ({sx}, {sy}), wild: &{:?}, lvls: {:?},\n        grid: b{:?},\n        palette: &{:?},\n        talk: &[{talk}],\n        warps: &[{warps}],\n        keepers: &[{keepers}],\n        shut: &[{shut}] }},\n",
-        m.w(), m.h(), m.wild, m.lvls, grid, colours(&pal)), strips)
+    let mut b = vec![m.w() as u8, m.h() as u8, first as u8, back as u8, m.lvls.0, m.lvls.1];
+    list(&mut b, &m.wild.iter().map(|w| { let mut b = w.0.to_le_bytes().to_vec(); b.push(u8::try_from(w.1).unwrap()); b }).collect::<Vec<_>>());
+    for l in [&talk, &warps, &keepers, &shut, &gifts, &fires] { list(&mut b, l); }
+    list(&mut b, &colours(&pal).iter().map(|c| c.to_le_bytes().to_vec()).collect::<Vec<_>>());
+    b.extend(grid);
+    b.extend(covers);
+    write(&format!("LKLAND{place}.bin"), &b);
+    (strips, (sx, sy))
 }
 
 fn main() {
     let mut ids: Vec<usize> = std::env::args().skip(1).map(|s| s.parse().expect("a map number")).collect();
-    if ids.is_empty() { ids = vec![WICK, FERN]; }
+    if ids.is_empty() { ids = vec![WICK, FERN, LODGE, COTTAGE]; }
     std::fs::create_dir_all("ce/gen").unwrap();
-    // Backdrops, one for each kind of place.
+    // Backdrops, one for each kind of place with battles in it: how many colours, the colours, and the dots.
+    let fights = |i: usize| !MAPS[i].wild.is_empty() || MAPS[i].ents.iter().any(|e| matches!(e.2, Ent::Keeper(..)));
     let mut kinds: Vec<Biome> = vec![];
-    for i in &ids { if !kinds.contains(&MAPS[*i].biome) { kinds.push(MAPS[*i].biome); } }
-    let mut out = String::from("// Made by examples/ce_assets.rs.\npub static BACKS: &[&[u16]] = &[\n");
+    for i in &ids { if fights(*i) && !kinds.contains(&MAPS[*i].biome) { kinds.push(MAPS[*i].biome); } }
     for (i, b) in kinds.iter().enumerate() {
         let (dots, pal) = backdrop(*b);
-        write(&format!("LKBACK{i}.bin"), &dots);
-        writeln!(out, "    &{pal:?},").unwrap();
+        let mut b = vec![pal.len() as u8];
+        b.extend(pal.iter().flat_map(|c| c.to_le_bytes()));
+        b.extend(dots);
+        write(&format!("LKBACK{i}.bin"), &b);
     }
-    out += "];\npub static AREAS: &[Area] = &[\n";
-    let mut strip = 0;
+    let (mut strip, mut start) = (0, (0, 0));
     for (place, i) in ids.iter().enumerate() {
-        let (s, n) = area(place, &ids, strip, kinds.iter().position(|k| *k == MAPS[*i].biome).unwrap());
-        out += &s;
+        let (n, at) = area(place, &ids, strip, kinds.iter().position(|k| *k == MAPS[*i].biome).unwrap_or(0));
+        if place == 0 { start = at; }
         strip += n;
     }
+    let mut out = format!("// Made by examples/ce_assets.rs.\n/// The places' numbers in the full game, which is what saves go by.\npub static IDS: &[u8] = &{ids:?};\n/// Below the door of the hearth in the first of them.\npub const START: (i32, i32) = {start:?};\n");
     // The player wears the same colours everywhere.
     let hero: Vec<Pic> = tiles::person(look::HERO, true).iter().flatten().map(halve).collect();
     let pal = palette(&hero.iter().collect::<Vec<_>>(), HERO.1);
-    writeln!(out, "];\npub static HERO_COLOURS: &[u16] = &{:?};", colours(&pal)).unwrap();
+    writeln!(out, "pub static HERO_COLOURS: &[u16] = &{:?};", colours(&pal)).unwrap();
     let mut b = vec![];
     for p in &hero { b.extend([p.w as u8, p.h as u8]); b.extend(index(p, &pal, HERO.0)); }
     write("LKHERO.bin", &b);
