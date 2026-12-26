@@ -35,6 +35,7 @@ use crate::engine::audio::{Sfx, Synth, Tune};
 use crate::engine::gfx::*;
 use crate::features::bicycle;
 use crate::features::candlewood;
+use crate::features::cooking::Cooking;
 use crate::features::friendship::Friends;
 use crate::features::gather;
 use crate::features::leaf;
@@ -123,6 +124,7 @@ pub struct Game {
     pub(crate) wardrobe: Wardrobe,
     /// Moods and warmth.
     pub(crate) friends: Friends,
+    pub(crate) cooking: Cooking,
     /// The last hearth: map, x, y.
     pub(crate) home: (usize, i32, i32),
     /// The tile being left, and how far the step has got, in 48ths. 0 is standing still.
@@ -215,6 +217,7 @@ impl Game {
             wheels: Default::default(),
             wardrobe: Default::default(),
             friends: Default::default(),
+            cooking: Default::default(),
             home: (LODGE, 7, 7),
             from: (6, 9),
             stride: 0,

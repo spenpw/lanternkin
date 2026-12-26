@@ -84,7 +84,7 @@ pub fn hearts(kin: &Kin) -> u8 {
     kin.bond / HEART
 }
 
-fn warm(kin: &mut Kin, by: u8) {
+pub fn warm(kin: &mut Kin, by: u8) {
     kin.bond = kin.bond.saturating_add(by).min(MOST);
 }
 

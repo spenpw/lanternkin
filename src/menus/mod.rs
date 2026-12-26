@@ -20,6 +20,7 @@ pub use parts::{draw_party, draw_types, types_w};
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::Canvas;
 use crate::engine::pad::Pad;
+use crate::features::cooking;
 use crate::features::flame::Reading;
 use crate::features::lessons;
 use crate::features::names::Naming;
@@ -58,6 +59,7 @@ pub(crate) enum Menu {
     Leaf(usize),
     Flame(Reading),
     Wardrobe(Box<wardrobe::Page>),
+    Cook(cooking::Pot),
 }
 
 /// What a page made of the buttons.
@@ -133,6 +135,7 @@ impl Game {
             }
             Menu::Flame(reading) => turn.close = self.reading(reading, pad),
             Menu::Wardrobe(page) => turn.close = page.keys(self, pad),
+            Menu::Cook(pot) => turn.close = self.cook(pot, pad),
         }
         if turn.leave {
             return self.menu.clear();
@@ -217,5 +220,6 @@ fn draw_menu(g: &Game, c: &mut Canvas, page: &Menu) {
             None => draw_party(c, &g.party, reading.cur, "Whose flame shall I read?", g.ticks),
         },
         Menu::Wardrobe(page) => page.draw(g, c),
+        Menu::Cook(pot) => g.draw_pot(c, pot),
     }
 }
