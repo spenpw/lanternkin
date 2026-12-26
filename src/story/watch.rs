@@ -865,7 +865,7 @@ fn bits(c: &mut Canvas, n: usize, t: i32) {
     }
 }
 
-static NANA: LazyLock<Sprite> = LazyLock::new(|| tiles::person(look::ELDER, false)[1][0].clone());
+static NANA: LazyLock<Sprite> = LazyLock::new(|| tiles::person(look::ELDER)[1][0].clone());
 /// Nana in the chair she had carried up, with a blanket over her knees.
 fn armchair(c: &mut Canvas) {
     c.ellipse(8, 14, 11, 3, INK, 0.35);

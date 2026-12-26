@@ -26,7 +26,3 @@ the Hush and kin. The names here are working names.
 26. **Lantern slides (photo mode).** Pose with the team and keep the picture as a slide.
 27. **Pass the lantern (New Game+).** Start again with the journal and one favourite kin, against tougher teams.
 28. **Letters between lanterns.** Swap codes with friends to trade kin, or to battle a friend's team played by the game. No server.
-29. **The Lampmaker's Wardrobe.** Make the hero your own. Choose skin, hair and a coat colour at the start, and change them later at a tailor's
-    in the villages. Shops sell hats, coats, scarves and satchels, each village with its own style, and new lanterns to carry with
-    their own shape and colour of light. Some are won, not sold. It shows everywhere: walking, swimming, flying, fishing and on the
-    bicycle. Looks only, no advantage in battle.

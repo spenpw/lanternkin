@@ -65,12 +65,22 @@ impl Game {
         self.people[i].1.clone()
     }
 
+    /// Draw this one afresh the next time they are seen.
+    pub(crate) fn forget_person(&mut self, look: Look) {
+        self.people.retain(|person| person.0 != look);
+    }
+
     /// The row of `people` with this look in it, drawn now if it wasn't yet.
     pub(crate) fn person(&mut self, look: Look) -> usize {
         if let Some(i) = self.people.iter().position(|person| person.0 == look) {
             return i;
         }
-        self.people.push((look, tiles::person(look, look == look::HERO)));
+        let figure = if look == look::HERO {
+            tiles::hero(self.wardrobe.outfit())
+        } else {
+            tiles::person(look)
+        };
+        self.people.push((look, figure));
         self.people.len() - 1
     }
 }

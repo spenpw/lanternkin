@@ -15,6 +15,7 @@ fn view(g: &Game) -> View {
     };
     let relit = |map: usize| g.relit_on(map).map(move |keeper| (worldmap::place_of(map), keeper));
     View {
+        outfit: *g.wardrobe.outfit(),
         flags: g.flags.to_vec(),
         been: g.been.clone(),
         map: g.map,

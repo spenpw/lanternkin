@@ -3,7 +3,8 @@ use crate::data::FIRST_KIN;
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::{mix, Canvas, AMBER, CREAM, DIM, INK, PH, PW, RES};
 use crate::engine::pad::Pad;
-use crate::game::{Game, Go, Mode};
+use crate::features::wardrobe;
+use crate::game::{Event, Game, Go, Mode};
 use crate::kin;
 
 /// Where the lighthouse stands, in real pixels.
@@ -51,6 +52,7 @@ impl Game {
             Then the Hush rolled in from the sea. One by one, the beacons went dark.\n\
             This morning, Nana Tallow has asked for you.",
         );
+        self.events.push_back(Event::Do(wardrobe::first_look));
     }
 
     pub(super) fn draw_title(&mut self, cursor: usize) {

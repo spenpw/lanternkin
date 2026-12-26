@@ -2,6 +2,7 @@
 use super::Game;
 use crate::data::{keeper, look, Look};
 use crate::engine::gfx::{Canvas, Sprite, CREAM, INK, RES};
+use crate::features::wardrobe;
 use crate::features::{hooks, skills, village};
 use crate::kin;
 use crate::world::houses::region;
@@ -261,14 +262,8 @@ impl Game {
 
     /// The player's lantern, and the grass round their feet.
     fn draw_lantern(&mut self) {
-        let c = &mut self.canvas;
-        let (x, y) = [(14, 6), (-1, 6), (0, 7), (12, 7)][self.dir as usize];
-        c.ellipse(x + 1, y + 2, 6, 6, 0xffe08a, 0.25);
-        let (x, y) = (x * RES - 1, y * RES);
-        c.rounded(x - 1, y - 1, 10, 12, 3, INK);
-        c.fine(x + 1, y - 4, 6, 3, INK);
-        c.fine(x + 1, y + 1, 6, 8, 0xffc14d);
-        c.fine(x + 2, y + 2, 4, 6, 0xfff6c0);
+        let hand = [(14, 6), (-1, 6), (0, 7), (12, 7)][self.dir as usize];
+        wardrobe::art::lantern(&mut self.canvas, self.wardrobe.outfit(), hand);
         let under = self.tile(self.map, self.x, self.y);
         if wild_tile(under) && self.stride == 0 && under != 'u' {
             let tuft = if under == 'n' { &self.props.reeds } else { &self.props.grass };
