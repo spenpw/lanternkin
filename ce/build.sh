@@ -8,7 +8,7 @@ ln -sfn "$SDK" ce/ferrisce
 rm -rf ce/gen ce/dist; mkdir -p ce/dist
 CONVBIN=$SDK/.tools/CEdev/bin/convbin cargo run -q --release --example ce_assets
 for f in ce/gen/LK*.bin; do n=$(basename "$f" .bin); "$SDK/.tools/CEdev/bin/convbin" -j bin -k 8xv -i "$f" -o "ce/dist/$n.8xv" -n "$n" -r > /dev/null; done
-# The program runs from memory, which has room for about 137 KB. These make the compiler share more code and reach further
+# The program runs from memory, where it and two libraries (3 KB) have about 148 KB. These make the compiler share more code and reach further
 # into the stack with short instructions, which saves 9 KB of it.
 export FERRISCE_OPT_FLAGS="-enable-merge-functions -ir-outliner -inlinehint-threshold=0 -inlinecold-threshold=0 -inline-threshold=-5 -unroll-threshold=0 -enable-gvn-sink -enable-load-pre=false -enable-pre=false"
 export FERRISCE_LLC_FLAGS="--z80-frame-bias-policy=auto"

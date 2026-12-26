@@ -2,7 +2,8 @@
 use lanternkin_core::int::i32;
 use crate::{buttons, paint::*, pics::Pic};
 use alloc::{boxed::Box, format, string::String, vec::Vec};
-use ferrisce::{gfx::Gfx, keypad as key, time};
+use crate::screen::Gfx;
+use ferrisce::{keypad as key, time};
 use lanternkin_core::{battle::*, data::*, edition::LITE, font::{text_w, wrap}, stage::{Stage, Ui}, Pad};
 
 extern "C" { fn zx0_Decompress(to: *mut u8, from: *const u8); }
@@ -75,7 +76,7 @@ impl Show {
         g.wait();
         // It is squeezed so well that unpacking it onto the screen takes no longer than copying it would.
         // SAFETY: the exporter squeezed the 180 rows above the window, and the screen has 240.
-        if !self.back.is_empty() { unsafe { zx0_Decompress(hidden(g), self.back.as_ptr()); } }
+        if !self.back.is_empty() { unsafe { zx0_Decompress(g.hidden(), self.back.as_ptr()); } }
         self.colours(g, st, first);
         for s in [1, 0] { self.kin(g, st, s); }
         self.strike(g, st);
@@ -172,9 +173,9 @@ impl Show {
         for (dx, dy) in ROUND {
             let (x, y) = (cx + dx * r * 2 / 64, cy + dy * r * 9 / 320);
             g.set_color(INK);
-            g.fill_circle(x as _, y as _, 3 + k as u16 / 6);
+            g.fill_circle(x as _, y as _, 3 + k as i32 / 6);
             g.set_color(hue(ty));
-            g.fill_circle(x as _, y as _, 2 + k as u16 / 6);
+            g.fill_circle(x as _, y as _, 2 + k as i32 / 6);
         }
     }
     #[inline(never)]
@@ -183,7 +184,7 @@ impl Show {
         let q = t.min(30);
         let (x, y) = (90 + 110 * q / 30, 120 - 160 * q * (30 - q) / 900);
         g.set_color(LIGHT);
-        for r in [13, 15 + (t / 6 % 3) as u16] { line(g, x - r as i32, y, x - r as i32 - 4, y); line(g, x + r as i32, y, x + r as i32 + 4, y); line(g, x, y - r as i32, x, y - r as i32 - 4); }
+        for r in [13, 15 + (t / 6 % 3) as u16] { g.line(x - r as i32, y, x - r as i32 - 4, y); g.line(x + r as i32, y, x + r as i32 + 4, y); g.line(x, y - r as i32, x, y - r as i32 - 4); }
         fill(g, x - 3, y - 11, 7, 2, INK);
         fill(g, x - 7, y - 9, 14, 18, INK);
         fill(g, x - 6, y - 8, 12, 16, LAMP);
@@ -194,7 +195,7 @@ impl Show {
     fn weather(&self, g: &mut Gfx, sky: Weather) {
         let t = self.t;
         match sky {
-            Weather::Rain => { g.set_color(SKY); for i in 0..26 { let (x, y) = ((i * 97 - t * 2).rem_euclid(320), (i * 61 + t * (6 + i % 3)).rem_euclid(172)); line(g, x, y, x - 2, y + 6); } }
+            Weather::Rain => { g.set_color(SKY); for i in 0..26 { let (x, y) = ((i * 97 - t * 2).rem_euclid(320), (i * 61 + t * (6 + i % 3)).rem_euclid(172)); g.line(x, y, x - 2, y + 6); } }
             Weather::Gale => { g.set_color(CREAM); for i in 0..9 { let x = (i * 131 + t * (5 + i % 3)).rem_euclid(420) - 90; fill(g, x, (i * 53 + 17) % 170, 26 + i % 4 * 12, 1, CREAM); } }
             Weather::Sun => { for i in 0..12 { fill(g, (i * 57 + t / 6).rem_euclid(320), (i * 37 + t / 3).rem_euclid(172), 2, 2, LIGHT); } }
             _ => {}

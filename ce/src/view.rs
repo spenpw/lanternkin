@@ -2,7 +2,7 @@
 //! view is unpacked. The rest of each frame is the last one, moved along: that is what makes walking quick.
 use crate::{archive, paint::*};
 use alloc::{format, rc::Rc, vec, vec::Vec};
-use ferrisce::gfx::Gfx;
+use crate::screen::Gfx;
 use lanternkin_core::{int::i32, tale::{Flags, Place}};
 
 extern "C" { fn zx0_Decompress(to: *mut u8, from: *const u8); }
@@ -81,7 +81,7 @@ impl View {
         let (w, h) = (self.land.w * 16, self.land.h * 16);
         let Some(part) = both(part, (0, 0, w, h)).and_then(|p| both(p, (cam.0, cam.1, cam.0 + 320, cam.1 + 240))) else { return };
         let across = (w + SIDE - 1) / SIDE;
-        let to = hidden(g);
+        let to = g.hidden();
         for sy in part.1 / SIDE..=(part.3 - 1) / SIDE { for sx in part.0 / SIDE..=(part.2 - 1) / SIDE {
             let Some((x0, y0, x1, y1)) = both(part, (sx * SIDE, sy * SIDE, sx * SIDE + SIDE, sy * SIDE + SIDE)) else { continue };
             let Some(i) = self.square((sy * across + sx) as usize, flags) else { continue };
@@ -112,7 +112,7 @@ impl View {
         };
         let (dx, dy) = (cam.0 - old.0, cam.1 - old.1);
         let (wide, tall) = (320 - dx.abs(), 240 - dy.abs());
-        let (from, to) = (shown(g), hidden(g));
+        let (from, to) = (g.shown(), g.hidden());
         // SAFETY: both screens have 240 rows of 320 dots, and what is copied is on both.
         unsafe {
             if dx == 0 { core::ptr::copy_nonoverlapping(from.add((dy.max(0) * 320) as usize), to.add(((-dy).max(0) * 320) as usize), (tall * 320) as usize); }
@@ -132,7 +132,7 @@ impl View {
     }
     /// Puts back what somebody was standing on, or only the dots that `mask` names on one tile: where on the map, and its rows.
     fn back(&self, g: &mut Gfx, u: &Under, cam: (i32, i32), mask: Option<((i32, i32), &[u8])>) {
-        let to = hidden(g);
+        let to = g.hidden();
         let box_ = (u.at.0, u.at.1, u.at.0 + BODY, u.at.1 + BODY);
         let Some(r) = both(box_, (cam.0, cam.1, cam.0 + 320, cam.1 + 240)) else { return };
         let Some(((mx, my), rows)) = mask else {
@@ -163,7 +163,7 @@ impl View {
         let at = (x - LEAN.0, y - LEAN.1 - up);
         let mut u = Under { at, dots: vec![0; (BODY * BODY) as usize] };
         if let Some(r) = both((at.0, at.1, at.0 + BODY, at.1 + BODY), (cam.0, cam.1, cam.0 + 320, cam.1 + 240)) {
-            let from = hidden(g);
+            let from = g.hidden();
             for y in r.1..r.3 {
                 let to = &mut u.dots[((y - at.1) * BODY + r.0 - at.0) as usize..][..(r.2 - r.0) as usize];
                 // SAFETY: these dots are on the screen, as was just checked.

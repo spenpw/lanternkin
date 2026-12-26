@@ -4,7 +4,7 @@
 extern crate alloc;
 use lanternkin_core::int::i32;
 use alloc::{boxed::Box, collections::VecDeque, format, string::String, vec, vec::Vec};
-use ferrisce::{gfx::{Gfx, Sprite}, keypad as key, os, time::{self, FrameClock}};
+use ferrisce::{keypad as key, os, time::{self, FrameClock}};
 use lanternkin_core::{battle::*, font::{text_w, wrap}, save::Save, tale::{Cmd, World, F_END, TALE}, walk::{camera, LEFT}, Pad};
 
 mod archive;
@@ -13,9 +13,11 @@ mod fight;
 mod menu;
 mod paint;
 mod pics;
+mod screen;
 mod view;
 use paint::*;
 use pics::Pic;
+use screen::{begin, Gfx};
 use view::View;
 include!("../gen/world.rs");
 
@@ -37,7 +39,7 @@ fn stand(g: &mut Gfx, data: &[u8], x: i32, y: i32, flip: bool) {
         for (a, b) in back[2..].chunks_exact_mut(24).zip(data[2..].chunks_exact(24)) { for i in 0..24 { a[i] = b[23 - i]; } }
         &back[..]
     } else { data };
-    if let Some(s) = Sprite::new(data) { g.sprite(s, x as isize, y as isize, true); }
+    g.sprite(&data[2..], 24, x, y);
 }
 
 /// What everything on the last frame depended on. While it stays the same there is nothing to draw.
@@ -130,14 +132,14 @@ impl Game {
         if let Some(t) = self.talk.front() {
             fill(g, 6, 180, 308, 54, INK);
             g.set_color(AMBER);
-            frame(g, 8, 182, 304, 50);
+            g.rect(8, 182, 304, 50);
             for (i, l) in t.iter().enumerate() { text(g, 16, 189 + i as i32 * 13, l, CREAM); }
             let mut top = 180;
             if let (Some(yes), 1) = (self.ask, self.talk.len()) {
                 top = 156;
                 fill(g, 214, top, 100, 24, INK);
                 g.set_color(AMBER);
-                frame(g, 216, top + 2, 96, 22);
+                g.rect(216, top + 2, 96, 22);
                 for (x, s, on) in [(238, "Yes", yes), (280, "No", !yes)] { if on { text(g, x - 9, top + 8, ">", AMBER); } text(g, x, top + 8, s, CREAM); }
             }
             self.view.over((6, top, 314, 234));
@@ -227,13 +229,6 @@ impl Game {
     }
 }
 
-fn begin() -> Gfx {
-    let mut g = Gfx::begin();
-    g.transparent_color(0);
-    g.draw_to_buffer();
-    g
-}
-
 /// The newest save, or a new game. None if files are missing.
 #[inline(never)]
 fn start() -> Option<Box<Game>> {
@@ -268,7 +263,15 @@ fn keep(s: &mut Game, slot: usize) -> bool {
     s.say(if ok { "Saved!" } else { "That could not be saved: the calculator's memory is full." });
     true
 }
-ferrisce::entry!(run);
+// What `ferrisce::entry` makes, except that the display is put right before anything is said about a crash.
+#[no_mangle]
+#[inline(never)]
+pub extern "C" fn ferrisce_exit(status: u8) -> u8 { core::hint::black_box(status) }
+#[no_mangle]
+pub extern "C" fn main() -> core::ffi::c_int { ferrisce_exit(run()) as _ }
+#[no_mangle]
+#[inline(never)]
+pub extern "C" fn ferrisce_trap_report(pc: usize) -> ! { screen::end(); ferrisce::rt::fatal(None, pc) }
 fn run() -> u8 {
     // Big values go on the heap: the stack has room for 4 KB.
     if TEST { ferrisce::stack::paint(); }

@@ -2,7 +2,8 @@
 use lanternkin_core::int::i32;
 use crate::{archive, buttons, fight, paint::*, Game};
 use alloc::{boxed::Box, format, string::String, vec::Vec};
-use ferrisce::{gfx::Gfx, keypad as key, time::FrameClock};
+use crate::screen::Gfx;
+use ferrisce::{keypad as key, time::FrameClock};
 use lanternkin_core::{battle::Kin, data::*, font::wrap, save::Save, tale::{World, FLY, F_SKILL}, Pad};
 
 /// The first is what the only save used to be called.

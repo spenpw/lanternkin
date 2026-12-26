@@ -1,6 +1,7 @@
 //! What follows the last battle: the sun comes up over Tarnholm.
 use crate::{buttons, paint::*, pics::Pic, stand, WHO};
-use ferrisce::{gfx::Gfx, keypad as key, time::FrameClock};
+use crate::screen::Gfx;
+use ferrisce::{keypad as key, time::FrameClock};
 use lanternkin_core::{font::text_w, int::i32, Pad};
 
 const SKY: u8 = 100;

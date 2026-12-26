@@ -1,6 +1,6 @@
 //! Colours, letters and windows on the calculator's screen.
 use lanternkin_core::int::i32;
-use ferrisce::gfx::Gfx;
+use crate::screen::Gfx;
 use lanternkin_core::{data::Ty, font::{face, text_w}};
 
 // Which of the 256 colours belong to whom; the first four and HERO to PETS must match examples/ce_assets/main.rs.
@@ -62,17 +62,6 @@ pub fn fade(g: &mut Gfx, pal: &[u16], out: bool) {
     }
 }
 
-/// The hidden screen, 320 bytes a row. Wait for the last swap before writing to it.
-pub fn hidden(_: &mut Gfx) -> *mut u8 {
-    // SAFETY: GraphX keeps the address of the 320x240 buffer it draws to here, and a `Gfx` shows it is running.
-    unsafe { *(0xE30014 as *const *mut u8) }
-}
-/// The screen being shown, laid out the same way.
-pub fn shown(_: &mut Gfx) -> *const u8 {
-    // SAFETY: as above; this is the address that the display itself reads from.
-    unsafe { *(0xE30010 as *const *const u8) }
-}
-
 /// A finished piece of the screen, put away to be drawn again: far quicker than windows and letters are.
 #[derive(Default)]
 pub struct Stamp { dots: alloc::vec::Vec<u8>, at: (usize, usize), wide: usize }
@@ -82,7 +71,7 @@ impl Stamp {
         assert!(w > 0 && x + w <= 320 && y + h <= 240);
         (self.at, self.wide) = ((x, y), w);
         self.dots.resize(w * h, 0);
-        let from = hidden(g);
+        let from = g.hidden();
         for (i, r) in self.dots.chunks_exact_mut(w).enumerate() {
             // SAFETY: these rows are on the screen, as was just checked.
             unsafe { core::ptr::copy_nonoverlapping(from.add((y + i) * 320 + x), r.as_mut_ptr(), w); }
@@ -90,7 +79,7 @@ impl Stamp {
     }
     pub fn draw(&self, g: &mut Gfx) {
         if self.wide == 0 { return; }
-        let to = hidden(g);
+        let to = g.hidden();
         for (i, r) in self.dots.chunks_exact(self.wide).enumerate() {
             // SAFETY: it goes back where it came from.
             unsafe { core::ptr::copy_nonoverlapping(r.as_ptr(), to.add((self.at.1 + i) * 320 + self.at.0), self.wide); }
@@ -100,7 +89,7 @@ impl Stamp {
 
 #[inline(never)]
 pub fn text(g: &mut Gfx, mut x: i32, y: i32, s: &str, c: u8) {
-    let to = hidden(g);
+    let to = g.hidden();
     for ch in s.chars() {
         if ch == ' ' { x += 4; continue; }
         let f = face(ch);
@@ -120,10 +109,7 @@ pub fn text(g: &mut Gfx, mut x: i32, y: i32, s: &str, c: u8) {
 pub fn text_right(g: &mut Gfx, x: i32, y: i32, s: &str, c: u8) { text(g, x - text_w(s), y, s, c); }
 
 #[inline(never)]
-pub fn fill(g: &mut Gfx, x: i32, y: i32, w: i32, h: i32, c: u8) { g.set_color(c); g.fill_rect(x as _, y as _, w as _, h as _); }
-// The library takes 32-bit numbers and then cuts them short again.
-pub fn line(g: &mut Gfx, x: i32, y: i32, x1: i32, y1: i32) { g.line(x as _, y as _, x1 as _, y1 as _); }
-pub fn frame(g: &mut Gfx, x: i32, y: i32, w: i32, h: i32) { g.rect(x as _, y as _, w as _, h as _); }
+pub fn fill(g: &mut Gfx, x: i32, y: i32, w: i32, h: i32, c: u8) { g.set_color(c); g.fill_rect(x, y, w, h); }
 /// Builds made with LK_FPS set are for testing: wild kin come at every step, and there are numbers in the corner.
 pub const TEST: bool = option_env!("LK_FPS").is_some();
 /// Pictures a second, deepest stack and most memory used, in the corner. `last` is when the previous one was drawn.
@@ -142,7 +128,7 @@ pub fn panel(g: &mut Gfx, x: i32, y: i32, w: i32, h: i32) {
     fill(g, x + 1, y, w - 2, h, INK);
     fill(g, x, y + 1, w, h - 2, INK);
     g.set_color(WOOD);
-    frame(g, x + 1, y + 1, w - 2, h - 2);
+    g.rect(x + 1, y + 1, w - 2, h - 2);
     fill(g, x + 3, y + 3, w - 6, h - 6, NAVY);
 }
 /// A bar, `n` of `max` full.
