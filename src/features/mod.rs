@@ -26,6 +26,7 @@ use puzzle::Room;
 pub mod bicycle;
 pub mod candlewood;
 pub mod cooking;
+pub mod feats;
 pub mod festival;
 pub mod flame;
 pub mod friendship;
@@ -45,7 +46,8 @@ pub mod wardrobe;
 /// Every feature. The order counts where two of them answer the same hook:
 /// - lessons before rekindle: a keeper gives what they promised before asking for a rematch.
 /// - bicycle before skills: a flight cools the buns, and skills then takes the flight off the queue.
-/// - gather before rekindle before leaf: only the first piece of news on arriving is shown.
+/// - festival and feats before gather, rekindle and leaf: only the first piece of news on arriving is shown, and those
+///   two say theirs just once.
 /// - friendship first: it hears how every battle ended, whoever deals with it.
 /// - village before gather: a new day may bring a new gathering.
 /// - the story in the order its maps are numbered, with Candlewood after it, and then
@@ -57,6 +59,8 @@ static FEATURES: &[&Feature] = &[
     &bicycle::FEATURE,
     &skills::FEATURE,
     &puzzle::FEATURE,
+    &festival::FEATURE,
+    &feats::FEATURE,
     &gather::FEATURE,
     &rekindle::FEATURE,
     &leaf::FEATURE,
@@ -65,7 +69,6 @@ static FEATURES: &[&Feature] = &[
     &cooking::FEATURE,
     &treasure::FEATURE,
     &letters::FEATURE,
-    &festival::FEATURE,
     &story::corrie::FEATURE,
     &story::trials_home::FEATURE,
     &story::trials_isles::FEATURE,
@@ -75,6 +78,7 @@ static FEATURES: &[&Feature] = &[
     &story::legends_b::FEATURE,
     &story::watch::FEATURE,
     &candlewood::FEATURE,
+    &feats::PAGE,
     #[cfg(test)]
     &story::proving::FEATURE,
 ];
