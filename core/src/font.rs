@@ -1,7 +1,7 @@
 //! The game's letters, and how text is broken into lines, so that it sits the same way on every screen.
 #[cfg(target_arch = "ez80")]
 use crate::int::i32;
-use alloc::{format, string::String, vec, vec::Vec};
+use alloc::{string::String, vec, vec::Vec};
 
 /// A letter: its width and height, the empty rows above it, and its rows with the leftmost dot in the top bit.
 #[derive(Clone, Copy)]
@@ -43,19 +43,19 @@ pub fn face(ch: char) -> &'static Face { FACES.get(ch as usize).filter(|f| f.w >
 pub fn has_glyph(ch: char) -> bool { ch == ' ' || ch == '\n' || FACES.get(ch as usize).is_some_and(|f| f.w > 0) }
 pub fn text_w(s: &str) -> i32 { s.chars().map(|c| if c == ' ' { 4 } else { face(c).w as i32 + 1 }).sum() }
 
+/// Breaks a text into lines no wider than `w`. A line is a slice of the text until it is done, so this is quick and small.
 pub fn wrap(s: &str, w: i32) -> Vec<String> {
     let mut out = vec![];
-    for para in s.split('\n') {
-        let mut line = String::new();
-        for word in para.split(' ') {
-            let cand = if line.is_empty() { word.into() } else { format!("{line} {word}") };
-            if text_w(&cand) > w && !line.is_empty() {
-                out.push(core::mem::replace(&mut line, word.into()));
-            } else {
-                line = cand;
-            }
-        }
-        out.push(line);
+    // Where the line and the word being looked at begin, and where the line ends.
+    let (mut line, mut end, mut word) = (0, 0, 0);
+    for i in 0..=s.len() {
+        let c = s.as_bytes().get(i).copied().unwrap_or(b'\n');
+        if c != b' ' && c != b'\n' { continue; }
+        if line == end { (line, end) = (word, i); }
+        else if text_w(&s[line..i]) > w { out.push(s[line..end].into()); (line, end) = (word, i); }
+        else { end = i; }
+        word = i + 1;
+        if c == b'\n' { out.push(s[line..end].into()); (line, end) = (word, word); }
     }
     out
 }

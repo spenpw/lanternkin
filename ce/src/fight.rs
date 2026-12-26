@@ -5,6 +5,8 @@ use alloc::{boxed::Box, format, string::String, vec::Vec};
 use ferrisce::{gfx::Gfx, keypad as key, time};
 use lanternkin_core::{battle::*, data::*, edition::LITE, font::{text_w, wrap}, stage::{Stage, Ui}, Pad};
 
+extern "C" { fn zx0_Decompress(to: *mut u8, from: *const u8); }
+
 const UP: [u8; 2] = [MINE, FOE];
 const FEET: [(i32, i32); 2] = [(82, 176), (252, 134)];
 /// Ten ways out from the middle, 64 long.
@@ -22,7 +24,7 @@ type Foot = (Ui, usize, usize, usize);
 
 /// Makes ready for a battle. Apart from `run`, so that what is only needed here doesn't stay on the stack.
 #[inline(never)]
-pub fn stage(foe: Foe, mine: Vec<Kin>, theirs: Vec<Kin>) -> Box<Stage> { Box::new(Stage::new(Battle::new(&LITE, foe, mine, theirs), false, |s| wrap(s, 296))) }
+pub fn stage(sky: Weather, foe: Foe, mine: Vec<Kin>, theirs: Vec<Kin>) -> Box<Stage> { Box::new(Stage::new(Battle::under(&LITE, sky, foe, mine, theirs), false, |s| wrap(s, 296))) }
 
 /// Fights to the end. False if the player switched the game off half-way.
 #[inline(never)]
@@ -71,7 +73,9 @@ impl Show {
             }
         }
         g.wait();
-        rows(g, 0, self.back);
+        // It is squeezed so well that unpacking it onto the screen takes no longer than copying it would.
+        // SAFETY: the exporter squeezed the 180 rows above the window, and the screen has 240.
+        if !self.back.is_empty() { unsafe { zx0_Decompress(hidden(g), self.back.as_ptr()); } }
         self.colours(g, st, first);
         for s in [1, 0] { self.kin(g, st, s); }
         self.strike(g, st);
@@ -256,7 +260,8 @@ fn outlook(g: &mut Gfx, st: &Stage) {
     if reaction(foe.status, m.ty).is_some() { tag.push("Reaction!") }
     if sky > 1.0 { tag.push("Weather helps") } else if sky < 1.0 { tag.push("Weather hurts") }
     if tag.is_empty() { return; }
-    let s = tag.join(", ");
+    let mut s = String::from(tag[0]);
+    for t in &tag[1..] { s.push_str(", "); s.push_str(t); }
     panel(g, 2, 161, text_w(&s) + 16, 19);
     text(g, 10, 166, &s, if e > 1.0 || (e == 1.0 && tag[0] != "Weather hurts") { AMBER } else { DIM });
 }

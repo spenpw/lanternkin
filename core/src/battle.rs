@@ -320,6 +320,7 @@ impl Battle {
         if sky != Weather::Clear && sky != self.sky { self.say(format!("{l}'s {}!", t.info().0)); self.call_sky(sky, charm == VANE); }
         if t == Trait::Quickstep { self.side[s].stage[2] = 1; self.say(format!("{l}'s Quickstep! It darts in.")); }
     }
+#[inline(never)]
     pub fn call_sky(&mut self, w: Weather, long: bool) {
         self.sky = w;
         self.sky_left = if long { 9 } else { 5 };
@@ -340,6 +341,7 @@ impl Battle {
         let run = if i == 2 && matches!((k.talent(), self.sky), (Trait::SunRunner, Weather::Sun) | (Trait::WindRider, Weather::Gale)) { 1.5 } else { 1.0 };
         k.stat(i) as f32 * m * c * charm * run
     }
+#[inline(never)]
     pub fn cost(&self, s: usize, mv: &Move) -> i32 { mv.cost - if mv.cost >= 2 && self.kin(s).talent() == Trait::Frugal { 1 } else { 0 } }
     pub fn estimate(&self, s: usize, mv: &Move) -> f32 {
         if mv.pow == 0 { return 0.0; }
@@ -358,6 +360,7 @@ impl Battle {
         self.kin(s).moves.get(i).is_some_and(|&m| self.cost(s, &MOVES[m as usize]) <= self.side[s].focus) && self.trick.is_none_or(|t| (t.allowed)(self, s, i))
     }
 
+#[inline(never)]
     fn foe_choice(&self, rng: &mut Rng) -> Action {
         let skill = match self.foe { Foe::Wild => 10, Foe::Keeper(k) => (self.edition.keeper)(k).map_or(50, |k| k.skill), Foe::Boss => 85, Foe::Rare(_) => 70, Foe::Trial(r) => (45 + r * 3).min(95) };
         let skill = (skill as i32 + if self.foe.wild() { 0 } else { self.edge }).clamp(5, 98) as u32;
@@ -501,6 +504,7 @@ impl Battle {
         self.settle();
     }
 
+#[inline(never)]
     fn turn_end(&mut self, s: usize) {
         self.side[s].brace = false;
         if !self.kin(s).alive() { return; }
@@ -566,6 +570,7 @@ impl Battle {
         self.step(Step::Hp(s, hp));
     }
 
+#[inline(never)]
     fn act(&mut self, s: usize, i: usize, rng: &mut Rng) {
         let l = self.label(s);
         match self.kin(s).status {
@@ -710,6 +715,7 @@ impl Battle {
     }
 
     /// Resolve anyone who guttered out this turn.
+#[inline(never)]
     pub fn settle(&mut self) {
         if !self.kin(1).alive() {
             let l = self.label(1);
@@ -743,6 +749,7 @@ impl Battle {
         self.enter(0, i);
     }
 
+#[inline(never)]
     fn award(&mut self) {
         let sp = self.kin(1).sp;
         self.downed.push(sp);
@@ -765,10 +772,12 @@ impl Battle {
             else if told != Some(gain) {
                 told = Some(gain);
                 let names: Vec<&str> = gains.iter().filter(|g| g.0 != out && g.1 == gain).map(|g| self.mine[g.0].name()).collect();
-                self.say(match names.split_last() {
-                    Some((last, rest)) if !rest.is_empty() => format!("{} and {last} gained {gain} glow each.", rest.join(", ")),
-                    _ => format!("{n} gained {gain} glow."),
-                });
+                let mut s = String::new();
+                for (i, n) in names.iter().enumerate() {
+                    if i > 0 { s.push_str(if i + 1 == names.len() { " and " } else { ", " }); }
+                    s.push_str(n);
+                }
+                self.say(format!("{s} gained {gain} glow{}.", if names.len() > 1 { " each" } else { "" }));
             }
             self.mine[i].xp += gain;
             while self.mine[i].lvl < MAX_LVL && self.mine[i].xp >= self.mine[i].xp_need() {
@@ -814,6 +823,7 @@ impl Battle {
     }
 
     /// Returns true when the battle ended.
+#[inline(never)]
     fn offer(&mut self, item: usize, rng: &mut Rng) -> bool {
         self.say(format!("You hold out {}...", a(ITEMS[item].name)));
         if !self.foe.wild() {

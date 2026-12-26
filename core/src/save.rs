@@ -4,6 +4,7 @@
 use crate::int::i32;
 use crate::battle::{Kin, MAX_LVL};
 use crate::data::*;
+use crate::tale;
 use alloc::vec::Vec;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -14,17 +15,18 @@ pub struct Save {
     pub bag: [i32; N_ITEMS],
     pub party: Vec<Kin>,
     pub lodge: Vec<Kin>,
-    /// Which keepers have been beaten.
-    pub beaten: [bool; N_KEEPERS],
-    /// Which things lying about have been picked up, a bit for each.
-    pub found: u64,
+    /// Where to wake up after losing: the map and the tile.
+    pub home: (u8, u8, u8),
+    /// What has happened so far, by the full game's own numbers: keepers beaten come first.
+    pub flags: tale::Flags,
     /// Goes up with every save, so that the latest of several can be told.
     pub stamp: u32,
 }
 
 /// The format's own number is at the end; raise it when the format changes, and keep reading the old ones.
-const MARK: [u8; 4] = *b"LKS2";
-/// Without `found` and `stamp`.
+const MARK: [u8; 4] = *b"LKS3";
+/// From before there was a story: keepers and finds had places of their own, and the first had no finds and no stamp.
+const SECOND: [u8; 4] = *b"LKS2";
 const FIRST: [u8; 4] = *b"LKS1";
 const KIN: usize = 24;
 
@@ -48,6 +50,11 @@ impl Bytes<'_> {
     fn below(&mut self, n: usize) -> Option<u8> { self.u8().filter(|v| (*v as usize) < n) }
     fn four(&mut self, n: usize) -> Option<[u8; 4]> { Some([self.below(n)?, self.below(n)?, self.below(n)?, self.below(n)?]) }
     fn moves(&mut self) -> Option<Vec<u8>> { (0..self.u8()?).map(|_| self.below(MOVES.len())).collect() }
+    fn kins(&mut self) -> Option<Vec<Kin>> {
+        let mut v = Vec::new();
+        for _ in 0..self.u16()? { v.push(self.kin()?); }
+        Some(v)
+    }
     fn kin(&mut self) -> Option<Kin> {
         let sp = self.u16().filter(|s| (*s as usize) < N_SPECIES)?;
         let lvl = self.u8().filter(|l| (1..=MAX_LVL).contains(l))?;
@@ -71,9 +78,9 @@ impl Save {
         o.extend([m, x, y, d]);
         o.extend((self.coins as core::primitive::i32).to_le_bytes());
         for n in self.bag { o.extend((n.clamp(0, 9999) as u16).to_le_bytes()); }
-        o.extend(self.beaten.map(|b| b as u8));
+        o.extend([self.home.0, self.home.1, self.home.2]);
+        o.extend(self.flags);
         for l in [&self.party, &self.lodge] { o.extend((l.len() as u16).to_le_bytes()); for k in l { put(&mut o, k); } }
-        o.extend(self.found.to_le_bytes());
         o.extend(self.stamp.to_le_bytes());
         let s = sum(&o);
         o.extend(s.to_le_bytes());
@@ -82,21 +89,25 @@ impl Save {
     pub fn open(b: &[u8]) -> Option<Save> {
         let (b, s) = b.split_at_checked(b.len().checked_sub(4)?)?;
         if sum(b).to_le_bytes() != *s { return None; }
-        let old = b.starts_with(&FIRST);
-        let mut b = Bytes(b.strip_prefix(if old { &FIRST } else { &MARK })?);
+        let (first, old) = (b.starts_with(&FIRST), !b.starts_with(&MARK));
+        let mut b = Bytes(b.strip_prefix(if first { &FIRST } else if old { &SECOND } else { &MARK })?);
         let at = (b.u8()?, b.u8()?, b.u8()?, b.below(4)?);
-        let coins = core::primitive::i32::from_le_bytes([b.u8()?, b.u8()?, b.u8()?, b.u8()?]) as i32;
-        let (mut bag, mut beaten) = ([0; N_ITEMS], [false; N_KEEPERS]);
+        let coins = core::primitive::i32::from_le_bytes([b.u8()?, b.u8()?, b.u8()?, b.u8()?]).clamp(0, 999_999) as i32;
+        let (mut bag, mut flags, mut home) = ([0; N_ITEMS], [0; 32], tale::HEARTH);
         for n in &mut bag { *n = b.u16()? as i32; }
-        for f in &mut beaten { *f = b.below(2)? == 1; }
-        let party: Vec<Kin> = (0..b.u16()?).map(|_| b.kin()).collect::<Option<_>>()?;
-        let lodge = (0..b.u16()?).map(|_| b.kin()).collect::<Option<_>>()?;
-        let (mut found, mut stamp) = (0, 0);
-        if !old {
-            for i in 0..8 { found |= (b.u8()? as u64) << (i * 8); }
-            for i in 0..4 { stamp |= (b.u8()? as u32) << (i * 8); }
+        if old {
+            for k in 0..N_KEEPERS { if b.below(2)? == 1 { tale::mark(&mut flags, k as u8, true); } }
+            tale::mark(&mut flags, tale::F_START, true);
+        } else {
+            home = (b.u8()?, b.u8()?, b.u8()?);
+            for f in &mut flags { *f = b.u8()?; }
         }
-        ((1..=6).contains(&party.len()) && b.0.is_empty()).then_some(Save { at, coins, bag, party, lodge, beaten, found, stamp })
+        let (party, lodge) = (b.kins()?, b.kins()?);
+        let mut stamp = 0;
+        if old && !first { for i in 0..8 { let found = b.u8()?; for k in 0..8 { if i < 5 && found >> k & 1 > 0 { tale::mark(&mut flags, 40 + i * 8 + k, true); } } } }
+        if !first { for i in 0..4 { stamp |= (b.u8()? as u32) << (i * 8); } }
+        // Only someone who hasn't chosen their first kin yet walks alone.
+        (party.len() <= 6 && !(party.is_empty() && tale::has(&flags, tale::F_START)) && b.0.is_empty()).then_some(Save { at, coins, bag, party, lodge, home, flags, stamp })
     }
 }
 
@@ -112,21 +123,30 @@ mod tests {
             k.taught.push(5);
             k
         }).collect() };
-        let mut s = Save { at: (2, 11, 13, 3), coins: 123456, bag: [7; N_ITEMS], party: kin(6), lodge: kin(300), beaten: [false; N_KEEPERS], found: 0x8000_0000_0000_0401, stamp: 70000 };
-        s.beaten[3] = true;
+        let mut s = Save { at: (2, 11, 13, 3), coins: 123456, bag: [7; N_ITEMS], party: kin(6), lodge: kin(300), home: (3, 4, 5), flags: [0; 32], stamp: 70000 };
+        for f in [3, 80, 41, 169] { tale::mark(&mut s.flags, f, true); }
         s
     }
     #[test]
     fn comes_back_as_it_was() { let s = some(); assert_eq!(Save::open(&s.pack()), Some(s)); }
     #[test]
-    fn the_first_format_still_opens() {
+    fn the_older_formats_still_open() {
         let mut s = some();
+        (s.home, s.flags) = (tale::HEARTH, [0; 32]);
+        for f in [3, 80, 41, 50] { tale::mark(&mut s.flags, f, true); }
         let b = s.pack();
-        let mut b = b[..b.len() - 16].to_vec();
-        b[..4].copy_from_slice(&FIRST);
-        b.extend(sum(&b).to_le_bytes());
-        (s.found, s.stamp) = (0, 0);
-        assert_eq!(Save::open(&b), Some(s));
+        // The keepers' bytes took the place of the hearth and the flags, and the finds came before the stamp.
+        let (from, to) = (12 + N_ITEMS * 2, b.len() - 8);
+        for mark in [SECOND, FIRST] {
+            let mut o = b[..from].to_vec();
+            o[..4].copy_from_slice(&mark);
+            o.extend((0..N_KEEPERS).map(|k| (k == 3) as u8));
+            o.extend(&b[from + 35..to]);
+            if mark == SECOND { o.extend((1u64 << 1 | 1 << 10).to_le_bytes()); o.extend(70000u32.to_le_bytes()); }
+            else { s.stamp = 0; for f in [41, 50] { tale::mark(&mut s.flags, f, false); } }
+            o.extend(sum(&o).to_le_bytes());
+            assert_eq!(Save::open(&o), Some(s.clone()));
+        }
     }
     #[test]
     fn damage_is_refused() {

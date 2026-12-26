@@ -86,7 +86,7 @@ pub enum Fx {
     Spend,
 }
 /// A name with "a" or "an" in front.
-pub fn a(name: &str) -> String { format!("{} {name}", if name.starts_with(['A', 'E', 'I', 'O', 'U']) { "an" } else { "a" }) }
+pub fn a(name: &str) -> String { format!("{} {name}", if matches!(name.as_bytes().first(), Some(b'A' | b'E' | b'I' | b'O' | b'U')) { "an" } else { "a" }) }
 pub const STAT: [&str; 3] = ["Attack", "Guard", "Speed"];
 
 pub struct Move { pub name: &'static str, pub ty: Ty, pub pow: i32, pub cost: i32, pub acc: u32, pub fx: Fx, pub desc: &'static str }

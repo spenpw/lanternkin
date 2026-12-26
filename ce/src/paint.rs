@@ -3,7 +3,7 @@ use lanternkin_core::int::i32;
 use ferrisce::gfx::Gfx;
 use lanternkin_core::{data::Ty, font::{face, text_w}};
 
-// Which of the 256 colours belong to whom; the first four and HERO to PETS must match examples/ce_assets.rs.
+// Which of the 256 colours belong to whom; the first four and HERO to PETS must match examples/ce_assets/main.rs.
 pub const INK: u8 = 1;
 pub const CREAM: u8 = 2;
 pub const AMBER: u8 = 3;
@@ -67,11 +67,10 @@ pub fn hidden(_: &mut Gfx) -> *mut u8 {
     // SAFETY: GraphX keeps the address of the 320x240 buffer it draws to here, and a `Gfx` shows it is running.
     unsafe { *(0xE30014 as *const *mut u8) }
 }
-/// Copies `n` finished rows to the top of the hidden screen, from row `y` on.
-pub fn rows(g: &mut Gfx, y: usize, from: &[u8]) {
-    let n = from.len().min((240 - y.min(240)) * 320);
-    // SAFETY: the buffer has 240 rows of 320 bytes, and `n` stops at the last.
-    unsafe { core::ptr::copy_nonoverlapping(from.as_ptr(), hidden(g).add(y * 320), n); }
+/// The screen being shown, laid out the same way.
+pub fn shown(_: &mut Gfx) -> *const u8 {
+    // SAFETY: as above; this is the address that the display itself reads from.
+    unsafe { *(0xE30010 as *const *const u8) }
 }
 
 /// A finished piece of the screen, put away to be drawn again: far quicker than windows and letters are.

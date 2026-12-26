@@ -20,5 +20,6 @@ pub mod pad;
 pub mod roster;
 pub mod save;
 pub mod stage;
+pub mod tale;
 pub mod walk;
 pub use pad::Pad;

@@ -22,7 +22,8 @@ impl Pic {
             let Some(e) = (0..two(0)? as usize).map(|e| 2 + e * 4).find(|e| two(*e) == Some(sp)) else { continue };
             let at = two(e + 2)? as usize;
             let (n, w, h) = (*b.get(at)? as usize, *b.get(at + 1)? as usize, *b.get(at + 2)? as usize);
-            let mut pal: Vec<u16> = (0..n).map(|c| two(at + 3 + c * 2)).collect::<Option<_>>()?;
+            let mut pal = Vec::with_capacity(n);
+            for c in 0..n { pal.push(two(at + 3 + c * 2)?); }
             if gild { for c in &mut pal { *c = blend(*c, rgb(0xffd060), 13); } }
             let from = b.get(at + 3 + n * 2..)?;
             let mut dots = vec![0; 2 + w * h];

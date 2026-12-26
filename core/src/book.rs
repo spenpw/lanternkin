@@ -7,6 +7,11 @@ use alloc::{boxed::Box, vec::Vec};
 
 const MARK: &[u8; 4] = b"LKB2";
 
+/// Text from a file. Files only have plain letters, so anything else means that this isn't text.
+pub fn plain(b: &[u8]) -> &str {
+    // SAFETY: plain letters are always sound UTF-8. The full check would be a lot of code on a small machine.
+    if b.iter().all(|c| *c < 128) { unsafe { core::str::from_utf8_unchecked(b) } } else { "?" }
+}
 pub struct Reader { b: &'static [u8], at: usize }
 impl Reader {
     pub fn new(b: &'static [u8]) -> Self { Reader { b, at: 0 } }
@@ -15,10 +20,16 @@ impl Reader {
     pub fn u8(&mut self) -> u8 { self.at += 1; self.b[self.at - 1] }
     pub fn u16(&mut self) -> u16 { u16::from_le_bytes([self.u8(), self.u8()]) }
     fn u32(&mut self) -> u32 { self.u16() as u32 | (self.u16() as u32) << 16 }
+    /// The next `n` bytes, or as many as there are.
+    pub fn bytes(&mut self, n: usize) -> &'static [u8] {
+        let from = self.at.min(self.b.len());
+        self.at = (from + n).min(self.b.len());
+        &self.b[from..self.at]
+    }
     pub fn text(&mut self) -> &'static str {
         let n = self.u16() as usize;
         self.at += n;
-        core::str::from_utf8(&self.b[self.at - n..self.at]).unwrap_or("?")
+        plain(self.b.get(self.at - n..self.at).unwrap_or(b"?"))
     }
     fn maybe(&mut self) -> Option<u16> { match self.u16() { u16::MAX => None, n => Some(n) } }
 }

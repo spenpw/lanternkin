@@ -10,8 +10,8 @@ pub const RIGHT: u8 = 3;
 pub fn delta(d: u8) -> (i32, i32) {
     [(0, -1), (0, 1), (-1, 0), (1, 0)][d as usize & 3]
 }
-pub fn solid(c: char) -> bool { !".,:\"_rxosu=nDVq".contains(c) }
-pub fn wild_tile(c: char) -> bool { "\"un".contains(c) }
+pub fn solid(c: char) -> bool { !matches!(c, '.' | ',' | ':' | '"' | '_' | 'r' | 'x' | 'o' | 's' | 'u' | '=' | 'n' | 'D' | 'V' | 'q') }
+pub fn wild_tile(c: char) -> bool { matches!(c, '"' | 'u' | 'n') }
 
 /// Pixels to a tile, on screens with one pixel to a logical unit.
 pub const TILE: i32 = 16;
