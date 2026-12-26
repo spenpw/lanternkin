@@ -23,6 +23,7 @@ use crate::engine::gfx::Canvas;
 use crate::engine::pad::Pad;
 use crate::features::cooking;
 use crate::features::flame::Reading;
+use crate::features::hearth;
 use crate::features::lessons;
 use crate::features::names::Naming;
 use crate::features::nursery;
@@ -64,6 +65,8 @@ pub(crate) enum Menu {
     Cook(cooking::Pot),
     /// Who sits by the fire in the Warming House: the cursor among the party and the lodge.
     Fireside(usize),
+    /// Furniture for the player's own cottage.
+    Hearth(hearth::Page),
 }
 
 /// What a page made of the buttons.
@@ -141,6 +144,7 @@ impl Game {
             Menu::Wardrobe(page) => turn.close = page.keys(self, pad),
             Menu::Cook(pot) => turn.close = self.cook(pot, pad),
             Menu::Fireside(cursor) => self.choose_guests(cursor, pad, &mut turn),
+            Menu::Hearth(page) => page.keys(self, pad, &mut turn),
         }
         if turn.leave {
             return self.menu.clear();
@@ -227,5 +231,6 @@ fn draw_menu(g: &Game, c: &mut Canvas, page: &Menu) {
         Menu::Wardrobe(page) => page.draw(g, c),
         Menu::Cook(pot) => g.draw_pot(c, pot),
         Menu::Fireside(cursor) => nursery::draw_list(g, c, *cursor),
+        Menu::Hearth(page) => page.draw(g, c),
     }
 }

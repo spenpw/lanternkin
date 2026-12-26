@@ -4,7 +4,7 @@ use crate::data::{keeper, look, Look};
 use crate::engine::gfx::{Canvas, Sprite, CREAM, INK, RES};
 use crate::features::wardrobe;
 use crate::features::{hooks, skills, village};
-use crate::kin;
+use crate::kin::{self, Kin};
 use crate::world::houses::region;
 use crate::world::maps::{delta, wild_tile, Entity, Thing, DOWN, F_BEACON, LEFT, WICK};
 use crate::world::tiles::{hash, P};
@@ -57,6 +57,13 @@ impl Figure {
 
     pub fn person(x: i32, y: i32, look: Look, dir: u8) -> Figure {
         Figure::at(x, y, What::Person(look, dir))
+    }
+
+    /// A kin, this many 48ths of the way between two tiles.
+    pub fn kin(kin: &Kin, (from, to): ((i32, i32), (i32, i32)), step: i32, dir: u8) -> Figure {
+        let (x, y) = slide(from, to, step);
+        let bob = (step / 12) % 2;
+        Figure { depth: y, x, y, what: What::Kin(kin.kind, dir, bob, kin.gild) }
     }
 
     pub fn mark(x: i32, y: i32, ready: bool) -> Figure {
