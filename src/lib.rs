@@ -1,34 +1,22 @@
-pub mod gfx;
-pub mod kin_art;
-pub mod kin_kit;
-pub mod roster;
-pub mod data;
+//! Lanternkin, an original little RPG. `game::Game` is all of it: give it the buttons sixty times a second, and take a
+//! picture, sound and now and then a save from it. It knows no files, keys or windows. Those belong to src/main.rs.
+//!
+//! docs/ARCHITECTURE.md is a map of these modules, and CONTRIBUTING.md shows how to add things.
 pub mod battle;
-pub mod audio;
-mod score;
-pub mod maps;
-pub mod isles;
-pub mod puzzle;
-pub mod puzzle_art;
-pub mod skill_art;
-pub mod skills;
-pub mod tiles;
-pub mod houses;
-pub mod arena;
-pub mod host;
-pub mod worldmap;
+pub mod data;
+pub mod engine;
+pub mod features;
+pub mod flags;
 pub mod game;
+pub mod kin;
+pub mod menus;
+pub mod platform;
 pub mod story;
-pub mod village;
-pub mod bicycle;
-pub mod bicycle_art;
-pub mod flame;
-pub mod gather;
-pub mod guide;
-pub mod leaf;
-pub mod candlewood;
-pub mod candle_art;
-pub mod lessons;
-pub mod names;
-pub mod rekindle;
-pub mod web;
+pub mod world;
+
+// The unit tests share their helpers with the tests in tests/, which know this crate by its name.
+#[cfg(test)]
+extern crate self as lanternkin;
+#[cfg(test)]
+#[path = "../tests/common/mod.rs"]
+mod common;

@@ -1,0 +1,120 @@
+//! Favours people ask for, and what they give in return.
+use super::*;
+use Ty::*;
+
+pub enum Goal {
+    Bring(usize, i32),
+    Befriend(u16),
+    Friends(usize),
+    Defeat(Ty, i32),
+    Blaze(i32),
+}
+
+pub enum Prize {
+    Item(usize, i32),
+    Charm(u8),
+}
+
+pub struct Quest {
+    pub name: &'static str,
+    pub place: &'static str,
+    pub ask: &'static str,
+    pub goal: Goal,
+    pub done: &'static str,
+    pub prize: Prize,
+    pub coins: i32,
+}
+
+pub const QUESTS: &[Quest] = &[
+    Quest {
+        name: "Thistle Tea",
+        place: "Fernway",
+        ask: "My tea has gone weak as rain. Would you bring me 4 Petals? Moss and Glow kin leave them behind.",
+        goal: Goal::Bring(0, 4),
+        done: "Oh, that's a proper brew! Here, take some honey for the road.",
+        prize: Prize::Item(HONEY, 3),
+        coins: 60,
+    },
+    Quest {
+        name: "Night Light",
+        place: "Mossmere",
+        ask: "My little one can't sleep without a night light. Befriend a Dimlet and show us how you did it?",
+        goal: Goal::Befriend(14),
+        done: "Look at it snuggle in! You must take this knot. I tied it while I waited.",
+        prize: Prize::Charm(FOCUS_KNOT),
+        coins: 80,
+    },
+    Quest {
+        name: "Stone Practice",
+        place: "Kilnrow",
+        ask: "I grind blades, but there's no challenge left. Best 6 Stone kin, then tell me about it.",
+        goal: Goal::Defeat(Stone, 6),
+        done: "Six! I can hear it in your voice. Take my second-best whetstone.",
+        prize: Prize::Charm(WHETSTONE),
+        coins: 120,
+    },
+    Quest {
+        name: "Cold Ovens",
+        place: "Kilnrow",
+        ask: "The bakery ovens keep dying. 6 Cinders would see us through the week.",
+        goal: Goal::Bring(1, 6),
+        done: "Feel that heat! This stone's been in the oven forty years. It never cools now.",
+        prize: Prize::Charm(WARM_STONE),
+        coins: 100,
+    },
+    Quest {
+        name: "Ten Friends",
+        place: "Mossmere Hearth",
+        ask: "I keep a guest book for kin. Befriend 10 different kinds and I'll put you on the first page.",
+        goal: Goal::Friends(10),
+        done: "Ten names, ten pawprints. These lanterns are for the next ten.",
+        prize: Prize::Item(BRIGHT, 5),
+        coins: 150,
+    },
+    Quest {
+        name: "Storm Study",
+        place: "Gullstep Shore",
+        ask: "I'm charting how storms move. Best 5 Spark kin so I can watch the sky while you do.",
+        goal: Goal::Defeat(Spark, 5),
+        done: "Marvellous readings! Take my spare vane. The weather will listen to you now.",
+        prize: Prize::Charm(VANE),
+        coins: 160,
+    },
+    Quest {
+        name: "Growing Up",
+        place: "Saltspire",
+        ask: "I paint kin at the moment they blaze up. Help 3 of yours do it and describe each one to me.",
+        goal: Goal::Blaze(3),
+        done: "Hold still, I'm getting the last one down... There. This locket held my first sketch.",
+        prize: Prize::Charm(LOCKET),
+        coins: 200,
+    },
+    Quest {
+        name: "The Lost Lamb",
+        place: "Whisperwood",
+        ask: "One of my flock walked into a cloud and never walked out. If you befriend a Drizzlamb, I'll know it's \
+            safe.",
+        goal: Goal::Befriend(28),
+        done: "That's her! She likes you better. That's all right. Take my coat button to remember us.",
+        prize: Prize::Charm(OAK_BUTTON),
+        coins: 120,
+    },
+    Quest {
+        name: "Echoes Below",
+        place: "Sunken Vault",
+        ask: "The shadows down here repeat everything I say. Best 8 Gloom kin and maybe I'll get some peace.",
+        goal: Goal::Defeat(Gloom, 8),
+        done: "...Hello? Hello! No echo! Here, I chipped this off the ceiling.",
+        prize: Prize::Charm(PRISM),
+        coins: 300,
+    },
+    Quest {
+        name: "Island Naturalist",
+        place: "Wickhollow",
+        ask: "My life's work is a book of every kin on Tarnholm. I've drawn four. Could you befriend 30 kinds?",
+        goal: Goal::Friends(30),
+        done: "Thirty! I shall need a bigger book. This wick has never once gone out. It's yours.",
+        prize: Prize::Charm(LAST_WICK),
+        coins: 800,
+    },
+];

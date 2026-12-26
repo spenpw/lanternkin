@@ -1,0 +1,61 @@
+# How the code fits together
+
+The game is a library that knows no files, keys or windows. `game::Game` gets the buttons sixty times a second with
+`tick`, and hands back a picture (`canvas`), sound (`synth`) and now and then a save as text (`save_out`). Two shells
+run it: `src/main.rs` with SDL2 on desktops and handhelds, and `src/platform/web.rs` with `web/` in a browser.
+
+```
+main.rs, platform/   web/          the shells
+        |
+      game/  ---- menus/           the loop, and what opens over it
+        |
+    features/  story/              what the game is made of, asked through hooks
+        |
+  battle/  world/  kin/  data/     rules, places, creatures, tables
+        |
+      engine/                      pictures, sound, chance, buttons
+```
+
+Each row leans on the ones below it. That is a habit, not something the compiler checks: a table may name a function
+that takes a `Game`, for one.
+
+## Modules
+
+| Folder | What is in it |
+|---|---|
+| `engine/` | `gfx/` (canvas, font, colours, and the painter that turns shapes into pixel art), `audio` (the synth), `score` (tunes), `rng`, `pad` |
+| `data/` | Tables only: types, moves, species, roster, items, favours, keepers, looks |
+| `kin/` | One creature that belongs to somebody. `art` paints and caches them; `kit/` has the body plans and parts |
+| `world/` | `maps` says what a map is, `home` and `isles` draw them, `patches` changes them from outside. `tiles/`, `houses` and `trees` paint them, `worldmap/` is the map screen |
+| `battle/` | Rules without drawing. `turn` runs a turn and lists `Step`s; `strike`, `power`, `foe`, `lantern` and `glow` are its parts. `arena/` plays the steps back on screen and takes commands |
+| `game/` | `mod` has the state and `tick`. `walking`, `talking`, `events`, `fights`, `travel`, `saving` and `title` are what can go on, `drawing`, `scene` and `figures` how it looks |
+| `menus/` | One page per file. `mod` opens and closes them, `parts` is shared |
+| `features/` | One feature per file or folder. `mod` has the `Feature` table and the list, `hooks` asks each in turn |
+| `story/` | The new story in chunks, which are features too. `mod` is their guide, `proving` an example that only exists in tests |
+| `platform/` | `host` (messages between game and shell), `web`, and `main.rs`'s own parts: `sdl`, `input`, `bindings`, `savefile` |
+| `flags.rs` | Every story flag and nook number |
+
+## A frame
+
+`Game::tick` reads the buttons, then does one thing according to `mode`: title, open world, battle, pastime, Candlewood or a scene. In the
+open world, words on screen come first, then an open menu, the step under way, the next queued `Event`, and last the
+buttons for walking and talking. Features are asked at each point through
+`features/hooks.rs`. Then `game/drawing.rs` paints, from the ground up.
+
+## Things to keep
+
+- **Saves.** Lines of a key and numbers. Keys are only ever added, and numbers of maps, kin, moves, items and flags never
+  change, so new rows go at the end. `tests/old_save.txt` has to go on loading.
+- **The same seed plays the same game.** All chance comes from `Rng`, and the order of the calls counts. `tests/golden.rs`
+  notices any difference.
+- **The core has no input or output** and one dependency, `libloading`, which only the desktop shell uses.
+- **Speed and size.** Whole maps and kin are painted once and cached. The browser file is about 2.6 MB.
+
+## Reading the code
+
+Short names mean the same everywhere: `g` the game, `c` the canvas, `x y w h` a place and a size, `t` time in frames,
+`i` an index. Colours are `0xRRGGBB`. Places on screen are in units of 320 by 240, except where a comment says real
+pixels: `RES` of those make one unit. In painted shapes, single letters such as `E` and `L` are the kinds of shape listed
+in `engine/gfx/painter.rs`.
+
+`#[rustfmt::skip]` protects maps and tables that read better by the row.

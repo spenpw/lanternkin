@@ -1,0 +1,325 @@
+//! Every number the save file remembers things by, in one place: story flags, and nooks.
+//!
+//! A flag says that something has happened, and `Game::flags` holds them all. A nook is something that can be cleared or
+//! found once, like a hedge or a box in the grass, and `Game::cleared` holds those. Numbers are never reused or changed,
+//! or old saves would go wrong. Take a new one from a gap, under the name of whatever it belongs to. A test checks that
+//! no two clash.
+
+/// Room in the save for flags and for nooks.
+pub const N_FLAGS: usize = 256;
+pub const N_NOOKS: usize = 96;
+
+/// `NAME = 5;` names one number, and `NAME = 5, 3 of them;` the first of three.
+macro_rules! registry {
+    ($table:ident, $limit:ident: $($(#[$about:meta])* $owner:ident {
+        $($(#[$doc:meta])* $name:ident = $first:literal $(, $count:literal of them)?;)*
+    })*) => {
+        $($(#[$about])* pub mod $owner {
+            $($(#[$doc])* pub const $name: usize = $first;)*
+        })*
+        #[cfg(test)]
+        pub(super) const $table: &[(&str, usize, usize)] = &[$($(
+            (concat!(stringify!($owner), "::", stringify!($name)), $first, 1 $(- 1 + $count)?),
+        )*)*];
+    };
+}
+
+registry! { FLAGS, N_FLAGS:
+    /// The first story.
+    world {
+        /// Each keeper of the first story, beaten: their place in `KEEPERS` is their flag.
+        F_KEEPER = 0, 34 of them;
+        /// Treasures, taken: use `item_flag`.
+        F_ITEM = 40, 40 of them;
+        F_ITEM_MORE = 100, 50 of them;
+        /// Nana's light has been lit, and the first kin has joined.
+        F_START = 80;
+        /// The Moss, Kiln and Salt Lights burn.
+        F_BEACON = 81, 3 of them;
+        /// The Tallow Light burns, and the first story is over.
+        F_END = 84;
+        /// Never set.
+        F_NONE = 90;
+        /// Always set.
+        F_ALWAYS = 91;
+    }
+    puzzle {
+        /// Each room solved, then the chest.
+        F_TUMBLE = 150, 4 of them;
+        F_GALLERY = 154, 4 of them;
+        /// Each room, then the chest and the friend.
+        F_HALL = 158, 6 of them;
+    }
+    skills {
+        /// Each skill learned.
+        F_SKILL = 164, 5 of them;
+        /// The sea has the middle of the causeway. Set as Marlo teaches swimming and unset at the winch, so saves from
+        /// before never see it.
+        F_GAP = 169;
+    }
+    village {
+        /// Each pastime explained, and then the market.
+        F_TOLD = 170, 4 of them;
+        /// Each pastime's keepsake handed over.
+        F_KEEPSAKE = 174, 3 of them;
+    }
+    lessons {
+        F_TOLD_LESSON = 177;
+        F_TOLD_TUTOR = 178;
+    }
+    bicycle {
+        /// The bicycle is the player's.
+        F_BIKE = 179;
+        /// Tansy has shown how to run.
+        F_RUN = 180;
+        /// The buns got there hot.
+        F_BUNS = 181;
+    }
+    rekindle {
+        /// The player has been told how relit lanterns work.
+        F_TOLD = 182;
+    }
+    flame {
+        /// The lantern folder has explained flames.
+        F_TOLD = 183;
+    }
+    candlewood {
+        /// The keeper has explained the wood.
+        F_TOLD = 186;
+        /// The keepsake for winning over all twelve has been handed over.
+        F_KEEPSAKE = 187;
+    }
+    legends_a {
+        AURORYX = 92;
+        FATHOMAW = 93;
+        BOREALISK = 94;
+        ELDERGROVE = 95;
+    }
+    legends_b {
+        THUNDRAUGHT = 96;
+        CALDERON = 97;
+        CHRONOCOG = 98;
+        STARWARDEN = 99;
+        /// Stillwick has been befriended.
+        STILL = 241;
+    }
+    corrie {
+        /// Corrie's seven bouts, in order.
+        FERNWAY = 190;
+        LAKE = 191;
+        OVENS = 192;
+        /// On the pier: a few steps from Ada, and it must not send her away.
+        PIER = 193;
+        /// On the Flats.
+        BASKET = 194;
+        LANDING = 195;
+        STAIRS = 196;
+        /// The letter for old saves has been shown.
+        LETTER = 248;
+    }
+    trials_home {
+        POSY = 197;
+        TOBIT = 198;
+        RUNA = 199;
+        DUNSTAN = 200;
+        NETTIE = 201;
+        GWENNA = 202;
+        JEM = 203;
+        PERRIN = 204;
+        /// The Wardens' keepsakes, in the order of `KEEPSAKES`. The last three are handed over by trials_isles.
+        WHISTLE = 234;
+        GLOVE = 235;
+        BELL = 236;
+        SCARF = 237;
+        GLASS = 238;
+        COAL = 239;
+    }
+    trials_isles {
+        /// Eluned and Osk.
+        ELUNED = 205, 2 of them;
+        /// Ines, Roe and Fitch.
+        INES = 207, 3 of them;
+        /// Ragna, Ottmar and Idris.
+        RAGNA = 210, 3 of them;
+    }
+    bushel {
+        WILF = 213;
+        MAGS = 214;
+        ORRIN = 215;
+        BODKIN = 216;
+        LETTICE = 217;
+        /// Wilf, the second time.
+        WILF_AGAIN = 218;
+        DORRIE = 219;
+        CLEM = 220;
+        HOBDAY = 221;
+        TIBB = 225;
+        SKERRY = 226;
+        SPRAKE = 227;
+        SKERRY_AGAIN = 228;
+    }
+    farwick {
+        /// Mags and Orrin in the Granary.
+        MAGS = 222;
+        ORRIN = 223;
+        /// Wilf has opened the last door.
+        DOOR_OPEN = 224;
+        TIBB = 229;
+        SPRAKE = 230;
+        ADA = 231;
+        /// Wickerlorn is calm, and Farwick is lit.
+        LIT = 232;
+        /// Nana's reply is delivered.
+        REPLY = 233;
+        /// Wickerlorn has been befriended.
+        FRIEND = 240;
+    }
+    watch {
+        /// The four masters, beaten on this climb.
+        MASTER = 242, 4 of them;
+        /// A climb is under way.
+        CLIMB = 246;
+        /// The Long Watch has been won.
+        WON = 247;
+    }
+
+    /// For src/story/proving.rs, which only exists in unit tests. Take these last.
+    proving {
+        GUARD = 249;
+        RIVAL = 250;
+        OATH = 251;
+        LEGEND = 252;
+        DAWN = 253;
+        LATE = 254;
+    }
+}
+
+/// Nooks, by whose map they are on.
+pub mod nooks {
+    #[cfg(test)]
+    use super::{check, N_NOOKS};
+
+    registry! { NOOKS, N_NOOKS:
+        /// On the maps of the first story. The first forty-eight are off the road.
+        world {
+            AROUND = 0, 48 of them;
+            /// Brambles, dark and rock across the main road.
+            ROADS = 48, 4 of them;
+        }
+        skills {
+            /// Nana's words about the first flight home.
+            NANA = 52;
+            /// Each Warden's lesson.
+            TAUGHT = 53, 3 of them;
+        }
+        trials_home {
+            KILN_DARK = 56;
+            KILN_BOX = 57;
+            LOFT_ROCK = 58;
+            LOFT_BOX = 59;
+        }
+        trials_isles {
+            YARD_HEDGE = 60;
+            YARD_BOX = 61;
+            STAIR_ROCK = 62;
+            STAIR_BOX = 63;
+        }
+        bushel {
+            COOPERAGE_DARK = 64;
+            COOPERAGE_BOX = 65;
+            CELLAR_ROCK = 66;
+            CELLAR_BOX = 67;
+        }
+        farwick {
+            GRANARY_DARK = 68;
+            FARWICK_HEDGE = 69;
+            FARWICK_BOX = 70;
+            FARWICK_JAR = 71;
+        }
+        legends_a {
+            SHELF_ROCK = 72;
+            SHELF_BOX = 73;
+            WOOD_HEDGE = 74;
+            WOOD_BOX = 75;
+        }
+        legends_b {
+            BREATH_HEDGE = 76;
+            BREATH_BOX = 77;
+            TEMPER_ROCK = 78;
+            TEMPER_BOX = 79;
+        }
+        watch {
+            HEDGE = 80;
+            HEDGE_BOX = 81;
+            DARK = 82;
+            DARK_BOX = 83;
+        }
+    }
+
+    #[test]
+    fn no_two_nooks_clash() {
+        check(NOOKS, N_NOOKS);
+    }
+}
+
+/// Story flag for the `i`th treasure. The first forty sit below the story flags, the rest above.
+pub const fn item_flag(i: usize) -> usize {
+    if i < 40 {
+        world::F_ITEM + i
+    } else {
+        world::F_ITEM_MORE + i - 40
+    }
+}
+
+/// Every number is taken once, and fits in the save.
+#[cfg(test)]
+fn check(table: &[(&str, usize, usize)], limit: usize) {
+    let mut taken = vec![None; limit];
+    for (name, first, count) in table {
+        for place in &mut taken[*first..first + count] {
+            assert!(place.is_none(), "{name} and {place:?} share a number");
+            *place = Some(name);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::features;
+    use crate::world::maps::{Entity, MAPS};
+
+    fn listed(table: &[(&str, usize, usize)], number: usize) -> bool {
+        table.iter().any(|(_, first, count)| (*first..first + count).contains(&number))
+    }
+
+    #[test]
+    fn no_two_flags_clash() {
+        check(FLAGS, N_FLAGS);
+    }
+
+    #[test]
+    fn whatever_the_game_uses_is_listed() {
+        for feature in features::all() {
+            let duels = feature.duels.iter().map(|duel| duel.flag);
+            let rooms = feature.rooms.iter().map(|room| room.flag);
+            let gates = feature.gates.iter().flat_map(|gate| gate.when.on.iter().chain(gate.when.off).copied());
+            for flag in duels.chain(rooms).chain(gates) {
+                assert!(listed(FLAGS, flag), "flag {flag} is not listed in flags.rs");
+            }
+        }
+        for map in MAPS.iter() {
+            for (_, _, ent) in map.entities {
+                if let Entity::If(when, ..) = ent {
+                    assert!(when.on.iter().chain(when.off).all(|flag| listed(FLAGS, *flag)), "{}", map.name);
+                }
+                match ent.core() {
+                    Entity::Nook(nook, _) => assert!(listed(nooks::NOOKS, *nook), "nook {nook} is not listed"),
+                    Entity::Item(item, ..) => assert!(listed(FLAGS, item_flag(*item)), "treasure {item}"),
+                    Entity::Guardian(_, _, flag) | Entity::Fog(flag) => assert!(listed(FLAGS, *flag), "flag {flag}"),
+                    _ => {}
+                }
+            }
+        }
+    }
+}
