@@ -204,6 +204,12 @@ impl Bot {
             });
             self.step(p[0]);
         }
+        if let Some(Entity::Keeper(k, _)) = MAPS[m].ent(tx, ty) {
+            if self.g.here(m, tx, ty).is_none() && !self.g.flags[*k] {
+                self.catch_up_with(*k);
+                return true;
+            }
+        }
         let (tx, ty) = if counter {
             (tx, ty)
         } else {
@@ -233,6 +239,27 @@ impl Bot {
         self.t(Pad::A);
         self.settle();
         true
+    }
+
+    /// Waits beside the post of a keeper who paces up and down, and speaks to them as soon as they pass.
+    fn catch_up_with(&mut self, keeper: usize) {
+        let (m, x, y) = (self.g.map, self.g.x, self.g.y);
+        for _ in 0..5000 {
+            if self.g.flags[keeper] || self.g.map != m {
+                return;
+            }
+            let beside = (0..4u8).find(|&d| {
+                let (dx, dy) = delta(d);
+                matches!(self.g.here(m, x + dx, y + dy), Some(Entity::Keeper(k, _)) if *k == keeper)
+            });
+            match beside {
+                Some(d) if self.g.dir != d => self.t(BUTTONS[d as usize]),
+                Some(_) => self.t(Pad::A),
+                None => self.t(0),
+            }
+            self.settle();
+        }
+        panic!("{} never came past", KEEPERS[keeper].name);
     }
 
     /// The way there on foot, or with skills if something is across the road: walks up to it, asks a kin, and goes on.
