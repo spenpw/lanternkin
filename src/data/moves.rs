@@ -33,6 +33,48 @@ pub struct Move {
     pub desc: &'static str,
 }
 
+impl Move {
+    /// Whether it is meant for somebody across the field, and may miss them.
+    pub fn aimed(&self) -> bool {
+        self.power > 0 || matches!(self.effect, Effect::Inflict(..) | Effect::Lower(..))
+    }
+
+    /// With two foes, whether it reaches both.
+    pub fn sweeps(&self) -> bool {
+        SWEEPING.contains(&self.name)
+    }
+
+    /// With a partner, whether it does them good as well.
+    pub fn shares(&self) -> bool {
+        SHARED.contains(&self.name)
+    }
+}
+
+/// Moves that are too wide to hit only one, at least one of each type.
+const SWEEPING: &[&str] = &[
+    "Stampede",
+    "Thorn Volley",
+    "Petal Gale",
+    "Spore Cloud",
+    "Hot Coals",
+    "Breaker",
+    "Maelstrom",
+    "Featherstorm",
+    "Hurricane",
+    "Gravel Spray",
+    "Landslide",
+    "Chain Arc",
+    "Storm Toll",
+    "Nightfall",
+    "Dread Howl",
+    "Prism Flash",
+    "Dawnburst",
+    "Noonday",
+];
+
+/// Songs, fresh air and encouragement.
+const SHARED: &[&str] = &["Rally", "Hearthsong", "Soothing Rill", "Fresh Air", "Clear Light", "Inspire"];
+
 const fn m(
     name: &'static str,
     ty: Ty,

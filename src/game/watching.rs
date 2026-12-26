@@ -159,7 +159,10 @@ impl Game {
     }
 
     pub(super) fn wants_battle(&self, keeper: usize) -> bool {
-        !self.flags[keeper] && !self.story.rested.contains(&keeper) && story::waits(keeper, &self.flags).is_none()
+        !self.flags[keeper]
+            && !self.story.rested.contains(&keeper)
+            && !self.lacks_a_second(keeper)
+            && story::waits(keeper, &self.flags).is_none()
     }
 
     /// Whether the player stands right where someone at this spot is looking, at most `sight` tiles away and with

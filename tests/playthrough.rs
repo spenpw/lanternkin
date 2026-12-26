@@ -34,7 +34,8 @@ fn fight(a: &lanternkin::battle::arena::Arena, lanterns: i32) -> u16 {
             Pad::LEFT
         }
     };
-    let k = a.battle.kin(0);
+    let place = a.whose();
+    let k = a.battle.kin(place);
     let befriend = a.battle.foe == Foe::Wild
         && lanterns > 0
         && a.battle.mine.len() < 4
@@ -51,17 +52,19 @@ fn fight(a: &lanternkin::battle::arena::Arena, lanterns: i32) -> u16 {
         }
         (2, c) => {
             let best = (0..k.moves.len())
-                .filter(|&i| a.battle.affordable(0, i))
-                .max_by_key(|&i| (a.battle.estimate(0, &MOVES[k.moves[i] as usize]) * 10.0) as i32);
+                .filter(|&i| a.battle.affordable(place, i))
+                .max_by_key(|&i| (a.battle.estimate(place, &MOVES[k.moves[i] as usize]) * 10.0) as i32);
             steer(c, best.unwrap(), 2)
         }
         (3, c) => {
-            if a.battle.mine[c].alive() {
+            if a.battle.may_step_in(c) {
                 Pad::A
             } else {
                 Pad::DOWN
             }
         }
+        // Whichever of a pair it points at will do.
+        (5, _) => Pad::A,
         _ => Pad::B,
     }
 }

@@ -58,7 +58,7 @@
 //!
 //! Test with `Game::new`, flags set by hand and `tests/` bots. If a bot must get past your gates,
 //! `story::open_gates(&mut flags)`.
-use crate::battle::{Action, Battle, Rng};
+use crate::battle::{Action, Ally, Battle, Rng};
 use crate::data::{keeper, Keeper, Weather};
 use crate::engine::audio::Tune;
 use crate::features;
@@ -84,6 +84,17 @@ pub use trials_home::F_KEEPSAKE;
 pub mod trials_isles;
 pub mod watch;
 
+/// How many stand on each side of a duel.
+#[derive(Clone, Copy)]
+pub enum Pair {
+    /// One against one.
+    No,
+    /// Two against two, both of the player's own.
+    Two,
+    /// Two against two, with somebody at the player's side.
+    With(fn(&Game) -> Ally),
+}
+
 /// A keeper of the new story.
 pub struct Duel {
     /// Their number, and the flag that says they are beaten.
@@ -99,6 +110,7 @@ pub struct Duel {
     pub sky: Option<Weather>,
     /// How many tiles away they notice the player. With 0 they wait to be spoken to.
     pub sight: i32,
+    pub pair: Pair,
     pub tune: Option<Tune>,
     /// The lowest and highest win rate that is fair, in per cent.
     pub target: (u32, u32),
@@ -116,6 +128,7 @@ impl Duel {
             late: false,
             sky: None,
             sight: 4,
+            pair: Pair::No,
             tune: None,
             target,
             then: None,
@@ -268,7 +281,7 @@ mod tests {
         let mut flags: Vec<usize> = duels().map(|d| d.flag).collect();
         for d in duels() {
             assert!(
-                (190..=255).contains(&d.flag),
+                (184..=255).contains(&d.flag),
                 "{} needs a flag from the story's own range, not {}",
                 d.who.name,
                 d.flag

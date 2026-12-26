@@ -230,7 +230,7 @@ fn speed_never_skips_a_tile_or_a_keeper() {
                 if g.prog() == 0 && g.idle_but_moving() && (g.x, g.y) != (x, y) {
                     for (c, _, e) in m.entities {
                         if let Entity::Keeper(j, _) = e {
-                            if !g.flags[*j] && lanternkin::story::waits(*j, &g.flags).is_none() {
+                            if *j < KEEPERS.len() && !g.flags[*j] && lanternkin::story::waits(*j, &g.flags).is_none() {
                                 let (kx, ky) = m.find(*c).unwrap();
                                 let Some(d) = g.noticing((kx, ky)) else { continue };
                                 for n in 1..=4 {

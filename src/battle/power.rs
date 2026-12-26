@@ -26,10 +26,15 @@ impl Battle {
 
     /// The harm a move would do, before luck and bracing.
     pub fn estimate(&self, side: usize, mv: &Move) -> f32 {
+        self.estimate_on(side, self.across(side), mv)
+    }
+
+    /// The same, to whoever is at another place.
+    pub fn estimate_on(&self, side: usize, target: usize, mv: &Move) -> f32 {
         if mv.power == 0 {
             return 0.0;
         }
-        let (kin, foe) = (self.kin(side), self.kin(1 - side));
+        let (kin, foe) = (self.kin(side), self.kin(target));
         let own_type = if kin.species().types().contains(&mv.ty) { 1.25 } else { 1.0 };
         let match_up = foe.species().takes(mv.ty);
         let power = if mv.effect == Effect::Spend {
@@ -47,10 +52,10 @@ impl Battle {
         if reaction(foe.status, mv.ty).is_some() {
             factor *= 1.4;
         }
-        if self.sides[1 - side].fresh && foe.talent() == Trait::RoundShell {
+        if self.sides[target].fresh && foe.talent() == Trait::RoundShell {
             factor *= 0.5;
         }
-        power as f32 * self.stat(side, ATTACK) / self.stat(1 - side, GUARD) * (14.0 + 2.2 * kin.level as f32) / 125.0
+        power as f32 * self.stat(side, ATTACK) / self.stat(target, GUARD) * (14.0 + 2.2 * kin.level as f32) / 125.0
             * factor
     }
 

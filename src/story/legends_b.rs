@@ -680,7 +680,7 @@ fn simmer(battle: &mut Battle, _: &mut Rng) {
     if battle.notes[HEAT] == BOIL {
         battle.notes[HEAT] = 5;
         battle.say("Calderon's temper boils over. The whole mountain goes up with it!");
-        battle.steps.push(Step::Strike(1, Ty::Ember));
+        battle.steps.push(Step::Strike(1, 0, Ty::Ember));
         if battle.kin(0).alive() {
             let d = battle.kin(0).max_hp() / 2;
             battle.hurt(0, d);

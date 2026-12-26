@@ -2,29 +2,51 @@
 use super::*;
 
 impl Battle {
-    pub(super) fn foe_choice(&self, rng: &mut Rng) -> Action {
-        let skill = self.foe_skill();
+    /// What whoever is at this place does next, and whom they aim at. An ally of the player's chooses like this too.
+    pub(super) fn foe_choice(&self, place: usize, rng: &mut Rng) -> (Action, usize) {
+        let foes = self.foes_of(place);
+        let any = self.across(place);
+        let skill = match self.beside {
+            Some(ally) if place == PLAYER_TOO => ally.skill,
+            _ => self.foe_skill(),
+        };
         if let Some(action) = self.trick.and_then(|trick| (trick.choose)(self, rng)) {
-            return action;
+            return (action, any);
         }
-        if let Some(action) = self.foe_honey(skill, rng).or_else(|| self.foe_swap(skill, rng)) {
-            return action;
-        }
-        let slots: Vec<usize> = (0..self.kin(FOE).moves.len()).filter(|&slot| self.affordable(FOE, slot)).collect();
-        if slots.is_empty() {
-            return Action::Brace;
-        }
-        if !rng.pct(skill) {
-            return Action::Move(slots[rng.below(slots.len() as u32) as usize]);
-        }
-        let mut best = (f32::MIN, Action::Brace);
-        for slot in slots {
-            let value = self.worth(slot) + rng.below(5) as f32;
-            if value > best.0 {
-                best = (value, Action::Move(slot));
+        if place % 2 == FOE {
+            if let Some(action) = self.foe_honey(place, skill, rng).or_else(|| self.foe_swap(skill, rng)) {
+                return (action, any);
             }
         }
-        best.1
+        let slots: Vec<usize> = (0..self.kin(place).moves.len()).filter(|&slot| self.affordable(place, slot)).collect();
+        if slots.is_empty() {
+            return (Action::Brace, any);
+        }
+        if !rng.pct(skill) {
+            let slot = slots[rng.below(slots.len() as u32) as usize];
+            let aim = if foes.len() > 1 { foes[rng.below(foes.len() as u32) as usize] } else { any };
+            return (Action::Move(slot), aim);
+        }
+        let mut best = (f32::MIN, Action::Brace, any);
+        for slot in slots {
+            let mv = &MOVES[self.kin(place).moves[slot] as usize];
+            if self.pair && mv.sweeps() {
+                let all = foes.iter().map(|&foe| self.worth(place, foe, slot)).sum::<f32>();
+                let value = all * Self::spread(foes.len()) + rng.below(5) as f32;
+                if value > best.0 {
+                    best = (value, Action::Move(slot), any);
+                }
+                continue;
+            }
+            let aims = if self.pair && mv.aimed() { foes.clone() } else { vec![any] };
+            for aim in aims {
+                let value = self.worth(place, aim, slot) + rng.below(5) as f32;
+                if value > best.0 {
+                    best = (value, Action::Move(slot), aim);
+                }
+            }
+        }
+        (best.1, best.2)
     }
 
     /// How often, in per cent, it thinks before it acts.
@@ -40,16 +62,16 @@ impl Battle {
     }
 
     /// Once in a battle, somebody good keeps a kin going that is nearly out.
-    fn foe_honey(&self, skill: u32, rng: &mut Rng) -> Option<Action> {
-        let kin = self.kin(FOE);
+    fn foe_honey(&self, place: usize, skill: u32, rng: &mut Rng) -> Option<Action> {
+        let kin = self.kin(place);
         let would = skill >= 75 && !self.foe.wild() && self.foe != Foe::Boss && self.foe_heals == 0;
         let needed = kin.hp * 10 < kin.max_hp() * 3;
-        (would && needed && rng.pct(70)).then(|| Action::Item(HONEY, self.sides[FOE].at))
+        (would && needed && rng.pct(70)).then(|| Action::Item(HONEY, self.sides[place].at))
     }
 
-    /// Pull a badly matched kin out if a friend would do better.
+    /// Pull a badly matched kin out if a friend would do better. Pairs stay together.
     fn foe_swap(&self, skill: u32, rng: &mut Rng) -> Option<Action> {
-        if skill < 60 || self.foe_swaps >= 2 || self.foe.wild() {
+        if self.pair || skill < 60 || self.foe_swaps >= 2 || self.foe.wild() {
             return None;
         }
         let you = self.kin(PLAYER).species();
@@ -68,12 +90,12 @@ impl Battle {
     }
 
     /// How good a move looks to the foe: the harm it does, what it costs, and what else it brings.
-    fn worth(&self, slot: usize) -> f32 {
-        let (kin, you) = (self.kin(FOE), self.kin(PLAYER));
+    fn worth(&self, place: usize, target: usize, slot: usize) -> f32 {
+        let (kin, you) = (self.kin(place), self.kin(target));
         let mv = &MOVES[kin.moves[slot] as usize];
         let hp = you.hp as f32;
-        let harm = self.estimate(FOE, mv).min(hp);
-        let mut value = harm * mv.accuracy as f32 / 100.0 - self.cost(FOE, mv) as f32 * 0.4;
+        let harm = self.estimate_on(place, target, mv).min(hp);
+        let mut value = harm * mv.accuracy as f32 / 100.0 - self.cost(place, mv) as f32 * 0.4;
         if harm >= hp {
             value += 40.0;
         }
@@ -81,9 +103,9 @@ impl Battle {
         let more = match mv.effect {
             Effect::Mend(part) if kin.hp * 2 < kin.max_hp() => (kin.max_hp() * part / 100) as f32,
             Effect::Inflict(_, chance) if you.status == Status::Fine => chance as f32 * 0.12,
-            Effect::Raise(stat, by) if early && self.sides[FOE].stage[stat] < 2 => 7.0 * by as f32,
-            Effect::Lower(stat, by) if self.sides[PLAYER].stage[stat] > -2 => 4.0 * by as f32,
-            Effect::Gather(_) if self.sides[FOE].focus < 2 => 11.0,
+            Effect::Raise(stat, by) if early && self.sides[place].stage[stat] < 2 => 7.0 * by as f32,
+            Effect::Lower(stat, by) if self.sides[target].stage[stat] > -2 => 4.0 * by as f32,
+            Effect::Gather(_) if self.sides[place].focus < 2 => 11.0,
             Effect::Siphon => 2.0,
             Effect::Drain => harm * 0.4,
             Effect::Recoil => -harm * 0.25,
@@ -94,7 +116,7 @@ impl Battle {
                     -10.0
                 }
             }
-            Effect::Cleanse if kin.status != Status::Fine || self.sides[FOE].stage.iter().any(|s| *s < 0) => 12.0,
+            Effect::Cleanse if kin.status != Status::Fine || self.sides[place].stage.iter().any(|s| *s < 0) => 12.0,
             _ if mv.power == 0 => -20.0,
             _ => 0.0,
         };

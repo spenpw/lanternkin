@@ -91,6 +91,15 @@ registry! { FLAGS, N_FLAGS:
         /// The keepsake for winning over all twelve has been handed over.
         F_KEEPSAKE = 187;
     }
+    pairs {
+        /// Each pair, beaten.
+        TWINS = 184;
+        NETS = 185;
+        SISTERS = 188;
+        FLAMES = 189;
+        /// The battles at Saltspire. Goes out again after each.
+        TANDEM = 255;
+    }
     legends_a {
         AURORYX = 92;
         FATHOMAW = 93;

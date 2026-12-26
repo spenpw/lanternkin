@@ -40,6 +40,7 @@ pub mod lessons;
 pub mod letters;
 pub mod names;
 pub mod nursery;
+pub mod pairs;
 pub mod puzzle;
 pub mod rekindle;
 pub mod skills;
@@ -87,6 +88,7 @@ static FEATURES: &[&Feature] = &[
     &nursery::FEATURE,
     &hearth::FEATURE,
     &garden::FEATURE,
+    &pairs::FEATURE,
     &feats::PAGE,
     #[cfg(test)]
     &story::proving::FEATURE,

@@ -6,7 +6,7 @@ use crate::engine::audio::Tune;
 use crate::features::hooks;
 use crate::game::{Event, Game, Mode, N_CHARMS};
 use crate::kin::{Kin, MAX_LEVEL};
-use crate::story::{self, Duel};
+use crate::story::{self, Duel, Pair};
 use crate::world::maps::{Biome, F_BEACON, F_END};
 
 /// Most kin that travel together.
@@ -62,7 +62,13 @@ impl Game {
             self.seen[kin.kind as usize] = true;
         }
         let sky = self.battle_sky(foe);
-        let mut battle = Battle::under(sky, foe, std::mem::take(&mut self.party), theirs);
+        let pair = foe.flag().and_then(story::duel).map_or(Pair::No, |duel| duel.pair);
+        let ally = if let Pair::With(who) = pair { Some(who(self)) } else { None };
+        let mine = std::mem::take(&mut self.party);
+        let mut battle = match pair {
+            Pair::No => Battle::under(sky, foe, mine, theirs),
+            Pair::Two | Pair::With(_) => Battle::pair(sky, foe, mine, theirs, ally),
+        };
         battle.edge = self.difficulty as i32 * 15 - 15;
         hooks::ready(self, &mut battle);
         let mut arena = Arena::new(battle, self.this_map().biome, self.fast_text);
@@ -89,7 +95,9 @@ impl Game {
         }
     }
 
-    pub(super) fn end_fight(&mut self, battle: Battle) {
+    pub(super) fn end_fight(&mut self, mut battle: Battle) {
+        // An ally goes home with their own kin.
+        battle.mine.truncate(battle.own().len());
         self.spoils(&battle.downed);
         hooks::time(self, 30);
         self.party = battle.mine.clone();

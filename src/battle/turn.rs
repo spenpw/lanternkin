@@ -6,27 +6,48 @@ const FIRST: f32 = 10_000.0;
 
 impl Battle {
     pub fn turn(&mut self, mine: Action, rng: &mut Rng) {
+        self.turn_pair([Some(mine), None], rng);
+    }
+
+    /// The same with something for each of the player's two places. None where there is nobody to give orders to.
+    pub fn turn_pair(&mut self, mine: [Option<Action>; 2], rng: &mut Rng) {
         if self.over.is_some() || self.need_swap {
             return;
         }
-        let theirs = self.foe_choice(rng);
-        (self.acts, self.used, self.took) = ([Some(mine), Some(theirs)], [None; 2], [0; 2]);
-        if let Some(trick) = self.trick {
+        (self.acts, self.used, self.took) = ([mine[0], None, mine[1], None], [None; PLACES], [0; PLACES]);
+        for place in [FOE, FOE_TOO, PLAYER_TOO] {
+            let own = place == PLAYER_TOO && self.beside.is_none();
+            if !own && self.standing(place) {
+                let (action, aim) = self.foe_choice(place, rng);
+                (self.acts[place], self.aim[place]) = (Some(action), aim);
+            }
+        }
+        if let (Some(trick), Some(mine)) = (self.trick, mine[0]) {
             if !(trick.before)(self, mine, rng) {
                 return;
             }
         }
-        self.foe_prepares(theirs);
-        self.player_prepares(mine, rng);
+        let acts = self.acts;
+        for place in [FOE, FOE_TOO, PLAYER, PLAYER_TOO] {
+            let Some(action) = acts[place] else { continue };
+            if place % 2 == FOE {
+                self.foe_prepares(place, action);
+            } else {
+                self.player_prepares(place, action, rng);
+            }
+        }
         if self.over.is_some() {
             return;
         }
-        if let Action::Brace = theirs {
-            self.brace(FOE);
+        for place in [FOE, FOE_TOO] {
+            if let Some(Action::Brace) = acts[place] {
+                self.brace(place);
+            }
         }
-        self.trade_moves([mine, theirs], rng);
-        self.end_side(PLAYER);
-        self.end_side(FOE);
+        self.trade_moves(acts, rng);
+        for place in 0..PLACES {
+            self.end_side(place);
+        }
         self.pass_weather();
         self.wake_the_boss();
         self.turns += 1;
@@ -40,49 +61,50 @@ impl Battle {
     }
 
     /// Swapping and using things come before any move.
-    fn foe_prepares(&mut self, action: Action) {
+    fn foe_prepares(&mut self, place: usize, action: Action) {
         match action {
             Action::Swap(next) => {
                 self.foe_swaps += 1;
-                let (old, new) = (self.kin(FOE).name(), self.theirs[next].name());
+                let (old, new) = (self.kin(place).name(), self.theirs[next].name());
                 let who = self.rival();
                 self.say(format!("{who} calls {old} back and sends {new}!"));
-                self.enter(FOE, next);
+                self.enter(place, next);
             }
             Action::Item(item, whom) => {
                 self.foe_heals += 1;
                 self.theirs[whom].apply(item);
                 let (who, name, hp) = (self.rival(), self.theirs[whom].name(), self.theirs[whom].hp);
                 self.say(format!("{who} gives {name} some Honeyglow."));
-                self.steps.push(Step::Aura(FOE, HEALING));
-                self.steps.push(Step::Hp(FOE, hp));
+                self.steps.push(Step::Aura(place, HEALING));
+                self.steps.push(Step::Hp(place, hp));
             }
             _ => {}
         }
     }
 
     /// May end the battle, by leaving it or by making a friend.
-    fn player_prepares(&mut self, action: Action, rng: &mut Rng) {
+    fn player_prepares(&mut self, place: usize, action: Action, rng: &mut Rng) {
         match action {
             Action::Swap(next) => {
-                let name = self.kin(PLAYER).name();
+                let name = self.kin(place).name();
                 self.say(format!("{name}, come back and rest."));
-                self.enter(PLAYER, next);
+                self.enter(place, next);
             }
             Action::Item(lantern @ (LANTERN | BRIGHT), _) => self.offer(lantern, rng),
             Action::Item(item, whom) => {
                 self.mine[whom].apply(item);
                 let name = self.mine[whom].name();
                 self.say(format!("You used {} on {name}.", ITEMS[item].name));
-                if whom == self.sides[PLAYER].at {
+                let out = |place: &usize| self.sides[*place].out && self.sides[*place].at == whom;
+                if let Some(place) = [PLAYER, PLAYER_TOO].into_iter().find(out) {
                     let (hp, status) = (self.mine[whom].hp, self.mine[whom].status);
-                    self.steps.push(Step::Aura(PLAYER, HEALING));
-                    self.steps.push(Step::Hp(PLAYER, hp));
-                    self.steps.push(Step::Mood(PLAYER, status));
+                    self.steps.push(Step::Aura(place, HEALING));
+                    self.steps.push(Step::Hp(place, hp));
+                    self.steps.push(Step::Mood(place, status));
                 }
             }
             Action::Flee => self.flee(rng),
-            Action::Brace => self.brace(PLAYER),
+            Action::Brace => self.brace(place),
             Action::Move(_) => {}
         }
     }
@@ -108,14 +130,22 @@ impl Battle {
         self.set_focus(side, self.sides[side].focus + more);
     }
 
-    /// The faster side moves first; a coin decides between equals.
-    fn trade_moves(&mut self, actions: [Action; 2], rng: &mut Rng) {
-        let [mine, theirs] = [PLAYER, FOE].map(|side| self.haste(side, actions[side]));
-        let first = if mine == theirs { rng.below(2) as usize } else { (theirs > mine) as usize };
-        for side in [first, 1 - first] {
-            if let Action::Move(slot) = actions[side] {
-                if self.kin(PLAYER).alive() && self.kin(FOE).alive() {
-                    self.use_move(side, slot, rng);
+    /// The faster ones move first; a coin decides between equals.
+    fn trade_moves(&mut self, actions: [Option<Action>; PLACES], rng: &mut Rng) {
+        let mut order: Vec<(f32, usize, Action)> = vec![];
+        for (place, action) in actions.into_iter().enumerate() {
+            let Some(action) = action else { continue };
+            let haste = self.haste(place, action);
+            let mut spot = order.len();
+            while spot > 0 && (haste > order[spot - 1].0 || (haste == order[spot - 1].0 && rng.below(2) == 1)) {
+                spot -= 1;
+            }
+            order.insert(spot, (haste, place, action));
+        }
+        for (_, place, action) in order {
+            if let Action::Move(slot) = action {
+                if self.standing(place) && !self.foes_of(place).is_empty() {
+                    self.use_move(place, slot, rng);
                 }
             }
         }
@@ -132,11 +162,11 @@ impl Battle {
     /// What a status, a trait or a charm does at the end of each turn, and one more Focus.
     fn end_side(&mut self, side: usize) {
         self.sides[side].brace = false;
-        if !self.kin(side).alive() {
+        if !self.standing(side) {
             return;
         }
         let label = self.label(side);
-        if self.kin(1 - side).alive() {
+        if !self.foes_of(side).is_empty() {
             let (hp, max) = (self.kin(side).hp, self.kin(side).max_hp());
             if self.kin(side).status == Status::Scorch {
                 self.say(format!("{label} smarts from the scorch."));
@@ -186,44 +216,35 @@ impl Battle {
 
     /// Resolve anyone who guttered out this turn.
     pub(super) fn settle(&mut self) {
-        if !self.kin(FOE).alive() {
-            let label = self.label(FOE);
-            self.steps.push(Step::Faint(FOE));
+        let fallen = |battle: &Battle, places: [usize; 2]| -> Vec<usize> {
+            places.into_iter().filter(|&place| battle.sides[place].out && !battle.standing(place)).collect()
+        };
+        let (foes, mine) = (fallen(self, [FOE, FOE_TOO]), fallen(self, [PLAYER, PLAYER_TOO]));
+        for &place in &foes {
+            let label = self.label(place);
+            self.steps.push(Step::Faint(place));
             self.say(if self.foe == Foe::Boss {
                 "The fog tears open, and light pours in!".into()
             } else {
                 format!("{label} guttered out.")
             });
-            self.award();
+            self.award(place);
         }
-        let mine_down = !self.kin(PLAYER).alive();
-        if mine_down {
-            let label = self.label(PLAYER);
-            self.steps.push(Step::Faint(PLAYER));
+        for &place in &mine {
+            let label = self.label(place);
+            self.steps.push(Step::Faint(place));
             self.say(format!("{label} guttered out!"));
         }
-        if !self.kin(FOE).alive() {
-            let Some(next) = self.theirs.iter().position(|k| k.alive()) else {
-                self.over = Some(Outcome::Won);
-                return;
-            };
-            if let Foe::Keeper(_) = self.foe {
-                self.say(format!("{} calls on {}!", self.rival(), self.theirs[next].name()));
-            }
-            self.enter(FOE, next);
+        if !self.theirs.iter().any(|kin| kin.alive()) {
+            self.over = Some(Outcome::Won);
+            return;
         }
-        if mine_down {
-            if self.mine.iter().any(|k| k.alive()) {
-                self.need_swap = true;
-            } else {
-                self.over = Some(Outcome::Lost);
-            }
+        for place in foes {
+            self.replace(place);
         }
-    }
-
-    /// The player's next kin, after one guttered out.
-    pub fn send_in(&mut self, whom: usize) {
-        self.need_swap = false;
-        self.enter(PLAYER, whom);
+        if self.beside.is_some() && mine.contains(&PLAYER_TOO) {
+            self.replace(PLAYER_TOO);
+        }
+        self.close_ranks();
     }
 }

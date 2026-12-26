@@ -17,10 +17,29 @@ use std::rc::Rc;
 /// `wait` while a message is being read: the player's button ends it, not the clock.
 const READING: i32 = 9999;
 
-/// How wide each side's kin is drawn. The player's stands nearer.
-const SIZE: [i32; 2] = [96, 80];
+/// Where the kin of each place stands: its middle, its feet, and how wide it is drawn. The player's are nearer.
+struct Stand {
+    middle: i32,
+    feet: i32,
+    size: i32,
+}
 
-/// One side as the player sees it, which lags behind the battle itself until the steps have been played.
+const fn stand(middle: i32, feet: i32, size: i32) -> Stand {
+    Stand { middle, feet, size }
+}
+
+const ALONE: [Stand; 2] = [stand(82, 176, 96), stand(252, 134, 80)];
+const PAIRED: [Stand; PLACES] = [stand(44, 178, 80), stand(202, 104, 64), stand(120, 170, 80), stand(270, 114, 64)];
+
+fn stand_of(pair: bool, place: usize) -> &'static Stand {
+    if pair {
+        &PAIRED[place]
+    } else {
+        &ALONE[place % 2]
+    }
+}
+
+/// One place as the player sees it, which lags behind the battle itself until the steps have been played.
 struct Shown {
     at: usize,
     hp: f32,
@@ -53,7 +72,7 @@ impl Shown {
             visible: false,
             level: kin.level,
             xp: kin.xp as f32 / kin.xp_need() as f32,
-            sprite: kin::art::finish(kin.kind as usize, SIZE[side], kin.gild),
+            sprite: kin::art::finish(kin.kind as usize, stand_of(battle.pair, side).size, kin.gild),
             flash: 0,
             aura: (0, 0),
             lunge: 0,
@@ -63,11 +82,11 @@ impl Shown {
     }
 
     /// Another kin of the same side steps in.
-    fn change(&mut self, kin: &Kin, side: usize) {
+    fn change(&mut self, kin: &Kin, size: i32) {
         (self.hp, self.goal, self.mood, self.level) = (kin.hp as f32, kin.hp as f32, kin.status, kin.level);
         self.xp = kin.xp as f32 / kin.xp_need() as f32;
         (self.visible, self.sink, self.enter) = (true, 0, 20);
-        self.sprite = kin::art::finish(kin.kind as usize, SIZE[side], kin.gild);
+        self.sprite = kin::art::finish(kin.kind as usize, size, kin.gild);
         if kin.gild {
             self.aura = (24, 0xffe9a0);
         }
@@ -92,6 +111,8 @@ enum Ui {
     Play,
     Command,
     Fight,
+    /// Which of two foes the move in this slot is for.
+    Aim(usize),
     Bag,
     /// Choosing another kin, which is a must when the last one guttered out.
     Swap(bool),
@@ -119,13 +140,17 @@ pub struct Arena {
     ui: Ui,
     cursor: usize,
     last_command: usize,
-    last_move: usize,
+    last_move: [usize; 2],
+    /// The place that is waiting for its orders, and what has been settled for each so far, with anything taken from
+    /// the bag for it.
+    whose: usize,
+    orders: [Option<(Action, Option<usize>)>; 2],
     steps: std::collections::VecDeque<Step>,
     message: Vec<String>,
     /// How many letters of the message have been written.
     typed: usize,
     wait: i32,
-    shown: [Shown; 2],
+    shown: Vec<Shown>,
     backdrop: Vec<u32>,
     /// Frames left of a blow, whom it hits and of what type it is.
     strike: (i32, usize, Ty),
@@ -141,12 +166,14 @@ impl Arena {
     pub fn new(mut battle: Battle, biome: Biome, fast: bool) -> Self {
         Arena {
             steps: std::mem::take(&mut battle.steps).into(),
-            shown: [Shown::new(&battle, PLAYER), Shown::new(&battle, FOE)],
+            shown: (0..if battle.pair { PLACES } else { 2 }).map(|place| Shown::new(&battle, place)).collect(),
             battle,
             ui: Ui::Play,
             cursor: 0,
             last_command: 0,
-            last_move: 0,
+            last_move: [0; 2],
+            whose: PLAYER,
+            orders: [None; 2],
             message: vec![],
             typed: 0,
             wait: 0,
@@ -168,10 +195,9 @@ impl Arena {
         self
     }
 
-    /// The kin a side shows, which may not be the one it has out by now.
+    /// The kin a place shows, which may not be the one it has out by now.
     fn kin(&self, side: usize) -> &Kin {
-        let team = if side == PLAYER { &self.battle.mine } else { &self.battle.theirs };
-        &team[self.shown[side].at]
+        &self.battle.team(side)[self.shown[side].at]
     }
 
     pub fn tick(&mut self, pad: &Pad, bag: &mut [i32; N_ITEMS], rng: &mut Rng, synth: &mut Synth) {
@@ -227,7 +253,7 @@ impl Arena {
             } else if self.battle.need_swap {
                 self.open(Ui::Swap(true), 0);
             } else {
-                self.open(Ui::Command, self.last_command);
+                self.ask_for_orders();
             }
             return;
         };
@@ -238,9 +264,9 @@ impl Arena {
                 self.typed = 0;
                 self.wait = READING;
             }
-            Step::Strike(side, ty) => {
+            Step::Strike(side, target, ty) => {
                 self.shown[side].lunge = 14;
-                self.strike = (20, 1 - side, ty);
+                self.strike = (20, target, ty);
                 self.wait = 16 / pace;
             }
             Step::Aura(side, color) => {
@@ -275,10 +301,14 @@ impl Arena {
             }
             Step::Enter(side, at) => {
                 self.shown[side].at = at;
-                let team = if side == PLAYER { &self.battle.mine } else { &self.battle.theirs };
-                self.shown[side].change(&team[at], side);
+                let size = stand_of(self.battle.pair, side).size;
+                self.shown[side].change(&self.battle.team(side)[at], size);
                 synth.sfx(Sfx::Door);
                 self.wait = 22;
+            }
+            Step::Leave(side) => {
+                self.shown[side].visible = false;
+                self.wait = 1;
             }
             Step::Lantern(flickers, holds) => {
                 let lamp = Lamp { age: 0, flickers: flickers as i32, holds };
@@ -290,12 +320,12 @@ impl Arena {
                 synth.sfx(Sfx::Flicker);
                 self.wait = 12;
             }
-            Step::Xp(part) => {
-                self.shown[PLAYER].xp = part;
+            Step::Xp(side, part) => {
+                self.shown[side].xp = part;
                 self.wait = 14;
             }
-            Step::Level(level) => {
-                let shown = &mut self.shown[PLAYER];
+            Step::Level(side, level) => {
+                let shown = &mut self.shown[side];
                 (shown.level, shown.xp, shown.aura) = (level, 0.0, (30, 0xffc14d));
                 synth.sfx(Sfx::Level);
                 self.wait = 26;
@@ -321,16 +351,22 @@ impl Arena {
         self.strike.0 > 0
     }
 
-    /// Which command screen is open (0 playing, 1 commands, 2 moves, 3 forced swap, 4 other) and the cursor.
+    /// Which command screen is open (0 playing, 1 commands, 2 moves, 3 forced swap, 4 other, 5 whom to aim at) and the cursor.
     pub fn screen(&self) -> (u8, usize) {
         let screen = match self.ui {
             Ui::Play => 0,
             Ui::Command => 1,
             Ui::Fight => 2,
             Ui::Swap(true) => 3,
+            Ui::Aim(_) => 5,
             _ => 4,
         };
         (screen, self.cursor)
+    }
+
+    /// The place that waits for its orders.
+    pub fn whose(&self) -> usize {
+        self.whose
     }
 
     pub fn tune(&self) -> Tune {

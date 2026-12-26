@@ -20,6 +20,48 @@ const FAIR: &[(usize, u32, u32)] = &[
 
 const UMBRAHART: (u32, u32) = (65, 90);
 
+/// The same for two against two. Each kin that is out goes for the foe it can hurt most; an ally is newly made each time.
+fn play_pair(g: &Game, d: &story::Duel, theirs: &[(u16, u8)], teams: &[Vec<(u16, u8)>], heal: usize) -> (u32, f32) {
+    let r = &mut Rng(77);
+    let make = |t: &[(u16, u8)]| t.iter().map(|t| Kin::new(t.0, t.1)).collect::<Vec<_>>();
+    let (mut wins, mut turns) = (0, 0);
+    for round in 0..ROUNDS {
+        let ally = if let story::Pair::With(who) = d.pair { Some(who(g)) } else { None };
+        let mine = make(&teams[round % teams.len()]);
+        let mut b = Battle::pair(Weather::Clear, Foe::Keeper(d.flag), mine, make(theirs), ally);
+        let mut heals = 2;
+        while b.over.is_none() {
+            turns += 1;
+            assert!(turns < 200 * ROUNDS, "endless battle vs {}", d.who.name);
+            if b.need_swap {
+                let i = (0..b.own().len()).find(|&i| b.may_step_in(i)).unwrap();
+                b.send_in(i);
+                continue;
+            }
+            let mut acts = [None; 2];
+            for place in b.commanded() {
+                let me = b.kin(place);
+                if me.hp * 3 < me.max_hp() && heals > 0 {
+                    heals -= 1;
+                    acts[place / 2] = Some(Action::Item(heal, b.sides[place].at));
+                    continue;
+                }
+                let foes = b.foes_of(place);
+                let best = (0..me.moves.len())
+                    .filter(|&i| b.affordable(place, i))
+                    .flat_map(|i| foes.iter().map(move |&foe| (i, foe)))
+                    .max_by_key(|&(i, foe)| b.estimate_on(place, foe, &MOVES[me.moves[i] as usize]) as i32);
+                acts[place / 2] = Some(best.map_or(Action::Brace, |(i, _)| Action::Move(i)));
+                b.aim[place] = best.map_or(FOE, |(_, foe)| foe);
+            }
+            b.turn_pair(acts, r);
+            b.steps.clear();
+        }
+        wins += (b.over == Some(Outcome::Won)) as usize;
+    }
+    (((wins * 100 + ROUNDS / 2) / ROUNDS) as u32, turns as f32 / ROUNDS as f32)
+}
+
 /// A well-grown kin of this level.
 fn grown(lvl: u8, pick: usize) -> (u16, u8) {
     (story::grown([50, 59, 65, 68, 71, 56, 62, 98][pick % 8], lvl), lvl)
@@ -141,6 +183,9 @@ fn balance_report() {
         let firsts: &[u16] = if d.team.is_some() { &[0, 2, 4] } else { &[0] };
         for &first in firsts {
             let mut g = Game::new(1, None);
+            if matches!(d.pair, story::Pair::With(_)) {
+                g.party = vec![Kin::new(0, 25)];
+            }
             g.story.first = Some(first);
             let team = d.line_up(&g);
             let lvl = top(&team);
@@ -167,14 +212,12 @@ fn balance_report() {
             } else {
                 d.flag.to_string()
             };
-            tell(
-                id,
-                d.who.name,
-                w,
-                lvl,
-                play(Foe::Keeper(d.flag), w, &team, &teams, if lvl > 18 { HONEY } else { DEW }),
-                d.target,
-            );
+            let heal = if lvl > 18 { HONEY } else { DEW };
+            let result = match d.pair {
+                story::Pair::No => play(Foe::Keeper(d.flag), w, &team, &teams, heal),
+                _ => play_pair(&g, d, &team, &teams, heal),
+            };
+            tell(id, d.who.name, w, lvl, result, d.target);
         }
     }
     assert!(off.is_empty(), "outside the fair range: {off:#?}");

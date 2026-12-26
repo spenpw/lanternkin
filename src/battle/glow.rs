@@ -11,20 +11,20 @@ pub fn glow_pct(foe_level: i32, own_level: i32, wild: bool) -> i32 {
 const WILD_LEAST: i32 = 70;
 
 impl Battle {
-    /// Shares out what the foe that just fell is worth, and tells about it.
-    pub(super) fn award(&mut self) {
-        let fallen = self.kin(FOE).kind;
+    /// Shares out what the foe that just fell at this place is worth, and tells about it.
+    pub(super) fn award(&mut self, place: usize) {
+        let fallen = self.kin(place).kind;
         self.downed.push(fallen);
-        let shares = self.shares();
-        let out = self.sides[PLAYER].at;
+        let shares = self.shares(self.sides[place].at);
         let mut told = None;
         for &(i, gain) in &shares {
-            if i == out {
+            let out = self.where_is(i);
+            if out.is_some() {
                 let name = self.mine[i].name();
                 self.say(format!("{name} gained {gain} glow."));
             } else if told != Some(gain) {
                 told = Some(gain);
-                let equals = shares.iter().filter(|share| share.0 != out && share.1 == gain);
+                let equals = shares.iter().filter(|share| self.where_is(share.0).is_none() && share.1 == gain);
                 let names: Vec<&str> = equals.map(|share| self.mine[share.0].name()).collect();
                 self.say(match names.split_last() {
                     Some((last, rest)) if !rest.is_empty() => {
@@ -37,16 +37,15 @@ impl Battle {
             while self.mine[i].level < MAX_LEVEL && self.mine[i].xp >= self.mine[i].xp_need() {
                 self.level_up(i);
             }
-            if i == out {
+            if let Some(place) = out {
                 let part = self.mine[i].xp as f32 / self.mine[i].xp_need() as f32;
-                self.steps.push(Step::Xp(part));
+                self.steps.push(Step::Xp(place, part));
             }
         }
     }
 
-    /// Who gets how much glow. The kin on the field goes first, then everyone else, with equal shares told together.
-    fn shares(&self) -> Vec<(usize, i32)> {
-        let (foe, out) = (self.sides[FOE].at, self.sides[PLAYER].at);
+    /// Who gets how much glow. The kin on the field go first, then everyone else, with equal shares told together.
+    fn shares(&self, foe: usize) -> Vec<(usize, i32)> {
         let foe_level = self.theirs[foe].level as i32;
         let worth = if self.foe.wild() { 10 } else { 15 };
         let full = (10 + 6 * foe_level) * worth / 10;
@@ -57,9 +56,14 @@ impl Battle {
             (i, if kin.charm == LOCKET { gain * 3 / 2 } else { gain })
         };
         let grows = |i: &usize| self.mine[*i].alive() && self.mine[*i].level < MAX_LEVEL;
-        let mut shares: Vec<_> = (0..self.mine.len()).filter(grows).map(share).collect();
-        shares.sort_by_key(|&(i, gain)| (i != out, -gain));
+        let mut shares: Vec<_> = (0..self.own).filter(grows).map(share).collect();
+        shares.sort_by_key(|&(i, gain)| (self.where_is(i).is_none(), -gain));
         shares
+    }
+
+    /// The place where this kin of the player's is out, if it is.
+    fn where_is(&self, i: usize) -> Option<usize> {
+        [PLAYER, PLAYER_TOO].into_iter().find(|&place| self.sides[place].out && self.sides[place].at == i)
     }
 
     fn level_up(&mut self, i: usize) {
@@ -80,10 +84,10 @@ impl Battle {
                 messages.push(format!("{name} learned {learned}! Swap it in from the Kin menu."));
             }
         }
-        if i == self.sides[PLAYER].at {
-            self.steps.push(Step::Xp(1.0));
-            self.steps.push(Step::Level(level));
-            self.steps.push(Step::Hp(PLAYER, hp));
+        if let Some(place) = self.where_is(i) {
+            self.steps.push(Step::Xp(place, 1.0));
+            self.steps.push(Step::Level(place, level));
+            self.steps.push(Step::Hp(place, hp));
         }
         for message in messages {
             self.say(message);

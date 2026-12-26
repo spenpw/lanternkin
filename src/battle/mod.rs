@@ -1,12 +1,13 @@
 //! Battle rules. Nothing here draws: a turn yields a list of `Step`s, and `arena` plays them back.
 //!
 //! `turn` is the order of things, `strike` what a move does, `power` the sums behind it, `foe` how the other side
-//! chooses, `glow` what a win is worth and `lantern` how a wild kin becomes a friend. What only one battle does, such as
+//! chooses, `pair` two against two, `glow` what a win is worth and `lantern` how a wild kin becomes a friend. What only one battle does, such as
 //! a legend's own rule, is no concern of these: that is a story::Trick.
 pub mod arena;
 mod foe;
 mod glow;
 mod lantern;
+mod pair;
 mod power;
 mod strike;
 mod turn;
@@ -16,6 +17,7 @@ pub use crate::engine::rng::Rng;
 pub use crate::kin::{Kin, MAX_LEVEL};
 use crate::story::{self, Trick};
 pub use glow::glow_pct;
+pub use pair::{Ally, FOE_TOO, PLACES, PLAYER_TOO};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Foe {
@@ -59,32 +61,37 @@ pub enum Action {
     Flee,
 }
 
-/// The two sides of a battle. The other one is always `1 - side`.
+/// The two sides of a battle, and the first place of each. See `pair` for the second ones.
 pub const PLAYER: usize = 0;
 pub const FOE: usize = 1;
 
 /// The color of getting better.
 const HEALING: u32 = 0x9ff0b0;
 
-/// Something to show, in order. A number that comes first is the side it is about.
+/// Something to show, in order. A number that comes first is the place it is about.
 #[derive(Clone, Debug)]
 pub enum Step {
     Say(String),
-    Strike(usize, Ty),
+    /// Who hits whom, and with what.
+    Strike(usize, usize, Ty),
     Aura(usize, u32),
     Hp(usize, i32),
     Focus(usize, i32),
     Mood(usize, Status),
     Faint(usize),
     Enter(usize, usize),
+    /// Nobody is left for this place.
+    Leave(usize),
     Lantern(u32, bool),
-    Xp(f32),
-    Level(u8),
+    Xp(usize, f32),
+    Level(usize, u8),
     Sky(Weather),
 }
 
 #[derive(Clone, Copy, Default)]
 pub struct Side {
+    /// Whether anybody is out here at all. Whoever just guttered out still is, until someone else steps in.
+    pub out: bool,
     /// Which of its kin is out.
     pub at: usize,
     /// How far Attack, Guard and Speed were raised or lowered.
@@ -101,7 +108,14 @@ pub struct Battle {
     pub foe: Foe,
     pub mine: Vec<Kin>,
     pub theirs: Vec<Kin>,
-    pub sides: [Side; 2],
+    pub sides: [Side; PLACES],
+    /// Two against two.
+    pub pair: bool,
+    /// Whom each place aims at, where there is a choice.
+    pub aim: [usize; PLACES],
+    /// How many of `mine` are the player's. The rest came with an ally.
+    own: usize,
+    beside: Option<pair::Beside>,
     pub steps: Vec<Step>,
     pub over: Option<Outcome>,
     pub need_swap: bool,
@@ -127,9 +141,9 @@ pub struct Battle {
     /// Turns finished so far.
     pub turns: i32,
     /// What each side chose this turn, the move it really got to use, and the HP that moves took from it.
-    pub acts: [Option<Action>; 2],
-    pub used: [Option<u8>; 2],
-    pub took: [i32; 2],
+    pub acts: [Option<Action>; PLACES],
+    pub used: [Option<u8>; PLACES],
+    pub took: [i32; PLACES],
     /// The trick's own memory.
     pub notes: [i32; 8],
     /// How many more things may be taken from the bag, where that is counted.
@@ -148,11 +162,42 @@ impl Battle {
     }
 
     pub fn under(sky: Weather, foe: Foe, mine: Vec<Kin>, theirs: Vec<Kin>) -> Self {
+        let mut battle = Self::set_up(sky, foe, mine, theirs, None);
+        battle.begin();
+        battle
+    }
+
+    /// Two against two. The player brings both kin, or one if there is an ally to bring the other.
+    pub fn pair(sky: Weather, foe: Foe, mine: Vec<Kin>, theirs: Vec<Kin>, ally: Option<Ally>) -> Self {
+        let mut battle = Self::set_up(sky, foe, mine, theirs, ally);
+        battle.pair = true;
+        let first = battle.sides[PLAYER].at;
+        let beside = match battle.beside {
+            Some(_) => Some(battle.own),
+            None => (first + 1..battle.own).find(|&i| battle.mine[i].alive()),
+        };
+        for (place, at) in [(PLAYER_TOO, beside), (FOE_TOO, (battle.theirs.len() > 1).then_some(1))] {
+            battle.sides[place] = Side { out: at.is_some(), at: at.unwrap_or(0), ..battle.sides[FOE] };
+        }
+        battle.begin();
+        battle
+    }
+
+    fn set_up(sky: Weather, foe: Foe, mut mine: Vec<Kin>, theirs: Vec<Kin>, ally: Option<Ally>) -> Self {
         let at = mine.iter().position(|kin| kin.alive()).expect("battle needs a healthy kin");
-        let side = Side { focus: 2, ..Default::default() };
-        let mut battle = Battle {
+        let own = mine.len();
+        let beside = ally.map(|ally| {
+            mine.extend(ally.team);
+            pair::Beside { name: ally.name, skill: ally.skill }
+        });
+        let side = Side { out: true, focus: 2, ..Default::default() };
+        Battle {
             foe,
-            sides: [Side { at, ..side }, side],
+            sides: [Side { at, ..side }, side, Side::default(), Side::default()],
+            pair: false,
+            aim: [FOE, PLAYER, FOE_TOO, PLAYER_TOO],
+            own,
+            beside,
             steps: vec![],
             over: None,
             need_swap: false,
@@ -171,34 +216,43 @@ impl Battle {
             theirs,
             trick: foe.flag().and_then(story::trick),
             turns: 0,
-            acts: [None; 2],
-            used: [None; 2],
-            took: [0; 2],
+            acts: [None; PLACES],
+            used: [None; PLACES],
+            took: [0; PLACES],
             notes: [0; 8],
             ration: None,
             reveal: false,
             warmth: 100,
-        };
-        let name = battle.kin(FOE).name();
-        if battle.kin(FOE).gild {
-            battle.say("Something glitters...");
         }
-        battle.say(match foe {
+    }
+
+    /// Says who is there, and lets everybody step out.
+    fn begin(&mut self) {
+        let (foe, sky, name) = (self.foe, self.sky, self.kin(FOE).name());
+        if self.kin(FOE).gild {
+            self.say("Something glitters...");
+        }
+        self.say(match foe {
+            Foe::Keeper(_) if self.sides[FOE_TOO].out => {
+                format!("{} call on {name} and {}!", self.rival(), self.kin(FOE_TOO).name())
+            }
             Foe::Rare(_) => format!("The air goes very still. {name} is watching you."),
             Foe::Trial(round) => format!("Round {round}! {name} steps out of the lamplight!"),
             Foe::Wild => format!("A wild {name} wanders into the light!"),
-            Foe::Keeper(_) => format!("{} calls on {name}!", battle.rival()),
+            Foe::Keeper(_) => format!("{} calls on {name}!", self.rival()),
             Foe::Boss => "The Hush gathers itself into the shape of a stag. Umbrahart!".into(),
         });
         if sky != Weather::Clear {
-            battle.steps.push(Step::Sky(sky));
+            self.steps.push(Step::Sky(sky));
         }
-        battle.enter(FOE, 0);
-        battle.enter(PLAYER, at);
-        if let Some(trick) = battle.trick {
-            (trick.start)(&mut battle);
+        for place in [FOE, FOE_TOO, PLAYER, PLAYER_TOO] {
+            if self.sides[place].out {
+                self.enter(place, self.sides[place].at);
+            }
         }
-        battle
+        if let Some(trick) = self.trick {
+            (trick.start)(self);
+        }
     }
 
     /// The weather this battle settles back to, from now on.
@@ -210,20 +264,22 @@ impl Battle {
         self.steps.push(Step::Sky(sky));
     }
 
-    /// The kin a side has out.
-    pub fn kin(&self, side: usize) -> &Kin {
-        if side == PLAYER {
-            &self.mine[self.sides[PLAYER].at]
+    /// Everybody on the side this place belongs to.
+    pub fn team(&self, place: usize) -> &[Kin] {
+        if place % 2 == PLAYER {
+            &self.mine
         } else {
-            &self.theirs[self.sides[FOE].at]
+            &self.theirs
         }
     }
-    pub(crate) fn kin_mut(&mut self, side: usize) -> &mut Kin {
-        if side == PLAYER {
-            &mut self.mine[self.sides[PLAYER].at]
-        } else {
-            &mut self.theirs[self.sides[FOE].at]
-        }
+
+    /// The kin that is out at this place.
+    pub fn kin(&self, place: usize) -> &Kin {
+        &self.team(place)[self.sides[place].at]
+    }
+    pub(crate) fn kin_mut(&mut self, place: usize) -> &mut Kin {
+        let team = if place % 2 == PLAYER { &mut self.mine } else { &mut self.theirs };
+        &mut team[self.sides[place].at]
     }
     pub(crate) fn say(&mut self, message: impl Into<String>) {
         self.steps.push(Step::Say(message.into()))
@@ -232,7 +288,7 @@ impl Battle {
     /// What the messages call the kin a side has out.
     pub(crate) fn label(&self, side: usize) -> String {
         let name = self.kin(side).name();
-        if side == PLAYER || matches!(self.foe, Foe::Boss | Foe::Rare(_)) {
+        if side % 2 == PLAYER || matches!(self.foe, Foe::Boss | Foe::Rare(_)) {
             name.into()
         } else if self.foe == Foe::Wild {
             format!("Wild {name}")
@@ -243,16 +299,20 @@ impl Battle {
 
     /// Sends a kin out, with everything that comes along with it.
     pub(crate) fn enter(&mut self, side: usize, at: usize) {
-        let kin = if side == PLAYER { &self.mine[at] } else { &self.theirs[at] };
+        let kin = &self.team(side)[at];
         let (talent, charm) = (kin.talent(), kin.charm);
         let focus = 2 + if talent == Trait::Hoarder { 2 } else { 0 } + if charm == FOCUS_KNOT { 1 } else { 0 };
-        self.sides[side] = Side { at, focus, fresh: true, ribbon: charm == RIBBON, ..Default::default() };
-        if self.kin(PLAYER).alive() {
-            self.fought[self.sides[FOE].at][self.sides[PLAYER].at] = true;
+        self.sides[side] = Side { out: true, at, focus, fresh: true, ribbon: charm == RIBBON, ..Default::default() };
+        for (mine, foe) in [(PLAYER, FOE), (PLAYER, FOE_TOO), (PLAYER_TOO, FOE), (PLAYER_TOO, FOE_TOO)] {
+            if self.standing(mine) && self.sides[foe].out {
+                self.fought[self.sides[foe].at][self.sides[mine].at] = true;
+            }
         }
-        if side == PLAYER {
-            let name = self.kin(PLAYER).name();
-            self.say(format!("Shine, {name}!"));
+        let name = self.kin(side).name();
+        match (side, self.beside) {
+            (PLAYER_TOO, Some(ally)) => self.say(format!("{} calls on {name}!", ally.name)),
+            (PLAYER | PLAYER_TOO, _) => self.say(format!("Shine, {name}!")),
+            _ => {}
         }
         self.steps.push(Step::Enter(side, at));
         self.steps.push(Step::Focus(side, focus));
