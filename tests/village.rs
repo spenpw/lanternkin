@@ -533,6 +533,29 @@ fn nobody_fishes_before_old_withy_has_given_them_a_pole() {
 }
 
 #[test]
+fn better_poles_are_earned_and_bring_giants() {
+    for (map, mark, first, pole) in [(SALT, 'G', 5, 1), (LOW, 'G', 10, 2)] {
+        let mut g = beside(map, mark, &[], 9);
+        g.village.fish[first] = 100;
+        assert!(talk(&mut g) && g.village.pole == 0, "one kind isn't enough");
+        let mut g = beside(map, mark, &[], 9);
+        g.village.fish[first..first + 3].fill(100);
+        assert!(!talk(&mut g) && g.village.pole == pole);
+        let save = g.to_save();
+        assert_eq!(Game::new(1, Some(&save)).to_save(), save);
+        assert!(talk(&mut g), "and then they fish as before");
+    }
+    let longest = |pole: u8| {
+        let mut g = beside(WICK, '5', &[], 4);
+        g.village.pole = pole;
+        begin(&mut g);
+        play(&mut g, 40_000, 6);
+        *g.village.fish[..1].iter().max().unwrap()
+    };
+    assert!(longest(0) <= 90 && longest(2) > 90);
+}
+
+#[test]
 fn a_save_that_has_fished_before_keeps_its_pole() {
     let mut g = without_pole(WICK, '5', &[]);
     assert!(!Game::new(1, Some(&g.to_save())).flags[F_POLE], "nobody gets one for nothing");

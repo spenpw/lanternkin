@@ -18,10 +18,11 @@ use crate::game::Pad;
 use crate::kin;
 use crate::menus::{draw_types, types_w};
 use crate::world::maps::{F_ALWAYS, F_BEACON, F_END, KILN, LOW, MOSS, SALT, WICK};
+pub use pole::POLES;
 pub use {decorations::*, fishing::*, glass::*, race::*};
 
 pub static FEATURE: Feature = Feature {
-    save: |g| g.village.to_save(),
+    save: |g| g.village.to_save() + &pole::to_save(&g.village),
     load: |g, key, n| g.village.load(key, n),
     // What a save from before village life gets.
     forget: |g| g.village = Village::new(0),
@@ -80,6 +81,8 @@ pub struct Village {
     pub glass: i32,
     /// A day, and the rounds paid for on it.
     paid: [i32; 4],
+    /// Which fishing pole they have, once they have any: a row of `POLES`.
+    pub pole: u8,
     /// The new fishing pole is on the screen. Not saved.
     pub(crate) showing_pole: bool,
     /// For each stall, which stock this is about and how many of each good were bought from it.
@@ -128,6 +131,7 @@ impl Village {
             wins: [0; 3],
             glass: 0,
             paid: [0; 4],
+            pole: 0,
             showing_pole: false,
             sold: [[0; N_GOODS + 1]; STALLS],
         }
@@ -157,6 +161,7 @@ impl Village {
         };
         match key {
             "village" if n.len() == 2 => (self.seed, self.steps) = (n[0] & 0xffffff, n[1].clamp(0, 99_999_999)),
+            "vpole" if n.len() == 1 => self.pole = n[0].clamp(0, POLES.len() as i32 - 1) as u8,
             "vfish" => fill(&mut self.fish, 9999),
             "vrace" if n.len() == 6 => {
                 for i in 0..3 {

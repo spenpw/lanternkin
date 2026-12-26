@@ -1,17 +1,98 @@
 //! The fishing pole. Nobody can fish without one of their own: Old Withy at Mossmere gives theirs away once the
-//! Moss Light burns.
+//! Moss Light burns. Saltspire and Low Harbour have better ones, for those who have learned their waters.
 use super::*;
 use crate::data::{look, Look};
 use crate::engine::audio::Sfx;
-use crate::engine::gfx::{mix, Canvas, CREAM, INK};
+use crate::engine::gfx::{mix, Canvas, Rgb, CREAM, INK};
 use crate::game::{Event, Game};
-use crate::world::maps::{Entity, F_BEACON, F_END, MOSS, UP};
+use crate::world::maps::{Entity, F_BEACON, F_END, LOW, MOSS, SALT, UP};
 use crate::world::patches::Patch;
 
 /// The end of the jetty at Mossmere.
 const JETTY: (i32, i32) = (5, 7);
 /// Withy wears a straw-coloured cap and an old green coat.
 const LOOK_WITHY: Look = look::wear(look::CAP, [0xd8b868, 0x5f7a4a, 0xc98f68, 0x4a4a3a]);
+
+pub struct Pole {
+    pub name: &'static str,
+    /// How much of the strain reaches the line.
+    pub(super) strain: f32,
+    /// How many fish in a hundred are giants, longer than any other pole could land.
+    pub(super) giants: u32,
+    /// Grip, and wood or metal from the grip to the tip.
+    colours: [Rgb; 3],
+}
+
+pub const POLES: [Pole; 3] = [
+    Pole {
+        name: "Withy's Old Pole",
+        strain: 1.0,
+        giants: 0,
+        colours: [0x6d4a35, 0xa8703f, 0xe0b078],
+    },
+    Pole {
+        name: "The Copper Pole",
+        strain: 0.88,
+        giants: 10,
+        colours: [0x3a5a50, 0xb0603a, 0xf0a878],
+    },
+    Pole {
+        name: "The Fathom Pole",
+        strain: 0.78,
+        giants: 20,
+        colours: [0x8a6a30, 0x2f3f78, 0x9ad0f0],
+    },
+];
+
+/// Who has a better pole to give: where, which one, what they say, and what they say to someone who isn't ready.
+const GIVERS: [(usize, u8, &str, &str); 2] = [
+    (
+        SALT,
+        1,
+        "Three kinds off my own pier! Then you'd better have this. My mother made it out of a ship's kettle, and it \
+        has never once bent for anybody but a fish.",
+        "Measure three kinds of fish off this pier, and I'll show you what a proper pole looks like.",
+    ),
+    (
+        LOW,
+        2,
+        "Three kinds from the deep water. You're ready for the Fathom Pole. It was made for one fish in particular. \
+        You know the one.",
+        "Show me three kinds of fish from the deep water, and there's a pole in my boat you should try.",
+    ),
+];
+/// Kinds measured in one water before its fisher parts with a pole.
+const KINDS: usize = 3;
+
+/// Hands over a better pole if the player has earned one here, or says how to. True if they got one.
+pub(super) fn better(g: &mut Game) -> bool {
+    let Some(&(place, pole, gift, hint)) = GIVERS.iter().find(|giver| giver.0 == g.map) else {
+        return false;
+    };
+    if g.village.pole >= pole {
+        return false;
+    }
+    let water = PLACES.iter().position(|map| *map == place).unwrap_or(0);
+    let kinds = g.village.fish[water * 5..][..5].iter().filter(|longest| **longest > 0).count();
+    if kinds < KINDS {
+        if g.village.paid(FISH) == 0 {
+            g.say(hint);
+        }
+        return false;
+    }
+    g.village.pole = pole;
+    g.say(gift);
+    g.events.push_back(Event::Do(receive));
+    true
+}
+
+/// Left out for whoever still has their first pole.
+pub(super) fn to_save(village: &Village) -> String {
+    match village.pole {
+        0 => String::new(),
+        pole => format!("vpole {pole}\n"),
+    }
+}
 
 pub(super) const PATCHES: &[Patch] = &[Patch::Add(MOSS, &[JETTY], '(', '=', Entity::Actor(LOOK_WITHY, UP, withy))];
 
@@ -64,11 +145,13 @@ fn withy(g: &mut Game, _: (i32, i32)) {
 fn receive(g: &mut Game) {
     g.village.showing_pole = true;
     g.synth.sfx(Sfx::Level);
-    g.open(
-        "Withy's Old Pole is yours!\n\
-        Now you can fish wherever somebody keeps the fishing book: Wickhollow, Saltspire and beyond.",
-        None,
-    );
+    let pole = &POLES[g.village.pole as usize];
+    let use_it = if g.village.pole == 0 {
+        "Now you can fish wherever somebody keeps the fishing book: Wickhollow, Saltspire and beyond."
+    } else {
+        "The line holds longer, and now and then a giant will bite: longer than anything in the book, and paid double."
+    };
+    g.open(&format!("{} is yours!\n{use_it}", pole.name), None);
     g.autosave();
 }
 
@@ -81,10 +164,11 @@ pub(super) fn show(g: &mut Game, t: i32) {
         g.village.showing_pole = false;
         return;
     }
-    draw_pole(&mut g.canvas, t);
+    draw_pole(&mut g.canvas, &POLES[g.village.pole as usize], t);
 }
 
-fn draw_pole(c: &mut Canvas, t: i32) {
+fn draw_pole(c: &mut Canvas, pole: &Pole, t: i32) {
+    let [grip, wood, tip_wood] = pole.colours;
     let (left, top, w, h) = (100, 24, 120, 84);
     c.panel(left, top, w, h);
     c.ellipse(left + w / 2, top + h / 2, 46, 32, 0xffe0a0, 0.16);
@@ -101,9 +185,9 @@ fn draw_pole(c: &mut Canvas, t: i32) {
         let ((x, y), thick) = (at(k), if k < 0.24 { 8 } else { 6 - (k * 4.0) as i32 });
         let (x, y) = ((x * 2.0) as i32 - thick / 2, (y * 2.0) as i32 - thick / 2);
         let wood = if k < 0.24 {
-            [0x6d4a35, 0x8a6048][i / 4 % 2]
+            [grip, mix(grip, CREAM, 0.18)][i / 4 % 2]
         } else {
-            mix(0xa8703f, 0xe0b078, k)
+            mix(wood, tip_wood, k)
         };
         c.fine(x, y, thick, thick, wood);
         c.fine(x, y, thick / 2, 1, mix(wood, CREAM, 0.4));

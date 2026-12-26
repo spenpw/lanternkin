@@ -114,6 +114,8 @@ pub(super) struct Fishing {
     place: usize,
     wild: bool,
     gentle: bool,
+    /// Which of `POLES` is in use.
+    pole: usize,
     hook: f32,
     shoal: Vec<Swim>,
     pub(super) state: Cast,
@@ -131,7 +133,16 @@ fn tug(kind: usize, beat: i32, vigour: f32) -> (bool, bool) {
 
 impl Fishing {
     pub(super) fn new(place: usize, wild: bool, gentle: bool) -> Self {
-        Fishing { place, wild, gentle, hook: TOP + 20.0, shoal: vec![], state: Cast::Book, t: 0 }
+        Fishing {
+            place,
+            wild,
+            gentle,
+            pole: 0,
+            hook: TOP + 20.0,
+            shoal: vec![],
+            state: Cast::Book,
+            t: 0,
+        }
     }
 
     fn fish(&self, kind: usize) -> &'static Catch {
@@ -166,7 +177,14 @@ impl Fishing {
         };
         let mm = {
             let (a, b) = self.fish(kind).mm;
-            a + (rng.below((b - a) as u32 + 1) + rng.below((b - a) as u32 + 1)) as i32 / 2
+            let mm = a + (rng.below((b - a) as u32 + 1) + rng.below((b - a) as u32 + 1)) as i32 / 2;
+            // Giants only come to a pole that could hold them.
+            let giants = POLES[self.pole].giants;
+            if giants > 0 && !kin && rng.pct(giants) {
+                b + (b - a) / 4 + rng.below((b / 3) as u32) as i32
+            } else {
+                mm
+            }
         };
         let depth = if kin {
             0.2 + rng.below(70) as f32 / 100.0
@@ -194,6 +212,7 @@ impl Fishing {
 
     pub(super) fn tick(&mut self, pad: &Pad, village: &mut Village, rng: &mut Rng, synth: &mut Synth) -> Vec<Gain> {
         self.t += 1;
+        self.pole = village.pole as usize;
         self.swim(rng);
         match &mut self.state {
             Cast::Book => {
@@ -312,7 +331,7 @@ impl Fishing {
             synth.sfx(Sfx::Flicker);
         }
         if pad.held(Pad::A) {
-            let strain = if self.gentle { 0.65 } else { 1.0 };
+            let strain = if self.gentle { 0.65 } else { 1.0 } * POLES[self.pole].strain;
             *far -= if pulls { 0.12 } else { 0.42 };
             *tense += strain * if pulls { 1.3 + vigour * 0.4 } else { 0.45 };
             if *beat % 12 == 0 {
@@ -357,7 +376,8 @@ impl Fishing {
         let paid = village.claim(FISH);
         let mat = [0, 2, 2][self.place];
         let extra = paid && rng.pct(35);
-        let coins = self.fish(kind).coins;
+        let giant = mm > self.fish(kind).mm.1;
+        let coins = self.fish(kind).coins * if giant { 2 } else { 1 };
         let mut gains = vec![];
         if paid {
             gains.push(Gain::Coins(coins));
@@ -457,7 +477,12 @@ impl Fishing {
                 c.text_right(298, y + 9, &size(mm), AMBER);
             }
         }
-        c.text(12, 210, "They go back in the water once they're measured.", CREAM);
+        c.text(
+            12,
+            210,
+            &format!("With {}. They all go back in the water.", POLES[village.pole as usize].name),
+            CREAM,
+        );
         c.text(12, 224, "A: cast   B: home", DIM);
     }
 
