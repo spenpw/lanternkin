@@ -31,6 +31,7 @@ pub mod feats;
 pub mod festival;
 pub mod flame;
 pub mod friendship;
+pub mod garden;
 pub mod gather;
 pub mod hearth;
 pub(crate) mod hooks;
@@ -85,6 +86,7 @@ static FEATURES: &[&Feature] = &[
     &candlewood::FEATURE,
     &nursery::FEATURE,
     &hearth::FEATURE,
+    &garden::FEATURE,
     &feats::PAGE,
     #[cfg(test)]
     &story::proving::FEATURE,

@@ -259,8 +259,8 @@ pub(super) static DRAWN: &[Map] = &[
             "T.WW8WW.:.7.::..~~~~~~~..T",
             "T...::::::::::.Q.~~~~~.,.T",
             "TT........L.::..........TT",
-            "TTTT..,.....::....TTTTTTTT",
-            "TTTTTTTTTTTT11TTTTTTTTTTTT",
+            "TTTT..,.....::....T..::TTT",
+            "TTTTTTTTTTTT11TTTTT..::TTT",
         ],
         entities: &[
             ('X', ':', Nook(48, Snag(PRUNE))),
