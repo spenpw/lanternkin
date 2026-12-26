@@ -26,6 +26,7 @@ use puzzle::Room;
 pub mod bicycle;
 pub mod candlewood;
 pub mod cooking;
+pub mod feats;
 pub mod festival;
 pub mod flame;
 pub mod friendship;
@@ -75,6 +76,8 @@ static FEATURES: &[&Feature] = &[
     &story::legends_b::FEATURE,
     &story::watch::FEATURE,
     &candlewood::FEATURE,
+    // Last, so that its page is the last one in the journal.
+    &feats::FEATURE,
     #[cfg(test)]
     &story::proving::FEATURE,
 ];
