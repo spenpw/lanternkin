@@ -1,6 +1,8 @@
 //! People, in three directions and three steps.
 use crate::data::{look, Look};
 use crate::engine::gfx::{mix, Painter, Sprite, INK, RES, S};
+use crate::features::wardrobe::art::{self, Side};
+use crate::features::wardrobe::pieces::{Outfit, COAT, HAT, SKIN};
 use S::*;
 
 /// The colour of a Bushel hat.
@@ -8,12 +10,26 @@ const WICKER: u32 = 0xcf9f5c;
 
 /// People are built from the same painter shapes as the kin, on a 24-unit square.
 /// frames[dir][step], dir: up, down, side (facing right); step: standing, left foot, right foot.
-pub fn person(look: Look, hero: bool) -> [[Sprite; 3]; 3] {
+pub fn person(look: Look) -> [[Sprite; 3]; 3] {
     let (style, colours) = look::cut(look);
-    let palette = palette(style, colours);
+    paint(&palette(style, colours), style, None)
+}
+
+/// The hero, dressed.
+pub fn hero(outfit: &Outfit) -> [[Sprite; 3]; 3] {
+    paint(&hero_palette(outfit), look::SHORT, Some(*outfit))
+}
+
+/// The hero's colours: everybody's, and then those of `wardrobe::art`.
+pub fn hero_palette(outfit: &Outfit) -> Vec<u32> {
+    let colours = [outfit.colour(HAT), outfit.colour(COAT), outfit.colour(SKIN), look::HERO[3]];
+    art::palette(palette(look::SHORT, colours), outfit)
+}
+
+fn paint(palette: &[u32], style: u32, hero: Option<Outfit>) -> [[Sprite; 3]; 3] {
     std::array::from_fn(|dir| {
         std::array::from_fn(|step| {
-            let mut painter = Painter::new(24 * RES, 24.0, &palette);
+            let mut painter = Painter::new(24 * RES, 24.0, palette);
             painter.draw(&Figure::new(style, hero, dir, step).shapes());
             painter.finish()
         })
@@ -48,7 +64,8 @@ fn palette(style: u32, colours: Look) -> [u32; 17] {
 /// number, or the one before the layer in `D`, is a colour of the palette.
 struct Figure {
     style: u32,
-    hero: bool,
+    /// What the hero has on, if this is the hero.
+    hero: Option<Outfit>,
     dir: usize,
     step: usize,
     /// How far the body drops while a foot is in the air.
@@ -61,7 +78,7 @@ struct Figure {
 }
 
 impl Figure {
-    fn new(style: u32, hero: bool, dir: usize, step: usize) -> Self {
+    fn new(style: u32, hero: Option<Outfit>, dir: usize, step: usize) -> Self {
         let mut figure = Figure {
             style,
             hero,
@@ -93,7 +110,7 @@ impl Figure {
 
     /// Whether there is any hat at all.
     fn covered(&self) -> bool {
-        self.hero || self.style == look::CAP || self.style == look::HARD || self.basket()
+        self.hero.is_some() || self.style == look::CAP || self.style == look::HARD || self.basket()
     }
 
     /// All the shapes, from the back to the front.
@@ -102,12 +119,15 @@ impl Figure {
         self.long_hair();
         self.body();
         self.head();
+        self.clothes();
         self.long_coat();
         self.lantern_basket();
         self.neckerchief();
         self.satchel();
         if self.basket() {
             self.basket_hat();
+        } else if let Some(outfit) = self.hero.filter(|outfit| outfit.0[HAT] != 0) {
+            self.shapes.extend(art::hat(&outfit, self.side(), 12., 8. + self.bob));
         } else if self.covered() {
             self.hat();
         }
@@ -132,9 +152,27 @@ impl Figure {
         }
     }
 
+    fn side(&self) -> Side {
+        [Side::Back, Side::Front, Side::Right][self.dir]
+    }
+
+    /// The hero's hair, scarf and bag, where they show over the coat.
+    fn clothes(&mut self) {
+        let (side, bob) = (self.side(), self.bob);
+        if let Some(outfit) = self.hero {
+            self.shapes
+                .extend(art::scarf(&outfit, side, if side == Side::Right { 13. } else { 12. }, 13.2 + bob));
+            self.shapes.extend(art::hair_before(&outfit, side, 12., 8. + bob));
+            self.shapes.extend(art::bag(&outfit, side, bob));
+        }
+    }
+
     /// Hair that falls behind the shoulders.
     fn long_hair(&mut self) {
         let &mut Figure { dir, bob, .. } = self;
+        if let Some(outfit) = self.hero {
+            self.shapes.extend(art::hair_behind(&outfit, self.side(), 12., 8. + bob));
+        }
         if self.style == look::LONG && dir != 1 {
             self.shapes.push(E(if dir == 2 { 10. } else { 12. }, 12. + bob, 4.4, 5., 0., 0));
         }
@@ -300,7 +338,8 @@ impl Figure {
 
     /// A hat with a brim, a cap or a hard hat.
     fn hat(&mut self) {
-        let &mut Figure { dir, hero, bob, .. } = self;
+        let &mut Figure { dir, bob, .. } = self;
+        let hero = self.hero.is_some();
         let y = 8.0 + bob;
         let cap = self.style == look::CAP;
         let wide = if hero {

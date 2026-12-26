@@ -1800,7 +1800,7 @@ pub static LEDGER: &[Member] = &[
 ];
 
 static PORTRAITS: LazyLock<Vec<Sprite>> =
-    LazyLock::new(|| LEDGER.iter().map(|m| tiles::person(m.look, false)[1][0].clone()).collect());
+    LazyLock::new(|| LEDGER.iter().map(|m| tiles::person(m.look)[1][0].clone()).collect());
 fn known(g: &Game, m: &Member) -> Option<&'static str> {
     m.now.iter().rev().find(|l| l.0.holds(&g.flags)).map(|l| l.1)
 }

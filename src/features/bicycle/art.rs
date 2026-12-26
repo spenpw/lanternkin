@@ -1,13 +1,14 @@
 //! How the Lamplighter's Bicycle looks: wheels, frame and rider from four sides, the lamp, and glintstones in the road.
 //! Everything is painted once on a 32-unit square, standing on unit 30, and kept.
-use crate::data::look;
 use crate::engine::gfx::*;
 use crate::features::bicycle::*;
+use crate::features::wardrobe::art::{self as wardrobe, Side};
+use crate::features::wardrobe::pieces::{Outfit, HAT};
 use crate::game::Game;
 use crate::kin;
 use crate::world::maps::*;
-use crate::world::tiles::{put, P};
-use std::cell::OnceCell;
+use crate::world::tiles::{self, put, P};
+use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
 
 const N: i32 = 32;
@@ -115,23 +116,8 @@ impl Pen {
     }
 }
 
-fn paint(shapes: &[S]) -> Sprite {
-    let l = look::HERO;
-    // The colours that people are painted with, in the same order.
-    let pal = [
-        l[0],
-        l[1],
-        l[2],
-        l[3],
-        0x5a3a30,
-        0xffc14d,
-        mix(l[1], INK, 0.24),
-        mix(l[2], 0xe8584f, 0.35),
-        0x5f4038,
-        0x241a3a,
-        0xffffff,
-        mix(l[3], INK, 0.3),
-    ];
+fn paint(outfit: &Outfit, shapes: &[S]) -> Sprite {
+    let pal = tiles::hero_palette(outfit);
     let mut p = Painter::new(N * RES, N as f32, &pal);
     p.draw(shapes);
     p.finish()
@@ -156,7 +142,7 @@ fn machine(p: &mut Pen, turn: f32) {
     p.basket(2.2, 14.6, 10.4, 19.6);
 }
 
-fn side(phase: usize) -> Sprite {
+fn side(outfit: &Outfit, phase: usize) -> Sprite {
     use S::*;
     let a = phase as f32 * std::f32::consts::FRAC_PI_2;
     let mut p = Pen::new();
@@ -170,13 +156,14 @@ fn side(phase: usize) -> Sprite {
             E(f.0 + 0.6, f.1 - 0.2, 2.1, 1.2, 0., 4),
         ]
     };
-    p.over(&paint(&leg(-1.0, 11)));
+    p.over(&paint(outfit, &leg(-1.0, wardrobe::FAR_LEG)));
     machine(&mut p, a);
     let (n, f) = (foot(-1.0), foot(1.0));
     p.line(n, f, 0.5, 0x8a8098);
     let bob = if phase.is_multiple_of(2) { 0.0 } else { 0.4 };
     let y = 5.6 + bob;
     let mut v = leg(1.0, 3).to_vec();
+    v.extend(wardrobe::hair_behind(outfit, Side::Right, 15.6, y));
     v.extend([
         L(14.8, 11. + bob, 2.9, 12.6, 14.8, 3.2, 1),
         M(16., 10.2 + bob, 2.4, 0.9, 0., 5),
@@ -191,16 +178,16 @@ fn side(phase: usize) -> Sprite {
         D(17.8, y + 2.8, 0.8, 0.55, 7, 2),
         D(19.35, y + 1.25, 0.6, 1.1, 9, 2),
         D(19.35, y + 0.75, 0.3, 0.3, 10, 2),
-        E(16., y - 2.3, 7.6, 1.7, 0., 0),
-        E(15.6, y - 4.0, 4.3, 2.0, 0., 0),
-        M(15.6, y - 2.9, 4.4, 0.7, 0., 5),
     ]);
-    p.over(&paint(&v));
+    v.extend(wardrobe::scarf(outfit, Side::Right, 15.6, 10.6 + bob));
+    v.extend(wardrobe::hair_before(outfit, Side::Right, 15.6, y));
+    v.extend(hat(outfit, Side::Right, 15.6, y));
+    p.over(&paint(outfit, &v));
     p.0
 }
 
 /// Seen from the front (`near`) or from behind.
-fn ends(near: bool, phase: usize) -> Sprite {
+fn ends(outfit: &Outfit, near: bool, phase: usize) -> Sprite {
     use S::*;
     let mut p = Pen::new();
     let bob = if phase.is_multiple_of(2) { 0.0 } else { 0.4 };
@@ -216,13 +203,15 @@ fn ends(near: bool, phase: usize) -> Sprite {
     if near {
         // The basket behind the saddle is wide enough to be seen past the rider.
         p.basket(8.4, 15.6, 26.6, 20.4);
-        p.over(&paint(&[L(16., 11.6 + bob, 3.3, 16., 15.4, 3.8, 1), M(16., 10.4 + bob, 3., 1., 0., 5)]));
-        p.over(&paint(&legs));
+        let mut body = wardrobe::hair_behind(outfit, Side::Front, 16., y);
+        body.extend([L(16., 11.6 + bob, 3.3, 16., 15.4, 3.8, 1), M(16., 10.4 + bob, 3., 1., 0., 5)]);
+        p.over(&paint(outfit, &body));
+        p.over(&paint(outfit, &legs));
         p.slim(16., 18.4, 30.0, phase);
         p.tube((16., 24.), (16., 16.6), PAINT);
         p.line((9.6, 15.2), (22.4, 15.2), 1.0, INK);
         p.line((9.6, 15.1), (22.4, 15.1), 0.55, RIM);
-        p.over(&paint(&[
+        let mut top = vec![
             L(12.4, 11.4 + bob, 1.3, 10., 14.2, 1.2, 6),
             E(9.8, 15.2, 1.2, 1.1, 0., 2),
             L(19.6, 11.4 + bob, 1.3, 22., 14.2, 1.2, 6),
@@ -238,58 +227,77 @@ fn ends(near: bool, phase: usize) -> Sprite {
             D(17.75, y + 1.25, 0.6, 1.1, 9, 2),
             D(17.75, y + 0.75, 0.3, 0.3, 10, 2),
             D(16., y + 3.2, 0.8, 0.3, 7, 1),
-            E(16., y - 2.3, 7.6, 1.7, 0., 0),
-            E(16., y - 4.0, 4.3, 2.0, 0., 0),
-            M(16., y - 2.9, 4.4, 0.7, 0., 5),
-        ]));
+        ];
+        top.extend(wardrobe::scarf(outfit, Side::Front, 16., 10.8 + bob));
+        top.extend(wardrobe::hair_before(outfit, Side::Front, 16., y));
+        top.extend(hat(outfit, Side::Front, 16., y));
+        p.over(&paint(outfit, &top));
     } else {
         p.line((9.6, 14.2), (22.4, 14.2), 1.0, INK);
         p.line((9.6, 14.1), (22.4, 14.1), 0.55, RIM);
-        p.over(&paint(&[
-            L(12.4, 11.4 + bob, 1.3, 10., 13.6, 1.2, 6),
-            E(9.8, 14.2, 1.2, 1.1, 0., 2),
-            L(19.6, 11.4 + bob, 1.3, 22., 13.6, 1.2, 6),
-            E(22.2, 14.2, 1.2, 1.1, 0., 2),
-            L(16., 11.6 + bob, 3.3, 16., 15.4, 3.9, 1),
-            M(16., 16. + bob, 4., 0.6, 0., 6),
-        ]));
-        p.over(&paint(&legs));
+        p.over(&paint(
+            outfit,
+            &[
+                L(12.4, 11.4 + bob, 1.3, 10., 13.6, 1.2, 6),
+                E(9.8, 14.2, 1.2, 1.1, 0., 2),
+                L(19.6, 11.4 + bob, 1.3, 22., 13.6, 1.2, 6),
+                E(22.2, 14.2, 1.2, 1.1, 0., 2),
+                L(16., 11.6 + bob, 3.3, 16., 15.4, 3.9, 1),
+                M(16., 16. + bob, 4., 0.6, 0., 6),
+            ],
+        ));
+        p.over(&paint(outfit, &legs));
         p.slim(16., 18.4, 30.0, phase);
         p.basket(11.0, 16.4, 21.0, 22.0);
         p.line((14.9, 23.6), (17.1, 23.6), 0.9, INK);
         p.line((15.1, 23.5), (16.9, 23.5), 0.5, 0xff6a4a);
-        p.over(&paint(&[
-            E(16., y, 5.4, 5., 0., 8),
-            E(16., y - 2.3, 7.6, 1.7, 0., 0),
-            E(16., y - 4.0, 4.3, 2.0, 0., 0),
-            M(16., y - 2.9, 4.4, 0.7, 0., 5),
-        ]));
+        let mut top = vec![E(16., y, 5.4, 5., 0., 8)];
+        top.extend(wardrobe::scarf(outfit, Side::Back, 16., 10.8 + bob));
+        top.extend(wardrobe::hair_before(outfit, Side::Back, 16., y));
+        top.extend(hat(outfit, Side::Back, 16., y));
+        p.over(&paint(outfit, &top));
     }
     p.0
 }
 
-struct Art {
-    ride: [[Sprite; 4]; 3],
-    lean: Sprite,
+/// The hat, which sits a little lower here than on foot.
+fn hat(outfit: &Outfit, side: Side, x: f32, y: f32) -> Vec<S> {
+    use S::*;
+    if outfit.0[HAT] != 0 {
+        return wardrobe::hat(outfit, side, x, y);
+    }
+    vec![E(16., y - 2.3, 7.6, 1.7, 0., 0), E(x, y - 4.0, 4.3, 2.0, 0., 0), M(x, y - 2.9, 4.4, 0.7, 0., 5)]
 }
 
-fn art() -> Rc<Art> {
-    thread_local!(static A: OnceCell<Rc<Art>> = const { OnceCell::new() });
-    A.with(|a| {
-        a.get_or_init(|| {
-            Rc::new(Art {
-                ride: [
-                    std::array::from_fn(|i| ends(false, i)),
-                    std::array::from_fn(|i| ends(true, i)),
-                    std::array::from_fn(side),
-                ],
-                lean: {
-                    let mut p = Pen::new();
-                    p.line((13.4, FOOT), (11.6, 29.6), 0.7, INK);
-                    machine(&mut p, 0.2);
-                    p.0
-                },
-            })
+type Rides = [[Sprite; 4]; 3];
+
+/// The rider from behind, from the front and from the side, by how far the pedals have turned. Kept until they change
+/// their clothes.
+fn riders(outfit: &Outfit) -> Rc<Rides> {
+    thread_local!(static LAST: RefCell<Option<(Outfit, Rc<Rides>)>> = const { RefCell::new(None) });
+    LAST.with_borrow_mut(|last| match last {
+        Some((worn, rides)) if worn == outfit => rides.clone(),
+        _ => {
+            let rides = Rc::new([
+                std::array::from_fn(|i| ends(outfit, false, i)),
+                std::array::from_fn(|i| ends(outfit, true, i)),
+                std::array::from_fn(|i| side(outfit, i)),
+            ]);
+            *last = Some((*outfit, rides.clone()));
+            rides
+        }
+    })
+}
+
+/// The bicycle by itself, leaning on its stand.
+fn lean() -> Rc<Sprite> {
+    thread_local!(static LEAN: OnceCell<Rc<Sprite>> = const { OnceCell::new() });
+    LEAN.with(|lean| {
+        lean.get_or_init(|| {
+            let mut p = Pen::new();
+            p.line((13.4, FOOT), (11.6, 29.6), 0.7, INK);
+            machine(&mut p, 0.2);
+            Rc::new(p.0)
         })
         .clone()
     })
@@ -316,7 +324,7 @@ fn lamp(c: &mut Canvas, x: i32, y: i32, g: f32) {
 /// Waiting for somebody, on its stand. Origin at the tile.
 pub fn parked(c: &mut Canvas) {
     c.ellipse(8, 14, 13, 2, INK, 0.28);
-    c.blit(&art().lean, -8, -15, false);
+    c.blit(&lean(), -8, -15, false);
     c.ellipse(17, 3, 5, 5, 0xffe08a, 0.22);
     lamp(c, 34, 2, 0.0);
 }
@@ -324,7 +332,7 @@ pub fn parked(c: &mut Canvas) {
 impl Game {
     /// The hero in the saddle with the lead kin on the carrier. Origin at the tile.
     pub(crate) fn draw_rider(&mut self, t: i32) {
-        let a = art();
+        let riders = riders(self.wardrobe.outfit());
         let w = &self.wheels;
         let (g, phase) = (w.glow, (w.turns / 24 % 4) as usize);
         let (row, flip) = ([0usize, 1, 2, 2][self.dir as usize & 3], self.dir == LEFT);
@@ -382,7 +390,7 @@ impl Game {
         if self.dir != UP {
             kin(c);
         }
-        c.blit(&a.ride[row][phase], -8, -15 - hop, flip);
+        c.blit(&riders[row][phase], -8, -15 - hop, flip);
         if self.dir == UP {
             kin(c);
         } else {

@@ -388,7 +388,7 @@ fn fights(o: &Out) {
     .into_iter()
     .enumerate()
     {
-        let f = tiles::person(l, i == 0);
+        let f = if i == 0 { tiles::hero(&Default::default()) } else { tiles::person(l) };
         for d in 0..3 {
             for s in 0..3 {
                 c.blit(&f[d][s], (i % 2) as i32 * 160 + (d * 3 + s) as i32 * 17 - 2, (i / 2) as i32 * 28 + 4, false);

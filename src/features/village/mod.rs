@@ -271,7 +271,8 @@ impl Village {
         self.sold[stall][i + 1] += 1;
     }
 
-    fn kinds(&self) -> usize {
+    /// How many kinds of fish have been caught.
+    pub fn caught(&self) -> usize {
         self.fish.iter().filter(|f| **f > 0).count()
     }
 
@@ -281,7 +282,7 @@ impl Village {
         format!(
             "Let's see, your page...\n\
             Fish measured: {} of 15. Lily Dash cups won: {cups} of 3. Best batch of glass: {} of 300.",
-            self.kinds(),
+            self.caught(),
             self.glass
         )
     }
@@ -290,7 +291,7 @@ impl Village {
     pub fn mastered(&self) -> [(bool, u8, &'static str); 3] {
         [
             (
-                self.kinds() == 15,
+                self.caught() == 15,
                 LOCKET,
                 "Every fish there is! I never thought I'd fill that page. This is for you.",
             ),

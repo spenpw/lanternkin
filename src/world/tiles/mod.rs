@@ -6,7 +6,7 @@ mod person;
 mod props;
 
 pub use ground::ground;
-pub use person::person;
+pub use person::{hero, hero_palette, person};
 pub use props::Props;
 
 use crate::engine::gfx::{mix, ramp, Sprite, INK, RES};

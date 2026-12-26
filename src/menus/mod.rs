@@ -24,6 +24,7 @@ use crate::features::flame::Reading;
 use crate::features::lessons;
 use crate::features::names::Naming;
 use crate::features::village;
+use crate::features::wardrobe;
 use crate::game::{Event, Game};
 
 /// A page that is open, with its cursor. Kin are given by their place in the party.
@@ -56,6 +57,7 @@ pub(crate) enum Menu {
     Name(Naming),
     Leaf(usize),
     Flame(Reading),
+    Wardrobe(Box<wardrobe::Page>),
 }
 
 /// What a page made of the buttons.
@@ -130,6 +132,7 @@ impl Game {
                 }
             }
             Menu::Flame(reading) => turn.close = self.reading(reading, pad),
+            Menu::Wardrobe(page) => turn.close = page.keys(self, pad),
         }
         if turn.leave {
             return self.menu.clear();
@@ -213,5 +216,6 @@ fn draw_menu(g: &Game, c: &mut Canvas, page: &Menu) {
             }
             None => draw_party(c, &g.party, reading.cur, "Whose flame shall I read?", g.ticks),
         },
+        Menu::Wardrobe(page) => page.draw(g, c),
     }
 }

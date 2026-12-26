@@ -42,6 +42,7 @@ use crate::features::puzzle::Live;
 use crate::features::rekindle;
 use crate::features::skills;
 use crate::features::village::{Gain, Play, Village};
+use crate::features::wardrobe::Wardrobe;
 use crate::platform::host::Host;
 use crate::story::{self, Show};
 use crate::world::maps::*;
@@ -117,6 +118,8 @@ pub struct Game {
     pub cleared: Vec<bool>,
     /// The bicycle, and whether walking runs: see features/bicycle.
     pub wheels: bicycle::Wheels,
+    /// What the hero wears and owns. Change it with `dress`.
+    pub(crate) wardrobe: Wardrobe,
     /// The last hearth: map, x, y.
     pub(crate) home: (usize, i32, i32),
     /// The tile being left, and how far the step has got, in 48ths. 0 is standing still.
@@ -207,6 +210,7 @@ impl Game {
             story: Default::default(),
             cleared: vec![false; skills::N_NOOKS],
             wheels: Default::default(),
+            wardrobe: Default::default(),
             home: (LODGE, 7, 7),
             from: (6, 9),
             stride: 0,

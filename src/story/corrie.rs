@@ -487,7 +487,7 @@ fn tick(g: &mut Game) {
     }
     let l = s.look;
     if g.drawing && !g.people.iter().any(|p| p.0 == l) {
-        g.people.push((l, tiles::person(l, false)));
+        g.people.push((l, tiles::person(l)));
     }
 }
 

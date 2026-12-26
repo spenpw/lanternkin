@@ -3,8 +3,8 @@
 //! To add a map to it, add one line to `PLACES`. Land, scenery, roads and the text all follow from the map itself.
 //! Rooms (`Biome::Indoor`) need nothing: they belong to whatever their door opens onto.
 mod paint;
-use crate::data::look;
 use crate::engine::gfx::*;
+use crate::features::wardrobe::Outfit;
 use crate::game::Pad;
 use crate::game::WAYS;
 use crate::world::houses::region;
@@ -104,6 +104,8 @@ const TURN: i32 = 22;
 
 /// What the chart needs to know about the game.
 pub struct View {
+    /// What the hero has on, for the pin.
+    pub outfit: Outfit,
     pub flags: Vec<bool>,
     pub been: Vec<bool>,
     pub map: usize,
@@ -450,7 +452,7 @@ pub struct Chart {
     pub cur: usize,
     turn: Option<(i32, usize)>,
     page: [Option<(u64, Sprite)>; 2],
-    face: Option<Sprite>,
+    face: Option<(Outfit, Sprite)>,
     was: (i32, i32),
     slide: i32,
 }
@@ -649,7 +651,10 @@ impl Chart {
     fn pin(&mut self, c: &mut Canvas, v: &View, page: usize, t: i32) {
         let me = &PLACES[place_of(v.map)];
         if me.page == page {
-            let face = self.face.get_or_insert_with(|| tiles::person(look::HERO, true)[1][0].clone());
+            if self.face.as_ref().is_none_or(|(outfit, _)| *outfit != v.outfit) {
+                self.face = Some((v.outfit, tiles::hero(&v.outfit)[1][0].clone()));
+            }
+            let Some((_, face)) = &self.face else { return };
             let (x, y) = (me.x * RES, me.y * RES - 46 - ((t as f32 * 0.09).sin() * 3.0) as i32);
             glow(c, x, y + 4, 34, 34, 0xffe08a, 120);
             for (r, tip, col) in [(18, 33, INK), (16, 29, AMBER)] {
@@ -699,6 +704,7 @@ mod tests {
             })
             .collect();
         View {
+            outfit: Outfit::default(),
             flags,
             been: (0..MAPS.len()).map(|m| been.contains(&m)).collect(),
             map,

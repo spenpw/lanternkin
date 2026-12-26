@@ -35,6 +35,7 @@ pub mod puzzle;
 pub mod rekindle;
 pub mod skills;
 pub mod village;
+pub mod wardrobe;
 
 /// Every feature. The order counts where two of them answer the same hook:
 /// - lessons before rekindle: a keeper gives what they promised before asking for a rematch.
@@ -53,6 +54,7 @@ static FEATURES: &[&Feature] = &[
     &rekindle::FEATURE,
     &leaf::FEATURE,
     &flame::FEATURE,
+    &wardrobe::FEATURE,
     &story::corrie::FEATURE,
     &story::trials_home::FEATURE,
     &story::trials_isles::FEATURE,
