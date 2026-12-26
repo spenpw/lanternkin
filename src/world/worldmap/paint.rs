@@ -394,10 +394,15 @@ impl<'a> Chart<'a> {
             }
             if m.roof != 0 {
                 let r = &art.0[HOUSE + ROOFS.iter().position(|r| *r == m.roof).unwrap_or(0)];
-                for (dx, dy) in [(-18, -2), (2, -9), (-4, 13)] {
-                    list.push((y + dy, x + dx, r));
+                // A place without street lamps is no village, only somebody's cottage.
+                let village = m.rows.iter().any(|row| row.contains('L'));
+                if village {
+                    for (dx, dy) in [(-18, -2), (2, -9), (-4, 13)] {
+                        list.push((y + dy, x + dx, r));
+                    }
+                    continue;
                 }
-                continue;
+                list.push((y - 2, x - 22, r));
             }
             for &(dx, dy, a) in landmark(m.biome, lit) {
                 list.push((y + dy, x + dx, &art.0[a]));

@@ -127,6 +127,20 @@ impl Game {
         (self.village.steps() + self.evening.sat) % DAY
     }
 
+    /// How much of the day has gone by, from 0 to 1.
+    pub(crate) fn sun(&self) -> f32 {
+        self.hour() as f32 / DAY as f32
+    }
+
+    /// What a clock says.
+    pub(crate) fn clock_words(&self) -> String {
+        let (next, at) = match self.hour() {
+            hour @ ..NIGHTFALL => ("nightfall", NIGHTFALL - hour),
+            hour => ("morning", DAY - hour),
+        };
+        format!("Tick, tock. It's {at} step{} until {next}.", if at == 1 { "" } else { "s" })
+    }
+
     pub(crate) fn part_of_day(&self) -> Part {
         match self.hour() {
             ..DUSK => Part::Day,
