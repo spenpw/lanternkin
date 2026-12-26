@@ -1,6 +1,7 @@
 //! Everything the hero can wear: what it is called, its colours and where it comes from. Saves know a piece by its place
 //! in its list, so new ones go at the end.
 use crate::engine::gfx::Rgb;
+use crate::features::village::FINE_ROUND;
 use crate::game::Game;
 use crate::world::maps::{F_END, HKILN, HLOW, HMOSS, HSALT};
 
@@ -118,6 +119,7 @@ pub static SLOTS: [(&str, &[Piece]); N_SLOTS] = [
             p("Harbour", 0x3f7fc0, 0, Sold(HSALT, 200)),
             p("Snow", 0xf4f0f8, 0, Sold(HLOW, 260)),
             p("Lily Dash", 0xf0c040, 0, Won(|g| g.village.wins.iter().any(|wins| *wins > 0))),
+            p("Festival", 0xff9ac0, 0, Won(|g| g.village.wishes.best >= FINE_ROUND)),
         ],
     ),
     (

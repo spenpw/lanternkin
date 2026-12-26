@@ -26,6 +26,7 @@ use puzzle::Room;
 pub mod bicycle;
 pub mod candlewood;
 pub mod cooking;
+pub mod festival;
 pub mod flame;
 pub mod friendship;
 pub mod gather;
@@ -64,6 +65,7 @@ static FEATURES: &[&Feature] = &[
     &cooking::FEATURE,
     &treasure::FEATURE,
     &letters::FEATURE,
+    &festival::FEATURE,
     &story::corrie::FEATURE,
     &story::trials_home::FEATURE,
     &story::trials_isles::FEATURE,

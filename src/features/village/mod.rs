@@ -7,6 +7,7 @@ mod glass;
 mod meet;
 mod pole;
 mod race;
+mod wishes;
 use crate::battle::{Kin, Rng};
 use crate::data::*;
 use crate::engine::audio::{Sfx, Synth, Tune};
@@ -19,10 +20,10 @@ use crate::kin;
 use crate::menus::{draw_types, types_w};
 use crate::world::maps::{F_ALWAYS, F_BEACON, F_END, KILN, LOW, MOSS, SALT, WICK};
 pub use pole::POLES;
-pub use {decorations::*, fishing::*, glass::*, race::*};
+pub use {decorations::*, fishing::*, glass::*, race::*, wishes::*};
 
 pub static FEATURE: Feature = Feature {
-    save: |g| g.village.to_save() + &pole::to_save(&g.village),
+    save: |g| g.village.to_save() + &pole::to_save(&g.village) + &g.village.wishes_to_save(),
     load: |g, key, n| g.village.load(key, n),
     // What a save from before village life gets.
     forget: |g| g.village = Village::new(0),
@@ -48,6 +49,8 @@ pub const GLASS: usize = 2;
 /// Not a pastime of its own: keeps the book of everyone's records.
 pub const RECORDS: usize = 3;
 pub const MARKET: usize = 3;
+/// Only at festivals, where the host explains it: see features/festival.rs.
+pub const WISHES: usize = 4;
 
 /// Said once, before the first go.
 pub const TEACH: [&str; 4] = [
@@ -81,6 +84,7 @@ pub struct Village {
     pub glass: i32,
     /// A day, and the rounds paid for on it.
     paid: [i32; 4],
+    pub wishes: Record,
     /// Which fishing pole they have, once they have any: a row of `POLES`.
     pub pole: u8,
     /// The new fishing pole is on the screen. Not saved.
@@ -131,6 +135,7 @@ impl Village {
             wins: [0; 3],
             glass: 0,
             paid: [0; 4],
+            wishes: Record::default(),
             pole: 0,
             showing_pole: false,
             sold: [[0; N_GOODS + 1]; STALLS],
@@ -162,6 +167,7 @@ impl Village {
         match key {
             "village" if n.len() == 2 => (self.seed, self.steps) = (n[0] & 0xffffff, n[1].clamp(0, 99_999_999)),
             "vpole" if n.len() == 1 => self.pole = n[0].clamp(0, POLES.len() as i32 - 1) as u8,
+            "vwishes" => self.wishes_load(n),
             "vfish" => fill(&mut self.fish, 9999),
             "vrace" if n.len() == 6 => {
                 for i in 0..3 {
@@ -331,6 +337,7 @@ enum Kind {
     Fish(Fishing),
     Race(Race),
     Glass(Glass),
+    Wishes(Wishes),
 }
 
 /// A pastime under way.
@@ -349,6 +356,7 @@ impl Play {
         let kind = match n {
             RACE if !kin.is_empty() => Kind::Race(Race::new(kin, gentle)),
             GLASS => Kind::Glass(Glass::new()),
+            WISHES => Kind::Wishes(Wishes::new(gentle)),
             _ => Kind::Fish(Fishing::new(PLACES.iter().position(|m| *m == map).unwrap_or(0), !kin.is_empty(), gentle)),
         };
         Play { kind, pause: None, hush: 12 }
@@ -358,7 +366,7 @@ impl Play {
         match self.kind {
             Kind::Fish(_) => Tune::Shore,
             Kind::Race(_) => Tune::Road,
-            Kind::Glass(_) => Tune::Town,
+            Kind::Glass(_) | Kind::Wishes(_) => Tune::Town,
         }
     }
 
@@ -368,6 +376,7 @@ impl Play {
             Kind::Fish(f) => !matches!(f.state, Cast::Book | Cast::Card(..) | Cast::Meet(_)),
             Kind::Race(r) => matches!(r.state, Heat::Count(_) | Heat::Run),
             Kind::Glass(g) => matches!(g.state, Blow::Work | Blow::Show(_)),
+            Kind::Wishes(w) => matches!(w.state, Evening::Catch),
         }
     }
 
@@ -399,6 +408,11 @@ impl Play {
                 Blow::Work => "work",
                 Blow::Show(_) => "show",
                 Blow::Card(..) => "card",
+            },
+            Kind::Wishes(w) => match w.state {
+                Evening::Start => "start",
+                Evening::Catch => "catch",
+                Evening::Card(..) => "card",
             },
         }
     }
@@ -447,6 +461,7 @@ impl Play {
             Kind::Fish(f) => f.tick(pad, village, rng, synth),
             Kind::Race(g) => g.tick(pad, village, rng, synth),
             Kind::Glass(g) => g.tick(pad, village, rng, synth),
+            Kind::Wishes(w) => w.tick(pad, village, rng, synth),
         };
         if busy != self.busy() {
             self.hush = 12;
@@ -460,6 +475,7 @@ impl Play {
             Kind::Fish(f) => f.draw(c, village, hero, t),
             Kind::Race(r) => r.draw(c, village, t),
             Kind::Glass(g) => g.draw(c, village, t),
+            Kind::Wishes(w) => w.draw(c, village, hero, t),
         }
         if let Some(cur) = self.pause {
             c.fade(INK, 0.35);
@@ -480,6 +496,7 @@ impl Play {
             Kind::Fish(f) => f.coach(),
             Kind::Race(r) => r.coach(),
             Kind::Glass(g) => g.coach(),
+            Kind::Wishes(w) => w.coach(),
         }
     }
 }
