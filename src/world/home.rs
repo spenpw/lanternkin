@@ -559,8 +559,8 @@ pub(super) static DRAWN: &[Map] = &[
         lvls: (12, 15),
         rows: &[
             "TTTT11TTTTTTTTTTTT8TTTTTTTTTTTTTTTTT",
-            "TT..::...,...TTT..&..TTTT......TTTTT",
-            "TT..::.......TT...6...TT..\"\"\"\"...TTT",
+            "TT..::...,...TTT..&..TTTT......TT.TT",
+            "TT..::.......TT...6...TT..\"\"\"\"....TT",
             "T...::..\"\"\"\"..T.......T..\"\"\"\"\"\"...TT",
             "T...::.\"\"\"\"\"\"....,......\"\"\"\"\"\"\"\"..TT",
             "T,..::.\"\"\"\"\"\"..Q.......4.\"\"\"\"\"\"...TT",
@@ -628,8 +628,8 @@ pub(super) static DRAWN: &[Map] = &[
         lvls: (0, 0),
         rows: &[
             "TTTTTTTTTTT33TTTTTTTTTTTTT",
-            "TTTT.....T.&&.T....,..TTTT",
-            "T..,.......::...RRRRR...TT",
+            "TTTT.....T.&&.T....,..TT.T",
+            "T..,.......::...RRRRR....T",
             "T.RRRRR....::...RRRRR....T",
             "T.RRRRR..L.::...WwWwW....T",
             "T.WwWwW....::...WW2WW.L..T",

@@ -17,24 +17,36 @@ impl Battle {
         self.used[side] = Some(id);
         self.say(format!("{label} used {}!", mv.name));
         // Worked out before it is paid for: some moves grow with the Focus there is.
-        let harm = self.estimate(side, mv);
+        let targets = self.targets(side, mv);
+        let spread = Self::spread(targets.len());
+        let harms: Vec<f32> = targets.iter().map(|&foe| self.estimate_on(side, foe, mv) * spread).collect();
         if cost > 0 {
             let left = if mv.effect == Effect::Spend { 0 } else { self.sides[side].focus - cost };
             self.set_focus(side, left);
         }
-        let aimed = mv.power > 0 || matches!(mv.effect, Effect::Inflict(..) | Effect::Lower(..));
-        if aimed && !rng.pct(self.chance_to_hit(side, mv) as u32) {
-            self.say("But it missed!");
-            return;
-        }
-        let dealt = if mv.power > 0 { self.strike(side, mv, harm, rng) } else { 0 };
-        self.bring_about(side, mv, dealt, rng);
-        let foe = 1 - side;
-        let dozing = self.kin(foe).alive() && self.kin(foe).status == Status::Snooze;
-        if mv.power > 0 && dozing && rng.pct(50) {
-            self.cure(foe);
-            let label = self.label(foe);
-            self.say(format!("{label} was jolted awake!"));
+        let mut first = true;
+        for (&foe, harm) in targets.iter().zip(harms) {
+            if mv.aimed() && !rng.pct(self.chance_to_hit(side, foe, mv) as u32) {
+                self.say(if targets.len() > 1 {
+                    format!("But it missed {}!", self.label(foe))
+                } else {
+                    "But it missed!".into()
+                });
+                continue;
+            }
+            let dealt = if mv.power > 0 { self.strike(side, foe, mv, harm, rng) } else { 0 };
+            self.bring_about(side, foe, mv, dealt, rng);
+            if std::mem::take(&mut first) {
+                for whom in self.helped(side, mv) {
+                    self.do_good(whom, mv);
+                }
+            }
+            let dozing = self.kin(foe).alive() && self.kin(foe).status == Status::Snooze;
+            if mv.power > 0 && dozing && rng.pct(50) {
+                self.cure(foe);
+                let label = self.label(foe);
+                self.say(format!("{label} was jolted awake!"));
+            }
         }
     }
 
@@ -64,22 +76,21 @@ impl Battle {
         self.steps.push(Step::Mood(side, Status::Fine));
     }
 
-    fn chance_to_hit(&self, side: usize, mv: &Move) -> f32 {
+    fn chance_to_hit(&self, side: usize, foe: usize, mv: &Move) -> f32 {
         let mut chance = mv.accuracy as f32;
         if self.sky == Weather::Fog && !self.kin(side).species().types().contains(&Ty::Gloom) {
             chance *= 0.88;
         }
-        if self.sky == Weather::Fog && self.kin(1 - side).talent() == Trait::FogBorn {
+        if self.sky == Weather::Fog && self.kin(foe).talent() == Trait::FogBorn {
             chance *= 0.75;
         }
         chance
     }
 
     /// Lands the blow and tells about it. Returns the HP it took.
-    fn strike(&mut self, side: usize, mv: &Move, harm: f32, rng: &mut Rng) -> i32 {
-        let foe = 1 - side;
+    fn strike(&mut self, side: usize, foe: usize, mv: &Move, harm: f32, rng: &mut Rng) -> i32 {
         let foe_label = self.label(foe);
-        self.steps.push(Step::Strike(side, mv.ty));
+        self.steps.push(Step::Strike(side, foe, mv.ty));
         let luck = if self.kin(side).talent() == Trait::Lucky { 14 } else { 0 }
             + if self.kin(side).charm == CLOVER { 9 } else { 0 };
         let brilliant = rng.pct(6 + luck);
@@ -120,19 +131,18 @@ impl Battle {
             self.say(message);
             self.cure(foe);
         }
-        self.touch(side, rng);
+        self.touch(side, foe, rng);
         dealt
     }
 
     /// What touching one another does: a hot hide scorches, a spiny one pricks.
-    fn touch(&mut self, side: usize, rng: &mut Rng) {
-        let foe = 1 - side;
+    fn touch(&mut self, side: usize, foe: usize, rng: &mut Rng) {
         if self.kin(foe).alive()
             && self.kin(side).talent() == Trait::HotTouch
             && self.kin(foe).status == Status::Fine
             && rng.pct(14)
         {
-            self.afflict(foe, Status::Scorch, true);
+            self.afflict_by(foe, Status::Scorch, Some(side));
         }
         let part = if self.kin(foe).talent() == Trait::Spiny {
             14
@@ -149,17 +159,44 @@ impl Battle {
         }
     }
 
-    /// Everything a move does besides harm.
-    fn bring_about(&mut self, side: usize, mv: &Move, dealt: i32, rng: &mut Rng) {
-        let foe = 1 - side;
-        let label = self.label(side);
+    /// What a move does to its target besides harm, and what the harm brings its user.
+    fn bring_about(&mut self, side: usize, foe: usize, mv: &Move, dealt: i32, rng: &mut Rng) {
         match mv.effect {
             Effect::Inflict(status, chance) if self.kin(foe).alive() => {
-                let done = rng.pct(chance) && self.afflict(foe, status, true);
+                let done = rng.pct(chance) && self.afflict_by(foe, status, Some(side));
                 if !done && mv.power == 0 {
                     self.say("But nothing came of it.");
                 }
             }
+            Effect::Recoil if dealt > 0 => {
+                let harm = (dealt / 4).max(1).min(self.kin(side).hp - 1);
+                if harm > 0 {
+                    self.hurt(side, harm);
+                    let label = self.label(side);
+                    self.say(format!("{label} is hurt by its own charge."));
+                }
+            }
+            Effect::Lower(stat, by) => {
+                if self.kin(foe).alive() && self.kin(foe).talent() == Trait::Unshaken {
+                    let label = self.label(foe);
+                    self.say(format!("{label} is Unshaken."));
+                } else {
+                    self.shift(foe, stat, -by);
+                }
+            }
+            Effect::Drain => self.mend(side, dealt / 2),
+            Effect::Siphon if self.sides[foe].focus > 0 => {
+                self.set_focus(foe, self.sides[foe].focus - 1);
+                self.set_focus(side, self.sides[side].focus + 1);
+            }
+            _ => {}
+        }
+    }
+
+    /// What a move does for its user, or for a partner it is shared with. Once, however many it lands on.
+    fn do_good(&mut self, side: usize, mv: &Move) {
+        let label = self.label(side);
+        match mv.effect {
             Effect::Sky(sky) => {
                 if self.sky == sky && self.sky_left != 1 {
                     self.say("The weather is already so.");
@@ -177,34 +214,14 @@ impl Battle {
                 self.steps.push(Step::Mood(side, Status::Fine));
                 self.say(format!("{label} feels clear again."));
             }
-            Effect::Recoil if dealt > 0 => {
-                let harm = (dealt / 4).max(1).min(self.kin(side).hp - 1);
-                if harm > 0 {
-                    self.hurt(side, harm);
-                    self.say(format!("{label} is hurt by its own charge."));
-                }
-            }
             Effect::Raise(stat, by) => self.shift(side, stat, by),
-            Effect::Lower(stat, by) => {
-                if self.kin(foe).alive() && self.kin(foe).talent() == Trait::Unshaken {
-                    let label = self.label(foe);
-                    self.say(format!("{label} is Unshaken."));
-                } else {
-                    self.shift(foe, stat, -by);
-                }
-            }
             Effect::Mend(part) => {
                 self.mend(side, self.kin(side).max_hp() * part / 100);
                 self.say(format!("{label} feels better."));
             }
-            Effect::Drain => self.mend(side, dealt / 2),
             Effect::Gather(more) => {
                 self.steps.push(Step::Aura(side, 0xffc14d));
                 self.set_focus(side, self.sides[side].focus + more);
-            }
-            Effect::Siphon if self.sides[foe].focus > 0 => {
-                self.set_focus(foe, self.sides[foe].focus - 1);
-                self.set_focus(side, self.sides[side].focus + 1);
             }
             _ => {}
         }
@@ -229,6 +246,11 @@ impl Battle {
 
     /// Try to give `side` a status. `bounce` stops two Mirror Hides trading it forever.
     pub(crate) fn afflict(&mut self, side: usize, status: Status, bounce: bool) -> bool {
+        self.afflict_by(side, status, bounce.then_some(1 - side % 2))
+    }
+
+    /// The same, with whoever a Mirror Hide would send it back to.
+    fn afflict_by(&mut self, side: usize, status: Status, from: Option<usize>) -> bool {
         let label = self.label(side);
         if !self.kin(side).alive() || self.kin(side).status != Status::Fine {
             return false;
@@ -250,9 +272,10 @@ impl Battle {
             Status::Snooze => format!("{label} nodded off!"),
             _ => format!("{label} is dazed!"),
         });
-        if bounce && self.kin(side).talent() == Trait::MirrorHide && self.kin(1 - side).status == Status::Fine {
+        let from = from.filter(|&from| self.kin(from).status == Status::Fine);
+        if let Some(from) = from.filter(|_| self.kin(side).talent() == Trait::MirrorHide) {
             self.say(format!("{label}'s Mirror Hide flashes!"));
-            self.afflict(1 - side, status, false);
+            self.afflict_by(from, status, None);
         }
         true
     }

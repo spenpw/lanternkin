@@ -6,6 +6,13 @@ impl Arena {
         (self.ui, self.cursor) = (ui, cursor);
     }
 
+    /// A new turn: the first kin that is out waits to hear what to do.
+    pub(super) fn ask_for_orders(&mut self) {
+        self.orders = [None; 2];
+        self.whose = self.battle.commanded().first().copied().unwrap_or(PLAYER);
+        self.open(Ui::Command, self.last_command);
+    }
+
     pub(super) fn command(&mut self, pad: &Pad, bag: &mut [i32; N_ITEMS], rng: &mut Rng, synth: &mut Synth) {
         let old = self.cursor;
         self.move_cursor(pad);
@@ -13,7 +20,7 @@ impl Arena {
             synth.sfx(Sfx::Blip);
         }
         if pad.hit(Pad::B) {
-            self.go_back(synth);
+            self.go_back(bag, synth);
         } else if pad.hit(Pad::A) {
             synth.sfx(Sfx::Ok);
             if !self.choose(bag, rng) {
@@ -43,7 +50,7 @@ impl Arena {
             }
             // Up to four moves, two by two.
             Ui::Fight => {
-                let count = self.battle.kin(PLAYER).moves.len();
+                let count = self.battle.kin(self.whose).moves.len();
                 if right && self.cursor.is_multiple_of(2) && self.cursor + 1 < count {
                     self.cursor += 1;
                 }
@@ -57,8 +64,14 @@ impl Arena {
                     self.cursor -= 2;
                 }
             }
+            Ui::Aim(_) => {
+                if right || left || down || up {
+                    self.cursor ^= 1;
+                }
+                self.battle.aim[self.whose] = self.battle.foes_of(self.whose)[self.cursor];
+            }
             Ui::Bag | Ui::Swap(_) | Ui::Target(_) => {
-                let count = if self.ui == Ui::Bag { N_BATTLE } else { self.battle.mine.len() };
+                let count = if self.ui == Ui::Bag { N_BATTLE } else { self.battle.own().len() };
                 if down {
                     self.cursor = (self.cursor + 1) % count;
                 }
@@ -69,8 +82,17 @@ impl Arena {
         }
     }
 
-    fn go_back(&mut self, synth: &mut Synth) {
+    fn go_back(&mut self, bag: &mut [i32; N_ITEMS], synth: &mut Synth) {
         match self.ui {
+            // The partner's orders can still be changed, and what they were to use goes back in the bag.
+            Ui::Command if self.whose == PLAYER_TOO && self.orders[0].is_some() => {
+                if let Some((_, Some(item))) = self.orders[0].take() {
+                    bag[item] += 1;
+                }
+                self.whose = PLAYER;
+                self.open(Ui::Command, self.last_command);
+            }
+            Ui::Aim(slot) => self.open(Ui::Fight, slot),
             Ui::Fight | Ui::Bag | Ui::Swap(false) => self.open(Ui::Command, self.last_command),
             Ui::Target(item) => self.open(Ui::Bag, item),
             _ => return,
@@ -83,25 +105,36 @@ impl Arena {
         match self.ui {
             Ui::Play => {}
             Ui::Command => {
-                self.last_command = self.cursor;
+                if self.whose == PLAYER {
+                    self.last_command = self.cursor;
+                }
                 match self.cursor {
                     0 => {
-                        let last = self.battle.kin(PLAYER).moves.len() - 1;
-                        self.open(Ui::Fight, self.last_move.min(last));
+                        let last = self.battle.kin(self.whose).moves.len() - 1;
+                        self.open(Ui::Fight, self.last_move[self.whose / 2].min(last));
                     }
-                    1 => self.commit(Action::Brace, rng),
+                    1 => self.commit(Action::Brace, None, rng),
                     2 => self.open(Ui::Bag, 0),
                     3 => self.open(Ui::Swap(false), 0),
-                    _ => self.commit(Action::Flee, rng),
+                    _ => self.commit(Action::Flee, None, rng),
                 }
             }
             Ui::Fight => {
-                if !self.battle.affordable(PLAYER, self.cursor) {
+                let (whose, slot) = (self.whose, self.cursor);
+                if !self.battle.affordable(whose, slot) {
                     return false;
                 }
-                self.last_move = self.cursor;
-                self.commit(Action::Move(self.cursor), rng);
+                self.last_move[whose / 2] = slot;
+                let mv = &MOVES[self.battle.kin(whose).moves[slot] as usize];
+                if self.battle.needs_aim(whose, mv) {
+                    let aim = self.battle.across(whose);
+                    self.battle.aim[whose] = aim;
+                    self.open(Ui::Aim(slot), aim / 2);
+                } else {
+                    self.commit(Action::Move(slot), None, rng);
+                }
             }
+            Ui::Aim(slot) => self.commit(Action::Move(slot), None, rng),
             Ui::Bag => {
                 let item = self.cursor;
                 if bag[item] == 0 || self.battle.ration == Some(0) {
@@ -111,9 +144,9 @@ impl Arena {
                     if self.battle.foe.wild() {
                         bag[item] -= 1;
                     }
-                    self.commit(Action::Item(item, 0), rng);
+                    self.commit(Action::Item(item, 0), None, rng);
                 } else {
-                    self.open(Ui::Target(item), self.battle.sides[PLAYER].at);
+                    self.open(Ui::Target(item), self.battle.sides[self.whose].at);
                 }
             }
             Ui::Target(item) => {
@@ -124,27 +157,35 @@ impl Arena {
                 if let Some(left) = &mut self.battle.ration {
                     *left -= 1;
                 }
-                self.commit(Action::Item(item, self.cursor), rng);
+                self.commit(Action::Item(item, self.cursor), Some(item), rng);
             }
             Ui::Swap(forced) => {
                 let whom = self.cursor;
-                self.last_move = 0;
-                if !self.battle.mine[whom].alive() || whom == self.battle.sides[PLAYER].at {
+                self.last_move[self.whose / 2] = 0;
+                let promised = matches!(self.orders[0], Some((Action::Swap(other), _)) if other == whom);
+                if !self.battle.may_step_in(whom) || (promised && !forced) {
                     return false;
                 }
                 if forced {
                     self.battle.send_in(whom);
                     self.play_back();
                 } else {
-                    self.commit(Action::Swap(whom), rng);
+                    self.commit(Action::Swap(whom), None, rng);
                 }
             }
         }
         true
     }
 
-    fn commit(&mut self, action: Action, rng: &mut Rng) {
-        self.battle.turn(action, rng);
+    /// Settles what one kin does. The turn begins once everybody has their orders.
+    fn commit(&mut self, action: Action, item: Option<usize>, rng: &mut Rng) {
+        self.orders[self.whose / 2] = Some((action, item));
+        if let Some(next) = self.battle.commanded().into_iter().find(|&place| place > self.whose) {
+            self.whose = next;
+            return self.open(Ui::Command, 0);
+        }
+        let orders = std::mem::take(&mut self.orders);
+        self.battle.turn_pair(orders.map(|order| order.map(|(action, _)| action)), rng);
         self.play_back();
         self.message.clear();
     }

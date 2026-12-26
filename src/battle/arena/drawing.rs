@@ -9,7 +9,8 @@ const FADED: u32 = 0x7a6f98;
 impl Arena {
     pub fn draw(&self, c: &mut Canvas, bag: &[i32; N_ITEMS], t: u64) {
         c.px.copy_from_slice(&self.backdrop);
-        for side in [FOE, PLAYER] {
+        // From the back to the front.
+        for side in [FOE, FOE_TOO, PLAYER_TOO, PLAYER].into_iter().filter(|&place| place < self.shown.len()) {
             if self.shown[side].visible {
                 self.draw_kin(c, side, t);
             }
@@ -22,32 +23,36 @@ impl Arena {
             c.panel(W - w - 6, 8, w, 20);
             c.text(W - w + 2, 13, self.sky.name(), CREAM);
         }
-        for side in [PLAYER, FOE] {
-            if self.shown[side].visible {
+        for side in 0..self.shown.len() {
+            if self.shown[side].visible && self.battle.pair {
+                self.draw_small_plate(c, side);
+            } else if self.shown[side].visible {
                 self.draw_plate(c, side);
             }
         }
+        self.draw_pointer(c, t);
         self.draw_note(c);
         c.panel(0, 180, W, 60);
         match self.ui {
             Ui::Play => self.draw_message(c),
             Ui::Command => self.draw_commands(c),
-            Ui::Fight => self.draw_moves(c),
+            Ui::Fight => self.draw_moves(c, self.cursor),
+            Ui::Aim(slot) => self.draw_moves(c, slot),
             Ui::Bag => self.draw_bag(c, bag),
             Ui::Swap(forced) => {
                 let title = if forced { "Who shines next?" } else { "Swap with whom?" };
-                draw_party(c, &self.battle.mine, self.cursor, title, t);
+                draw_party(c, self.battle.own(), self.cursor, title, t);
             }
             Ui::Target(item) => {
-                draw_party(c, &self.battle.mine, self.cursor, &format!("Use {} on whom?", ITEMS[item].name), t);
+                draw_party(c, self.battle.own(), self.cursor, &format!("Use {} on whom?", ITEMS[item].name), t);
             }
         }
     }
 
     fn draw_kin(&self, c: &mut Canvas, side: usize, t: u64) {
-        let (shown, size) = (&self.shown[side], SIZE[side]);
-        let (middle, bottom) = if side == PLAYER { (82, 176) } else { (252, 134) };
-        let forward = if side == PLAYER { 1 } else { -1 };
+        let shown = &self.shown[side];
+        let &Stand { middle, feet: bottom, size } = stand_of(self.battle.pair, side);
+        let forward = if side % 2 == PLAYER { 1 } else { -1 };
         let lunge = if shown.lunge > 0 {
             ((shown.lunge as f32 / 14.0 * PI).sin() * 16.0) as i32
         } else {
@@ -61,10 +66,10 @@ impl Arena {
         if shown.sink > 0 {
             let rows = (size - shown.sink * 3).max(0);
             let dark = (shown.sink as f32 / 30.0).min(0.8);
-            c.blit_fx(&shown.sprite, x, y + size - rows, side == FOE, INK, dark, rows);
+            c.blit_fx(&shown.sprite, x, y + size - rows, side % 2 == FOE, INK, dark, rows);
         } else {
             let (tint, strength) = self.glow(side);
-            c.blit_fx(&shown.sprite, x, y, side == FOE, tint, strength.min(1.0), size);
+            c.blit_fx(&shown.sprite, x, y, side % 2 == FOE, tint, strength.min(1.0), size);
         }
     }
 
@@ -93,7 +98,8 @@ impl Arena {
         if left <= 0 {
             return;
         }
-        let (middle_x, middle_y) = if side == PLAYER { (82, 130) } else { (252, 96) };
+        let at = stand_of(self.battle.pair, side);
+        let (middle_x, middle_y) = (at.middle, at.feet - at.size * 12 / 25);
         let reach = (20 - left) as f32;
         for i in 0..10 {
             let angle = i as f32 * 0.628 + reach * 0.05;
@@ -147,6 +153,48 @@ impl Arena {
         }
     }
 
+    /// The same with less room, when there are up to four of them. The player's show how much HP is left instead of
+    /// their glow, and the others only the colors of their types.
+    fn draw_small_plate(&self, c: &mut Canvas, side: usize) {
+        let (shown, kin) = (&self.shown[side], self.kin(side));
+        let (x, y) = [(172, 118), (6, 6), (172, 148), (6, 36)][side];
+        let w = 142;
+        let right = x + w - 8;
+        c.panel(x, y, w, 30);
+        c.text(x + 8, y + 4, kin.name(), CREAM);
+        c.text_right(right, y + 4, &format!("Lv{}", shown.level), AMBER);
+        for i in 0..6 {
+            c.pip(x + 10 + i * 6, y + 22, if i < shown.focus { AMBER } else { 0x4a3f70 });
+        }
+        c.hp_bar(x + 50, y + 20, 44, shown.hp / kin.max_hp() as f32);
+        if shown.mood != Status::Fine {
+            c.text_right(right, y + 16, shown.mood.tag(), shown.mood.color());
+        } else if side % 2 == PLAYER {
+            c.text_right(right, y + 16, &format!("{}/{}", shown.hp.round() as i32, kin.max_hp()), CREAM);
+        } else {
+            for (i, ty) in kin.species().types().iter().rev().enumerate() {
+                c.chip(right - 8 - i as i32 * 10, y + 16, ty.color());
+            }
+        }
+    }
+
+    /// With several about: over the kin that waits for orders, or the foe that is being aimed at.
+    fn draw_pointer(&self, c: &mut Canvas, t: u64) {
+        let place = match self.ui {
+            Ui::Command | Ui::Fight if self.battle.pair => self.whose,
+            Ui::Aim(_) => self.battle.across(self.whose),
+            _ => return,
+        };
+        let at = stand_of(true, place);
+        let y = at.feet - at.size - 6 + (t / 12 % 2) as i32;
+        for row in 0..6 {
+            c.rect(at.middle - 7 + row, y + row, 15 - row * 2, 1, INK);
+        }
+        for row in 0..4 {
+            c.rect(at.middle - 4 + row, y + 1 + row, 9 - row * 2, 1, AMBER);
+        }
+    }
+
     /// Under the foe: what a trick is doing, or what a Quiet Scarf can tell.
     fn draw_note(&self, c: &mut Canvas) {
         if !self.shown[FOE].visible {
@@ -177,7 +225,7 @@ impl Arena {
 
     fn draw_commands(&self, c: &mut Canvas) {
         c.text(12, 190, "What will", DIM);
-        c.text(12, 205, &format!("{} do?", self.battle.kin(PLAYER).name()), CREAM);
+        c.text(12, 205, &format!("{} do?", self.battle.kin(self.whose).name()), CREAM);
         for (i, name) in ["Fight", "Brace", "Bag", "Kin", "Flee"].iter().enumerate() {
             let (x, y) = (136 + (i as i32 % 3) * 60, 192 + (i as i32 / 3) * 20);
             if i == self.cursor {
@@ -188,32 +236,42 @@ impl Arena {
         }
     }
 
-    fn draw_moves(&self, c: &mut Canvas) {
-        let kin = self.battle.kin(PLAYER);
+    fn draw_moves(&self, c: &mut Canvas, chosen: usize) {
+        let whose = self.whose;
+        let kin = self.battle.kin(whose);
         for (i, &id) in kin.moves.iter().enumerate() {
             let mv = &MOVES[id as usize];
             let (x, y) = (8 + (i as i32 % 2) * 153, 185 + (i as i32 / 2) * 17);
-            if i == self.cursor {
+            if i == chosen {
                 c.select(x, y - 1, 150, 16);
             }
             c.chip(x + 4, y + 2, mv.ty.color());
-            c.text(x + 14, y + 2, mv.name, if self.battle.affordable(PLAYER, i) { CREAM } else { FADED });
-            for pip in 0..self.battle.cost(PLAYER, mv) {
-                let color = if pip < self.battle.sides[PLAYER].focus { AMBER } else { RED };
+            c.text(x + 14, y + 2, mv.name, if self.battle.affordable(whose, i) { CREAM } else { FADED });
+            for pip in 0..self.battle.cost(whose, mv) {
+                let color = if pip < self.battle.sides[whose].focus { AMBER } else { RED };
                 c.pip(x + 143 - pip * 7, y + 6, color);
             }
         }
-        let mv = &MOVES[kin.moves[self.cursor] as usize];
+        let mv = &MOVES[kin.moves[chosen] as usize];
         c.text(12, 222, mv.desc, DIM);
         if mv.power > 0 {
             c.text_right(310, 222, &format!("Pow {}", mv.power), AMBER);
+        }
+        if self.battle.needs_aim(whose, mv) && self.ui == Ui::Fight {
+            return;
+        }
+        if self.battle.pair && mv.sweeps() {
+            draw_tag(c, "Hits both foes", true);
+        } else if self.battle.pair && mv.shares() {
+            draw_tag(c, "Helps both of yours", true);
+        } else if mv.power > 0 {
             self.draw_forecast(c, mv);
         }
     }
 
     /// How a move will land: the match-up, a status reaction, and the weather.
     fn draw_forecast(&self, c: &mut Canvas, mv: &Move) {
-        let foe = self.battle.kin(FOE);
+        let foe = self.battle.kin(self.battle.across(self.whose));
         let (match_up, sky) = (foe.species().takes(mv.ty), self.battle.sky.boost(mv.ty));
         let mut tags: Vec<&str> = vec![];
         if match_up > 1.0 {
@@ -233,9 +291,7 @@ impl Arena {
             return;
         }
         let good = match_up > 1.0 || (match_up == 1.0 && tags[0] != "Weather hurts");
-        let text = tags.join(", ");
-        c.panel(2, 161, text_w(&text) + 16, 19);
-        c.text(10, 165, &text, if good { AMBER } else { DIM });
+        draw_tag(c, &tags.join(", "), good);
     }
 
     fn draw_bag(&self, c: &mut Canvas, bag: &[i32; N_ITEMS]) {
@@ -258,4 +314,10 @@ impl Arena {
             c.text(12, 190 + i as i32 * 15, line, CREAM);
         }
     }
+}
+
+/// A few words above the box at the bottom.
+fn draw_tag(c: &mut Canvas, words: &str, good: bool) {
+    c.panel(2, 161, text_w(words) + 16, 19);
+    c.text(10, 165, words, if good { AMBER } else { DIM });
 }

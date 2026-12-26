@@ -49,6 +49,7 @@ use crate::features::leaf;
 use crate::features::lessons;
 use crate::features::letters::Letters;
 use crate::features::nursery::Nursery;
+use crate::features::pairs::Tandem;
 use crate::features::puzzle::Live;
 use crate::features::rekindle;
 use crate::features::skills;
@@ -141,6 +142,7 @@ pub struct Game {
     pub(crate) nursery: Nursery,
     pub(crate) cottage: Cottage,
     pub(crate) garden: Garden,
+    pub(crate) tandem: Tandem,
     pub(crate) festival: Calendar,
     pub(crate) feats: Feats,
     /// The last hearth: map, x, y.
@@ -247,6 +249,7 @@ impl Game {
             nursery: Default::default(),
             cottage: Default::default(),
             garden: Default::default(),
+            tandem: Default::default(),
             festival: Default::default(),
             feats: Default::default(),
             home: (LODGE, 7, 7),

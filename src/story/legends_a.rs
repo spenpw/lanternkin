@@ -868,7 +868,7 @@ fn gallop(battle: &mut Battle, _: &mut Rng) {
         2 => battle.say("Auroryx runs faster still. It's only a streak of light!"),
         _ => {
             battle.say("Auroryx laps you, and catches you on the way past!");
-            battle.steps.push(Step::Strike(1, Ty::Glow));
+            battle.steps.push(Step::Strike(1, 0, Ty::Glow));
             let d = battle.kin(0).max_hp() / 4;
             battle.hurt(0, d);
         }
