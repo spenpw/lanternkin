@@ -1,5 +1,5 @@
 #!/bin/bash
-# repack.sh CONVBIN DIR: cuts the program in DIR into 30 KB pieces. Real calculators stop answering when sent the 64 KB ones
+# repack.sh CONVBIN DIR: cuts the program in DIR into 15 KB pieces, which fit into the gaps of a full archive. Real calculators stop answering when sent the 64 KB ones
 # that the toolchain makes, as each of those needs a whole empty block of the archive.
 set -euo pipefail
 cd "$2"
@@ -14,5 +14,5 @@ for p in parts:
 open('whole.bin', 'wb').write(out)
 P
 rm LANTERN.8xp*
-"$1" -r -k 8xp -m 30000 -u -n LANTERN -j bin -i whole.bin -o LANTERN.8xp > /dev/null
+"$1" -r -k 8xp -m 15000 -u -n LANTERN -j bin -i whole.bin -o LANTERN.8xp > /dev/null
 rm whole.bin

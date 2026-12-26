@@ -13,6 +13,8 @@ mod story;
 const SIDE: usize = 64;
 /// Files bigger than this need more room in one piece than an old archive tends to have.
 const FILE: usize = 28000;
+/// Kin come in smaller files, which fit into the gaps that the others leave between the archive's 64 KB blocks. Up to ten.
+const KINS: usize = 12000;
 /// Who owns which of the 256 colours; must match ce/src/paint.rs. Below 4: see-through and the text colours.
 const HERO: (usize, usize) = (4, 24);
 const PET: (usize, usize) = (28, 24);
@@ -86,7 +88,7 @@ fn picture(name: &str, s: &Sprite, first: usize, n: usize) -> Vec<u8> {
 fn pack(name: &str, all: &[(u16, Vec<u8>)]) {
     let (mut files, mut now, mut size) = (vec![], vec![], 0);
     for e in all {
-        if size + e.1.len() + 4 > FILE { files.push(std::mem::take(&mut now)); size = 0; }
+        if size + e.1.len() + 4 > if name == "LKKIN" { KINS } else { FILE } { files.push(std::mem::take(&mut now)); size = 0; }
         size += e.1.len() + 4;
         now.push(e);
     }
