@@ -11,7 +11,7 @@ use crate::world::maps::{delta, solid, Entity};
 use crate::world::tiles::hash;
 
 /// Frames between looking somewhere and noticing who is there.
-const NOTICE: i32 = 18;
+pub(super) const NOTICE: i32 = 18;
 /// How long a keeper looks straight ahead, to one side, ahead again, and to another side.
 const LOOKS: [i32; 4] = [150, 85, 120, 85];
 
@@ -67,11 +67,15 @@ impl Game {
             return;
         }
         self.go_back();
+        self.pace_about();
         // Whoever has only just come in, or has been loaded right here, may first have a look round themselves.
         if self.watch == 0 && self.stride == 0 {
             return;
         }
         self.watch += 1;
+        if self.watch == 1 {
+            self.start_pacing();
+        }
         // Standing about doesn't help once somebody turns this way.
         if self.stride == 0 && self.can_fight() {
             self.spotted(true);
@@ -81,7 +85,10 @@ impl Game {
     /// Which way a keeper is looking just now. Wardens have their place, those of the story theirs, and whoever has been
     /// beaten is done looking.
     pub(crate) fn gaze(&self, keeper: usize, at: (i32, i32), usual: u8) -> u8 {
-        self.gaze_then(self.watch, keeper, at, usual)
+        match self.pacer(keeper) {
+            Some(pacer) => pacer.dir,
+            None => self.gaze_then(self.watch, keeper, at, usual),
+        }
     }
 
     fn gaze_then(&self, watch: i32, keeper: usize, (x, y): (i32, i32), usual: u8) -> u8 {
@@ -110,7 +117,7 @@ impl Game {
         usual
     }
 
-    /// Keepers challenge anyone who crosses their line of sight, or who stands in it as they `turn`.
+    /// Keepers challenge anyone who crosses their line of sight, or who stands in it as they `turn` or walk.
     pub(super) fn spotted(&mut self, turn: bool) -> bool {
         let m = self.this_map();
         for y in 0..m.h() {
@@ -122,9 +129,12 @@ impl Game {
                     continue;
                 }
                 let Some(dir) = self.noticing((x, y)) else { continue };
-                let before = self.gaze_then(self.watch - NOTICE - 1, keeper, (x, y), usual);
+                let anew = match self.pacer(keeper) {
+                    Some(pacer) => pacer.sees_anew(),
+                    None => self.gaze_then(self.watch - NOTICE - 1, keeper, (x, y), usual) != dir,
+                };
                 let sight = story::duel(keeper).map_or(4, |duel| duel.sight);
-                if (!turn || before != dir) && self.in_sight((x, y), dir, sight) {
+                if (!turn || anew) && self.in_sight((x, y), dir, sight) {
                     self.synth.sfx(Sfx::Alert);
                     self.events.push_back(Event::Emote(x, y, 0));
                     self.challenge_from((x, y), dir);
@@ -141,11 +151,14 @@ impl Game {
         let Some(&Entity::Keeper(keeper, usual)) = self.here(self.map, x, y) else {
             return None;
         };
+        if let Some(pacer) = self.pacer(keeper) {
+            return pacer.alert().then_some(pacer.dir);
+        }
         let dir = self.gaze(keeper, (x, y), usual);
         (self.gaze_then(self.watch - NOTICE, keeper, (x, y), usual) == dir).then_some(dir)
     }
 
-    fn wants_battle(&self, keeper: usize) -> bool {
+    pub(super) fn wants_battle(&self, keeper: usize) -> bool {
         !self.flags[keeper] && !self.story.rested.contains(&keeper) && story::waits(keeper, &self.flags).is_none()
     }
 

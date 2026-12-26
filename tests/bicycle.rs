@@ -258,7 +258,7 @@ fn speed_never_skips_a_tile_or_a_keeper() {
 }
 
 /// Straight at full speed through the longest view there is, after waiting a little longer each time. Pim looks round,
-/// so some riders are seen and some get past.
+/// so some riders are seen and some get past. She paces too, so they are caught within two steps of her usual view.
 #[test]
 fn a_keeper_sees_a_rider_at_full_tilt() {
     let (mut seen, mut past) = (0, 0);
@@ -271,14 +271,14 @@ fn a_keeper_sees_a_rider_at_full_tilt() {
         tap(&mut g, Pad::B);
         run(&mut g, Pad::RIGHT, 12);
         run(&mut g, 0, wait);
-        while g.idle_but_moving() && g.x < view + 3 {
+        while g.idle_but_moving() && g.x < view + 4 {
             g.tick(Pad::RIGHT);
         }
-        if g.x == view + 3 {
+        if g.x == view + 4 {
             past += 1;
             continue;
         }
-        assert_eq!((g.x, g.y), (view, 6));
+        assert!(g.y == 6 && (g.x - view).abs() <= 2, "caught at {},{}", g.x, g.y);
         while !g.in_battle() {
             tap(&mut g, Pad::A);
             assert!(g.ticks < 4000, "{}", g.debug());

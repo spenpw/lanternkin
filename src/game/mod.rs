@@ -13,6 +13,7 @@ mod events;
 mod favours;
 mod fights;
 mod figures;
+mod pacing;
 mod places;
 mod saving;
 mod scene;
@@ -155,6 +156,8 @@ pub struct Game {
     /// Frames for which keepers have been on the watch here, and the one who has left their post to challenge the player.
     pub(crate) watch: i32,
     pub(crate) challenger: Option<watching::Challenger>,
+    /// Keepers who walk about near their post, as long as the player is on this map. Not saved.
+    pub(crate) pacers: Vec<pacing::Pacer>,
     /// Steps left before wild kin come out again.
     pub(crate) grace: i32,
     pub(crate) fast_text: bool,
@@ -252,6 +255,7 @@ impl Game {
             tail_from: (6, 9),
             watch: 0,
             challenger: None,
+            pacers: vec![],
             grace: 6,
             fast_text: false,
             pad: Pad::default(),
