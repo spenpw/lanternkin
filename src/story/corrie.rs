@@ -524,6 +524,9 @@ fn standing(g: &Game, x: i32, y: i32) -> bool {
         .is_some_and(|s| s.map == g.map && !s.off && s.route.is_empty() && (s.x, s.y) == (x, y))
 }
 
+/// How far Corrie sees, the same way everybody does: straight ahead.
+const SIGHT: i32 = 4;
+
 /// Corrie notices the player.
 fn step(g: &mut Game) -> bool {
     if g.map == FERN {
@@ -531,7 +534,10 @@ fn step(g: &mut Game) -> bool {
         return open && (19..=21).contains(&g.y) && chase(g);
     }
     let Some((bout, at)) = waiting(g) else { return false };
-    if g.story.rested.contains(&bout) || (at.0 - g.x).abs() + (at.1 - g.y).abs() > if bout == STAIRS { 2 } else { 3 } {
+    let Some(Entity::Actor(_, dir, _)) = g.here(g.map, at.0, at.1) else {
+        return false;
+    };
+    if g.story.rested.contains(&bout) || !g.in_sight(at, *dir, SIGHT) {
         return false;
     }
 
@@ -732,7 +738,7 @@ pub static FEATURE: Feature = Feature {
             Entity::If(
                 When::after(&[F_END, LANDING, FARWICK_LIT, 2, 5, 8, 20, 24, 26]),
                 '_',
-                &Entity::Actor(look::CORRIE, DOWN, meet),
+                &Entity::Actor(look::CORRIE, RIGHT, meet),
             ),
         ),
     ],
@@ -882,6 +888,8 @@ pub static FEATURE: Feature = Feature {
     ],
     arrive,
     step,
+    // Easy to walk past otherwise, now that Corrie only sees what's straight ahead.
+    beckons: |g, x, y| waiting(g).is_some_and(|(_, at)| at == (x, y)),
     tick,
     poke: |g, x, y| {
         standing(g, x, y) && {
@@ -1063,6 +1071,38 @@ mod tests {
         }
     }
 
+    /// On the pier, where Corrie looks out to the west and the player comes from the north.
+    #[test]
+    fn corrie_calls_nobody_who_is_out_of_sight() {
+        let flags = [2, 5, 8, 81, 82, 83, 190, 191, 192, SKERRY];
+        let mut g = at(SALT, 13, 12, DOWN, 0, &[12], &flags, true);
+        assert_eq!(waiting(&g), Some((PIER, (13, 14))));
+        walk(&mut g, Pad::DOWN);
+        assert_eq!((g.x, g.y), (13, 13), "right beside them");
+        assert!(g.idle(), "called by someone looking the other way");
+        press(&mut g, Pad::A);
+        assert!(read(&mut g, true), "but they still like to be asked");
+    }
+
+    #[test]
+    fn a_kin_that_went_down_does_not_blaze_up_once_it_is_mended() {
+        let (kind, level) =
+            SPECIES.iter().enumerate().find_map(|(i, s)| s.evo.map(|evo| (i as u16, evo.0))).expect("some grow");
+        for standing in [false, true] {
+            let mut g = at(FERN, 10, 23, UP, 0, &[5], &[], true);
+            g.party = vec![Kin::new(kind, level), Kin::new(6, 9)];
+            begin(&mut g, FERNWAY, (10, 20));
+            assert!(read(&mut g, true));
+            let Some(mine) = g.arena_mine() else { panic!("no battle") };
+            mine[0].hp = standing as i32;
+            g.grew_in_battle(0);
+            g.finish(Outcome::Lost);
+            assert!(g.party[0].hp == g.party[0].max_hp(), "tea for everyone");
+            read(&mut g, true);
+            assert_eq!(g.party[0].kind != kind, standing);
+        }
+    }
+
     /// Six meetings, each with the three teams: they call out once, ask, take no for an answer, and leave or stay as
     /// they should.
     #[test]
@@ -1152,6 +1192,7 @@ mod tests {
         // Late arrivals meet stronger teams.
         (g.map, g.x, g.y) = (SALT, 12, 11);
         let mut g = resume(&g.to_save());
+        walk(&mut g, Pad::DOWN);
         walk(&mut g, Pad::DOWN);
         assert!(read(&mut g, true));
         assert!(foes(&g).iter().all(|k| k.1 == 38), "{:?}", foes(&g));
