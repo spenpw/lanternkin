@@ -38,6 +38,8 @@ pub struct Kin {
     pub read: bool,
     /// How warmly it feels about the player. See features/friendship.
     pub bond: u8,
+    /// It sits by the fire in the Warming House, which only somebody at the lodge can. See features/nursery.
+    pub by_fire: bool,
 }
 
 impl Kin {
@@ -59,6 +61,7 @@ impl Kin {
             nick: None,
             read: false,
             bond: friendship::NEW,
+            by_fire: false,
         };
         let known = kin.known();
         kin.moves = known[known.len().saturating_sub(4)..].to_vec();

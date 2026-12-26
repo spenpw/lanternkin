@@ -177,7 +177,7 @@ impl Game {
     }
 
     /// Finds a kin its place, in the party or else at the lodge.
-    pub(super) fn take_in(&mut self, kin: Kin) -> (bool, usize) {
+    pub(crate) fn take_in(&mut self, kin: Kin) -> (bool, usize) {
         let at_lodge = self.party.len() >= PARTY;
         let home = if at_lodge { &mut self.lodge } else { &mut self.party };
         home.push(kin);

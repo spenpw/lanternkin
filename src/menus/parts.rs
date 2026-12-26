@@ -10,7 +10,7 @@ pub(super) const FAINT: Rgb = 0x7a6f98;
 pub(super) const GOLD: Rgb = 0xffe9a0;
 
 /// An empty full-screen page with its title.
-pub(super) fn blank(c: &mut Canvas, title: &str) {
+pub(crate) fn blank(c: &mut Canvas, title: &str) {
     c.clear(0x352c63);
     for i in 0..15 {
         c.rect(0, i * 16, W, 8, 0x3a3069);
@@ -19,11 +19,11 @@ pub(super) fn blank(c: &mut Canvas, title: &str) {
 }
 
 /// The first row to show of a long list, so that the cursor stays in view.
-pub(super) fn window(cursor: usize, len: usize, rows: usize) -> usize {
+pub(crate) fn window(cursor: usize, len: usize, rows: usize) -> usize {
     cursor.saturating_sub(rows / 2).min(len.saturating_sub(rows))
 }
 
-pub(super) fn icon(kin: &Kin) -> Rc<Sprite> {
+pub(crate) fn icon(kin: &Kin) -> Rc<Sprite> {
     kin::art::finish(kin.kind as usize, 26, kin.gild)
 }
 
