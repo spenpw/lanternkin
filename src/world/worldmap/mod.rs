@@ -58,6 +58,7 @@ pub const PLACES: &[Place] = &[
 /// Maps that are not rooms but still share the spot of the place around them, as (map, place's map): a cellar, a
 /// hideout.
 const INSIDE: &[(usize, usize)] = &[
+    (GARDEN, MOSS),
     (TUMBLE, CAVE),
     (GALLERY, GROTTO),
     (HALL, VAULT),

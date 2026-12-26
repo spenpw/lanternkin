@@ -23,6 +23,7 @@ use crate::engine::gfx::Canvas;
 use crate::engine::pad::Pad;
 use crate::features::cooking;
 use crate::features::flame::Reading;
+use crate::features::garden;
 use crate::features::hearth;
 use crate::features::lessons;
 use crate::features::names::Naming;
@@ -67,6 +68,8 @@ pub(crate) enum Menu {
     Fireside(usize),
     /// Furniture for the player's own cottage.
     Hearth(hearth::Page),
+    /// A bed in the Lantern Garden, and the cursor among the berries to plant there.
+    Seeds(usize, usize),
 }
 
 /// What a page made of the buttons.
@@ -145,6 +148,7 @@ impl Game {
             Menu::Cook(pot) => turn.close = self.cook(pot, pad),
             Menu::Fireside(cursor) => self.choose_guests(cursor, pad, &mut turn),
             Menu::Hearth(page) => page.keys(self, pad, &mut turn),
+            Menu::Seeds(bed, cursor) => garden::seed_keys(self, *bed, cursor, pad, &mut turn),
         }
         if turn.leave {
             return self.menu.clear();
@@ -232,5 +236,6 @@ fn draw_menu(g: &Game, c: &mut Canvas, page: &Menu) {
         Menu::Cook(pot) => g.draw_pot(c, pot),
         Menu::Fireside(cursor) => nursery::draw_list(g, c, *cursor),
         Menu::Hearth(page) => page.draw(g, c),
+        Menu::Seeds(_, cursor) => garden::draw_seeds(g, c, *cursor),
     }
 }
