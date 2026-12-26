@@ -13,6 +13,9 @@ impl Game {
         if pastime == FISH && !self.flags[F_POLE] {
             return pole::send_to_withy(self);
         }
+        if pastime == FISH && pole::better(self) {
+            return;
+        }
         if pastime == RACE && !self.party.iter().any(|kin| kin.alive()) {
             return self.say("Your kin are worn out, though. Come back when they've had a rest.");
         }

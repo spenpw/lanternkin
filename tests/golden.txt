@@ -1,9 +1,9 @@
 maths 9627e82b0883372d
 touch/00-Wickhollow/finished 2714 83a5b70c24fffb1f 3b5a00aa1d479b57 45df0342254e2108
-touch/00-Wickhollow/tangled 2894 fe8a293677d51e29 54df49bbdc8a07dd 9f277eb20c86a52c
+touch/00-Wickhollow/tangled 2894 34ce3ef35dcd473f 54df49bbdc8a07dd 9f277eb20c86a52c
 walk/00-Wickhollow/start 585 c9e8f1d9eff4b56a b89ee81b36c3ed88 98335bbaa6004238
 walk/00-Wickhollow/finished 989 183302ccd8d9a57c 0f4a7b1edcc27544 70853aa9aaa1f594
-walk/00-Wickhollow/tangled 989 4f7c916b5efe593b 05afdc524778bc59 585249a3682aa09f
+walk/00-Wickhollow/tangled 989 92c5146279150dc6 05afdc524778bc59 585249a3682aa09f
 touch/01-Tallow's_Lodge/finished 1810 a72272a1afc30057 4d55b90c39808874 7da6bb7f0c60058a
 touch/01-Tallow's_Lodge/tangled 1810 84a1ff7ae13e1f71 0d6135faa09a12f0 8bc5afce51971629
 walk/01-Tallow's_Lodge/start 583 bc96242070ae9074 8033aee5e65de92d bb1da083e2e72968
@@ -14,7 +14,7 @@ touch/02-Fernway/tangled 2924 ac9eafb8351a7167 ddeff794276b2ac1 ee1d78994d038d89
 walk/02-Fernway/start 553 03eac9ac89be2eb1 cb95d4bbd5c4ce3b 3fe24652fb382146
 walk/02-Fernway/finished 957 1796b33232fa664a 71983dcc9f9dbbaf 23567760ae465c9b
 walk/02-Fernway/tangled 957 dcae3e775a3342b3 5a51833f9c3ba67e c477a88940902131
-touch/03-Mossmere/finished 4798 bafc79d349ea9811 b49a2cbb10412642 ed2990af4df0bc42
+touch/03-Mossmere/finished 4798 b7a03fb910199f75 b49a2cbb10412642 ed2990af4df0bc42
 touch/03-Mossmere/tangled 5184 e0feaddf363678b5 028868aa8a681b8f e35cb331c4a612a5
 walk/03-Mossmere/start 550 c590bcc82628703a cc424607059eba43 1a5aa73f1c7e8e4b
 walk/03-Mossmere/finished 978 e1c44a0b2c85d7b9 741570513b799261 8f9714c2e6916810
@@ -35,7 +35,7 @@ walk/06-Gullstep_Shore/start 563 b023bf515a0d9172 8e505cb581a568d7 89f9481f27870
 walk/06-Gullstep_Shore/finished 980 0c3ce292753dc44f 3df33bb273d8fe6c 625d50042e80ce77
 walk/06-Gullstep_Shore/tangled 980 9e6f3ffe25763b5b 3df33bb273d8fe6c aae1d05390559c2d
 touch/07-Saltspire/finished 4703 0c9439c39b011cfb f2b6d61a1ba502a7 643069236fa871dd
-touch/07-Saltspire/tangled 5927 0771f9f28eeaa923 3d167655f39bd3f4 11079409b4b60e9d
+touch/07-Saltspire/tangled 5927 8cb2fba11dc72865 6c94c40b19271a60 11079409b4b60e9d
 walk/07-Saltspire/start 580 e296c925621bc7ad 74c4b0a6eb41714d 4bb6889beb48f98d
 walk/07-Saltspire/finished 977 ccded48d3d473a53 e285fd127ceb39ce e678ea7b2174546f
 walk/07-Saltspire/tangled 977 138af46c844e7a01 e285fd127ceb39ce 14b64fb40a762a2c
@@ -110,7 +110,7 @@ walk/21-Sunken_Vault/start 578 41d287cf0aff6026 242c7b6729b152bd be640de7427e337
 walk/21-Sunken_Vault/finished 990 903e4413bc6e8cc5 655cc6714637582f 7a7e7072d5b1610c
 walk/21-Sunken_Vault/tangled 990 3e7060fc52575024 655cc6714637582f 8fd56d012f13c8b6
 touch/22-Low_Harbour/finished 3672 87bd2cf7a2de62ef 1d9f7bd84089b8cb 9b289707037f91d5
-touch/22-Low_Harbour/tangled 3936 6dabcaa7a68fc6cd 9767cac14208b680 e6242a9aca20f22f
+touch/22-Low_Harbour/tangled 3936 c80d44c8f3e1aff2 0c3f7bf66159cd48 e6242a9aca20f22f
 walk/22-Low_Harbour/start 551 77af9171ca0abd95 80cad1b3470c2fd5 81b04fb47caba783
 walk/22-Low_Harbour/finished 955 6aaa09147ce75f74 1b89d775a0b378b4 7ba0ba21d5cb557e
 walk/22-Low_Harbour/tangled 955 e0248247d6863da1 3c0f98f0d0911d5b 3a563b953fd9aac3
@@ -454,7 +454,7 @@ battle/wild-1 998 ec0ff2275f4fabe4 e58b1be067c38147 159ba1068ecc4ca8
 battle/wild-2 506 2996e99d9ac36b96 52ff09c8d778f1cd 4d6a28d8ca151a2e
 battle/wild-3 476 14efe89a0ed63db2 f2f81e036dbeb17a 3d950009161c5ecd
 battle/wild-4 458 b7095b0301492be5 4df843323e2b8fab fcc4c77c578442ed
-pastime/fishing 3926 85f50f942d05d5f4 ec1eeae6662dbc6e d2a894dc586caf00
+pastime/fishing 3926 73eb529815693b2f ec1eeae6662dbc6e d2a894dc586caf00
 pastime/race 3926 ebd3e5aac3d143be 0b13cda37b9dd780 3398c747f0f4d708
 pastime/glass 3926 c573e66a31fb9119 007d5fb4abe09e48 91ab90200aa525fc
 candlewood/first 5250 bcf78de41cf57a8e 3e0bae0d861342e9 56fe98cd0bee4d37
