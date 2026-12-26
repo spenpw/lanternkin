@@ -5,6 +5,7 @@ mod decorations;
 mod fishing;
 mod glass;
 mod meet;
+mod pole;
 mod race;
 use crate::battle::{Kin, Rng};
 use crate::data::*;
@@ -24,6 +25,10 @@ pub static FEATURE: Feature = Feature {
     load: |g, key, n| g.village.load(key, n),
     // What a save from before village life gets.
     forget: |g| g.village = Village::new(0),
+    patches: pole::PATCHES,
+    mend: pole::mend,
+    beckons: pole::waiting,
+    over: pole::show,
     time: |g, steps| g.village.pass(steps),
     stand: |g, figures| {
         for &(map, x, y, n, flag) in BUNTING {
@@ -75,6 +80,8 @@ pub struct Village {
     pub glass: i32,
     /// A day, and the rounds paid for on it.
     paid: [i32; 4],
+    /// The new fishing pole is on the screen. Not saved.
+    pub(crate) showing_pole: bool,
     /// For each stall, which stock this is about and how many of each good were bought from it.
     sold: [[i32; N_GOODS + 1]; STALLS],
 }
@@ -121,6 +128,7 @@ impl Village {
             wins: [0; 3],
             glass: 0,
             paid: [0; 4],
+            showing_pole: false,
             sold: [[0; N_GOODS + 1]; STALLS],
         }
     }

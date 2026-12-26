@@ -62,6 +62,8 @@ registry! { FLAGS, N_FLAGS:
         F_TOLD = 170, 4 of them;
         /// Each pastime's keepsake handed over.
         F_KEEPSAKE = 174, 3 of them;
+        /// The player has a fishing pole.
+        F_POLE = 85;
     }
     lessons {
         F_TOLD_LESSON = 177;
