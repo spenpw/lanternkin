@@ -1,4 +1,6 @@
 //! The game's letters, and how text is broken into lines, so that it sits the same way on every screen.
+#[cfg(target_arch = "ez80")]
+use crate::int::i32;
 use alloc::{format, string::String, vec, vec::Vec};
 
 /// A letter: its width and height, the empty rows above it, and its rows with the leftmost dot in the top bit.

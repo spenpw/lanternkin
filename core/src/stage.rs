@@ -1,5 +1,7 @@
 //! What happens when in a battle: plays back `Step`s and collects the player's commands. Every target runs this sixty times
 //! a second and draws what it finds, each in its own way.
+#[cfg(target_arch = "ez80")]
+use crate::int::i32;
 use crate::battle::*;
 use crate::data::*;
 use crate::Pad;

@@ -1,4 +1,6 @@
 //! One number for everything that happens in a battle, so that two machines can be shown to play it the same way.
+#[cfg(target_arch = "ez80")]
+use crate::int::i32;
 use crate::battle::*;
 use crate::data::*;
 use crate::edition::LITE;
@@ -10,7 +12,7 @@ pub const BOUTS: [u32; 6] = [4133518281, 2265279695, 3948572311, 1239430715, 770
 struct Sum(u32);
 impl Sum {
     fn add(&mut self, bytes: &[u8]) { for b in bytes { self.0 = (self.0 ^ *b as u32).wrapping_mul(0x0100_0193); } }
-    fn num(&mut self, n: i32) { self.add(&n.to_le_bytes()); }
+    fn num(&mut self, n: i32) { self.add(&(n as core::primitive::i32).to_le_bytes()); }
 }
 
 /// Plays a whole battle from a seed: wild for even ones, against a keeper for odd.
@@ -27,7 +29,7 @@ pub fn bout(seed: u32) -> u32 {
                 Step::Say(t) => sum.add(t.as_bytes()),
                 Step::Hp(s, n) | Step::Focus(s, n) => { sum.num(s as i32); sum.num(n); }
                 Step::Level(l) => sum.num(l as i32),
-                Step::Xp(f) => sum.num(f.to_bits() as i32),
+                Step::Xp(f) => sum.add(&f.to_bits().to_le_bytes()),
                 _ => sum.num(-1),
             }
         }

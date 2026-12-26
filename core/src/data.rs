@@ -1,4 +1,6 @@
 //! Static game data: types, moves, creatures, items, keepers.
+#[cfg(target_arch = "ez80")]
+use crate::int::i32;
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Ty { Plain, Moss, Ember, Tide, Gale, Stone, Spark, Gloom, Glow }
 use crate::roster::{Role, ROSTER};

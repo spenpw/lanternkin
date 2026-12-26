@@ -11,6 +11,11 @@ pub mod data;
 pub mod edition;
 pub mod font;
 mod lazy;
+/// The calculator counts in 24 bits, and anything wider takes far more code and time. No number in the rules comes near
+/// eight million, so there `i32` is as wide as the machine; `tests::fits` in battle.rs looks after that.
+#[cfg(target_arch = "ez80")]
+#[allow(non_camel_case_types)]
+pub mod int { pub type i32 = isize; }
 pub mod pad;
 pub mod roster;
 pub mod save;

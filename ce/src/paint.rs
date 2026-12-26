@@ -1,4 +1,5 @@
 //! Colours, letters and windows on the calculator's screen.
+use lanternkin_core::int::i32;
 use ferrisce::gfx::Gfx;
 use lanternkin_core::{data::Ty, font::{face, text_w}};
 
@@ -120,7 +121,10 @@ pub fn text(g: &mut Gfx, mut x: i32, y: i32, s: &str, c: u8) {
 pub fn text_right(g: &mut Gfx, x: i32, y: i32, s: &str, c: u8) { text(g, x - text_w(s), y, s, c); }
 
 #[inline(never)]
-pub fn fill(g: &mut Gfx, x: i32, y: i32, w: i32, h: i32, c: u8) { g.set_color(c); g.fill_rect(x, y, w, h); }
+pub fn fill(g: &mut Gfx, x: i32, y: i32, w: i32, h: i32, c: u8) { g.set_color(c); g.fill_rect(x as _, y as _, w as _, h as _); }
+// The library takes 32-bit numbers and then cuts them short again.
+pub fn line(g: &mut Gfx, x: i32, y: i32, x1: i32, y1: i32) { g.line(x as _, y as _, x1 as _, y1 as _); }
+pub fn frame(g: &mut Gfx, x: i32, y: i32, w: i32, h: i32) { g.rect(x as _, y as _, w as _, h as _); }
 /// Builds made with LK_FPS set are for testing: wild kin come at every step, and there are numbers in the corner.
 pub const TEST: bool = option_env!("LK_FPS").is_some();
 /// Pictures a second, deepest stack and most memory used, in the corner. `last` is when the previous one was drawn.
@@ -139,7 +143,7 @@ pub fn panel(g: &mut Gfx, x: i32, y: i32, w: i32, h: i32) {
     fill(g, x + 1, y, w - 2, h, INK);
     fill(g, x, y + 1, w, h - 2, INK);
     g.set_color(WOOD);
-    g.rect(x + 1, y + 1, w - 2, h - 2);
+    frame(g, x + 1, y + 1, w - 2, h - 2);
     fill(g, x + 3, y + 3, w - 6, h - 6, NAVY);
 }
 /// A bar, `n` of `max` full.

@@ -1,5 +1,7 @@
 //! Kin, keepers and moves as one block of bytes. The calculator keeps it in its archive and reads each record where it lies, so
 //! names and notes take no memory and only those in play are ever unpacked. Everyone else uses the tables in data.rs.
+#[cfg(target_arch = "ez80")]
+use crate::int::i32;
 use crate::data::*;
 use alloc::{boxed::Box, vec::Vec};
 

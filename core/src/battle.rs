@@ -1,4 +1,6 @@
 //! Battle rules. No drawing here: each turn yields a list of `Step`s the UI plays back.
+#[cfg(target_arch = "ez80")]
+use crate::int::i32;
 use crate::data::*;
 use crate::edition::Edition;
 use alloc::{format, string::String, vec, vec::Vec};
@@ -863,6 +865,17 @@ impl Trick {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    /// The calculator has 24 bits for all of this: see `int` in lib.rs. The sums on the way are the largest there are.
+    #[test]
+    fn fits() {
+        const MOST: i64 = 1 << 23;
+        let (l, base) = (MAX_LVL as i64, SPECIES.iter().flat_map(|s| s.base).max().unwrap() as i64 + 5);
+        let hp = (10 + l + base * (l + 6) / 42) * 200;
+        let stat = (4 + base * (l + 10) / 32) * 200 * 2;
+        let xp = (10 + 6 * l) * 15 * 130;
+        assert!(hp * 100 < MOST && stat < MOST && xp < MOST && 10 + 5 * l + l * l * 6 < MOST, "{hp} {stat} {xp}");
+    }
     #[test]
     fn rounds_like_std() { for i in 0..4_000_000u32 { let d = f32::from_bits(i * 301); if d < 1e6 { assert_eq!(super::round(d), d.round() as i32, "{d}"); } } }
 }

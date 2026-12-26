@@ -1,4 +1,5 @@
 //! The menu that MODE opens: the party, the bag, and three places to save.
+use lanternkin_core::int::i32;
 use crate::{archive, buttons, fight, paint::*, Game};
 use alloc::{boxed::Box, format, string::String, vec::Vec};
 use ferrisce::{gfx::Gfx, keypad as key, time::FrameClock};

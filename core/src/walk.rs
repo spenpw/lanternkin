@@ -1,4 +1,6 @@
 //! Directions, which ground can be walked on, and a walker that moves from tile to tile.
+#[cfg(target_arch = "ez80")]
+use crate::int::i32;
 use crate::Pad;
 
 pub const UP: u8 = 0;

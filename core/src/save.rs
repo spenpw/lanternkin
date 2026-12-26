@@ -1,5 +1,7 @@
 //! A small save for machines that don't keep the full game's: where the player is, their kin, and what they carry.
 //! Everything is checked on the way in, so a damaged save is refused rather than half believed.
+#[cfg(target_arch = "ez80")]
+use crate::int::i32;
 use crate::battle::{Kin, MAX_LVL};
 use crate::data::*;
 use alloc::vec::Vec;
@@ -67,7 +69,7 @@ impl Save {
         o.extend(MARK);
         let (m, x, y, d) = self.at;
         o.extend([m, x, y, d]);
-        o.extend(self.coins.to_le_bytes());
+        o.extend((self.coins as core::primitive::i32).to_le_bytes());
         for n in self.bag { o.extend((n.clamp(0, 9999) as u16).to_le_bytes()); }
         o.extend(self.beaten.map(|b| b as u8));
         for l in [&self.party, &self.lodge] { o.extend((l.len() as u16).to_le_bytes()); for k in l { put(&mut o, k); } }
@@ -83,7 +85,7 @@ impl Save {
         let old = b.starts_with(&FIRST);
         let mut b = Bytes(b.strip_prefix(if old { &FIRST } else { &MARK })?);
         let at = (b.u8()?, b.u8()?, b.u8()?, b.below(4)?);
-        let coins = i32::from_le_bytes([b.u8()?, b.u8()?, b.u8()?, b.u8()?]);
+        let coins = core::primitive::i32::from_le_bytes([b.u8()?, b.u8()?, b.u8()?, b.u8()?]) as i32;
         let (mut bag, mut beaten) = ([0; N_ITEMS], [false; N_KEEPERS]);
         for n in &mut bag { *n = b.u16()? as i32; }
         for f in &mut beaten { *f = b.below(2)? == 1; }

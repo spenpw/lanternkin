@@ -2,6 +2,7 @@
 #![no_std]
 #![no_main]
 extern crate alloc;
+use lanternkin_core::int::i32;
 use alloc::{boxed::Box, collections::VecDeque, format, rc::Rc, string::String, vec, vec::Vec};
 use ferrisce::{gfx::{Gfx, Sprite}, keypad as key, os, time::{self, FrameClock}};
 use lanternkin_core::{battle::*, book::Reader, data::*, font::wrap, save::Save, walk::{camera, solid, wild_tile, Walker, DOWN, LEFT}, Pad};
@@ -151,7 +152,7 @@ fn parcel(g: &mut Gfx, x: i32, y: i32) {
 fn dialog(g: &mut Gfx, lines: &[String]) {
     fill(g, 6, 180, 308, 54, INK);
     g.set_color(AMBER);
-    g.rect(8, 182, 304, 50);
+    frame(g, 8, 182, 304, 50);
     for (i, l) in lines.iter().enumerate() { text(g, 16, 189 + i as i32 * 13, l, CREAM); }
 }
 

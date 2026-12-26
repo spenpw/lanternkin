@@ -1,4 +1,5 @@
 //! Pictures of kin, which are squeezed in the archive and unpacked for as long as they are needed.
+use lanternkin_core::int::i32;
 use crate::{archive, paint::{blend, rgb}};
 use alloc::{format, vec, vec::Vec};
 use ferrisce::gfx::{Gfx, Sprite};
