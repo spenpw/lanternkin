@@ -56,12 +56,7 @@ impl Game {
     /// This spot if someone can stand there, or else the nearest one that isn't walled in. None if the whole map is.
     pub(super) fn open_spot(&self, map: usize, x: i32, y: i32) -> Option<(i32, i32)> {
         let live = Live::new(map, &self.flags);
-        let open = |x: i32, y: i32| {
-            !solid(self.tile(map, x, y))
-                && !live.solid(x, y)
-                && !self.here(map, x, y).is_some_and(|entity| self.present(entity))
-                && !hooks::fixed(self, map, x, y)
-        };
+        let open = |x, y| self.open_ground(&live, map, (x, y));
         // In an unsolved puzzle room, `settle_pos` goes to the bell from wherever this is.
         if open(x, y) || live.safe(x, y).is_some() || skills::swimmable(map, x, y) {
             return Some((x, y));
@@ -69,11 +64,29 @@ impl Game {
         let (w, h) = (MAPS[map].w(), MAPS[map].h());
         let (x, y) = (x.clamp(0, w - 1), y.clamp(0, h - 1));
         // Everywhere that someone coming in through a door could walk to.
-        let mut queue: Vec<(i32, i32)> = (0..w * h)
+        let doors = (0..w * h)
             .map(|i| (i % w, i / w))
             .filter(|spot| open(spot.0, spot.1) && matches!(self.here(map, spot.0, spot.1), Some(Entity::Warp(..))))
             .collect();
-        let mut seen = queue.clone();
+        self.reach(&live, map, doors)
+            .into_iter()
+            .filter(|spot| !matches!(self.here(map, spot.0, spot.1), Some(Entity::Warp(..))))
+            .min_by_key(|spot| ((spot.0 - x).pow(2) + (spot.1 - y).pow(2), spot.1, spot.0))
+    }
+
+    /// Whether someone could stand here, whoever is walking about just now.
+    fn open_ground(&self, live: &Live, map: usize, (x, y): (i32, i32)) -> bool {
+        !solid(self.tile(map, x, y))
+            && !live.solid(x, y)
+            && !self.here(map, x, y).is_some_and(|entity| self.present(entity))
+            && !hooks::fixed(self, map, x, y)
+    }
+
+    /// These spots, and everywhere on the map that can be walked to from any of them.
+    fn reach(&self, live: &Live, map: usize, from: Vec<(i32, i32)>) -> Vec<(i32, i32)> {
+        let (w, h) = (MAPS[map].w(), MAPS[map].h());
+        let mut seen = from.clone();
+        let mut queue = from;
         let mut new = vec![true; (w * h) as usize];
         for spot in &queue {
             new[(spot.1 * w + spot.0) as usize] = false;
@@ -82,15 +95,33 @@ impl Game {
             for d in 0..4 {
                 let (dx, dy) = delta(d);
                 let next = (spot.0 + dx, spot.1 + dy);
-                if open(next.0, next.1) && std::mem::take(&mut new[(next.1 * w + next.0) as usize]) {
+                if self.open_ground(live, map, next) && std::mem::take(&mut new[(next.1 * w + next.0) as usize]) {
                     seen.push(next);
                     queue.push(next);
                 }
             }
         }
-        seen.into_iter()
-            .filter(|spot| !matches!(self.here(map, spot.0, spot.1), Some(Entity::Warp(..))))
-            .min_by_key(|spot| ((spot.0 - x).pow(2) + (spot.1 - y).pow(2), spot.1, spot.0))
+        seen
+    }
+
+    /// Everywhere on the map that can be walked to from each way in that leads to somewhere the player has been.
+    pub(crate) fn common_ground(&self, map: usize) -> Vec<(i32, i32)> {
+        let live = Live::new(map, &self.flags);
+        let (w, h) = (MAPS[map].w(), MAPS[map].h());
+        let mut doors = (0..w * h).map(|i| (i % w, i / w)).filter(|&(x, y)| {
+            matches!(self.here(map, x, y), Some(Entity::Warp(to, ..)) if self.been[*to]) && !solid(self.tile(map, x, y))
+        });
+        let Some(first) = doors.next() else { return vec![] };
+        // An unsolved puzzle room puts people back where they came in.
+        if live.safe(first.0, first.1).is_some() {
+            return vec![];
+        }
+        let ground = self.reach(&live, map, vec![first]);
+        if doors.all(|door| ground.contains(&door)) {
+            ground
+        } else {
+            vec![]
+        }
     }
 
     /// The player is suddenly here, on their own feet: pieces go back, and off a puzzle nobody could leave.

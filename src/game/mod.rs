@@ -43,6 +43,7 @@ use crate::features::lessons;
 use crate::features::puzzle::Live;
 use crate::features::rekindle;
 use crate::features::skills;
+use crate::features::treasure::Treasure;
 use crate::features::village::{Gain, Play, Village};
 use crate::features::wardrobe::Wardrobe;
 use crate::platform::host::Host;
@@ -125,6 +126,7 @@ pub struct Game {
     /// Moods and warmth.
     pub(crate) friends: Friends,
     pub(crate) cooking: Cooking,
+    pub treasure: Treasure,
     /// The last hearth: map, x, y.
     pub(crate) home: (usize, i32, i32),
     /// The tile being left, and how far the step has got, in 48ths. 0 is standing still.
@@ -218,6 +220,7 @@ impl Game {
             wardrobe: Default::default(),
             friends: Default::default(),
             cooking: Default::default(),
+            treasure: Default::default(),
             home: (LODGE, 7, 7),
             from: (6, 9),
             stride: 0,
@@ -372,6 +375,7 @@ impl Game {
             Gain::Coins(coins) => self.coins += coins,
             Gain::Mat(mat) => self.mats[mat] = (self.mats[mat] + 1).min(999),
             Gain::Item(item) => self.bag[item] = (self.bag[item] + 1).min(99),
+            Gain::Luck => self.treasure_luck(),
             Gain::Save => self.autosave(),
             Gain::Wild(kin) => {
                 self.synth.sfx(Sfx::Alert);

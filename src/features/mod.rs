@@ -36,6 +36,7 @@ pub mod names;
 pub mod puzzle;
 pub mod rekindle;
 pub mod skills;
+pub mod treasure;
 pub mod village;
 pub mod wardrobe;
 
@@ -60,6 +61,7 @@ static FEATURES: &[&Feature] = &[
     &flame::FEATURE,
     &wardrobe::FEATURE,
     &cooking::FEATURE,
+    &treasure::FEATURE,
     &story::corrie::FEATURE,
     &story::trials_home::FEATURE,
     &story::trials_isles::FEATURE,

@@ -378,7 +378,7 @@ impl Fishing {
         let extra = paid && rng.pct(35);
         let giant = mm > self.fish(kind).mm.1;
         let coins = self.fish(kind).coins * if giant { 2 } else { 1 };
-        let mut gains = vec![];
+        let mut gains = vec![Gain::Luck];
         if paid {
             gains.push(Gain::Coins(coins));
         }

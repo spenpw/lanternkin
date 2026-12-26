@@ -1,10 +1,18 @@
 //! Ways in for tests and for the picture gallery.
 
+use crate::features;
 use crate::game::{Event, Game, Mode};
+use crate::menus::Menu;
 #[cfg(test)]
 use crate::{battle::Outcome, kin::Kin};
 
 impl Game {
+    /// Opens the page behind the journal that has this title.
+    pub fn show_page(&mut self, title: &str) {
+        let page = features::pages().iter().position(|page| page.title == title);
+        self.menu.push(Menu::Page(page.unwrap_or_else(|| panic!("no page called {title}"))));
+    }
+
     /// One-line description of what the game is waiting on, for tests and bug reports.
     pub fn debug(&self) -> String {
         let b = if let Mode::Battle(a) = &self.mode { a.debug() } else { String::new() };

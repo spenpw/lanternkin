@@ -320,6 +320,8 @@ pub enum Gain {
     Coins(i32),
     Mat(usize),
     Item(usize),
+    /// A fish was landed, and there may be something else on the hook.
+    Luck,
     Save,
     Wild(Kin),
     Leave,
