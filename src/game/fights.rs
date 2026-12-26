@@ -99,9 +99,11 @@ impl Game {
                 return self.autosave();
             }
         }
+        // Whoever was still standing when it ended, that is: by now a friendly foe may have mended everyone.
+        let stood = |i: usize| battle.mine.get(i).is_some_and(|kin| kin.alive());
         for (i, kin) in self.party.iter().enumerate() {
             if let Some((level, form)) = kin.species().evo {
-                if kin.alive() && kin.level >= level && battle.grew.get(i) == Some(&true) {
+                if stood(i) && kin.level >= level && battle.grew.get(i) == Some(&true) {
                     self.events.push_front(Event::Evolve(i, 0, form, false));
                 }
             }

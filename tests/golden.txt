@@ -30,12 +30,12 @@ walk/05-Kilnrow/start 581 67287b35b9a6a0a3 0bd8fcb3f1070e8f 52fb71ae7aed53ac
 walk/05-Kilnrow/finished 952 2c16066e179530c5 34ede8eeb16d3106 d03fa1071d959bd4
 walk/05-Kilnrow/tangled 952 834c79659e0afbaf 4bfbff131d0a1aea a3f03354f12c64ed
 touch/06-Gullstep_Shore/finished 2720 1e58f8b396c7766d d538cdaab4794ce8 360fc5a2389ea26e
-touch/06-Gullstep_Shore/tangled 3516 a4ccc4ee675b175d 80a8f5fac3846586 1179dc0933e9bb9c
+touch/06-Gullstep_Shore/tangled 3516 3b78ffc0bb25cb10 80a8f5fac3846586 1179dc0933e9bb9c
 walk/06-Gullstep_Shore/start 563 8072c8e41416f4d5 352e63317d3fa86e 89f9481f278705cc
 walk/06-Gullstep_Shore/finished 980 917b20c62c2daa7f 1746f96d6201c3b4 b06bbc0c8c53b0e9
 walk/06-Gullstep_Shore/tangled 980 5fbd2c534cac8cfd 1746f96d6201c3b4 07557450bc7e2549
 touch/07-Saltspire/finished 4703 2e8c413d2d42637a 78fe983ab9426090 fd9f5c2d61ee0a49
-touch/07-Saltspire/tangled 5927 ec67c344633b2e49 50a56deb6789cd56 8d9dae1118ec419b
+touch/07-Saltspire/tangled 5927 7de7cc324be5d6da 93ca848a7c3f81a4 491908650d76a9a2
 walk/07-Saltspire/start 580 f365138ac1d46855 eb68e7a1a8368394 4bb6889beb48f98d
 walk/07-Saltspire/finished 977 ed9fd067b36be081 2aa0fd80e867974f 680da1b11d828c4b
 walk/07-Saltspire/tangled 977 2a0978249f8b89bf 2aa0fd80e867974f 5a5d0064c688a172
@@ -110,7 +110,7 @@ walk/21-Sunken_Vault/start 578 c4109434ed8c26d9 99e8c127c7068895 be640de7427e337
 walk/21-Sunken_Vault/finished 990 903e4413bc6e8cc5 655cc6714637582f c7f85906b8da4a1f
 walk/21-Sunken_Vault/tangled 990 3e7060fc52575024 655cc6714637582f 8c87b5c9940e218f
 touch/22-Low_Harbour/finished 3672 1e9b5d077c98ad44 422cc08fcd18219d 65b85d5b9be5eb8f
-touch/22-Low_Harbour/tangled 3936 7a80887e87390b92 7576be716554b6a1 1696a0157fec29d0
+touch/22-Low_Harbour/tangled 3936 471d87d93eb4aad1 7576be716554b6a1 1696a0157fec29d0
 walk/22-Low_Harbour/start 551 85af0d8bb23549b4 d75dfc17217102b0 81b04fb47caba783
 walk/22-Low_Harbour/finished 955 eae5a076e908ef0e 7701d10ab81aebd5 7472952823fb43a4
 walk/22-Low_Harbour/tangled 955 fe04c64c0cd0f53b 05c15688698fd11f 3ccd4b2239cbffc5
@@ -130,7 +130,7 @@ walk/25-Cider_Isle/start 581 99bb9de99941a7cb f9c5cdfd1235aa1a 3270cc6b071de0d6
 walk/25-Cider_Isle/finished 952 4afc5b6da9c7a872 2c07de4cdfe88bc4 5c844a173a9df4fd
 walk/25-Cider_Isle/tangled 952 777bb7a9ea0f7a2f a3d95bde0f2d23c3 982b38676b1d5a1f
 touch/26-Thunder_Flats/finished 3383 2b6d70b56e15d8a8 8d969adc97c7c60a 94447a4cec1ecaf7
-touch/26-Thunder_Flats/tangled 3817 c0d287fc31a2ef91 2cdfd841bd9569ad c61894c9c53eca90
+touch/26-Thunder_Flats/tangled 3817 43227845ddaf16ba 2cdfd841bd9569ad c61894c9c53eca90
 walk/26-Thunder_Flats/start 578 95a809d9fc85aba3 4e2313c0292a5f54 112f92f1ebbd7500
 walk/26-Thunder_Flats/finished 962 ce2c1770e6caa69c 096aedf1a3521117 bbb4d9fce734e751
 walk/26-Thunder_Flats/tangled 962 39b04d552acd6b39 a34feab3e5e61b98 af20a8e3f69eb393
@@ -180,7 +180,7 @@ walk/35-Old_Bakehouse/start 553 7d084a3b64400108 2d30e15060414ff7 40c57c05ed16fd
 walk/35-Old_Bakehouse/finished 954 a4ac02446ac78ceb 4d177e12e3bf7b01 669acbe0afd569d6
 walk/35-Old_Bakehouse/tangled 954 ae4816b7fcc5fe0e 8011bacbe9388175 38ab667ec1a7281d
 touch/36-The_Frogwalk/finished 1955 880562b162f3455b 015c5f00cb87f73c 4110f2f615b68dd1
-touch/36-The_Frogwalk/tangled 1557 e206e789a91c1dac 6751c04faeec8fe0 f354427d64e3d77e
+touch/36-The_Frogwalk/tangled 1557 009c14de721e8e95 6751c04faeec8fe0 f354427d64e3d77e
 walk/36-The_Frogwalk/start 563 7182a57c65aa3213 2695d7cbabfe72be 0028e7a4c9fbe576
 walk/36-The_Frogwalk/finished 971 011065ed39902504 054833c44fab799f 1793ed5a95ec3464
 walk/36-The_Frogwalk/tangled 971 3e35394731c08a6e 6e5c2f53d0f4d4b2 b680f5dfffd920d6

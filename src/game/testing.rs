@@ -41,6 +41,14 @@ impl Game {
         self.end_fight(a.battle);
     }
 
+    /// As if this kin had gained a level in the current battle.
+    #[cfg(test)]
+    pub(crate) fn grew_in_battle(&mut self, kin: usize) {
+        if let Mode::Battle(a) = &mut self.mode {
+            a.battle.grew[kin] = true;
+        }
+    }
+
     /// The player's kin in the current battle.
     #[cfg(test)]
     pub(crate) fn arena_mine(&mut self) -> Option<&mut Vec<Kin>> {

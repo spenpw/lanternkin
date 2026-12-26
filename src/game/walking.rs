@@ -166,7 +166,8 @@ impl Game {
                 let Some(&Entity::Keeper(keeper, dir)) = self.here(self.map, x, y) else {
                     continue;
                 };
-                if self.wants_battle(keeper) && self.in_sight(keeper, (x, y), dir) {
+                let sight = story::duel(keeper).map_or(4, |duel| duel.sight);
+                if self.wants_battle(keeper) && self.in_sight((x, y), dir, sight) {
                     self.synth.sfx(Sfx::Alert);
                     self.events.push_back(Event::Emote(x, y, 0));
                     self.duel(keeper);
@@ -181,10 +182,10 @@ impl Game {
         !self.flags[keeper] && !self.story.rested.contains(&keeper) && story::waits(keeper, &self.flags).is_none()
     }
 
-    /// Whether the player stands where this keeper is looking, with nothing in between.
-    fn in_sight(&self, keeper: usize, (x, y): (i32, i32), dir: u8) -> bool {
+    /// Whether the player stands right where someone at this spot is looking, at most `sight` tiles away and with
+    /// nothing in between. Nobody may start a battle with a player they can't see.
+    pub(crate) fn in_sight(&self, (x, y): (i32, i32), dir: u8, sight: i32) -> bool {
         let (dx, dy) = delta(dir);
-        let sight = story::duel(keeper).map_or(4, |duel| duel.sight);
         for i in 1..=sight {
             let (x, y) = (x + dx * i, y + dy * i);
             if (x, y) == (self.x, self.y) {
