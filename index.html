@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lanternkin</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1a1430">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lanternkin">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{position:fixed;inset:0;overflow:hidden;background:#1a1430;touch-action:none;overscroll-behavior:none;font:600 15px system-ui,sans-serif}
+#app{position:absolute;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:grid;grid-template:auto 1fr/1fr 1fr;grid-template-areas:"s s" "l r"}
+canvas{grid-area:s;justify-self:center;align-self:center;display:block;width:100%;aspect-ratio:4/3;max-height:62vh;object-fit:contain;background:#000}
+.side{position:relative;touch-action:none}
+#l{grid-area:l}#r{grid-area:r}
+#pad{position:absolute;left:50%;top:44%;width:min(42vw,176px);aspect-ratio:1;transform:translate(-50%,-50%)}
+#pad i{position:absolute;background:#3d3468;border:2px solid #5a4d92;border-radius:10px}
+#pad i.on,.b.on{background:#ffc14d!important;color:#1a1430!important}
+.u{left:34%;top:0;width:32%;height:40%}.d{left:34%;bottom:0;width:32%;height:40%}
+.le{left:0;top:34%;height:32%;width:40%}.ri{right:0;top:34%;height:32%;width:40%}
+.b{position:absolute;display:grid;place-items:center;border-radius:50%;width:min(19vw,80px);aspect-ratio:1;background:#b9543f;color:#fdf3d8;font-size:24px;border:2px solid #ffffff30;transform:translate(-50%,-50%)}
+#stick{display:none;position:absolute;left:50%;top:44%;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;background:#3d346880;border:2px solid #5a4d92;pointer-events:none}
+#knob{position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px 0 0 -30px;border-radius:50%;background:#5a4a9a;border:2px solid #ffffff40}
+#stick.on #knob{background:#ffc14d}
+.joy #pad{display:none}.joy #stick{display:block}
+#opts{position:absolute;left:4px;right:4px;bottom:8px;display:flex;justify-content:center}
+#opts button,#corner{height:36px;padding:0 12px;border:1px solid #5a4d92;border-radius:18px;background:none;color:#a99fc0;font:600 12px system-ui,sans-serif;white-space:nowrap}
+#corner{display:none;position:absolute;right:10px;top:10px;height:30px;background:#1a1430;opacity:.6}#corner:hover,#corner:focus-visible,#corner.ready{opacity:1}
+.settings.ready{background:#ffc14d!important;border-color:#ffc14d!important;color:#1a1430!important}
+dialog{margin:auto;width:min(340px,calc(100vw - 32px));padding:20px;border:2px solid #5a4d92;border-radius:14px;background:#2a2150;color:#fdf3d8;font:500 15px/1.45 system-ui,sans-serif}
+dialog::backdrop{background:#0b0818b0}
+dialog h2{font-size:18px;margin-bottom:8px}dialog p{margin-bottom:14px;color:#cfc6e4}
+dialog button{display:block;width:100%;min-height:46px;margin-top:10px;border:2px solid #5a4d92;border-radius:10px;background:#3d3468;color:#fdf3d8;font:600 15px system-ui,sans-serif}
+dialog button.go{background:#ffc14d;border-color:#ffc14d;color:#1a1430}dialog button:disabled{opacity:.45}
+dialog button:focus-visible{outline:3px solid #fdf3d8;outline-offset:2px}
+#note:empty{display:none}#have{margin:16px 0 0;font-size:13px}#note{color:#ffd98a}[hidden]{display:none!important}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin-bottom:14px;font-size:14px}dl h3{grid-column:1/-1;font-size:14px;color:#ffc14d}dt{color:#cfc6e4}dd{text-align:right}
+dialog{touch-action:pan-y;overscroll-behavior:contain}
+@media (max-height:640px){dialog button{min-height:42px;margin-top:8px}dialog{padding:14px 20px}}
+@media (max-height:480px){dialog{width:min(600px,calc(100vw - 32px));padding:12px 18px}#main:not([hidden]){display:flex;flex-wrap:wrap;gap:0 10px}#main button{flex:1 1 30%;width:auto}#main h2,#main p,#main #close{flex-basis:100%;margin-bottom:0}#main #have{margin-top:8px}
+#lists{display:flex;gap:18px}dl{flex:1 1 auto;margin-bottom:4px;font-size:13px}}
+#A{left:70%;top:33%}#B{left:30%;top:52%;background:#5a4a9a}
+#S{left:50%;top:85%;width:96px;height:36px;aspect-ratio:auto;border-radius:18px;background:#3d3468;font-size:14px}
+@media (orientation:landscape){#app{grid-template:1fr/minmax(130px,1fr) auto minmax(130px,1fr);grid-template-areas:"l s r"}
+canvas{width:auto;height:100%;max-height:100vh;max-width:calc(100vw - 270px)}
+#pad{width:min(19vw,40vh,140px);top:40%}.b{width:min(9.5vw,70px)}#S{width:84px;height:32px;aspect-ratio:auto}}
+@media (hover:hover) and (pointer:fine){.side,#mode{display:none!important}#corner{display:block}#app{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);grid-template-areas:"s"}canvas{width:100%;height:100%;max-width:none;max-height:none}}
+#msg{position:absolute;inset:auto 0 8px;text-align:center;color:#ffb0a0;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="c" width="640" height="480"></canvas>
+<div class="side" id="l"><div id="pad"><i class="u"></i><i class="d"></i><i class="le"></i><i class="ri"></i></div><div id="stick"><div id="knob"></div></div><div id="opts"><button class="settings" type="button">Settings</button></div></div>
+<div class="side" id="r"><div class="b" id="A">A</div><div class="b" id="B">B</div><div class="b" id="S">MENU</div></div>
+</div>
+<button class="settings" id="corner" type="button">Settings</button>
+<div id="msg"></div>
+<dialog id="dlg" aria-labelledby="dlgt">
+<div id="main">
+<h2 id="dlgt">Settings</h2>
+<p id="note" role="status"></p>
+<button id="update" type="button">Check for updates</button>
+<button id="mode" type="button"></button>
+<button id="controls" type="button">Controls</button>
+<p id="have"></p>
+<button id="export" type="button">Export save to a file</button>
+<button id="import" type="button">Import save from a file</button>
+<button id="oldsave" type="button" hidden></button>
+<button id="close" class="go" type="button">Back to the game</button>
+</div>
+<div id="ask" hidden>
+<h2>Replace your save?</h2>
+<p id="cmp"></p>
+<button id="yes" class="go" type="button">Replace and load</button>
+<button id="no" type="button">Keep my current save</button>
+</div>
+<div id="risk" hidden>
+<h2>Update now?</h2>
+<p id="lose"></p>
+<button id="wait" class="go" type="button">Keep playing</button>
+<button id="force" type="button">Update anyway</button>
+</div>
+<div id="keys" hidden>
+<h2>Controls</h2>
+<div id="lists"></div>
+<button id="back" class="go" type="button">Back to settings</button>
+</div>
+<input id="pick" type="file" hidden>
+</dialog>
+<script src="shell.js"></script>
+</body>
+</html>
