@@ -244,7 +244,7 @@ pub(super) static DRAWN: &[Map] = &[
         rows: &[
             "TTTTTTTTTTTTTTTTTTTTTTTTTT",
             "TT....,..de#####TT...,..TT",
-            "T..~~~~...##.B.##........T",
+            "T..~~~~...##.B.#.........T",
             "T.~~~~~~..#..4..#..RRRRR.T",
             "T.~~i.~~....::.....RRRRR.T",
             "T.~~~~~~..,.::.$$$.WwWwW.T",
