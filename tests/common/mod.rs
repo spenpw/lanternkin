@@ -5,6 +5,8 @@
 //! same file through `#[path]`.
 #![allow(dead_code)] // Each test program is built on its own and uses only some of these.
 
+pub mod voyage;
+
 use lanternkin::game::{Game, Pad};
 use lanternkin::world::maps::MAPS;
 

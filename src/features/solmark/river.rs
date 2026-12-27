@@ -70,7 +70,7 @@ const SEDGEWAYS_MAP: Map = Map {
         r#"TT.""RRRRRR~~~~~~~~~~~~~~ns~~~~~~~~~~~~~~s.n.::..""""""...TT"#,
         r#"TT.""RRRRRR~~~~~~~~~~~~ssssnsssn~~~~~~~~~T...::.""""""""..TT"#,
         r#"TT.""WwWwWw~~~~~~~~~ssdsn.....s~~~~~*~~~ssn..::""""""""".TTT"#,
-        r#"TT...WwWMWw~~~~~~~~snnnn."T.nns~~~~~~~~~n.n..::""""""""...TT"#,
+        r#"TT...WwWMWwYY~~~~~~snnnn."T.nns~~~~~~~~~n.n..::""""""""...TT"#,
         r#"TT.f....:.n~~~~~~~~n.n".I".y.ss~~~~~~~~~sn...::"""""".....TT"#,
         r#"TT......:..n~~~~~~ns.""".""..==mhhhhhh~ssnT..::...".......TT"#,
         r#"TT......:..s~~~~~~nn.T""".""sss~hhhhhh~n.....::....T....T.TT"#,
@@ -106,6 +106,7 @@ const SEDGEWAYS_MAP: Map = Map {
         ('h', '~', If(raft::MIDDLE, '~', &Thing(&HULL))),
         ('y', 's', Thing(&SLUICE_WHEEL)),
         ('M', 'D', Warp(MILL, '1', UP)),
+        ('Y', '~', Thing(&MILL_WHEEL)),
         ('S', '.', Sign(
             "THE RIVER ROAD\nTo the Water Stair and all parts north. Closed: it is under the river.\nPlease take the town.",
         )),
@@ -182,8 +183,8 @@ const STAIR_MAP: Map = Map {
         "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT::TTTTTTTTTT",
         "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT~TTT::TTTTTTTTTT",
         "TT..T...T...RRRRRRR....n.~~~~~~~~~~~~~~~TT::TTTTTTTTTT",
-        "TT..........RRRRRRR....n~~~~~~~~sis~~~~~TTJJTTTTTTTTTT",
-        r#"TT....""""..RRRRRRR....s~~~~~~~~~s~~~~~~T.::T.T.....TT"#,
+        "TT..........RRRRRRR....n~~~~~~~~sis~~~~~TjJJjTTTTTTTTT",
+        r#"TT....""""..RRRRRRR....s~~~~~~~~~s~~~~~~T.::..T.....TT"#,
         r#"TT..."""""..WwWwWwW....s~~~~~~~~~~~~T~~..B::.....T..TT"#,
         r#"TT.T."""""f.WwWDWwW.f..ns~~~~~~~~~~nnn....::..T.....TT"#,
         "TT.....:::::::::::::N::::====::::::::::::::::...T...TT",
@@ -226,6 +227,7 @@ const STAIR_MAP: Map = Map {
         ('e', '=', Warp(EVENING, '1', UP)),
         ('G', '~', Thing(&STAIR_GATE)),
         ('J', ':', Thing(&ROOTS)),
+        ('j', '.', Thing(&ROOTS)),
         ('A', '.', Keeper(WEIR, RIGHT)),
         ('C', ':', Keeper(DREGS, LEFT)),
         ('F', '.', Keeper(TADGE, LEFT)),
@@ -291,6 +293,13 @@ static ROOTS: maps::Thing = maps::Thing {
             "Roots as thick as your waist, and a leaf the size of a bedsheet, all grown right across the road. From somewhere behind it, a \
             long way off, comes the sound of a saw, and somebody singing to keep time.",
         )
+    },
+};
+static MILL_WHEEL: maps::Thing = maps::Thing {
+    solid: true,
+    draw: river_art::mill_wheel,
+    act: |g, _| {
+        g.say("The mill wheel. The river comes right up to its middle, so it pushes just as hard one way as the other, and it hasn't gone round for years.")
     },
 };
 static MILLSTONE: maps::Thing = maps::Thing {

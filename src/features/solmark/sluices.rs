@@ -28,7 +28,7 @@ pub static FEATURE: Feature = Feature {
         Room { map: SLUICES, area: [2, 8, 12, 19], flag: SLUICE + 3 },
     ],
     duels: &[
-        keeper(ORLA, SLUICE_HAND_ORLA, (50, 88)),
+        keeper(BRISA, SLUICE_HAND_BRISA, (50, 88)),
         Duel {
             sight: 0,
             tune: Some(Tune::Warden),
@@ -132,7 +132,7 @@ const HOUSE_MAP: Map = Map {
     entities: &[
         ('0', 'o', Warp(WATERSTAIR, 'D', DOWN)),
         ('H', 'o', Keeper(LOCKE, DOWN)),
-        ('Q', 'o', Keeper(ORLA, RIGHT)),
+        ('Q', 'o', Keeper(BRISA, RIGHT)),
         ('M', 'o', Npc(crate::data::look::ELDER, LEFT, WHEEL_OILER)),
         ('!', 'o', Thing(&CRATED_LIGHT)),
         ('x', 'o', Thing(&PAYMENTS)),

@@ -168,9 +168,9 @@ pub(super) fn lights(g: &Game, c: &mut Canvas, t: i32) {
             if !g.flags[COAST_LIT] {
                 return;
             }
-            c.glow(TALL_CUPBOARD.0 * T + 8, (TALL_CUPBOARD.1 + 1) * T - LAMP, 80 + breath, 0xffe08a, 0.6);
+            c.glow(TALL_CUPBOARD.0 * T + 8, (TALL_CUPBOARD.1 + 1) * T - LAMP, 90 + breath, 0xffa830, 0.9);
             for (x, y) in all(g, 'L') {
-                c.glow(x * T + 8, y * T - 4, 48 + breath, 0xffd080, 0.6);
+                c.glow(x * T + 8, y * T - 4, 52 + breath, 0xffa830, 1.0);
             }
         }
         _ => {}

@@ -12,6 +12,8 @@ const DARK_WOOD: Rgb = 0x6d4633;
 const PALE_WOOD: Rgb = 0xd0a070;
 const BRASS: Rgb = 0xc89a48;
 const STONE: Rgb = 0x9aa0b4;
+/// Lamplight has hardly any blue in it: the night has plenty.
+const WARM: Rgb = 0xffa830;
 
 /// The town's hull at each landing: its map, and the tile at its lower left. It is six tiles long.
 const HULLS: [(usize, i32, i32); 3] = [(SEDGEWAYS, 29, 27), (SEDGEWAYS, 32, 15), (WATERSTAIR, 13, 32)];
@@ -40,7 +42,7 @@ pub(super) fn lights(g: &Game, c: &mut Canvas, t: i32) {
     let breath = ((t as f32 * 0.05).sin() * 2.0) as i32;
     let (dark, lit) = (g.shade().is_some(), g.flags[RIVER_LIT]);
     if g.map == RAFTERING && lit {
-        c.glow(MAST.0 * T + 8, MAST.1 * T - 42, if dark { 120 } else { 60 } + breath, 0xffe08a, 0.55);
+        c.glow(MAST.0 * T + 8, MAST.1 * T - 42, if dark { 120 } else { 60 } + breath, WARM, 0.9);
     }
     if g.map == SLUICES && !lit {
         if let Some((x, y)) = g.this_map().find('!') {
@@ -49,18 +51,20 @@ pub(super) fn lights(g: &Game, c: &mut Canvas, t: i32) {
     }
     let Some((x, y)) = hull(g).filter(|_| dark) else { return };
     let at = |fine: i32| x * T + fine / RES;
-    for window in [22, 66, 162] {
-        c.glow(at(window), y * T - 12, 22 + breath, 0xffc070, 0.45);
+    for window in [27, 79, 159] {
+        c.glow(at(window), y * T - 8, 26 + breath, WARM, 0.9);
     }
     if lit {
-        c.glow(at(MASTHEAD), y * T - 58, 100 + breath, 0xffe08a, 0.6);
+        c.glow(at(MASTHEAD), y * T - 58, 100 + breath, WARM, 0.9);
     }
 }
 
 // ---------------------------------------------------------------- the town
 
-/// How far along the hull its mast stands.
-const MASTHEAD: i32 = 90;
+/// How far along the hull its mast stands. It keeps clear of the fourth tile, where a gangway may be.
+const MASTHEAD: i32 = 45;
+/// The pole at the far end, for the washing.
+const POLE: i32 = 190;
 
 /// Little Raftering as it looks from ashore: a raft with three crooked houses, washing, and a mast.
 fn town_from_the_bank(c: &mut Canvas, lit: bool, t: i32) {
@@ -86,11 +90,11 @@ fn town_from_the_bank(c: &mut Canvas, lit: bool, t: i32) {
     }
     mast_and_washing(c, deck, lit, t);
     for (x, wide, tall, roof, wall) in
-        [(2, 40, 26, 0xb8604a, 0xe8d8b8), (46, 38, 32, 0x4a7a88, 0xd8c8a8), (140, 46, 28, 0xa87a3a, 0xe0d0b8)]
+        [(0, 38, 26, 0xb8604a, 0xe8d8b8), (52, 38, 32, 0x4a7a88, 0xd8c8a8), (130, 40, 28, 0xa87a3a, 0xe0d0b8)]
     {
         cabin(c, (x, deck + 18), (wide, tall), roof, wall);
     }
-    smoke(c, 54, deck - 44, t);
+    smoke(c, 62, deck - 44, t);
 }
 
 /// One house on the raft. Given: its foot at the left, and how wide and tall its wall is.
@@ -117,16 +121,15 @@ fn mast_and_washing(c: &mut Canvas, deck: i32, lit: bool, t: i32) {
     let x = MASTHEAD;
     c.fine(x - 3, deck - 76, 7, 92, INK);
     c.fine(x - 1, deck - 75, 3, 90, WOOD);
-    // A line from the mast to the last house, with the week's washing.
-    for i in 0..56 {
-        c.fine(x + 3 + i, deck - 40 + i * (56 - i) / 130 + i / 5, 1, 1, INK);
-    }
-    for (i, colour) in [0xf4ecdc, 0xd86a5a, 0x7aa8c8, 0xf0d080].into_iter().enumerate() {
+    // A short line from the last house, with some of the week's washing.
+    c.fine(POLE - 2, deck - 24, 5, 40, INK);
+    c.fine(POLE - 1, deck - 23, 3, 38, WOOD);
+    c.fine(168, deck - 20, POLE - 168, 1, INK);
+    for (i, colour) in [0xf4ecdc, 0xd86a5a].into_iter().enumerate() {
         let i = i as i32;
         let sway = (((t + i * 17) as f32 * 0.06).sin() * 1.3).round() as i32;
-        let at = (x + 9 + i * 11 + sway, deck - 37 + i * 2 + (i % 3) * 2);
-        c.fine(at.0 - 1, at.1, 10, 14 - i % 2 * 4, INK);
-        c.fine(at.0, at.1 + 1, 8, 12 - i % 2 * 4, colour);
+        c.fine(169 + i * 9 + sway, deck - 20, 9, 15 - i * 3, INK);
+        c.fine(170 + i * 9 + sway, deck - 19, 7, 13 - i * 3, colour);
     }
     if lit {
         lantern(c, x, deck - 94);
@@ -255,33 +258,43 @@ pub(super) fn stair_gate(g: &Game, c: &mut Canvas, (tx, ty): (i32, i32), t: i32)
     }
 }
 
-/// Roots over the road, with a leaf or two far too large.
+/// One tile of the jungle that got out: roots over the road and its banks, with leaves far too large.
 pub(super) fn roots(g: &Game, c: &mut Canvas, (tx, ty): (i32, i32), t: i32) {
-    c.ellipse(8, 14, 13, 4, INK, 0.35);
-    let left = g.this_map().raw(tx - 1, ty) != 'J';
-    for (i, (from, up)) in [(-6, 22), (4, 34), (14, 16)].into_iter().enumerate() {
-        // Each root goes over like the handle of a basket.
-        for step in 0..=40 {
-            let along = step as f32 / 40.0;
-            let x = from + (along * 26.0) as i32;
-            let y = 24 - i as i32 * 3 - ((along * std::f32::consts::PI).sin() * up as f32) as i32;
-            c.rounded(x, y, 11, 11, 5, INK);
-        }
-        for step in 0..=40 {
-            let along = step as f32 / 40.0;
-            let x = from + (along * 26.0) as i32;
-            let y = 24 - i as i32 * 3 - ((along * std::f32::consts::PI).sin() * up as f32) as i32;
-            c.rounded(x + 2, y + 2, 7, 7, 3, 0x6a5038);
-            c.fine(x + 4, y + 2, 3, 2, 0x94744c);
-        }
+    c.ellipse(8, 14, 15, 5, INK, 0.35);
+    let along = (1..4).take_while(|back| "Jj".contains(g.this_map().raw(tx - back, ty))).count();
+    for (from, up, low) in [
+        [(-10, 34, 0), (2, 20, 5)],
+        [(-6, 46, 0), (-2, 28, 6)],
+        [(-12, 40, 0), (6, 24, 5)],
+        [(-8, 30, 0), (0, 18, 6)],
+    ][along]
+    {
+        root(c, from, 20 + low, up);
     }
     let sway = (((t + tx * 20) as f32 * 0.03).sin() * 1.5).round() as i32;
-    if left {
-        leaf(c, (2 + sway, -18), 30, 0x3f8a4a);
-    } else {
-        leaf(c, (22 + sway, -30), 36, 0x55a050);
-        leaf(c, (10 + sway, 6), 20, 0x3f8a4a);
-        bloom(c, 26, -6);
+    match along {
+        0 => leaf(c, (6 + sway, -20), 46, 0x3f8a4a),
+        1 => leaf(c, (8 + sway, 2), 30, 0x55a050),
+        2 => {
+            leaf(c, (16 + sway, -34), 54, 0x55a050);
+            bloom(c, 28, 2);
+        }
+        _ => leaf(c, (22 + sway, -12), 44, 0x3f8a4a),
+    }
+}
+
+/// Goes over like the handle of a basket. Given: where it starts, its foot, and how high it goes.
+fn root(c: &mut Canvas, from: i32, foot: i32, up: i32) {
+    let arch = |step: i32| {
+        let along = step as f32 / 60.0;
+        (from + (along * 34.0) as i32, foot - ((along * std::f32::consts::PI).sin() * up as f32) as i32)
+    };
+    for (x, y) in (0..=60).map(arch) {
+        c.rounded(x, y, 13, 13, 6, INK);
+    }
+    for (x, y) in (0..=60).map(arch) {
+        c.rounded(x + 2, y + 2, 9, 9, 4, 0x6a5038);
+        c.fine(x + 4, y + 2, 4, 2, 0x94744c);
     }
 }
 
@@ -289,7 +302,7 @@ pub(super) fn roots(g: &Game, c: &mut Canvas, (tx, ty): (i32, i32), t: i32) {
 fn leaf(c: &mut Canvas, (x, y): (i32, i32), long: i32, colour: Rgb) {
     let half = |row: i32, grow: i32| {
         let along = row as f32 / long as f32;
-        ((along * std::f32::consts::PI).sin() * long as f32 * 0.36) as i32 + grow
+        ((along * std::f32::consts::PI).sin() * long as f32 * 0.48) as i32 + grow
     };
     for row in 0..=long {
         let (lean, wide) = (row / 3, half(row, 2));
@@ -340,6 +353,44 @@ fn barge(c: &mut Canvas, t: i32) {
     c.fine(100, -26 + bob, 2, 10, 0x4a4a5a);
     c.rounded(-86, -10 + bob, 10, 11, 4, INK);
     c.rounded(-84, -8 + bob, 6, 7, 3, 0xe0b860);
+}
+
+// ---------------------------------------------------------------- the mill
+
+/// The wheel on the side of the Drowned Mill, up to its middle in the river. It is two tiles wide, and the left one draws it.
+pub(super) fn mill_wheel(g: &Game, c: &mut Canvas, (tx, ty): (i32, i32), t: i32) {
+    if g.this_map().raw(tx - 1, ty) == 'Y' {
+        return;
+    }
+    let (x, y, waterline) = (30, 0, 9);
+    // Nothing is drawn below the water.
+    let dot = |c: &mut Canvas, (px, py): (i32, i32), size: i32, colour: Rgb| {
+        let top = py - size / 2;
+        c.fine(px - size / 2, top, size, size.min(waterline - top).max(0), colour);
+    };
+    let around = |step: i32, of: i32, far: i32| {
+        let angle = 0.13 + step as f32 * std::f32::consts::TAU / of as f32;
+        (x + (angle.cos() * far as f32) as i32, y + (angle.sin() * far as f32) as i32)
+    };
+    for (edge, colour) in [(4, INK), (0, WOOD)] {
+        for (paddle, far) in (0..12).flat_map(|paddle| (24..37).map(move |far| (paddle, far))) {
+            dot(c, around(paddle, 12, far), 5 + edge, colour);
+        }
+    }
+    for (edge, colour) in [(4, INK), (0, PALE_WOOD)] {
+        for (spoke, far) in (0..6).flat_map(|spoke| (0..28).map(move |far| (spoke, far))) {
+            dot(c, around(spoke, 6, far), 3 + edge / 2, colour);
+        }
+        for step in 0..160 {
+            dot(c, around(step, 160, 28), 5 + edge, colour);
+        }
+    }
+    c.rounded(x - 6, y - 6, 13, 13, 6, INK);
+    c.rounded(x - 4, y - 4, 9, 9, 4, BRASS);
+    let lap = (t / 12) % 4;
+    c.fine(x - 28, waterline, 66, 2, 0xd8ecf8);
+    c.fine(x - 20 + lap, waterline + 5, 22, 1, 0xbfe0f0);
+    c.fine(x + 8 - lap, waterline + 9, 18, 1, 0xbfe0f0);
 }
 
 // ---------------------------------------------------------------- indoors

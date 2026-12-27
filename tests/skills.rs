@@ -93,6 +93,13 @@ fn reach(g: &mut Game, skills: &[usize], wary: bool) -> HashSet<Spot> {
             let p = MAPS[to].find(mk).unwrap();
             next.push((to, p.0 + delta(d).0, p.1 + delta(d).1));
         }
+        // Little Raftering goes to any of its landings, for whoever asks at the tiller.
+        for e in map.entities.iter().filter(|_| m == RAFTERING) {
+            if let Entity::If(_, '~', &Entity::Warp(to, mk, d)) = e.2 {
+                let p = MAPS[to].find(mk).unwrap();
+                next.push((to, p.0 + delta(d).0, p.1 + delta(d).1));
+            }
+        }
         let afloat = g.wet(m, x, y);
         let wade = afloat
             || (skills.contains(&SWIM)
@@ -131,13 +138,20 @@ fn up_the_watch(m: usize) -> bool {
     matches!(m, LONGWATCH | LAMPROOM)
 }
 
-/// The ship has sailed, and lies on the far side.
-const CROSSING: [usize; 5] = [
+/// The ship has sailed, and lies on the far side. The coast has its light back, so the river is open.
+const CROSSING: [usize; 12] = [
     F_END,
     flags::quay::QUAY_LIT,
     flags::solmark::CAST_OFF,
     flags::solmark::LANDED,
     flags::solmark::ACROSS,
+    flags::solmark::BILL,
+    flags::solmark::WALK,
+    flags::solmark::WALK + 1,
+    flags::solmark::WALK + 2,
+    flags::solmark::WALK + 3,
+    flags::solmark::WALK + 4,
+    flags::solmark::COAST_LIT,
 ];
 const NIGHT: std::ops::RangeInclusive<usize> = 242..=246;
 fn with(flags: &[usize]) -> Game {

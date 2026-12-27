@@ -600,7 +600,7 @@ fn the_lamplighters_walk_by_button() {
 
 #[test]
 fn the_sluice_house_by_button() {
-    let mut b = solve_all(WATERSTAIR, 'D', SLUICES, '0', &[river::ORLA]);
+    let mut b = solve_all(WATERSTAIR, 'D', SLUICES, '0', &[river::BRISA]);
     let warden = MAPS[SLUICES].find('H').unwrap();
     b.walk(|p| step(p, UP) == warden);
     leave(&mut b, WATERSTAIR, 'D', SLUICES, '0');

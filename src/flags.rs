@@ -170,7 +170,7 @@ registry! { FLAGS, N_FLAGS:
         TADGE = 312;
         DREGS = 313;
         DIMMERS = 314;
-        ORLA = 315;
+        BRISA = 315;
         /// The Good Evening's log has been read.
         LOG = 316;
     }

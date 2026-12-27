@@ -86,7 +86,7 @@ pub(super) const DOUTER_GLOAM: Keeper = who(
         "We used to get letters, you know. \"Well done\", in that lovely dark ink. It's only ever numbers now.",
     ],
     (1900, 88),
-    &[(195, 46), (285, 46), (194, 47), (186, 47), (234, 47)],
+    &[(290, 48), (282, 48), (196, 48), (287, 49), (234, 49)],
 );
 
 // ---------------------------------------------------------------- the Water Stair
@@ -100,7 +100,7 @@ pub(super) const LOCK_HAND_WEIR: Keeper = who(
         Well. I can't.",
     ],
     (2000, 88),
-    &[(240, 47), (286, 48), (242, 47), (283, 48), (282, 49)],
+    &[(240, 47), (286, 48), (242, 46), (283, 47), (282, 48)],
 );
 pub(super) const BARGE_BOY_TADGE: Keeper = who(
     "Barge-boy Tadge",
@@ -173,12 +173,12 @@ pub(super) const WANE_AND_DWINDLE: Keeper = who(
         "We write down everything. It's a rule. Nobody ever told us not to read it back, and now that I have, I wish that somebody had.",
     ],
     (3800, 92),
-    &[(193, 48), (234, 48), (196, 48), (264, 48), (195, 49), (285, 50)],
+    &[(286, 50), (282, 49), (287, 49), (285, 50), (196, 50), (290, 50)],
 );
 
 // ---------------------------------------------------------------- the Sluice House
-pub(super) const SLUICE_HAND_ORLA: Keeper = who(
-    "Sluice-hand Orla",
+pub(super) const SLUICE_HAND_BRISA: Keeper = who(
+    "Sluice-hand Brisa",
     look::wear(look::SHORT, [0x3a2a3a, 0x5a9a8a, 0xb07a54, 0x3a4a56]),
     [
         "Boots off! Now battle! That's the order it goes in here. I've been apprentice for two years, and I've mostly learned about boots.",
@@ -188,7 +188,7 @@ pub(super) const SLUICE_HAND_ORLA: Keeper = who(
     (2100, 89),
     &[(280, 48), (201, 48), (284, 49), (246, 48), (288, 49)],
 );
-/// Every other one of them is quick, and the rest are slow, to be right for the water half of the time.
+/// Three of them are quick and three are slow, to be right for the water half of the time.
 pub(super) const WARDEN_LOCKE: Keeper = who(
     "Hester Locke",
     look::wear(look::BUN, [0xb8b4c0, 0x2f6a7a, 0xe0b090, 0x3a3f4a]),
@@ -202,8 +202,8 @@ pub(super) const WARDEN_LOCKE: Keeper = who(
         "All right! All right. Open the gates.",
         "It was never the light that tied us down. It was the post. Eleven years, and it took a child to say it.",
     ],
-    (5200, 92),
-    &[(282, 50), (280, 51), (288, 50), (286, 51), (270, 51), (284, 52)],
+    (5200, 86),
+    &[(289, 50), (280, 50), (288, 50), (286, 51), (285, 50), (284, 52)],
 );
 pub(super) const WHEEL_OILER: Lines = &[
     (
@@ -367,7 +367,7 @@ pub(super) const BOATMANS_GIRL: Lines = &[
     (RIVER_LIT, "I'm the lamp girl! It's official! It's a lot brighter than the turnip."),
 ];
 pub(super) const DOCTOR: Lines = &[
-    (F_ALWAYS, "Doctor Marl. It's mostly splinters. I do them by candle stub, and I say \"this won't hurt\" very quietly, because I can't see."),
+    (F_ALWAYS, "Doctor Splint. It's mostly splinters. I do them by candle stub, and I say \"this won't hurt\" very quietly, because I can't see."),
     (RIVER_LIT, "I can see what I'm doing. So can the patients. I'm not sure that it's an improvement for everybody."),
 ];
 pub(super) const PATIENT: Lines = &[(F_ALWAYS, "It's a splinter. It's always a splinter. We live on *planks*.")];
