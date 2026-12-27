@@ -8,6 +8,7 @@ use crate::kin::{self, Kin};
 use crate::world::houses::region;
 use crate::world::maps::{delta, wild_tile, Entity, Thing, DOWN, F_BEACON, LEFT, WICK};
 use crate::world::tiles::{hash, P};
+use crate::world::trees::BUSH;
 
 /// One of them. Depth and place are in real pixels from the map's corner, and whoever is deeper is drawn later.
 pub(crate) struct Figure {
@@ -19,6 +20,7 @@ pub(crate) struct Figure {
 
 pub(crate) enum What {
     Tree(usize),
+    Bush(usize),
     Lamp,
     Sign,
     Item,
@@ -102,10 +104,16 @@ impl Game {
         rows: std::ops::RangeInclusive<i32>,
     ) -> Vec<Figure> {
         let mut figures = vec![];
+        let exits = self.this_map().side_exits();
         for y in rows {
             for x in columns.clone() {
                 let scenery = match self.tile(self.map, x, y) {
-                    'T' => Some(What::Tree(region(self.this_map().biome).trees[hash(x, y).is_multiple_of(4) as usize])),
+                    'T' => {
+                        let kind = region(self.this_map().biome).trees[hash(x, y).is_multiple_of(4) as usize];
+                        // A tree is two tiles taller than its own, and would hide the player on their way out.
+                        let hides = exits.iter().any(|exit| (x - exit.0).abs() <= 2 && (1..=2).contains(&(y - exit.1)));
+                        Some(if hides { What::Bush(kind) } else { What::Tree(kind) })
+                    }
                     'L' => Some(What::Lamp),
                     '^' => Some(What::Crystal),
                     _ => None,
@@ -225,6 +233,10 @@ impl Game {
                 } else {
                     self.canvas.blit(tree, -12, -30, false)
                 }
+            }
+            What::Bush(kind) => {
+                self.canvas.ellipse(8, 14, 14, 4, INK, 0.25);
+                self.canvas.blit(&self.props.bush[kind], -12, 16 - BUSH, false);
             }
             What::Lamp => {
                 let on = self.flags[self.this_map().lit_by] || self.map == WICK;

@@ -6,6 +6,8 @@ use crate::world::trees;
 
 pub struct Props {
     pub tree: [Sprite; 8],
+    /// Each of those as a bush, for where a tree would hide whoever walks past behind it.
+    pub bush: [Sprite; 8],
     pub lamp: [Sprite; 2],
     pub sign: Sprite,
     pub item: Sprite,
@@ -63,6 +65,7 @@ impl Props {
         };
         Props {
             tree: std::array::from_fn(trees::tree),
+            bush: std::array::from_fn(trees::bush),
             lamp: [lamp(false), lamp(true)],
             sign: paint(
                 20,

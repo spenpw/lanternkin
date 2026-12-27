@@ -257,6 +257,17 @@ impl Map {
         entities.iter().map(|e| e.2.core())
     }
 
+    /// Every spot where the player leaves this map walking left or right.
+    pub fn side_exits(&self) -> Vec<(i32, i32)> {
+        let leaves =
+            |mark: char| self.entities.iter().any(|e| e.0 == mark && matches!(e.2.core(), Warp(_, _, LEFT | RIGHT)));
+        let spots = |(y, row): (usize, &&'static str)| {
+            let (y, row) = (y as i32, *row);
+            row.char_indices().filter(|&(_, c)| leaves(c)).map(move |(x, _)| (x as i32, y)).collect::<Vec<_>>()
+        };
+        self.rows.iter().enumerate().flat_map(spots).collect()
+    }
+
     pub fn find(&self, c: char) -> Option<(i32, i32)> {
         self.rows.iter().enumerate().find_map(|(y, r)| r.find(c).map(|x| (x as i32, y as i32)))
     }

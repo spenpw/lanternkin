@@ -36,6 +36,7 @@ impl Arena {
         match self.ui {
             Ui::Play => self.draw_message(c),
             Ui::Command => self.draw_commands(c),
+            Ui::Fallen => self.draw_fallen(c),
             Ui::Fight => self.draw_moves(c, self.cursor),
             Ui::Aim(slot) => self.draw_moves(c, slot),
             Ui::Bag => self.draw_bag(c, bag),
@@ -233,6 +234,19 @@ impl Arena {
                 c.text(x, y, ">", AMBER);
             }
             c.text(x + 9, y, name, if i == self.cursor { CREAM } else { DIM });
+        }
+    }
+
+    fn draw_fallen(&self, c: &mut Canvas) {
+        c.text(12, 190, &format!("{} guttered out.", self.battle.kin(PLAYER).name()), DIM);
+        c.text(12, 205, "What now?", CREAM);
+        for (i, name) in ["Send in another", "Flee"].iter().enumerate() {
+            let y = 192 + i as i32 * 20;
+            if i == self.cursor {
+                c.select(178, y - 4, 124, 17);
+                c.text(182, y, ">", AMBER);
+            }
+            c.text(192, y, name, if i == self.cursor { CREAM } else { DIM });
         }
     }
 

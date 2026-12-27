@@ -121,6 +121,19 @@ impl Battle {
         }
     }
 
+    /// A kin has just guttered out, and the player may run from this foe rather than send in the next. Once for each.
+    pub fn may_run(&self) -> bool {
+        self.need_swap && self.over.is_none() && self.foe.wild() && !self.stumbled
+    }
+
+    /// Runs, or finds out that there's no way round sending in the next one.
+    pub fn run_for_it(&mut self, rng: &mut Rng) {
+        if self.may_run() {
+            self.flee(rng);
+            self.stumbled = true;
+        }
+    }
+
     pub(super) fn brace(&mut self, side: usize) {
         self.sides[side].brace = true;
         let label = self.label(side);

@@ -116,6 +116,8 @@ enum Ui {
     Bag,
     /// Choosing another kin, which is a must when the last one guttered out.
     Swap(bool),
+    /// One guttered out against a wild kin: send in another, or run.
+    Fallen,
     /// Whom to use this item on.
     Target(usize),
 }
@@ -250,6 +252,8 @@ impl Arena {
         let Some(step) = self.steps.pop_front() else {
             if self.battle.over.is_some() {
                 self.done = true;
+            } else if self.battle.may_run() {
+                self.open(Ui::Fallen, 0);
             } else if self.battle.need_swap {
                 self.open(Ui::Swap(true), 0);
             } else {
@@ -351,7 +355,8 @@ impl Arena {
         self.strike.0 > 0
     }
 
-    /// Which command screen is open (0 playing, 1 commands, 2 moves, 3 forced swap, 4 other, 5 whom to aim at) and the cursor.
+    /// Which command screen is open (0 playing, 1 commands, 2 moves, 3 forced swap, 4 other, 5 whom to aim at,
+    /// 6 the next kin or run) and the cursor.
     pub fn screen(&self) -> (u8, usize) {
         let screen = match self.ui {
             Ui::Play => 0,
@@ -359,6 +364,7 @@ impl Arena {
             Ui::Fight => 2,
             Ui::Swap(true) => 3,
             Ui::Aim(_) => 5,
+            Ui::Fallen => 6,
             _ => 4,
         };
         (screen, self.cursor)

@@ -77,6 +77,8 @@ fn win(g: &mut Game) {
                     }
                 };
                 match a.screen() {
+                    // After a fall: on to who is next.
+                    (6, _) => Pad::B,
                     (1, c) => steer(c, 0, 3),
                     (2, c) => steer(
                         c,

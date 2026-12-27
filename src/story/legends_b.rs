@@ -2615,6 +2615,8 @@ mod tests {
         for n in 0..4000 {
             let Some(a) = g.arena() else { break };
             let k = match a.screen() {
+                // After a fall: on to who is next.
+                (6, _) => Pad::B,
                 (0, _) => Pad::A,
                 (1, 2) => Pad::A,
                 (1, c) => {

@@ -159,7 +159,7 @@ impl Battle {
     pub fn send_in(&mut self, whom: usize) {
         let place = self.hole().unwrap_or(PLAYER);
         self.enter(place, whom);
-        self.need_swap = false;
+        (self.need_swap, self.stumbled) = (false, false);
         self.close_ranks();
     }
 }
@@ -167,6 +167,39 @@ impl Battle {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn after_a_fall_the_player_may_run_from_a_wild_kin_once() {
+        let fallen = |foe: Foe, seed: u64| {
+            let team = [0, 2, 4].map(|kind| Kin::new(kind, 5)).to_vec();
+            let mut b = Battle::new(foe, team, vec![Kin::new(58, 60)]);
+            let mut rng = Rng(seed);
+            while !b.need_swap {
+                b.turn(Action::Brace, &mut rng);
+            }
+            (b, rng)
+        };
+        assert!(!fallen(Foe::Keeper(8), 1).0.may_run());
+        let (mut fled, mut stuck) = (0, 0);
+        for seed in 1..40 {
+            let (mut b, mut rng) = fallen(Foe::Wild, seed);
+            assert!(b.may_run());
+            b.run_for_it(&mut rng);
+            assert!(!b.may_run());
+            if b.over == Some(Outcome::Fled) {
+                fled += 1;
+                continue;
+            }
+            stuck += 1;
+            assert!(b.over.is_none() && b.need_swap);
+            b.send_in(1);
+            while !b.need_swap {
+                b.turn(Action::Brace, &mut rng);
+            }
+            assert!(b.may_run(), "another fall is another chance");
+        }
+        assert!(fled > 20 && stuck > 0);
+    }
 
     /// Two of everything, evenly matched, against twins.
     fn four() -> Battle {

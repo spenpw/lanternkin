@@ -2434,6 +2434,8 @@ pub(super) mod tests {
             let Some(a) = g.arena() else { return };
             let tired = !win && a.battle.kin(1).hp * 2 < a.battle.kin(1).max_hp();
             let k = match a.screen() {
+                // After a fall: on to who is next.
+                (6, _) => Pad::B,
                 (0, _) => Pad::A,
                 (1, c) => {
                     let want = if a.battle.foe == Foe::Rare(AURORYX) && a.battle.notes[PACE] > 1 {

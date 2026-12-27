@@ -111,6 +111,8 @@ pub struct View {
     pub flags: Vec<bool>,
     pub been: Vec<bool>,
     pub map: usize,
+    /// What the player's own map is called.
+    pub inside: &'static str,
     pub favours: Vec<Favour>,
     /// Keepers who want a rematch: the place, and who.
     pub relit: Vec<(usize, &'static str)>,
@@ -297,7 +299,7 @@ impl View {
         } else if self.map == m {
             "You are here".into()
         } else {
-            format!("In: {}", MAPS[self.map].name)
+            format!("In: {}", self.inside)
         };
         let mut rows = self.news(p);
         let (b, a) = (rows.remove(1), rows.remove(0));
@@ -706,6 +708,7 @@ mod tests {
             })
             .collect();
         View {
+            inside: MAPS[map].name,
             outfit: Outfit::default(),
             flags,
             been: (0..MAPS.len()).map(|m| been.contains(&m)).collect(),
