@@ -527,6 +527,14 @@ fn standing(g: &Game, x: i32, y: i32) -> bool {
 /// How far Corrie sees, the same way everybody does: straight ahead.
 const SIGHT: i32 = 4;
 
+/// How far to either side Corrie watches the water from the pier.
+const LOOKOUT: i32 = 6;
+
+/// Whether the player is swimming round the pier instead of walking along it. Nobody misses a splash that close.
+fn swims_past(g: &Game, pier: (i32, i32)) -> bool {
+    g.afloat() && g.y >= pier.1 && (g.x - pier.0).abs() <= LOOKOUT
+}
+
 /// Corrie notices the player.
 fn step(g: &mut Game) -> bool {
     if g.map == FERN {
@@ -537,7 +545,18 @@ fn step(g: &mut Game) -> bool {
     let Some(Entity::Actor(_, dir, _)) = g.here(g.map, at.0, at.1) else {
         return false;
     };
-    if g.story.rested.contains(&bout) || !g.in_sight(at, *dir, SIGHT) {
+    if g.story.rested.contains(&bout) {
+        return false;
+    }
+    if bout == PIER && swims_past(g, at) {
+        g.story.rested.push(bout);
+        g.synth.sfx(Sfx::Alert);
+        g.events.push_back(Event::Emote(at.0, at.1, 0));
+        g.say("Corrie: Hoy! You, in the water! The pier's right here! I've been standing on it all morning!");
+        begin(g, bout, at);
+        return true;
+    }
+    if !g.in_sight(at, *dir, SIGHT) {
         return false;
     }
 
@@ -1083,6 +1102,34 @@ mod tests {
         assert!(g.idle(), "called by someone looking the other way");
         press(&mut g, Pad::A);
         assert!(read(&mut g, true), "but they still like to be asked");
+    }
+
+    /// Every way round the pier by water, down to the ferry at its end.
+    #[test]
+    fn nobody_swims_past_corrie_unnoticed() {
+        let mut flags = vec![2, 5, 8, 81, 82, 83, 190, 191, 192, SKERRY];
+        flags.extend((0..5).map(|skill| crate::flags::skills::F_SKILL + skill));
+        for (x, y, b) in [(14, 14, Pad::DOWN), (9, 14, Pad::DOWN), (6, 16, Pad::RIGHT), (20, 16, Pad::LEFT)] {
+            let mut g = at(SALT, x, y, DOWN, 0, &[12], &flags, true);
+            for _ in 0..3 {
+                if g.idle() {
+                    walk(&mut g, b);
+                }
+            }
+            assert!(!g.idle() && g.afloat(), "slipped by from {x},{y}: {}", g.debug());
+            assert!(!read(&mut g, false) && !g.flags[PIER], "no still means no");
+            walk(&mut g, Pad::DOWN);
+            assert!(g.idle(), "asked once only");
+            let post = waiting(&g).expect("still there").1;
+            meet(&mut g, post);
+            assert!(read(&mut g, true));
+            g.finish(Outcome::Won);
+            read(&mut g, true);
+            for _ in 0..500 {
+                g.tick(0);
+            }
+            assert!(g.flags[PIER] && g.idle() && g.story.corrie.stage.is_none(), "{}", g.debug());
+        }
     }
 
     #[test]
