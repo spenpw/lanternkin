@@ -155,9 +155,9 @@ const SOUND_MAP: Map = Map {
                 &[(
                     F_ALWAYS,
                     "You came through the Race? By yourself? Well, now I've seen everything.\n\
-                    I'm the pilot for Lanternquay. Biggest harbour on this side of the world, and it's just past that haze. But \
-                    I can't take you in today. They've shut the harbour, because there's something wrong with the lighthouse. It \
-                    gets dimmer every night, and nobody will say why.",
+                    I'm the pilot for Lanternquay. Biggest harbour on this side of the world, and it's straight on east from here, just past \
+                    that haze. Mind how you go in. There's something wrong with the lighthouse. It gets dimmer every night, and \
+                    nobody will say why.",
                 )],
             ),
         ),

@@ -15,7 +15,6 @@ the Hush and kin. The names here are working names.
 26. **Lantern slides (photo mode).** Pose with the team and keep the picture as a slide.
 27. **Pass the lantern (New Game+).** Start again with the journal and one favourite kin, against tougher teams.
 28. **Letters between lanterns.** Swap codes with friends to trade kin, or to battle a friend's team played by the game. No server.
-30. **More towns.** There are six: Wickhollow, Mossmere, Kilnrow, Saltspire, Low Harbour and Farwick. The first new one lies at
-    the far end of the Long Sound, where a pilot is waiting, bigger than any so far, with its own trade, trouble, tune and people.
-31. **A second land.** Ships sail from the new harbour town to another island as big as Tarnholm, with its own towns, roads,
+30. **More towns.** There are seven now, with Lanternquay the biggest. The next ones belong to the second land, below.
+31. **A second land.** The Second Candle, being built in Lanternquay, sails to another island as big as Tarnholm, with its own towns, roads,
     beacons and Wardens, kin that live nowhere else, and a story of its own.

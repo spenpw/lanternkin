@@ -111,6 +111,7 @@ pub const WATERS: &[(usize, &[(usize, u32)])] = &[
     (MOSS, &[]),
     (SALT, &[]),
     (LOW, &[]),
+    (QUAY, &[]),
     (CIDER, &[]),
     (FERN, &[(59, 12), (110, 8)]),
     (DOWNS, &[(110, 12), (59, 10)]),
@@ -129,7 +130,7 @@ pub const WATERS: &[(usize, &[(usize, u32)])] = &[
 ];
 
 /// Where you land, and the only places flying goes: just outside the door of each village's hearth.
-pub const VILLAGES: [(usize, char); 5] = [(WICK, '2'), (MOSS, '2'), (KILN, '2'), (SALT, '2'), (LOW, '5')];
+pub const VILLAGES: [(usize, char); 6] = [(WICK, '2'), (MOSS, '2'), (KILN, '2'), (SALT, '2'), (LOW, '5'), (QUAY, '2')];
 
 // ---------------------------------------------------------------- who can do what
 /// Whether a kin suits a skill, from its types and the way it is built.

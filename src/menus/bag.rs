@@ -9,7 +9,7 @@ use crate::features::hooks;
 use crate::features::lessons;
 use crate::features::village::{Good, Village};
 use crate::game::Game;
-use crate::world::maps::{HKILN, HLOW, HSALT};
+use crate::world::maps::{HKILN, HLOW, HQUAY, HSALT};
 
 const MOST: i32 = 99;
 
@@ -35,7 +35,7 @@ pub(crate) fn stock(g: &Game) -> Vec<usize> {
     let hearts: &[usize] = match g.map {
         HKILN => &[FERNHEART, COALHEART, CRAGHEART],
         HSALT => &[RILLHEART, GALEHEART, BOLTHEART],
-        HLOW => &[6, 7, 8, 9, 10, 11, 12, 13],
+        HLOW | HQUAY => &[6, 7, 8, 9, 10, 11, 12, 13],
         _ => &[],
     };
     (0..N_BATTLE)

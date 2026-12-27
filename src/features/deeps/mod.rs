@@ -54,8 +54,8 @@ pub fn under(map: usize) -> bool {
 const GILL_NETTIE: Keeper = Keeper {
     name: "Gill Nettie",
     look: NETTIE_LOOK,
-    intro: "Mind my hose! The Bushel put these lamps out so no boat would find the harbour without paying us. You want them \
-            lit? Then you'll have to go through me.",
+    intro: "Mind my hose! Quart Marrable had these lamps put out so that no boat would find the harbour without asking the price. \
+            You want them lit? Then you'll have to go through me.",
     beaten: "Glub. That's a professional opinion.",
     after: "Go on, light your lamp. I'm paid by the hour, and nobody down here has a clock.",
     pay: 760,
