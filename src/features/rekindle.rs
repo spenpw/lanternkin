@@ -157,7 +157,8 @@ impl Game {
             .iter()
             .filter(|m| (m.lvls.0 as i32) <= top)
             .flat_map(|m| m.wild.iter().map(|w| w.0 as usize))
-            .filter(|&s| SPECIES[s].types().iter().any(|t| kinds.contains(t)))
+            // Nobody up here has a kin of the deep.
+            .filter(|&s| s < N_COMMON && SPECIES[s].types().iter().any(|t| kinds.contains(t)))
             .collect();
         pool.sort();
         pool.dedup();

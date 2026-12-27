@@ -67,7 +67,13 @@ fn only_places_already_visited_and_never_twice_running() {
         go(&mut h);
         if let Some((m, sp)) = h.gathered() {
             assert!(h.been[m] && !MAPS[m].dark && MAPS[m].wild.iter().any(|w| w.0 as usize == sp));
-            if h.been.iter().zip(MAPS.iter()).filter(|(b, m)| **b && !m.wild.is_empty() && !m.dark).count() > 1 {
+            if h.been
+                .iter()
+                .zip(MAPS.iter())
+                .filter(|(b, m)| **b && !m.wild.is_empty() && !m.dark && m.biome != Biome::Deep)
+                .count()
+                > 1
+            {
                 assert_ne!(Some(m), last);
             }
             last = Some(m);

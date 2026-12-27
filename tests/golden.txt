@@ -314,8 +314,8 @@ touch/62-The_Lamp_Road/tangled 2310 4dadf6deb3a5d0a2 167bdf322ca40a61 520fdbb721
 walk/62-The_Lamp_Road/start 550 df60e1d06d60bbdc c590033fb29fe6c2 7be43259ef6b5cf2
 walk/62-The_Lamp_Road/finished 959 192cc94fcefbfc9a ad9fde6c565c6153 05579ba61c0be615
 walk/62-The_Lamp_Road/tangled 959 e9b08bf91a0347d5 7888fe9078ffc5ae 0546bb4ae18cec1f
-touch/63-The_Lampwrights'_Hall/finished 2009 d327c9f9b2bf3e77 c9cf22a36e512bd3 8113ab38b6394d48
-touch/63-The_Lampwrights'_Hall/tangled 2009 bdef9bc83cb09a34 b154ddfaf6af755d 5b81caf48cdc93b2
+touch/63-The_Lampwrights'_Hall/finished 2009 d327c9f9b2bf3e77 c9cf22a36e512bd3 fe25182f54c0754c
+touch/63-The_Lampwrights'_Hall/tangled 2009 9eef835df75aa1d3 b154ddfaf6af755d dd5dbd6a0f0f5785
 walk/63-The_Lampwrights'_Hall/start 579 f1eb772325de5a7d 64542f4e99fd3513 b1d2db5589c7b79f
 walk/63-The_Lampwrights'_Hall/finished 999 843948d2894b9299 8428310af8b0b844 9e14ea68094604e7
 walk/63-The_Lampwrights'_Hall/tangled 999 70cce946e58440a0 fbf3dffc65f9537f 010b8459126a7ce1
@@ -474,7 +474,7 @@ duel/245-Avis_Penhallow 2924 3a7231f3cee718c5 74336d1ed1708065 b3645a1b534f3641
 duel/247-Nana_Tallow 2276 e262c31bda0810b0 7b6ca6f7b2d8f3ac b3645a1b534f3641
 duel/256-Swimmer_Bryn 3326 2cf9242f49a4c79b e85d226868de6c7b 2ec650e8b6dd5fcb
 duel/257-Skipper_Rhoswen 3326 1b58b7c6641a940a 5fa6fa920d13c186 3a2802b03ffc1f50
-duel/266-Gill_Nettie 3326 c9f9327505171066 7547e503b2e85fcc 68ed2ae35d8be80f
+duel/266-Gill_Nettie 3326 c0f00c5db173a1ba 08c9dd18d12215f6 4b450af9b805e5c4
 duel/184-Twins_Nip_and_Tuck 3326 60be7ddee031f82f 2eed2a892cd82407 b85bd1dbd813d002
 duel/185-Netters_Joss_and_Bree 3326 368e6d1470b7afd7 e85a9244de98026d e5baa7d0672fa98e
 duel/188-Sisters_Ode_and_Elegy 3326 b17b76c57a58d429 ee095952b64b242c 5f93ee6fd1c7bfd4
@@ -537,7 +537,7 @@ rekindled/40-The_Rod_Yard 690 6a0cfed7be8d0c88 e8be13bb681ef1cb b657c82a48278637
 rekindled/41-The_Sleeping_Stair 690 c9c8ce5f394edf6a dc78fbe7f25a6cde 23a3afa7448a2e4d
 rekindled/43-The_Salt_Cellar 690 bd8c5580b5859875 95b49b63e8871c72 97c73b224d376c48
 rekindled/61-The_Long_Sound 690 57a8507427a1f48a d228bab2c7ff0a44 a1457e09654d3558
-rekindled/63-The_Lampwrights'_Hall 330 573c73204ad6c7d1 f245d0191663127f 648e4a0b896ced82
+rekindled/63-The_Lampwrights'_Hall 330 573c73204ad6c7d1 f245d0191663127f 55678c1895edb8a0
 species/0 0 e118433ba08724ca 0000000000000000 b522aacfab6846a4
 species/1 0 315a66611af52dad 0000000000000000 0dc13db312b9190d
 species/2 0 67b9069f8ff7863a 0000000000000000 62bad6b31582be8a

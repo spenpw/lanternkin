@@ -60,12 +60,13 @@ const GILL_NETTIE: Keeper = Keeper {
     after: "Go on, light your lamp. I'm paid by the hour, and nobody down here has a clock.",
     pay: 760,
     skill: 66,
-    team: &[(UMBRELLOW, 23), (IRONCLAM, 23), (INKUBUS, 24)],
+    team: &[(UMBRELLOW, 24), (IRONCLAM, 24), (INKUBUS, 24), (WRECKTOPUS, 25)],
     beacon: None,
 };
 const NETTIE_LOOK: Look = look::wear(look::HOOD, [0xb07a3a, 0x3a5a6a, 0xe0b090, 0x2a3444]);
 const UMBRELLOW: u16 = 190;
 const IRONCLAM: u16 = 239;
+const WRECKTOPUS: u16 = 265;
 const INKUBUS: u16 = 195;
 
 const ROAD_MAP: Map = Map {
