@@ -319,7 +319,7 @@ fn the_bicycle_waits_where_it_cannot_go() {
             || (FROSTLIGHT..=FIRSTSTAR).contains(&i);
         assert_eq!(
             rides(i),
-            !puzzle && !matches!(m.biome, Biome::Indoor | Biome::Tower | Biome::Cave) || i == CAVE,
+            !puzzle && !matches!(m.biome, Biome::Indoor | Biome::Tower | Biome::Cave | Biome::Deep) || i == CAVE,
             "{}",
             m.name
         );

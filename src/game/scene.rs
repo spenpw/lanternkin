@@ -33,7 +33,7 @@ impl Game {
         self.settle_ground();
         let hero = slide(self.from, (self.x, self.y), self.step_done());
         let (left, top) = self.camera(hero);
-        let indoors = matches!(m.biome, Biome::Indoor | Biome::Tower | Biome::Cave);
+        let indoors = matches!(m.biome, Biome::Indoor | Biome::Tower | Biome::Cave | Biome::Deep);
         self.canvas.clear(if indoors { 0x1a1430 } else { 0x3f7a55 });
         self.canvas.org = (-left, -top);
         self.canvas.blit(&self.ground[(t / 32 % 2) as usize], 0, 0, false);

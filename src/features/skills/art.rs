@@ -72,7 +72,7 @@ pub(super) fn brambles(biome: Biome) -> Sprite {
 pub(super) fn cracked(biome: Biome) -> Sprite {
     use S::*;
     let base = match biome {
-        Biome::Cave => 0x9a8db0,
+        Biome::Cave | Biome::Deep => 0x9a8db0,
         Biome::Ash => 0x9a6a62,
         Biome::Foundry => 0xb08a70,
         Biome::Fell => 0xb0b6c4,

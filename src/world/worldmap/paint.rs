@@ -249,7 +249,7 @@ impl<'a> Chart<'a> {
         let map = &MAPS[PLACES[self.who(x, y)].map];
         let g = region(map.biome).grass;
         let g = match map.biome {
-            Biome::Cave | Biome::Tower => [0x9a94a4, 0xa6a0ae, 0xb2acb8],
+            Biome::Cave | Biome::Deep | Biome::Tower => [0x9a94a4, 0xa6a0ae, 0xb2acb8],
             Biome::Marsh => [0x5f9068, 0x6a9a70, 0x78a67c],
             _ => g,
         };
@@ -534,7 +534,7 @@ pub(super) fn scenery(biome: Biome, k: usize) -> Option<usize> {
     let set: [Option<usize>; 4] = match biome {
         Biome::Forest => [Some(TREE), Some(PINE), Some(PINE), Some(TREE)],
         Biome::Fell => [Some(PEAK), Some(ROCK), Some(PEAK), Some(PINE)],
-        Biome::Cave => [Some(PEAK), Some(ROCK), Some(PINE), None],
+        Biome::Cave | Biome::Deep => [Some(PEAK), Some(ROCK), Some(PINE), None],
         Biome::Snow => [Some(SNOWPINE), Some(SNOWPEAK), Some(SNOWPINE), None],
         Biome::Ash => [Some(DEAD), Some(ROCK), None, None],
         Biome::Flats => [Some(GOLD), Some(GOLD), Some(DEAD), None],
@@ -552,7 +552,7 @@ pub(super) fn scenery(biome: Biome, k: usize) -> Option<usize> {
 /// What marks a place without houses, as (x, y, picture) around its middle.
 fn landmark(biome: Biome, lit: bool) -> &'static [(i32, i32, usize)] {
     match biome {
-        Biome::Cave => &[(0, 12, MOUTH)],
+        Biome::Cave | Biome::Deep => &[(0, 12, MOUTH)],
         Biome::Tower => {
             if lit {
                 &[(0, 12, TOWER_ON)]

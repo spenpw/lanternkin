@@ -26,6 +26,7 @@ use puzzle::Room;
 pub mod bicycle;
 pub mod candlewood;
 pub mod cooking;
+pub mod deeps;
 pub mod evening;
 pub mod feats;
 pub mod festival;
@@ -97,6 +98,7 @@ static FEATURES: &[&Feature] = &[
     &garden::FEATURE,
     &hall::FEATURE,
     &sound::FEATURE,
+    &deeps::FEATURE,
     &pairs::FEATURE,
     &hearths::FEATURE,
     &feats::PAGE,

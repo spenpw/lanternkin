@@ -158,7 +158,7 @@ impl Game {
         if self.toast.0 > 0 || self.festival.heard == self.festival_round() {
             return;
         }
-        if matches!(self.this_map().biome, Biome::Indoor | Biome::Cave | Biome::Tower) {
+        if matches!(self.this_map().biome, Biome::Indoor | Biome::Cave | Biome::Deep | Biome::Tower) {
             return;
         }
         self.festival.heard = self.festival_round();

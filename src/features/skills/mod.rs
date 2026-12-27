@@ -191,6 +191,6 @@ pub fn landing(map: usize) -> Option<(i32, i32)> {
 
 /// Nobody takes off under a roof, underground, or from the middle of a puzzle.
 pub fn open_sky(map: usize) -> bool {
-    !matches!(MAPS[map].biome, Biome::Indoor | Biome::Cave | Biome::Tower)
+    !matches!(MAPS[map].biome, Biome::Indoor | Biome::Cave | Biome::Deep | Biome::Tower)
         && !MAPS[map].entities.iter().any(|e| matches!(e.2, Entity::Piece(_)))
 }

@@ -7,8 +7,9 @@ use super::Feature;
 use crate::data::{look, Keeper, Look, Prize, BRIGHT, HONEY};
 use crate::engine::audio::Tune;
 use crate::engine::gfx::Canvas;
+use crate::features::deeps::KETTLE_ASHORE;
 use crate::features::skills::Thing::Find;
-use crate::flags::{nooks::sound as nooks, sound::*};
+use crate::flags::{deeps::*, nooks::sound as nooks, sound::*};
 use crate::game::Game;
 use crate::story::Duel;
 use crate::world::maps::{self, Entity::*, *};
@@ -29,16 +30,20 @@ pub static FEATURE: Feature = Feature {
 /// Being carried along. Apart from the rest because it has to be asked before the bicycle, which sets every pace.
 pub static STREAMS: Feature = Feature {
     steer: |g| g.drift().map(Some),
-    pace: |g, _| (g.afloat() && current(g.map, g.from.0, g.from.1).is_some()).then_some(FLOW),
+    pace: |g, _| (g.afloat() && g.stream(g.map, g.from.0, g.from.1).is_some()).then_some(FLOW),
     ..Feature::PLAIN
 };
 
+/// Where the Race begins.
+const RACE: i32 = 50;
 /// How much of a tile a stream carries a swimmer in a frame, in 48ths.
 const FLOW: i32 = 6;
 
 const BRYN_LOOK: Look = look::wear(look::SHORT, [0xc86a3a, 0x3f9a9a, 0xf0c49c, 0x2f3f66]);
 const RHOSWEN_LOOK: Look = look::wear(look::LONG, [0x2a2a3a, 0xc8503a, 0xa87048, 0x3a3450]);
 const DIVER: Look = look::wear(look::HOOD, [0x8a5a34, 0xb08a4a, 0xd8a47c, 0x4a4038]);
+
+const PILOT: Look = look::wear(look::SHORT, [0x3a4a7a, 0xd8c070, 0x8a5a40, 0x2a2f48]);
 
 const SWIMMER: Keeper = Keeper {
     name: "Swimmer Bryn",
@@ -57,7 +62,7 @@ const SKIPPER: Keeper = Keeper {
     look: RHOSWEN_LOOK,
     intro: "My boat went down the Race without me, and I'm in no mood. Hold up your lantern. This'll cheer me up.",
     beaten: "Beaten on my own sandbank. Ha! I do feel better, though.",
-    after: "It'll wash up somewhere. They always do. It had a very good kettle in it.",
+    after: "It'll wash up somewhere. They always do. It had a very good kettle in it. If you find that, keep it. I can't look at it.",
     pay: 640,
     skill: 62,
     team: &[(20, 22), (93, 22), (17, 22)],
@@ -85,14 +90,14 @@ const SOUND_MAP: Map = Map {
         "TTss~~~~~~~~~~~~~vv~~~~~~~~~~~~~~vv~*~~~~~~ss..I.ss~<<<~~~~~",
         "TT.ss~~~~~sss~~~~vv~~~~~sssss~~~~vv~~~~~~~~~ssssss~~<<<~~~~~",
         "T..sss~~~ss.ss~~~vv~~~ss...ss~~~~~~~~~~~~~~~~~~~~~~~<<<~~~~~",
-        "T...ss~~~s.a.s~~~vv~~~s.T.T.s~~~~~~~~~~~~~~~~~~~~~~~<<<~~~~~",
-        "1...sss~~~sss~~~~vv~~~s....Pss**~~~~~~^^~~~~~~**~~~~<<<~~~~~",
-        "T.S..ss~~~~~~~~~~vv~~~~ssKsss~~~~~~~~~^^~~~~~~~~~~~~<<<~~~~~",
+        "T...ss~~~s.a.s~~~vv~~~s.T.T.s~~~~~~~~~~~~~O~~~~~~~~~<<<~~s~~",
+        "1...sss~~~sss~~~~vv~~~s....Pss**~~~~~~^^~~~~~~**~~~~<<<~sHd~",
+        "T.S..ss~~~~~~~~~~vv~~~~ssKsss~~~~~~~~~^^~~~~~~~~~~~~<<<~sss~",
         "T...ss~~~~~~~~~~~vv~~~~~~~~~~~~~~~~~~~^^~~ssss~~~~~~<<<~~~~~",
         "TT.sss~~~~~~~~~~~vv~~~~~~~~~~~~~~~~*~~^^~ss..ss~~~~~<<<~*~~~",
-        "TTsss~~~~~~~~~*~~vv~~~*~~~~~~sss~~~~~~^^~s.TT.s~~~~~<<<~~~~~",
+        "TTsss~~~U~~~~~*~~vv~~~*~~~~~~sss~~~~~~^^~s.TT.s~~~~~<<<~~~~~",
         "TTss~~~~~~~~~*~~~vv~~~~*~~~~ssbss~~~~~^^~ssQ.ss~~~~~<<<~~~~~",
-        "##~~~~~~~~~~~~~~~vv~~~~~~~~~~sss~~~~~~^^~~ssss~~~~~~<<<~~~~~",
+        "##~~~~~~~~~~~~~~~vv~~~~~~~~~~kss~~~~~~^^~~ssss~~~~~~<<<~~~~~",
         "##**~~~~~~~~~~~~~vv~~~~~~*~~~~~~~~~~~~^^~~~~~~~~~~~~<<<~~**~",
         "##~~~~~~*~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~*~~<<<~~~~~",
         "##~~~~~~~~<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<~~~~*~~~<<<~~~~~",
@@ -116,6 +121,10 @@ const SOUND_MAP: Map = Map {
                 other way round.",
             ),
         ),
+        ('O', '~', If(When::after(&[DIVE]), '~', &Warp(LAMPROAD, '2', DOWN))),
+        ('U', '~', If(When::after(&[DIVE]), '~', &Warp(LAMPROAD, '1', DOWN))),
+        ('k', 's', If(When::before(&[KETTLE]), 's', &Thing(&KETTLE_ASHORE))),
+        ('d', 's', Nook(nooks::PILOT, Find(&[Prize::Item(BRIGHT, 4)]))),
         ('a', 's', Nook(nooks::GULL, Find(&[Prize::Item(HONEY, 3)]))),
         ('b', 's', Nook(nooks::BAR, Find(&[Prize::Charm(9)]))),
         ('c', 's', Nook(nooks::CRAG, Find(&[Prize::Item(BRIGHT, 3)]))),
@@ -137,6 +146,21 @@ const SOUND_MAP: Map = Map {
                 ],
             ),
         ),
+        (
+            'H',
+            's',
+            Npc(
+                PILOT,
+                LEFT,
+                &[(
+                    F_ALWAYS,
+                    "You came through the Race? By yourself? Well, now I've seen everything.\n\
+                    I'm the pilot for Lanternquay. Biggest harbour on this side of the world, and it's just past that haze. But \
+                    I can't take you in today. They've shut the harbour, because there's something wrong with the lighthouse. It \
+                    gets dimmer every night, and nobody will say why.",
+                )],
+            ),
+        ),
         ('K', 's', Keeper(BRYN, LEFT)),
         ('Q', 's', Keeper(RHOSWEN, RIGHT)),
         (
@@ -145,12 +169,25 @@ const SOUND_MAP: Map = Map {
             Npc(
                 DIVER,
                 DOWN,
-                &[(
+                &[
+                (
                     F_ALWAYS,
                     "There are lamps down there, you know. Right under us, and every one of them drowned. I counted forty \
                     before my breath gave out.\n\
-                    I'd show you, but there's a hole in my diving bell. It's a small hole. It's a very large sea.",
-                )],
+                    I'd show you, but there's a hole in my diving bell. It's a small hole. It's a very large sea. A bit of good \
+                    copper would mend it. The side of a kettle, say.",
+                ),
+                (
+                    DIVE,
+                    "Swim onto a dark patch and down you go. There's one just south of here. Five lamps on the road and in \
+                    the hall behind it, and the Race won't rest until they burn. Mind your air!",
+                ),
+                (
+                    CALM,
+                    "Hear that? No, nor do I. Forty years I've listened to the Race, and you've put it to bed. The way east is \
+                    open. Go on, go and see what's there.",
+                ),
+                ],
             ),
         ),
         (
@@ -158,15 +195,15 @@ const SOUND_MAP: Map = Map {
             '.',
             Sign(
                 "THE RACE\n\
-                Nobody has got through since the lamps below went out. Please don't be brave here. Be brave \
+                While the lamps below are out, nobody gets through. Please don't be brave here. Be brave \
                 somewhere shallow.",
             ),
         ),
     ],
 };
 
-/// Which way the water runs here, if it does.
-pub fn current(map: usize, x: i32, y: i32) -> Option<u8> {
+/// Which way the water runs here by the map.
+fn current(map: usize, x: i32, y: i32) -> Option<u8> {
     if map != SOUND {
         return None;
     }
@@ -183,16 +220,19 @@ const fn stream(draw: fn(&Game, &mut Canvas, (i32, i32), i32)) -> maps::Thing {
     maps::Thing { solid: false, draw, act: |_, _| {} }
 }
 
-static NORTH: maps::Thing = stream(|_, c, at, t| draw_stream(c, UP, at, t));
-static SOUTH: maps::Thing = stream(|_, c, at, t| draw_stream(c, DOWN, at, t));
-static WEST: maps::Thing = stream(|_, c, at, t| draw_stream(c, LEFT, at, t));
-static EAST: maps::Thing = stream(|_, c, at, t| draw_stream(c, RIGHT, at, t));
+static NORTH: maps::Thing = stream(|g, c, at, t| draw_stream(g, c, UP, at, t));
+static SOUTH: maps::Thing = stream(|g, c, at, t| draw_stream(g, c, DOWN, at, t));
+static WEST: maps::Thing = stream(|g, c, at, t| draw_stream(g, c, LEFT, at, t));
+static EAST: maps::Thing = stream(|g, c, at, t| draw_stream(g, c, RIGHT, at, t));
 
 const FOAM: u32 = 0xa8dcf0;
 const DEEP: u32 = 0x3a78b8;
 
 /// Long streaks on the water that run the way it does. They go on from tile to tile.
-fn draw_stream(c: &mut Canvas, dir: u8, (tx, ty): (i32, i32), t: i32) {
+fn draw_stream(g: &Game, c: &mut Canvas, dir: u8, (tx, ty): (i32, i32), t: i32) {
+    if g.stream(g.map, tx, ty).is_none() {
+        return;
+    }
     let along = matches!(dir, LEFT | RIGHT);
     let (tile, row) = if along { (tx, ty) } else { (ty, tx) };
     let back = matches!(dir, LEFT | UP);
@@ -215,9 +255,14 @@ fn draw_stream(c: &mut Canvas, dir: u8, (tx, ty): (i32, i32), t: i32) {
 }
 
 impl Game {
+    /// Which way the water runs here now, if it does. The Race stops once the lamps below are lit.
+    pub fn stream(&self, map: usize, x: i32, y: i32) -> Option<u8> {
+        current(map, x, y).filter(|_| x < RACE || !self.flags[CALM])
+    }
+
     /// Which way a stream takes the player next. Where it runs up against something, it lets go.
     fn drift(&self) -> Option<u8> {
-        let dir = current(self.map, self.x, self.y).filter(|_| self.afloat())?;
+        let dir = self.stream(self.map, self.x, self.y).filter(|_| self.afloat())?;
         let (dx, dy) = delta(dir);
         self.wet(self.map, self.x + dx, self.y + dy).then_some(dir)
     }
@@ -247,7 +292,7 @@ mod tests {
     /// Where a swimmer can go from here.
     fn next(g: &Game, (x, y): Spot) -> Vec<Spot> {
         let to = |dir: u8| (x + delta(dir).0, y + delta(dir).1);
-        if let Some(on) = current(SOUND, x, y).map(to).filter(|on| g.wet(SOUND, on.0, on.1)) {
+        if let Some(on) = g.stream(SOUND, x, y).map(to).filter(|on| g.wet(SOUND, on.0, on.1)) {
             return vec![on];
         }
         (0..4).map(to).filter(|&(x, y)| g.wet(SOUND, x, y) || !g.blocked(SOUND, x, y)).collect()

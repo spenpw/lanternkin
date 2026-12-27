@@ -105,6 +105,14 @@ registry! { FLAGS, N_FLAGS:
         BRYN = 256;
         RHOSWEN = 257;
     }
+    deeps {
+        /// The kettle found, the bell mended with it, and each of the five lamps lit. Then the Race is calm.
+        KETTLE = 258;
+        DIVE = 259;
+        LAMP_LIT = 260, 5 of them;
+        CALM = 265;
+        NETTIE = 266;
+    }
     legends_a {
         AURORYX = 92;
         FATHOMAW = 93;
@@ -275,6 +283,13 @@ pub mod nooks {
             GULL = 96;
             BAR = 97;
             CRAG = 98;
+            PILOT = 99;
+        }
+        deeps {
+            KELP = 100;
+            COVE = 101;
+            BENCH = 102;
+            STORE = 103;
         }
     }
 

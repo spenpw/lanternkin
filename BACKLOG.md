@@ -15,7 +15,7 @@ the Hush and kin. The names here are working names.
 26. **Lantern slides (photo mode).** Pose with the team and keep the picture as a slide.
 27. **Pass the lantern (New Game+).** Start again with the journal and one favourite kin, against tougher teams.
 28. **Letters between lanterns.** Swap codes with friends to trade kin, or to battle a friend's team played by the game. No server.
-29. **Under the sea.** The Long Sound, east of Saltspire, is in. Still to come: a new skill, taught out there, to dive where the
-    water is dark: caves under the sea, with air to find, kin of their own and drowned lamps to light.
 30. **More towns.** There are six: Wickhollow, Mossmere, Kilnrow, Saltspire, Low Harbour and Farwick. The first new one lies at
-    the far end of the Long Sound, past the Race, bigger than any so far, with its own trade, trouble, tune and people.
+    the far end of the Long Sound, where a pilot is waiting, bigger than any so far, with its own trade, trouble, tune and people.
+31. **A second land.** Ships sail from the new harbour town to another island as big as Tarnholm, with its own towns, roads,
+    beacons and Wardens, kin that live nowhere else, and a story of its own.
