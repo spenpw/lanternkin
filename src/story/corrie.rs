@@ -916,6 +916,7 @@ mod tests {
     use super::*;
     use crate::battle::{Action, Battle, Foe, Kin, Outcome, Rng};
     use crate::game::Pad;
+    use crate::story::DELUXE;
 
     fn press(g: &mut Game, b: u16) {
         g.tick(b);
@@ -1268,7 +1269,8 @@ mod tests {
             let mut r = Rng(5);
             let (mut wins, mut same, mut turns) = (0, 0, 0);
             for n in 0..2000 {
-                let mut b = Battle::new(Foe::Keeper(FERNWAY), vec![Kin::new(first, 5)], vec![Kin::new(116, 4)]);
+                let mut b =
+                    Battle::new(&DELUXE, Foe::Keeper(FERNWAY), vec![Kin::new(first, 5)], vec![Kin::new(116, 4)]);
                 while b.over.is_none() {
                     turns += 1;
                     let i = if n % 2 == 0 { r.below(2) as usize } else { 0 };

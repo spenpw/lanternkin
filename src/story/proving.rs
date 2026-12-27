@@ -225,6 +225,7 @@ mod tests {
     use crate::data::{BRIGHT, EMBERSEED, LANTERN, N_ITEMS, WICKERLORN};
     use crate::engine::audio::Synth;
     use crate::game::Game;
+    use crate::story::DELUXE;
 
     /// A game that has just been continued on the proving ground.
     fn at(x: i32, y: i32, dir: u8, lvls: &[u8], flags: &[usize]) -> Game {
@@ -447,7 +448,8 @@ mod tests {
 
     #[test]
     fn a_trick_can_change_every_part_of_a_turn() {
-        let new = || Battle::under(Weather::Rain, Foe::Rare(LEGEND), vec![Kin::new(3, 40)], vec![Kin::new(3, 30)]);
+        let new =
+            || Battle::under(&DELUXE, Weather::Rain, Foe::Rare(LEGEND), vec![Kin::new(3, 40)], vec![Kin::new(3, 30)]);
         let mut rng = Rng(5);
         let mut b = new();
         assert_eq!((b.sky, b.notes[0]), (Weather::Fog, 3));
@@ -471,14 +473,15 @@ mod tests {
         b.turn(Action::Brace, &mut rng);
         assert_eq!(b.over, Some(Outcome::Caught));
         // Every other battle is left alone.
-        let b = Battle::under(Weather::Rain, Foe::Wild, vec![Kin::new(3, 20)], vec![Kin::new(6, 20)]);
+        let b = Battle::under(&DELUXE, Weather::Rain, Foe::Wild, vec![Kin::new(3, 20)], vec![Kin::new(6, 20)]);
         assert!(b.trick.is_none() && b.sky == Weather::Rain && b.bond_chance(BRIGHT) < 100);
     }
 
     /// Where the bag is counted, the count goes down with every use, and at nought nothing more comes out.
     #[test]
     fn a_ration_limits_the_bag() {
-        let mut b = Battle::new(Foe::Keeper(GUARD), vec![Kin::new(3, 40), Kin::new(1, 40)], vec![Kin::new(6, 5)]);
+        let mut b =
+            Battle::new(&DELUXE, Foe::Keeper(GUARD), vec![Kin::new(3, 40), Kin::new(1, 40)], vec![Kin::new(6, 5)]);
         b.ration = Some(1);
         b.mine[1].hp = 0;
         let (mut a, mut bag, mut rng, mut syn) =

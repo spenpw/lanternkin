@@ -1,10 +1,11 @@
 //! Everyone and everything that stands on a map, drawn from the back to the front.
 use super::Game;
-use crate::data::{keeper, look, Look};
+use crate::data::{look, Look};
 use crate::engine::gfx::{Canvas, Sprite, CREAM, INK, RES};
 use crate::features::wardrobe;
 use crate::features::{hooks, skills, village};
 use crate::kin::{self, Kin};
+use crate::story::keeper;
 use crate::world::houses::region;
 use crate::world::maps::{delta, wild_tile, Entity, Thing, DOWN, F_BEACON, LEFT, WICK};
 use crate::world::tiles::{hash, P};

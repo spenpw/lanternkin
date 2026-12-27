@@ -1,6 +1,8 @@
 //! What the game is made of, in tables: species, moves, items, favours and keepers. Rules that use them live elsewhere.
 //!
 //! Saves refer to nearly everything here by its row. New rows go at the end, and no row is ever removed.
+use crate::prelude::*;
+
 mod favours;
 mod items;
 mod keepers;

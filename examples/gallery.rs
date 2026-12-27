@@ -4,7 +4,7 @@ mod common;
 
 use common::{moved, run, shown, tap};
 use lanternkin::{
-    battle::arena::Arena, battle::*, data::*, engine::gfx::*, game::*, kin, world::maps::*, world::tiles,
+    battle::arena::Arena, battle::*, data::*, engine::gfx::*, game::*, kin, story::DELUXE, world::maps::*, world::tiles,
 };
 
 struct Out(String);
@@ -287,6 +287,7 @@ fn fights(o: &Out) {
         let mine = vec![Kin::new(a, 20), Kin::new(12, 9)];
         let mut ar = Arena::new(
             Battle::under(
+                &DELUXE,
                 [
                     Weather::Clear,
                     Weather::Clear,

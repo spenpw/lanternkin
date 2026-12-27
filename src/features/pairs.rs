@@ -190,7 +190,7 @@ impl Game {
     }
 
     fn ask_for_two(&mut self, keeper: usize) {
-        let name = crate::data::keeper(keeper).map_or("", |who| who.name);
+        let name = crate::story::keeper(keeper).map_or("", |who| who.name);
         self.say(&format!(
             "{name}: There are two of us! Come back with two kin who are up to it, and we'll have a go."
         ));
@@ -199,7 +199,7 @@ impl Game {
     /// Talking to the one of a pair who doesn't keep watch.
     fn meet_pair(&mut self, flag: usize) {
         if self.flags[flag] {
-            let Some(who) = crate::data::keeper(flag) else { return };
+            let Some(who) = crate::story::keeper(flag) else { return };
             self.say(&format!("{}: {}", who.name, who.after));
         } else if self.lacks_a_second(flag) {
             self.ask_for_two(flag);

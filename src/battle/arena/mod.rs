@@ -6,6 +6,7 @@ mod commands;
 mod drawing;
 
 use crate::battle::*;
+use crate::data::*;
 use crate::engine::audio::{Sfx, Synth, Tune};
 use crate::engine::gfx::*;
 use crate::game::Pad;

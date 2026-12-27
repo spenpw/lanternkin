@@ -21,19 +21,19 @@ pub mod look {
     pub const HOOD: u32 = 3;
     pub const LONG: u32 = 4;
     pub const BUN: u32 = 5;
-    pub(crate) const PINT: u32 = 6;
+    pub const PINT: u32 = 6;
     const RED: u32 = 7;
     const SEA: u32 = 8;
     const MUSTARD: u32 = 9;
-    pub(crate) const ADA_CUT: u32 = 10;
-    pub(crate) const SATCHEL: u32 = 11;
-    pub(crate) const SATCHEL_BASKET: u32 = 12;
+    pub const ADA_CUT: u32 = 10;
+    pub const SATCHEL: u32 = 11;
+    pub const SATCHEL_BASKET: u32 = 12;
     pub const fn wear(cut: u32, l: Look) -> Look {
         [l[0] & 0xffffff | cut << 24, l[1], l[2], l[3]]
     }
 
     /// A look's cut and its plain colours.
-    pub(crate) fn cut(look: Look) -> (u32, Look) {
+    pub fn cut(look: Look) -> (u32, Look) {
         let old = match look {
             SAILOR => CAP,
             MINER => HARD,
@@ -46,7 +46,7 @@ pub mod look {
     }
 
     /// The coloured band on a Peck's basket.
-    pub(crate) fn band(cut: u32) -> Option<u32> {
+    pub fn band(cut: u32) -> Option<u32> {
         match cut {
             RED => Some(0xc8453c),
             SEA => Some(0x3f86b8),

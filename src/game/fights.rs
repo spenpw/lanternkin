@@ -1,12 +1,12 @@
 //! How battles begin and end for the rest of the game: teams, weather, spoils, wins and losses.
 use crate::battle::arena::Arena;
 use crate::battle::{Battle, Foe, Outcome};
-use crate::data::{keeper, mat_of, Goal, Weather, MATS, N_COMMON, QUESTS, SPECIES};
+use crate::data::{mat_of, Goal, Weather, MATS, N_COMMON, QUESTS, SPECIES};
 use crate::engine::audio::Tune;
 use crate::features::hooks;
 use crate::game::{Event, Game, Mode, N_CHARMS};
 use crate::kin::Kin;
-use crate::story::{self, ceiling, second_best, Duel, Pair};
+use crate::story::{self, ceiling, keeper, second_best, Duel, Pair, DELUXE};
 use crate::world::maps::{Biome, F_BEACON, F_END};
 
 /// Most kin that travel together.
@@ -74,8 +74,8 @@ impl Game {
             self.resting = Some(std::mem::take(&mut self.party));
         }
         let mut battle = match two {
-            false => Battle::under(sky, foe, mine, theirs),
-            true => Battle::pair(sky, foe, mine, theirs, ally),
+            false => Battle::under(&DELUXE, sky, foe, mine, theirs),
+            true => Battle::pair(&DELUXE, sky, foe, mine, theirs, ally),
         };
         battle.edge = self.difficulty as i32 * 15 - 15;
         hooks::ready(self, &mut battle);
@@ -321,7 +321,7 @@ mod tests {
             g.rng = crate::engine::rng::Rng(n * 97 + 5);
             let (mut dice, mut honey) = (crate::engine::rng::Rng(n * 31 + 7), 10);
             for round in 1.. {
-                let mut battle = Battle::new(Foe::Trial(round), g.party.clone(), g.trial_team(round));
+                let mut battle = Battle::new(&DELUXE, Foe::Trial(round), g.party.clone(), g.trial_team(round));
                 while battle.over.is_none() {
                     if battle.need_swap {
                         battle.send_in(battle.mine.iter().position(|kin| kin.alive()).unwrap());

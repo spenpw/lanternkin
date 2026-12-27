@@ -27,7 +27,7 @@
 //! once.
 //!
 //! **A keeper.** Add a `Duel` with its flag, and `Entity::Keeper(flag, facing)` on a map. That's a whole keeper: they
-//! spot you, fight, pay, and stay beaten. The number is the flag; `data::keeper(flag)` finds anyone, old or new.
+//! spot you, fight, pay, and stay beaten. The number is the flag; `story::keeper(flag)` finds anyone, old or new.
 //! Options: `friendly` (a loss costs nothing and nobody goes home), `late` (levels rise for a player who arrives
 //! late), `again` (they rise only for one past level 50), `team` (when it depends on the player), `sky`, `sight: 0`
 //! (never starts it), `tune`, and `then`, which queues a scene after the win. `gates` makes a keeper wait for
@@ -59,8 +59,10 @@
 //!
 //! Test with `Game::new`, flags set by hand and `tests/` bots. If a bot must get past your gates,
 //! `story::open_gates(&mut flags)`.
-use crate::battle::{Action, Ally, Battle, Rng};
-use crate::data::{keeper, Keeper, Weather};
+pub use crate::battle::Trick;
+use crate::battle::{Ally, MAX_LEVEL};
+use crate::data::{Keeper, Weather, KEEPERS};
+use crate::edition::Edition;
 use crate::engine::audio::Tune;
 use crate::features;
 use crate::features::puzzle::Room;
@@ -162,41 +164,6 @@ pub struct Show {
     pub tune: Option<Tune>,
 }
 
-/// House rules for the battle with one foe, found by its flag.
-pub struct Trick {
-    pub flag: usize,
-    /// Both sides have just stepped out.
-    pub start: fn(&mut Battle),
-    /// What the foe does this turn, if not its usual choice.
-    pub choose: fn(&Battle, &mut Rng) -> Option<Action>,
-    /// Both have chosen. `acts` holds what. False ends the turn here, for instance because `over` is now set.
-    pub before: fn(&mut Battle, Action, &mut Rng) -> bool,
-    /// Added to a side's speed. 10000 always goes first.
-    pub speed: fn(&Battle, usize) -> f32,
-    /// Whether a side may use the move in this slot. Always leave at least the free move.
-    pub allowed: fn(&Battle, usize, usize) -> bool,
-    /// The turn is done, but nobody has fallen over yet. `used` and `took` say what happened.
-    pub after: fn(&mut Battle, &mut Rng),
-    /// The chance that this lantern works, given what it would have been.
-    pub bond: fn(&Battle, usize, u32) -> u32,
-    /// A line under the foe, with a bar from 0 to 1, or a number below 0 for no bar.
-    pub gauge: fn(&Battle) -> Option<(String, f32)>,
-}
-
-impl Trick {
-    pub const PLAIN: Trick = Trick {
-        flag: 0,
-        start: |_| {},
-        choose: |_, _| None,
-        before: |_, _, _| true,
-        speed: |_, _| 0.0,
-        allowed: |_, _, _| true,
-        after: |_, _| {},
-        bond: |_, _, c| c,
-        gauge: |_| None,
-    };
-}
-
 /// What the new story remembers besides flags. Each chunk has a corner of its own.
 #[derive(Clone, Default, PartialEq, Debug)]
 pub struct State {
@@ -224,6 +191,15 @@ pub fn duels() -> impl Iterator<Item = &'static Duel> {
 pub fn duel(flag: usize) -> Option<&'static Duel> {
     duels().find(|d| d.flag == flag)
 }
+
+/// Everybody there is, by number, which is also the flag that says they are beaten. Those below 40 are in KEEPERS. The rest
+/// belong to the new story, in the files here.
+pub fn keeper(number: usize) -> Option<&'static Keeper> {
+    KEEPERS.get(number).or_else(|| duel(number).map(|duel| &duel.who))
+}
+
+/// The whole game: every story, and every trick.
+pub static DELUXE: Edition = Edition { name: "Deluxe", top_level: MAX_LEVEL, keeper, trick };
 
 pub fn trick(flag: usize) -> Option<&'static Trick> {
     features::all().flat_map(|c| c.tricks).find(|t| t.flag == flag)

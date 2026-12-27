@@ -2277,6 +2277,7 @@ fn aurora(c: &mut Canvas, t: i32) {
 pub(super) mod tests {
     use super::*;
     use crate::common::resume;
+    use crate::story::DELUXE;
     use std::collections::HashSet;
 
     const BTN: [u16; 4] = [Pad::UP, Pad::DOWN, Pad::LEFT, Pad::RIGHT];
@@ -3033,7 +3034,13 @@ pub(super) mod tests {
         k.train = [20; 4]; // so that nothing ends too soon
         k.hp = k.max_hp();
         (
-            Battle::under(Weather::Clear, Foe::Rare(f), mine.iter().map(|m| Kin::new(*m, 50)).collect(), vec![k]),
+            Battle::under(
+                &DELUXE,
+                Weather::Clear,
+                Foe::Rare(f),
+                mine.iter().map(|m| Kin::new(*m, 50)).collect(),
+                vec![k],
+            ),
             Rng(4),
         )
     }

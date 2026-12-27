@@ -37,7 +37,7 @@ impl Battle {
                 });
             }
             self.mine[i].xp += gain;
-            while self.mine[i].level < MAX_LEVEL && self.mine[i].xp >= self.mine[i].xp_need() {
+            while self.mine[i].level < self.edition.top_level && self.mine[i].xp >= self.mine[i].xp_need() {
                 self.level_up(i);
             }
             if let Some(place) = out {
@@ -58,7 +58,7 @@ impl Battle {
             let gain = (gain * glow_pct(foe_level, kin.level as i32, self.foe.wild()) / 100).max(1);
             (i, if kin.charm == LOCKET { gain * 3 / 2 } else { gain })
         };
-        let grows = |i: &usize| self.mine[*i].alive() && self.mine[*i].level < MAX_LEVEL;
+        let grows = |i: &usize| self.mine[*i].alive() && self.mine[*i].level < self.edition.top_level;
         let mut shares: Vec<_> = (0..self.own).filter(grows).map(share).collect();
         shares.sort_by_key(|&(i, gain)| (self.where_is(i).is_none(), -gain));
         shares

@@ -24,13 +24,14 @@ Saves live in `~/.local/share/lanternkin` (Linux), `%APPDATA%\Lanternkin` (Windo
 | Where | What |
 |---|---|
 | `src/game/` | the game loop: walking, talking, events, saving, drawing a frame |
-| `src/battle/` | battle rules, and `arena/` the battle screen |
+| `core/` | what every edition of the game shares: battle rules, kin, and the tables of species, moves, items, keepers and favours |
+| `src/battle/` | the battle screen |
 | `src/menus/` | the main menu and its pages |
 | `src/features/` | everything that plugs into the game: pastimes, puzzles, field skills, lessons, the bicycle, Candlewood and so on |
 | `src/story/` | the new story in chunks, which plug in the same way |
 | `src/world/` | maps, how they look, and the map screen |
-| `src/kin/`, `src/data/` | creatures and how they are painted; tables of species, moves, items, keepers and favours |
-| `src/engine/` | pictures, sound, chance and buttons |
+| `src/kin/` | how creatures are painted |
+| `src/engine/` | pictures, sound and buttons |
 | `src/flags.rs` | every number a save remembers things by |
 | `src/main.rs`, `src/platform/`, `web/` | the desktop and handheld shell, and the browser's |
 

@@ -273,32 +273,6 @@ pub fn can(kin: &Kin, m: u8) -> Can {
     }
 }
 
-impl Kin {
-    /// Learns a move for good. With a slot it is used at once, in place of what was there, which is still known.
-    pub fn teach(&mut self, m: u8, slot: Option<usize>) {
-        if !self.known().contains(&m) {
-            self.taught.push(m);
-        }
-        if self.moves.contains(&m) {
-            return;
-        }
-        match slot {
-            Some(i) if i < self.moves.len() => self.moves[i] = m,
-            Some(_) if self.moves.len() < 4 => self.moves.push(m),
-            _ => {}
-        }
-    }
-
-    /// Makes sure all of these count as known. Used when a kin blazes up into a form that would not have learned them.
-    pub fn keep(&mut self, moves: &[u8]) {
-        for &m in moves {
-            if !self.known().contains(&m) {
-                self.taught.push(m);
-            }
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------- saving
 /// One line for the lessons owned, then one for every kin that was taught something: 0 party or 1 lodge, its place, its
 /// moves.

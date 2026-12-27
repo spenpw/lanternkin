@@ -167,12 +167,13 @@ impl Battle {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::edition::LITE;
 
     #[test]
     fn after_a_fall_the_player_may_run_from_a_wild_kin_once() {
         let fallen = |foe: Foe, seed: u64| {
             let team = [0, 2, 4].map(|kind| Kin::new(kind, 5)).to_vec();
-            let mut b = Battle::new(foe, team, vec![Kin::new(58, 60)]);
+            let mut b = Battle::new(&LITE, foe, team, vec![Kin::new(58, 60)]);
             let mut rng = Rng(seed);
             while !b.need_swap {
                 b.turn(Action::Brace, &mut rng);
@@ -204,7 +205,7 @@ mod tests {
     /// Two of everything, evenly matched, against twins.
     fn four() -> Battle {
         let team = |kinds: [u16; 3]| kinds.map(|kind| Kin::new(kind, 40)).to_vec();
-        Battle::pair(Weather::Clear, Foe::Keeper(8), team([0, 2, 4]), team([6, 8, 10]), None)
+        Battle::pair(&LITE, Weather::Clear, Foe::Keeper(8), team([0, 2, 4]), team([6, 8, 10]), None)
     }
 
     fn knows(battle: &mut Battle, place: usize, name: &str) {
@@ -277,7 +278,7 @@ mod tests {
     fn an_ally_fights_for_itself_and_takes_none_of_the_glow() {
         let ally = Ally { name: "Maren", skill: 90, team: vec![Kin::new(12, 40), Kin::new(14, 40)] };
         let theirs = vec![Kin::new(6, 40), Kin::new(8, 40)];
-        let mut b = Battle::pair(Weather::Clear, Foe::Keeper(8), vec![Kin::new(0, 40)], theirs, Some(ally));
+        let mut b = Battle::pair(&LITE, Weather::Clear, Foe::Keeper(8), vec![Kin::new(0, 40)], theirs, Some(ally));
         assert!(b.own().len() == 1 && b.commanded() == [PLAYER] && b.sides[PLAYER_TOO].at == 1);
         let glow = b.mine[1].xp;
         b.turn(Action::Brace, &mut Rng(5));
@@ -303,7 +304,7 @@ mod tests {
             };
             let (mine, theirs, friends) = (team(1 + seed % 4), team(2 + seed % 3), team(2));
             let ally = (seed % 3 == 0).then_some(Ally { name: "Maren", skill: 60, team: friends });
-            let mut b = Battle::pair(Weather::Clear, Foe::Keeper(8), mine, theirs, ally);
+            let mut b = Battle::pair(&LITE, Weather::Clear, Foe::Keeper(8), mine, theirs, ally);
             let mut turns = 0;
             while b.over.is_none() {
                 turns += 1;

@@ -8,6 +8,7 @@ use lanternkin::{
     engine::gfx::{has_glyph, text_w, wrap},
     features::lessons::*,
     game::*,
+    story::DELUXE,
     world::maps::*,
 };
 
@@ -655,7 +656,12 @@ fn lessons_help_but_do_not_win_by_themselves() {
                     q.moves = pick;
                 }
             }
-            let mut b = Battle::new(Foe::Keeper(k), mine, KEEPERS[k].team.iter().map(|t| Kin::new(t.0, t.1)).collect());
+            let mut b = Battle::new(
+                &DELUXE,
+                Foe::Keeper(k),
+                mine,
+                KEEPERS[k].team.iter().map(|t| Kin::new(t.0, t.1)).collect(),
+            );
             let mut heals = 2;
             while b.over.is_none() {
                 if b.need_swap {
