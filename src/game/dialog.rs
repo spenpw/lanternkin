@@ -32,6 +32,12 @@ impl Dialog {
         self.yes.is_some() && self.on_last_page() && self.typed >= self.letters()
     }
 
+    /// A press of A would agree.
+    #[cfg(test)]
+    pub(crate) fn agrees(&self) -> bool {
+        self.asks() && self.cursor == 0
+    }
+
     fn draw(&self, c: &mut Canvas, ticks: u64) {
         c.panel(2, 180, W - 4, 58);
         let mut left = self.typed;
@@ -67,6 +73,13 @@ impl Game {
             pages.extend(wrap(part, WIDTH).chunks(LINES).map(<[String]>::to_vec));
         }
         self.dialog = Some(Dialog { pages, page: 0, typed: 0, yes, cursor: 0 });
+    }
+
+    /// Moves the cursor of a question that has just been asked to no.
+    pub(super) fn doubt(&mut self) {
+        if let Some(dialog) = &mut self.dialog {
+            dialog.cursor = 1;
+        }
     }
 
     pub(super) fn dialog_keys(&mut self, pad: &Pad) {

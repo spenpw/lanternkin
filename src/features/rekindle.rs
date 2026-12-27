@@ -5,7 +5,7 @@ use crate::battle::{Foe, Kin, MAX_LEVEL};
 use crate::data::*;
 use crate::engine::gfx::*;
 use crate::features::village::Village;
-use crate::features::Feature;
+use crate::features::{hooks, Feature};
 pub use crate::flags::rekindle::*;
 use crate::game::Figure;
 use crate::game::{Event, Game};
@@ -35,7 +35,8 @@ pub static FEATURE: Feature = Feature {
             let Some((x, y)) = g.this_map().find(*mark).filter(|_| g.relit(*keeper)) else {
                 continue;
             };
-            if g.here(g.map, x, y).is_some() {
+            // Something new to say comes first, and one mark is enough.
+            if g.here(g.map, x, y).is_some() && !hooks::beckons(g, x, y) {
                 figures.push(Figure::above(x, y, |g, t| draw_mark(&mut g.canvas, t)));
             }
         }

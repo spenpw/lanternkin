@@ -308,7 +308,7 @@ impl Game {
             theirs.species().name
         );
         self.hearths.offer = (swap, place);
-        self.events.push_back(Event::Ask(question, vec![Event::Do(Game::swap_hearths)]));
+        self.events.push_back(Event::Offer(question, vec![Event::Do(Game::swap_hearths)]));
         self.events.push_back(Event::Do(Game::offer_next));
     }
 
@@ -374,7 +374,10 @@ mod tests {
         g.tick(Pad::A);
         for frame in 0..6000 {
             let asked = g.dialog.as_ref().is_some_and(|d| d.asks());
+            let agrees = g.dialog.as_ref().is_some_and(|d| d.agrees());
             let button = match answers {
+                // It starts on no.
+                [true, ..] if asked && !agrees && frame % 12 == 0 => Pad::UP,
                 [yes, rest @ ..] if asked && frame % 12 == 0 => {
                     answers = rest;
                     if *yes {

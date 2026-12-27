@@ -20,6 +20,8 @@ pub enum Event {
     Say(String),
     /// A question, and what follows a yes.
     Ask(String, Vec<Event>),
+    /// The same, for what nobody should agree to by accident: the cursor starts on no.
+    Offer(String, Vec<Event>),
     /// Somebody is surprised: where, and the frame.
     Emote(i32, i32, i32),
     /// Whoever noticed the player walks over.
@@ -92,6 +94,10 @@ impl Game {
         match event {
             Event::Say(words) => self.open(&words, None),
             Event::Ask(question, yes) => self.open(&question, Some(yes)),
+            Event::Offer(question, yes) => {
+                self.open(&question, Some(yes));
+                self.doubt();
+            }
             Event::Emote(x, y, frame) if frame < EMOTE => self.events.push_front(Event::Emote(x, y, frame + 1)),
             Event::Wait(frames) if frames > 1 => self.events.push_front(Event::Wait(frames - 1)),
             Event::Emote(..) | Event::Wait(_) => {}
