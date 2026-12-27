@@ -16,5 +16,5 @@ the Hush and kin. The names here are working names.
 27. **Pass the lantern (New Game+).** Start again with the journal and one favourite kin, against tougher teams.
 28. **Letters between lanterns.** Swap codes with friends to trade kin, or to battle a friend's team played by the game. No server.
 30. **More towns.** There are seven now, with Lanternquay the biggest. The next ones belong to the second land, below.
-31. **A second land.** The Second Candle, being built in Lanternquay, sails to another island as big as Tarnholm, with its own towns, roads,
-    beacons and Wardens, kin that live nowhere else, and a story of its own.
+31. **A second land.** The Second Candle, being built in Lanternquay, sails to a country larger than Tarnholm and its isles
+    together. The player's team comes along, and everything there is more advanced. The plan is in docs/SECOND_LAND.md.
