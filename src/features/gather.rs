@@ -69,7 +69,9 @@ impl Gathering {
 
 /// Open country with wild kin in it.
 fn open(m: usize) -> bool {
-    !MAPS[m].wild.is_empty() && !MAPS[m].dark && !matches!(MAPS[m].biome, Biome::Indoor | Biome::Cave | Biome::Tower)
+    !MAPS[m].wild.is_empty()
+        && !MAPS[m].dark
+        && !matches!(MAPS[m].biome, Biome::Indoor | Biome::Cave | Biome::Deep | Biome::Tower)
 }
 
 impl Game {

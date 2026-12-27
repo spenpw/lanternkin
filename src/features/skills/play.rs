@@ -53,7 +53,7 @@ impl Game {
     }
 
     fn gap(&self, x: i32, y: i32) -> bool {
-        self.flags[F_GAP] && matches!(self.this_map().ent(x, y), Some(Entity::If(_, '~', _)))
+        self.map == MARSH && self.flags[F_GAP] && matches!(self.this_map().ent(x, y), Some(Entity::If(_, '~', _)))
     }
 
     /// Out on the water already, and there is more of it that way. In the gap, only the line of old posts is free of

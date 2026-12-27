@@ -6,10 +6,12 @@ use Trait::*;
 use Ty::*;
 
 /// The first 256 kin live wild, grow from those that do, or are met in the first story. The two after them are legends
-/// of the new one. They stay out of the grass, the trials and the journal's count until the player has seen them.
+/// of the new one, and then come the kin of the deep. They all stay out of the grass, the trials and the journal's count until the player has seen them.
 pub const N_COMMON: usize = 256;
 pub const WICKERLORN: u16 = 256;
 pub const STILLWICK: u16 = 257;
+/// From here on they live only at the bottom of the sea.
+pub const FIRST_OF_THE_DEEP: usize = 258;
 
 /// The three that Nana offers.
 pub const FIRST_KIN: [u16; 3] = [0, 2, 4];

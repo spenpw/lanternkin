@@ -23,7 +23,7 @@ const DUFFER: u16 = 4;
 
 /// Which way the water takes a swimmer from here, whatever they'd like.
 fn carried(g: &Game, m: usize, x: i32, y: i32) -> Option<u8> {
-    lanternkin::features::sound::current(m, x, y).filter(|d| g.wet(m, x + delta(*d).0, y + delta(*d).1))
+    g.stream(m, x, y).filter(|d| g.wet(m, x + delta(*d).0, y + delta(*d).1))
 }
 
 // ------------------------------------------------------------ a model of getting about
@@ -377,6 +377,7 @@ fn lessons() -> Vec<usize> {
     [F_START, F_BEACON, F_BEACON + 1, F_BEACON + 2, F_END]
         .into_iter()
         .chain((0..N_SKILLS).map(|k| F_SKILL + k))
+        .chain([flags::deeps::DIVE, flags::deeps::CALM])
         .collect()
 }
 
@@ -752,7 +753,7 @@ fn flying_only_goes_where_you_have_been() {
         if !VILLAGES.iter().any(|v| v.0 == m) {
             assert!(!fly(field, &ABLE, &all, m, true) || m == field.0, "landed on {}", map.name);
         }
-        let roofed = matches!(map.biome, Biome::Indoor | Biome::Cave | Biome::Tower)
+        let roofed = matches!(map.biome, Biome::Indoor | Biome::Cave | Biome::Deep | Biome::Tower)
             || map.entities.iter().any(|e| matches!(e.2, Entity::Piece(_)));
         assert_eq!(open_sky(m), !roofed);
         let g = with(&all);

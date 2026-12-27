@@ -38,6 +38,7 @@ use crate::engine::gfx::*;
 use crate::features::bicycle;
 use crate::features::candlewood;
 use crate::features::cooking::Cooking;
+use crate::features::deeps::Deeps;
 use crate::features::evening::Evening;
 use crate::features::feats::Feats;
 use crate::features::festival::Calendar;
@@ -145,6 +146,7 @@ pub struct Game {
     pub(crate) cottage: Cottage,
     pub(crate) garden: Garden,
     pub(crate) hall: Hall,
+    pub(crate) deeps: Deeps,
     /// The party, while others battle for it in the Shuttered Hall. Never saved: there is no saving in a battle.
     pub(crate) resting: Option<Vec<Kin>>,
     pub(crate) tandem: Tandem,
@@ -256,6 +258,7 @@ impl Game {
             cottage: Default::default(),
             garden: Default::default(),
             hall: Default::default(),
+            deeps: Default::default(),
             resting: None,
             tandem: Default::default(),
             hearths: Default::default(),

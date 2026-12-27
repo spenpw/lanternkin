@@ -219,6 +219,16 @@ impl<'a> Ground<'a> {
     fn cave(&self, x: i32, y: i32) -> u32 {
         let n = hash(x, y);
         let g = cloud(x, y, 34);
+        if self.map.biome == Biome::Deep {
+            // Fine sand, in long ripples.
+            let ripple = (y + (cloud(x, y, 26) * 14.0) as i32).rem_euclid(13);
+            return match (n % 173, ripple) {
+                (0, _) => 0xf2dcc8,
+                (_, 0) => self.region.grass[0],
+                (_, 1) => self.region.grass[2],
+                _ => self.region.grass[1],
+            };
+        }
         if n.is_multiple_of(149) {
             0x9a8fa8
         } else if g > 0.68 {
@@ -272,6 +282,7 @@ impl<'a> Ground<'a> {
         let ty = y / P;
         let iy = y % P;
         let (top, side) = match (k, self.map.biome) {
+            (_, Biome::Deep) => (0x3a5478, 0xa8687a),
             (Terrain::CaveWall, _) => (0x4a4260, 0x635878),
             (_, Biome::Ash) => (0x4f4048, 0x7a4a44),
             (_, Biome::Foundry) => (0x7a6458, 0x8f5a42),

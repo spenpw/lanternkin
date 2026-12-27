@@ -128,6 +128,8 @@ pub enum Biome {
     Night,
     Foundry,
     Star,
+    /// The bottom of the sea.
+    Deep,
 }
 
 #[derive(Clone, Copy)]
@@ -209,8 +211,10 @@ pub const MYHOUSE: usize = 58;
 pub const GARDEN: usize = 59;
 pub const SHUTTERS: usize = 60;
 pub const SOUND: usize = 61;
+pub const LAMPROAD: usize = 62;
+pub const SUNKEN: usize = 63;
 /// How many there are. A new map takes this number, and this goes up by one.
-pub const N_MAPS: usize = 62;
+pub const N_MAPS: usize = 64;
 
 /// Every map, with the story's own people and doors already added: see `story::Patch`.
 pub static MAPS: LazyLock<Vec<Map>> = LazyLock::new(|| super::patches::settle_maps(super::home::DRAWN));
@@ -307,7 +311,12 @@ mod tests {
                     let t = &MAPS[*to];
                     let (x, y) = t.find(*mk).unwrap_or_else(|| panic!("{} -> {} {mk}", m.name, t.name));
                     let (dx, dy) = delta(*d);
-                    assert!(!solid(t.tile(x + dx, y + dy)), "{} -> {}: lands in a wall", m.name, t.name);
+                    assert!(
+                        crate::features::skills::stands(*to, x + dx, y + dy),
+                        "{} -> {}: lands in a wall",
+                        m.name,
+                        t.name
+                    );
                     assert!(
                         t.entities.iter().any(|(k, _, e)| k == mk && matches!(e.core(), Warp(b, ..) if *b == mi)),
                         "one-way warp from {}",
@@ -380,14 +389,15 @@ fn doors_open_and_fog_holds() {
 #[cfg(test)]
 #[test]
 fn every_kin_is_obtainable() {
-    use crate::data::{N_COMMON, SPECIES};
+    use crate::data::{FIRST_OF_THE_DEEP, N_COMMON, SPECIES};
     let mut got = vec![false; SPECIES.len()];
     for i in [0, 2, 4, 25] {
         got[i] = true;
     }
-    for m in MAPS.iter() {
+    for (i, m) in MAPS.iter().enumerate() {
         for w in m.wild {
-            assert!((w.0 as usize) < N_COMMON, "{} runs wild on {}", SPECIES[w.0 as usize].name, m.name);
+            let deep = w.0 as usize >= FIRST_OF_THE_DEEP && crate::features::deeps::under(i);
+            assert!((w.0 as usize) < N_COMMON || deep, "{} runs wild on {}", SPECIES[w.0 as usize].name, m.name);
             got[w.0 as usize] = true;
         }
         for e in m.all() {
@@ -409,7 +419,11 @@ fn every_kin_is_obtainable() {
         }
     }
     got[24] = true; // the Hush itself
-    let missing: Vec<_> = (0..N_COMMON).filter(|&i| !got[i]).map(|i| SPECIES[i].name).collect();
+    let missing: Vec<_> = (0..N_COMMON)
+        .chain(FIRST_OF_THE_DEEP..SPECIES.len())
+        .filter(|&i| !got[i])
+        .map(|i| SPECIES[i].name)
+        .collect();
     assert!(missing.is_empty(), "{} kin cannot be found: {missing:?}", missing.len());
 }
 

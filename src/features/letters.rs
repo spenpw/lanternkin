@@ -217,7 +217,7 @@ impl Game {
     /// Gulls don't come indoors, and they wait for a quiet moment.
     fn letter_news(&mut self) {
         let map = self.this_map();
-        let outside = !map.dark && !matches!(map.biome, Biome::Indoor | Biome::Cave | Biome::Tower);
+        let outside = !map.dark && !matches!(map.biome, Biome::Indoor | Biome::Cave | Biome::Deep | Biome::Tower);
         if !self.letters.news || !outside || !self.idle() || self.toast.0 > 0 {
             return;
         }
