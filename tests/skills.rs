@@ -1,7 +1,7 @@
 //! Field skills: searched over the real maps, and played through the buttons.
 mod common;
 
-use common::{boot, moved, run, tap, BUTTONS};
+use common::{boot, moved, resume, run, tap, BUTTONS};
 use lanternkin::features::skills::Thing;
 use lanternkin::flags;
 use lanternkin::{
@@ -20,6 +20,11 @@ type Spot = (usize, i32, i32);
 /// A kin with every skill between them, and one with none.
 const ABLE: [u16; 3] = [5, 19, 11];
 const DUFFER: u16 = 4;
+
+/// Which way the water takes a swimmer from here, whatever they'd like.
+fn carried(g: &Game, m: usize, x: i32, y: i32) -> Option<u8> {
+    lanternkin::features::sound::current(m, x, y).filter(|d| g.wet(m, x + delta(*d).0, y + delta(*d).1))
+}
 
 // ------------------------------------------------------------ a model of getting about
 /// Every tile that can be got to from Wickhollow. `skills`: which can be used, whatever the story says about it.
@@ -98,7 +103,8 @@ fn reach(g: &mut Game, skills: &[usize], wary: bool) -> HashSet<Spot> {
                     (g.map, g.x, g.y) = was;
                     cut
                 }));
-        for d in 0..4 {
+        let stream = carried(g, m, x, y);
+        for d in (0..4).filter(|d| stream.is_none_or(|s| s == *d)) {
             let n = (x + delta(d).0, y + delta(d).1);
             if !g.blocked(m, n.0, n.1) || (wade && g.wet(m, n.0, n.1)) {
                 next.push((m, n.0, n.1));
@@ -194,7 +200,8 @@ fn no_skill_gets_past_the_story() {
             for d in 0..4 {
                 let n = (x + delta(d).0, y + delta(d).1);
                 let foot_too = (0..4).any(|e| foot.contains(&(m, n.0 + delta(e).0, n.1 + delta(e).1)));
-                if !foot_too {
+                // The Long Sound is only for swimmers, and nobody out there matters to the story.
+                if !foot_too && m != SOUND {
                     if let Some(
                         Entity::Keeper(..)
                         | Entity::Boss
@@ -352,7 +359,18 @@ fn at(p: Spot, d: u8, team: &[u16], flags: &[usize]) -> Game {
     let mut h = with(flags);
     h.flags[F_START] = true;
     h.party = team.iter().map(|&s| Kin::new(s, 60)).collect();
-    boot(&save_at(&h, p, d), 5, 200)
+    ashore(&save_at(&h, p, d))
+}
+
+/// Starts from a save. Whoever is on a stream may be a while getting off it.
+fn ashore(save: &str) -> Game {
+    let mut g = resume(save, 5, 200);
+    let t = g.ticks;
+    while !g.idle() {
+        g.tick(0);
+        assert!(g.ticks < t + 1000, "{}", g.debug());
+    }
+    g
 }
 
 fn lessons() -> Vec<usize> {
@@ -388,7 +406,8 @@ fn way_out(g: &Game) -> Option<Vec<u8>> {
         if on_land && !h.cut_off() {
             return Some(path);
         }
-        for d in 0..4u8 {
+        let stream = carried(g, g.map, p.0, p.1);
+        for d in (0..4u8).filter(|d| stream.is_none_or(|s| s == *d)) {
             let n = (p.0 + delta(d).0, p.1 + delta(d).1);
             let snag = on_land && matches!(MAPS[g.map].ent(n.0, n.1), Some(Entity::Nook(_, Thing::Snag(_))));
             if (!g.blocked(g.map, n.0, n.1) || h.wet(g.map, n.0, n.1) || snag) && seen.insert(n) {
@@ -468,7 +487,9 @@ fn nobody_is_ever_stranded() {
     for (i, &p) in spots.iter().enumerate() {
         // Nobody suitable and nothing learned; everybody suitable but worn out; and a story that has hardly begun.
         let mut a = at(p, DOWN, &[DUFFER], &[F_BEACON, F_BEACON + 1, F_BEACON + 2]);
-        assert_eq!((a.map, a.x, a.y), p, "loaded somewhere else");
+        if carried(&a, p.0, p.1, p.2).is_none() {
+            assert_eq!((a.map, a.x, a.y), p, "loaded somewhere else");
+        }
         escape(&mut a);
         let mut h = with(&lessons());
         h.party = ABLE
@@ -479,7 +500,7 @@ fn nobody_is_ever_stranded() {
                 k
             })
             .collect();
-        let mut b = boot(&save_at(&h, p, LEFT), 5, 200);
+        let mut b = ashore(&save_at(&h, p, LEFT));
         escape(&mut b);
         if i % 4 == 0 {
             escape(&mut at(p, UP, &[DUFFER], &[]));

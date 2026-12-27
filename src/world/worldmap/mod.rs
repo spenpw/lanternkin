@@ -45,6 +45,7 @@ pub const PLACES: &[Place] = &[
     at(0, SALT, 238, 122, 22),
     at(0, MARSH, 264, 86, 15),
     at(0, TALLOW, 284, 48, 14),
+    at(0, SOUND, 284, 130, 11),
     at(1, LOW, 150, 138, 18),
     at(1, RIME, 72, 126, 25),
     at(1, ASH, 58, 72, 24),

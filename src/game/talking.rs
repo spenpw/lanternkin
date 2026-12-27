@@ -40,6 +40,7 @@ impl Game {
             }
             'k' => self.say("Rows of well-loved books. One is titled 'Moths: A Defence'."),
             '~' => self.say("The water is cold and clear."),
+            '*' => self.say("A rock, wet through and quite used to it."),
             'L' => self.say("A lamp post. It hums a little when you stand close."),
             _ => hooks::idle(self),
         }

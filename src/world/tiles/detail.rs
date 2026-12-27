@@ -36,6 +36,7 @@ pub(super) fn detail(sprite: &mut Sprite, map: &Map, flags: &[bool], tx: i32, ty
         '"' => tall_grass(sprite, &spot),
         'n' => blades(sprite, spot.x, spot.y, true, map.biome),
         'V' => cave_mouth(sprite, &spot),
+        '*' => sea_rock(sprite, &spot),
         'u' => pebbles(sprite, &spot),
         'f' => fence(sprite, &spot),
         'r' => rug(sprite, &spot),
@@ -70,6 +71,49 @@ fn loose_tufts(sprite: &mut Sprite, spot: &Spot) {
                         region(spot.map.biome).tuft[0]
                     },
                 );
+            }
+        }
+    }
+}
+
+/// Rocks standing out of the sea, wet and dark at the foot, with the water breaking round them.
+fn sea_rock(sprite: &mut Sprite, spot: &Spot) {
+    let (x, y, luck) = (spot.x, spot.y, spot.luck as i32 & 0xffff);
+    let side = if luck & 1 == 0 { 1 } else { -1 };
+    let peaks = [
+        (16 + side * 7, 22, 6 + luck / 2 % 3, 12 + luck / 6 % 5),
+        (16 - side * 3, 26, 10 + luck / 30 % 3, 20 + luck / 90 % 5),
+        (16 + side * 9, 28, 5, 7 + luck / 450 % 3),
+    ];
+    for (middle, foot, half, tall) in peaks {
+        for i in -half - 3..=half + 3 {
+            let far = i * i * 100 / ((half + 3) * (half + 3));
+            if far <= 100 && (i + spot.phase * 2 + luck).rem_euclid(5) != 0 {
+                let dip = (100 - far) / 34;
+                rect(sprite, x + middle + i, y + foot + dip - 1, 1, 2, 0xd8f2fa);
+            }
+        }
+        for row in 0..tall {
+            // Broad shoulders under a blunt top, and never quite straight.
+            let down = (row + 1) as f32 / tall as f32;
+            let rough = |salt: i32| hash(row / 3 + salt, luck) as i32 % 3 - 1;
+            let wide = (half as f32 * down.powf(0.6)) as i32;
+            let (left, right) = (-wide + rough(1), wide + rough(9));
+            let ridge = row / 4 - 2 + rough(5);
+            for i in left..=right {
+                let base = if row > tall - 5 { 0x5a5668 } else { 0x8d8894 };
+                let shade = if i == left || i == right || row == 0 {
+                    mix(base, INK, 0.6)
+                } else if row < 3 || i == left + 1 {
+                    ramp(base, 3)
+                } else if i > ridge + 2 {
+                    ramp(base, 1)
+                } else if (i + row) % 7 == 0 && row > 5 {
+                    ramp(base, 1)
+                } else {
+                    base
+                };
+                put(sprite, x + middle + i, y + foot - tall + row, shade);
             }
         }
     }

@@ -46,6 +46,7 @@ pub mod pairs;
 pub mod puzzle;
 pub mod rekindle;
 pub mod skills;
+pub mod sound;
 pub mod stage;
 pub mod treasure;
 pub mod village;
@@ -53,6 +54,7 @@ pub mod wardrobe;
 
 /// Every feature. The order counts where two of them answer the same hook:
 /// - lessons before rekindle: a keeper gives what they promised before asking for a rematch.
+/// - the streams of the Long Sound before bicycle, which sets the pace of every other step.
 /// - bicycle before skills: a flight cools the buns, and skills then takes the flight off the queue.
 /// - festival and feats before gather, rekindle and leaf: only the first piece of news on arriving is shown, and those
 ///   two say theirs just once.
@@ -66,6 +68,7 @@ static FEATURES: &[&Feature] = &[
     &friendship::FEATURE,
     &village::FEATURE,
     &lessons::FEATURE,
+    &sound::STREAMS,
     &bicycle::FEATURE,
     &skills::FEATURE,
     &puzzle::FEATURE,
@@ -93,6 +96,7 @@ static FEATURES: &[&Feature] = &[
     &hearth::FEATURE,
     &garden::FEATURE,
     &hall::FEATURE,
+    &sound::FEATURE,
     &pairs::FEATURE,
     &hearths::FEATURE,
     &feats::PAGE,

@@ -6,8 +6,8 @@
 //! no two clash.
 
 /// Room in the save for flags and for nooks.
-pub const N_FLAGS: usize = 256;
-pub const N_NOOKS: usize = 96;
+pub const N_FLAGS: usize = 320;
+pub const N_NOOKS: usize = 128;
 
 /// `NAME = 5;` names one number, and `NAME = 5, 3 of them;` the first of three.
 macro_rules! registry {
@@ -99,6 +99,11 @@ registry! { FLAGS, N_FLAGS:
         FLAMES = 189;
         /// The battles at Saltspire. Goes out again after each.
         TANDEM = 255;
+    }
+    sound {
+        /// The two who battle out on the Long Sound, beaten.
+        BRYN = 256;
+        RHOSWEN = 257;
     }
     legends_a {
         AURORYX = 92;
@@ -264,6 +269,12 @@ pub mod nooks {
             HEDGE_BOX = 81;
             DARK = 82;
             DARK_BOX = 83;
+        }
+        sound {
+            /// On Gull Rock, on the sandbar, and out on the crag.
+            GULL = 96;
+            BAR = 97;
+            CRAG = 98;
         }
     }
 

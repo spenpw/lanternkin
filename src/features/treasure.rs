@@ -333,7 +333,7 @@ fn draw_tile(g: &Game, c: &mut Canvas, (map, mx, my): Spot, (x, y): (i32, i32)) 
     let ground = match letter {
         ':' | '=' => tint(0xb88850, 0.7),
         's' | 'n' => tint(0xf0dc9c, 0.6),
-        '~' => tint(0x5a98b8, 0.7),
+        '~' | '*' => tint(0x5a98b8, 0.7),
         '#' | 'V' | '%' => tint(0x8a7a70, 0.7),
         'R' | 'W' | 'w' | 'D' => tint(0xb05848, 0.75),
         '"' | 'u' => tint(0x6a9a50, 0.65),
@@ -356,6 +356,10 @@ fn draw_tile(g: &Game, c: &mut Canvas, (map, mx, my): Spot, (x, y): (i32, i32)) 
             ink(c, 3, 5, 1, 3);
             ink(c, 6, 4, 1, 4);
             ink(c, 9, 5, 1, 3);
+        }
+        '*' => {
+            ink(c, 3, 6, 6, 3);
+            ink(c, 5, 4, 3, 2);
         }
         'D' => ink(c, 3, 3, 6, 9),
         _ => {}
