@@ -129,12 +129,12 @@ pub struct Calendar {
 impl Game {
     /// Which festival is next, or on now, counted from 1.
     fn festival_round(&self) -> i32 {
-        self.village.day() / EVERY + 1
+        self.since_arriving().0 / EVERY + 1
     }
 
     /// The festival that is on now, wherever it is.
     pub(crate) fn festival_on(&self) -> Option<&'static Festival> {
-        let day = self.village.day();
+        let day = self.since_arriving().0;
         if day % EVERY < EVERY - LASTS || !self.flags[F_START] {
             return None;
         }
