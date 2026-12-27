@@ -45,6 +45,7 @@ pub mod names;
 pub mod nursery;
 pub mod pairs;
 pub mod puzzle;
+pub mod quay;
 pub mod rekindle;
 pub mod skills;
 pub mod sound;
@@ -99,6 +100,7 @@ static FEATURES: &[&Feature] = &[
     &hall::FEATURE,
     &sound::FEATURE,
     &deeps::FEATURE,
+    &quay::FEATURE,
     &pairs::FEATURE,
     &hearths::FEATURE,
     &feats::PAGE,

@@ -213,8 +213,15 @@ pub const SHUTTERS: usize = 60;
 pub const SOUND: usize = 61;
 pub const LAMPROAD: usize = 62;
 pub const SUNKEN: usize = 63;
+pub const QUAY: usize = 64;
+pub const HQUAY: usize = 65;
+pub const PLAYHOUSE: usize = 66;
+pub const SHIPYARD: usize = 67;
+pub const LODGING: usize = 68;
+pub const QUAYLIGHT: usize = 69;
+pub const MARKETROW: usize = 70;
 /// How many there are. A new map takes this number, and this goes up by one.
-pub const N_MAPS: usize = 64;
+pub const N_MAPS: usize = 71;
 
 /// Every map, with the story's own people and doors already added: see `story::Patch`.
 pub static MAPS: LazyLock<Vec<Map>> = LazyLock::new(|| super::patches::settle_maps(super::home::DRAWN));

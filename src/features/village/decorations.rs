@@ -1,5 +1,7 @@
 //! What the beacons bring to a village: flags, market carts, and the page that lists a cart's goods.
 use super::*;
+use crate::flags::quay::QUAY_LIT;
+use crate::world::maps::QUAY;
 
 // ---------------------------------------------------------------------------- what beacons bring to a village
 /// Strings of flags and lamps: map, left post, row, tiles across, and the flag that puts them up.
@@ -14,6 +16,10 @@ pub const BUNTING: &[(usize, i32, i32, i32, usize)] = &[
     (SALT, 10, 7, 3, F_BEACON + 2),
     (LOW, 11, 5, 3, F_ALWAYS),
     (LOW, 11, 13, 3, F_END),
+    (QUAY, 15, 16, 3, QUAY_LIT),
+    (QUAY, 15, 23, 3, QUAY_LIT),
+    (QUAY, 33, 12, 3, QUAY_LIT),
+    (QUAY, 33, 19, 3, QUAY_LIT),
 ];
 
 /// Hung between two posts, `n` tiles apart. Drawn with the origin at the left post's tile.

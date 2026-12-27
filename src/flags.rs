@@ -113,6 +113,18 @@ registry! { FLAGS, N_FLAGS:
         CALM = 265;
         NETTIE = 266;
     }
+    quay {
+        /// Lanternquay: whoever battles there, the lighthouse key, and the light itself.
+        TANSY = 270;
+        KEY = 271;
+        PLAYER = 272;
+        DECKHAND = 273;
+        BIBB = 274;
+        CORK = 275;
+        QUART = 276;
+        WARDEN = 277;
+        QUAY_LIT = 278;
+    }
     legends_a {
         AURORYX = 92;
         FATHOMAW = 93;
@@ -290,6 +302,15 @@ pub mod nooks {
             COVE = 101;
             BENCH = 102;
             STORE = 103;
+        }
+        quay {
+            BACK_OF_HEARTH = 104;
+            ROCK = 105;
+            PIER = 106;
+            CANAL = 107;
+            LODGING = 108;
+            LENS = 109;
+            ROW = 110;
         }
     }
 

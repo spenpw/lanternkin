@@ -377,6 +377,26 @@ pub(crate) fn song(tune: Tune) -> Option<(Song, &'static Band)> {
             },
             &MOON,
         ),
+        // A harbour on a Saturday, in D.
+        Tune::Quay => (
+            Song {
+                bpm: 112,
+                looped: true,
+                lead: "o5 f#4 a2 f#2 d4 a4 | g4 b2 g2 d4 b4 | a4 e2 c#2 e4 a4 | f#8 d8 | d4 f#2 a2 a4 f#4 | \
+                    b4 f#2 d2 f#4 b4 | g4 d2 g2 b4 g4 | a8 e8 | b4 g2 d2 g4 b4 | a4 f#2 d2 f#8 | g4 e2 g2 b4 g4 | \
+                    a4 e2 c#2 e8 | d4 g2 b2 b4 g4 | c#4 e2 a2 a4 e4 | f#4 a2 f#2 d4 f#4 | d12 r4",
+                harm: "o3 l2 r a > d f# d < a > d < a | r b > d g d < b > d < b | r a > c# e c# < a > c# < a | \
+                    r a > d f# d < a > d < a | r a > d f# d < a > d < a | r b > d f# d < b > d < b | \
+                    r b > d g d < b > d < b | r a > c# e c# < a > c# < a | r b > d g d < b > d < b | \
+                    r a > d f# d < a > d < a | r b > e g e < b > e < b | r a > c# e c# < a > c# < a | \
+                    r b > d g d < b > d < b | r a > c# e c# < a > c# < a | r a > d f# d < a > d < a | \
+                    r a > d f# d < a > d < a",
+                bass: "o2 l4 d a d a | g d g d | a e a e | d a d a | d a d a | b f# b f# | g d g d | a e a e | g d g d | \
+                    d a d a | e b e b | a e a e | g d g d | a e a e | d a d a | d a d a",
+                drum: "k4 h2 h2 k4 h4",
+            },
+            &HIGHLAND,
+        ),
         _ => return None,
     })
 }
@@ -392,7 +412,7 @@ mod tests {
     /// Tune, sixteenths in a bar, sixteenths in a beat (a list, as some beats are uneven), home note, scale, and the
     /// notes borrowed from outside it on purpose.
     type Row = (Tune, usize, &'static [usize], i32, &'static [i32], &'static [i32]);
-    const NEW: [Row; 17] = [
+    const NEW: [Row; 18] = [
         (Tune::Mossmere, 12, &[4, 4, 4], 5, MAJOR, &[]),
         (Tune::Kilnrow, 12, &[3, 3, 3, 3], 7, &[0, 2, 4, 5, 7, 9, 10], &[11]),
         (Tune::Saltspire, 16, &[6, 2, 4, 4], 10, MAJOR, &[]),
@@ -410,6 +430,7 @@ mod tests {
         (Tune::Night, 20, &[12, 8], 3, MAJOR, &[8]),
         (Tune::Star, 16, &[4, 4, 4, 4], 4, &[0, 2, 4, 6, 7, 9, 11], &[]),
         (Tune::Sound, 12, &[6, 6], 7, MAJOR, &[]),
+        (Tune::Quay, 16, &[4, 4, 4, 4], 2, MAJOR, &[]),
     ];
     fn midi(f: f32) -> i32 {
         (69.0 + 12.0 * (f / 440.0).log2()).round() as i32
