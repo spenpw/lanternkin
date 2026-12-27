@@ -44,6 +44,7 @@ use crate::features::festival::Calendar;
 use crate::features::friendship::Friends;
 use crate::features::garden::Garden;
 use crate::features::gather;
+use crate::features::hall::Hall;
 use crate::features::hearth::Cottage;
 use crate::features::leaf;
 use crate::features::lessons;
@@ -142,6 +143,9 @@ pub struct Game {
     pub(crate) nursery: Nursery,
     pub(crate) cottage: Cottage,
     pub(crate) garden: Garden,
+    pub(crate) hall: Hall,
+    /// The party, while others battle for it in the Shuttered Hall. Never saved: there is no saving in a battle.
+    pub(crate) resting: Option<Vec<Kin>>,
     pub(crate) tandem: Tandem,
     pub(crate) festival: Calendar,
     pub(crate) feats: Feats,
@@ -249,6 +253,8 @@ impl Game {
             nursery: Default::default(),
             cottage: Default::default(),
             garden: Default::default(),
+            hall: Default::default(),
+            resting: None,
             tandem: Default::default(),
             festival: Default::default(),
             feats: Default::default(),

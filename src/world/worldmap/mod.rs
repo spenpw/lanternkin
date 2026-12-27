@@ -59,6 +59,7 @@ pub const PLACES: &[Place] = &[
 /// hideout.
 const INSIDE: &[(usize, usize)] = &[
     (GARDEN, MOSS),
+    (SHUTTERS, KILN),
     (TUMBLE, CAVE),
     (GALLERY, GROTTO),
     (HALL, VAULT),

@@ -272,7 +272,7 @@ impl Arena {
     /// How a move will land: the match-up, a status reaction, and the weather.
     fn draw_forecast(&self, c: &mut Canvas, mv: &Move) {
         let foe = self.battle.kin(self.battle.across(self.whose));
-        let (match_up, sky) = (foe.species().takes(mv.ty), self.battle.sky.boost(mv.ty));
+        let (match_up, sky) = (self.battle.match_up(foe, mv.ty), self.battle.sky.boost(mv.ty));
         let mut tags: Vec<&str> = vec![];
         if match_up > 1.0 {
             tags.push("Strong match-up");

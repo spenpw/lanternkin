@@ -24,6 +24,16 @@ impl Battle {
         mv.cost - if mv.cost >= 2 && self.kin(side).talent() == Trait::Frugal { 1 } else { 0 }
     }
 
+    /// How well a type does against this kin, in this battle.
+    pub fn match_up(&self, kin: &Kin, ty: Ty) -> f32 {
+        let usual = kin.species().takes(ty);
+        if self.turned {
+            1.0 / usual
+        } else {
+            usual
+        }
+    }
+
     /// The harm a move would do, before luck and bracing.
     pub fn estimate(&self, side: usize, mv: &Move) -> f32 {
         self.estimate_on(side, self.across(side), mv)
@@ -36,7 +46,7 @@ impl Battle {
         }
         let (kin, foe) = (self.kin(side), self.kin(target));
         let own_type = if kin.species().types().contains(&mv.ty) { 1.25 } else { 1.0 };
-        let match_up = foe.species().takes(mv.ty);
+        let match_up = self.match_up(foe, mv.ty);
         let power = if mv.effect == Effect::Spend {
             mv.power * self.sides[side].focus.max(1)
         } else {

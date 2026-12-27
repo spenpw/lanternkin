@@ -13,7 +13,10 @@ Agreed on 24 December 2026. Every one of these must belong to Tarnholm: lanterns
 the Hush and kin. The names here are working names.
 
 17. **Kin looking for a new hearth.** Villagers swap a kin of yours for one that is hard to find, each with a reason of its own.
-22. **The Shuttered Hall.** Battles with special rules behind each shuttered window: borrowed teams, one type only, small kin only.
 26. **Lantern slides (photo mode).** Pose with the team and keep the picture as a slide.
 27. **Pass the lantern (New Game+).** Start again with the journal and one favourite kin, against tougher teams.
 28. **Letters between lanterns.** Swap codes with friends to trade kin, or to battle a friend's team played by the game. No server.
+29. **Over and under the sea.** Long passages to swim across, with currents, rocks and islets on the way, and a new skill to dive
+    where the water is dark: caves under the sea, with air to find, kin of their own and drowned lamps to light.
+30. **More towns.** There are six: Wickhollow, Mossmere, Kilnrow, Saltspire, Low Harbour and Farwick. The first new one lies at
+    the far end of the sea passage in 29, bigger than any so far, with its own trade, trouble, tune and people.
