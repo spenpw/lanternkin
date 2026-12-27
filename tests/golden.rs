@@ -558,10 +558,11 @@ fn rekindled(map: usize) -> String {
     p.finish()
 }
 
-/// A slice of the species: how each grows, and its portrait.
+/// A slice of the species: how each grows, and its portrait. Solmark's kin are a slice of their own, after the others.
 fn species(part: usize) -> String {
     let (mut pictures, mut numbers) = (Print::new(), Print::new());
-    for sp in (0..SPECIES.len()).filter(|sp| sp % PARTS == part) {
+    let slice = |sp: &usize| if *sp < FIRST_OF_SOLMARK { sp % PARTS } else { PARTS };
+    for sp in (0..SPECIES.len()).filter(|sp| slice(sp) == part) {
         for level in [1, 12, 25, 37, 50] {
             let k = Kin::wild(sp as u16, level, &mut Rng(sp as u64 * 64 + level as u64 + 1));
             let born = format!("{:?} {} {:?} {} {}", k.moves, k.temper, k.gift, k.gild, k.knack);
@@ -645,7 +646,7 @@ fn scenarios() -> Vec<(String, Scenario)> {
     for flag in (0..N_FLAGS).filter(|f| story::trick(*f).is_some() && keeper(*f).is_none()) {
         add(
             format!("legend/{flag:03}"),
-            Box::new(move || foe(Foe::Rare(flag), (SPECIES.len() - 1 - flag % 3) as u16, RIME)),
+            Box::new(move || foe(Foe::Rare(flag), (FIRST_OF_SOLMARK - 1 - flag % 3) as u16, RIME)),
         );
     }
     add("battle/boss".into(), Box::new(|| foe(Foe::Boss, 24, TALLOW)));
@@ -668,7 +669,7 @@ fn scenarios() -> Vec<(String, Scenario)> {
     for map in (0..MAPS.len()).filter(|m| MAPS[*m].entities.iter().any(|e| matches!(e.2, Entity::Keeper(..)))) {
         add(format!("rekindled/{map:02}-{}", MAPS[map].name), Box::new(move || rekindled(map)));
     }
-    for part in 0..PARTS {
+    for part in 0..=PARTS {
         add(format!("species/{part}"), Box::new(move || species(part)));
     }
     add("old-save".into(), Box::new(old_save));

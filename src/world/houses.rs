@@ -93,6 +93,13 @@ pub fn region(biome: Biome) -> Region {
             trees: [0, 3],
             path,
         },
+        Biome::Strand => Region {
+            grass: [0x9db3a4, 0xa9bfae, 0xb7cbb8],
+            tuft: [0x7f9a8c, 0xdcebdc],
+            tall: [0x4f7370, 0x6b918a, 0xb4cfc0, 0xf4f8ff],
+            trees: [2, 4],
+            path: [0xa9a097, 0xb5aca2, 0xc1b9ae],
+        },
         Biome::Marsh => Region {
             grass: [0x5a8a6c, 0x649676, 0x70a282],
             tuft: [0x4a765c, 0x94bc94],

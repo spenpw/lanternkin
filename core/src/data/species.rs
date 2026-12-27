@@ -12,6 +12,8 @@ pub const WICKERLORN: u16 = 256;
 pub const STILLWICK: u16 = 257;
 /// From here on they live only at the bottom of the sea.
 pub const FIRST_OF_THE_DEEP: usize = 258;
+/// From here on they live only in Solmark, the second land.
+pub const FIRST_OF_SOLMARK: usize = 266;
 
 /// The three that Nana offers.
 pub const FIRST_KIN: [u16; 3] = [0, 2, 4];

@@ -95,7 +95,14 @@ fn habitat(kind: usize) -> String {
                 .iter()
                 .any(|ent| matches!(ent.2.core(), Entity::Guardian(sp, ..) if *sp as usize == kind))
     };
-    let places: Vec<&str> = MAPS.iter().enumerate().filter(|map| lives_on(*map)).map(|(_, map)| map.name).collect();
+    // Cousins across the sea are for the player to find out about.
+    let told = |number: usize| kind >= FIRST_OF_SOLMARK || !in_solmark(number);
+    let places: Vec<&str> = MAPS
+        .iter()
+        .enumerate()
+        .filter(|map| told(map.0) && lives_on(*map))
+        .map(|(_, map)| map.name)
+        .collect();
     if !places.is_empty() {
         return format!("Found: {}", places.join(", "));
     }

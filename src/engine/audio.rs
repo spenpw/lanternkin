@@ -38,14 +38,16 @@ pub enum Tune {
     Star,
     Sound,
     Quay,
+    Strand,
 }
 
 impl Tune {
-    pub const ALL: [Tune; 29] = {
+    pub const ALL: [Tune; 30] = {
         use Tune::*;
         [
             Title, Town, Road, Cave, Shore, Marsh, Battle, Warden, Hush, Win, Dawn, Mossmere, Kilnrow, Saltspire,
             Whisper, Fell, Tallow, Grotto, Vault, Harbour, Rime, Cider, Flats, Ash, Foundry, Night, Star, Sound, Quay,
+            Strand,
         ]
     };
     /// Samples in one time through.

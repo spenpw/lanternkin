@@ -67,9 +67,10 @@ impl Gathering {
     }
 }
 
-/// Open country with wild kin in it.
+/// Open country with wild kin in it. The lights don't lead anybody across the sea.
 fn open(m: usize) -> bool {
     !MAPS[m].wild.is_empty()
+        && !in_solmark(m)
         && !MAPS[m].dark
         && !matches!(MAPS[m].biome, Biome::Indoor | Biome::Cave | Biome::Deep | Biome::Tower)
 }

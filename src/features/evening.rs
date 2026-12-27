@@ -155,7 +155,10 @@ impl Game {
         use Biome::*;
         let legend = (FROSTLIGHT..=FIRSTSTAR).contains(&self.map);
         !legend
-            && matches!(self.this_map().biome, Meadow | Shore | Marsh | Forest | Fell | Snow | Ash | Flats | Orchard)
+            && matches!(
+                self.this_map().biome,
+                Meadow | Shore | Strand | Marsh | Forest | Fell | Snow | Ash | Flats | Orchard
+            )
     }
 
     /// The colour of the air, if it isn't plain daylight. A festival keeps the evening going all day long.
@@ -215,12 +218,22 @@ impl Game {
         self.events.push_back(Event::Offer(question.into(), vec![Event::Do(Game::doze)]));
     }
 
+    /// Moves the sun on until this part of the day begins, and leaves the market where it is.
+    pub(crate) fn skip_to(&mut self, part: Part) {
+        let until = match part {
+            Part::Day => DAY,
+            Part::Dusk => DUSK,
+            Part::Night => NIGHTFALL,
+            Part::Dawn => DAWN,
+        };
+        self.evening.sat = (self.evening.sat + (until - self.hour()).rem_euclid(DAY)) % DAY;
+        self.evening.seen = Some(part);
+    }
+
     /// Until morning if it is late, and until nightfall if it isn't.
     fn doze(&mut self) {
         let late = matches!(self.part_of_day(), Part::Dusk | Part::Night);
-        let until = if late { DAY } else { NIGHTFALL };
-        self.evening.sat = (self.evening.sat + (until - self.hour()).rem_euclid(DAY)) % DAY;
-        self.evening.seen = Some(self.part_of_day());
+        self.skip_to(if late { Part::Day } else { Part::Night });
         self.say(if late {
             "The fire burns low, and somebody puts a blanket round you. When you wake, it's morning."
         } else {

@@ -49,7 +49,7 @@ pub(super) fn plan(k: &mut Kit, name: &str, size: f32) -> Option<At> {
         "grub" => grub(k),
         "wicker" => wicker(k),
         "post" => post(k),
-        _ => return None,
+        _ => coast::plan(k, name)?,
     };
     // The young have big heads for their bodies; the grown look out from smaller ones.
     let a = {
@@ -76,7 +76,7 @@ pub(super) fn plan(k: &mut Kit, name: &str, size: f32) -> Option<At> {
 }
 
 /// Head (x, y, radius), back (x, y, width), root of the tail, and the middle of the belly with its radii.
-fn at([hx, hy, hr]: [f32; 3], [bx, by, bw]: [f32; 3], [tx, ty]: [f32; 2], [cx, cy, rx, ry]: [f32; 4]) -> At {
+pub(super) fn at([hx, hy, hr]: [f32; 3], [bx, by, bw]: [f32; 3], [tx, ty]: [f32; 2], [cx, cy, rx, ry]: [f32; 4]) -> At {
     At { hx, hy, hr, bx, by, bw, tx, ty, cx, cy, rx, ry }
 }
 
@@ -213,7 +213,7 @@ fn stag(k: &mut Kit) -> At {
     at([58., 19., 9.8], [28., 36., 11.], [11., 41.], [30., 46., 18., 10.])
 }
 
-fn prowl(k: &mut Kit) -> At {
+pub(super) fn prowl(k: &mut Kit) -> At {
     // Low-slung hunter: long back, high shoulders, head carried forward.
     k.limb(FAR, 0, &[(17., 50., 7.), (9., 58., 4.4), (12., 65., 3.2), (10., 70., 3.)]);
     k.paw(FAR, 0, 11.5, 72., 4.6, true);
@@ -229,7 +229,7 @@ fn prowl(k: &mut Kit) -> At {
     at([58., 28., 11.5], [30., 38., 12.], [10., 44.], [29., 47., 18., 9.])
 }
 
-fn hulk(k: &mut Kit) -> At {
+pub(super) fn hulk(k: &mut Kit) -> At {
     k.limb(FAR, 0, &[(18., 52., 8.), (13., 61., 6.), (15., 69., 5.4)]);
     k.paw(FAR, 0, 16., 71., 6.4, true);
     k.limb(FAR, 0, &[(53., 52., 8.), (56., 61., 6.), (56., 69., 5.4)]);

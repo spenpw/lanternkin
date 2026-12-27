@@ -107,7 +107,9 @@ pub(super) fn paint(view: &View, page: usize) -> Sprite {
     standing.extend(chart.landmarks(art));
     standing.sort_by_key(|l| (l.0, l.1));
     chart.stand(&mut sprite, &standing);
-    chart.hush(&mut sprite);
+    if page != SOLMARK {
+        chart.hush(&mut sprite);
+    }
     compass(&mut sprite, 296 * RES, 154 * RES);
     sprite
 }
@@ -121,7 +123,8 @@ impl<'a> Chart<'a> {
         let on_page: Vec<_> = PLACES.iter().enumerate().filter(|p| p.1.page == page).collect();
         let near = |x: i32, y: i32| on_page.iter().min_by_key(|p| (p.1.x - x).pow(2) + (p.1.y - y).pow(2)).unwrap().0;
         // Isles nobody has heard of are left off the chart; Tarnholm's own outline is common knowledge.
-        let shown = |p: usize| page == 0 || view.visible(p);
+        // Solmark's could be seen from the ship.
+        let shown = |p: usize| page != 1 || view.visible(p);
         let mut land: Vec<(f32, f32, f32)> =
             on_page.iter().filter(|p| shown(p.0)).map(|p| (p.1.x as f32, p.1.y as f32, p.1.r as f32)).collect();
         land.extend(
@@ -150,10 +153,13 @@ impl<'a> Chart<'a> {
                         .fold(200f32, f32::min)
                 };
                 let i = (gy * gw + gx) as usize;
+                let walked = far(&|p| view.known(p));
+                // Solmark goes on for a long way past its last known place, and that part stays bare paper.
+                let beyond = if page == SOLMARK { walked - 38.0 } else { -200.0 };
                 grid[i] = [
                     l,
                     far(&|p| view.lit(p)) - far(&|p| !view.lit(p)),
-                    far(&|p| view.known(p)) - far(&|p| !view.known(p)),
+                    f32::max(walked - far(&|p| !view.known(p)), beyond),
                 ];
                 owner[i] = near(x as i32, y as i32);
             }
@@ -528,7 +534,7 @@ const GOLD: usize = 25;
 const HOUSE: usize = 26;
 
 /// Village roofs that have their own little houses. Any other colour borrows the first.
-const ROOFS: [u32; 5] = [0xc65a45, 0x4f9a68, 0xd98a3f, 0x4a7fc0, 0x4f8f9a];
+const ROOFS: [u32; 6] = [0xc65a45, 0x4f9a68, 0xd98a3f, 0x4a7fc0, 0x4f8f9a, 0x5a6a80];
 
 pub(super) fn scenery(biome: Biome, k: usize) -> Option<usize> {
     let set: [Option<usize>; 4] = match biome {
@@ -543,6 +549,7 @@ pub(super) fn scenery(biome: Biome, k: usize) -> Option<usize> {
         Biome::Foundry | Biome::Tower => [Some(ROCK), Some(ROCK), None, None],
         Biome::Star => [Some(CRYSTAL), Some(NIGHTTREE), None, None],
         Biome::Marsh => [Some(REED), Some(REED), None, Some(REED)],
+        Biome::Strand => [Some(PINE), Some(ROCK), Some(DEAD), Some(TUFT)],
         Biome::Shore => [Some(PALM), Some(TUFT), None, Some(PALM)],
         Biome::Meadow | Biome::Indoor => [Some(TREE), Some(TUFT), Some(PINE), Some(TREE)],
     };
@@ -571,6 +578,7 @@ fn landmark(biome: Biome, lit: bool) -> &'static [(i32, i32, usize)] {
         Biome::Star => &[(0, 12, STAR_STONE)],
         Biome::Marsh => &[(-14, 4, REED), (13, 2, REED), (-9, 14, REED), (15, 13, REED), (0, 9, POST)],
         Biome::Shore => &[(-12, 6, PALM), (8, 13, BOAT)],
+        Biome::Strand => &[(-13, 5, ROCK), (13, 3, PINE), (2, 14, BOAT)],
         Biome::Meadow | Biome::Indoor => &[(0, 9, POST), (-15, 7, TREE), (16, 12, TUFT)],
     }
 }

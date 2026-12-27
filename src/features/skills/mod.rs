@@ -126,11 +126,16 @@ pub const WATERS: &[(usize, &[(usize, u32)])] = &[
     (FLATS, &[(185, 12), (93, 10), (22, 8)]),
     (NIGHT, &[(190, 12), (195, 10), (145, 6)]),
     (STAR, &[(204, 12), (143, 4), (148, 8)]),
+    (DIMHAVEN, &[(278, 12), (276, 6)]),
+    (SHIVER, &[(278, 10), (276, 10), (269, 8), (210, 3)]),
+    (LOCKMOUTH, &[(278, 8), (269, 6), (150, 6), (276, 4)]),
+    (LARDER, &[(269, 10), (278, 10)]),
     (SOUND, &[(142, 10), (143, 8), (149, 6), (150, 5), (154, 5), (145, 5), (152, 6), (17, 3)]),
 ];
 
 /// Where you land, and the only places flying goes: just outside the door of each village's hearth.
-pub const VILLAGES: [(usize, char); 6] = [(WICK, '2'), (MOSS, '2'), (KILN, '2'), (SALT, '2'), (LOW, '5'), (QUAY, '2')];
+pub const VILLAGES: [(usize, char); 7] =
+    [(WICK, '2'), (MOSS, '2'), (KILN, '2'), (SALT, '2'), (LOW, '5'), (QUAY, '2'), (DIMHAVEN, '2')];
 
 // ---------------------------------------------------------------- who can do what
 /// Whether a kin suits a skill, from its types and the way it is built.

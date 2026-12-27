@@ -2,7 +2,7 @@
 use super::Turn;
 use crate::data::*;
 use crate::engine::pad::Pad;
-use crate::features::skills;
+use crate::features::{skills, solmark};
 use crate::game::Game;
 use crate::world::maps::MAPS;
 use crate::world::worldmap::{self, Favour, View, PLACES};
@@ -19,7 +19,7 @@ fn view(g: &Game) -> View {
         outfit: *g.wardrobe.outfit(),
         flags: g.flags.to_vec(),
         been: g.been.clone(),
-        map: g.map,
+        map: solmark::moored(g),
         favours: (0..QUESTS.len()).map(favour).collect(),
         gathered: g.gathered().map(|(map, kind)| (worldmap::place_of(map), kind)),
         relit: (0..MAPS.len()).filter(|&map| g.been[map]).flat_map(relit).collect(),

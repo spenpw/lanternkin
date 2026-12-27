@@ -30,7 +30,7 @@ pub fn ground(map: &Map, flags: &[bool]) -> [Sprite; 2] {
     for y in 0..h {
         for x in 0..w {
             if ground.at(x, y) == Terrain::Water {
-                second.px[(y * w + x) as usize] = 0xff000000 | ground.water(x, y, 1);
+                second.px[(y * w + x) as usize] = 0xff000000 | ground.sea(x, y, 1);
             }
         }
     }
@@ -105,16 +105,29 @@ impl<'a> Ground<'a> {
         match self.at(x, y) {
             Terrain::Grass => self.grass(x, y),
             Terrain::Path => self.path(x, y),
-            Terrain::Sand => self.sand(x, y),
+            Terrain::Sand => self.chill(self.sand(x, y), 0x8f9aa6, 0.62),
             Terrain::Dock => self.dock(x, y),
             Terrain::Cave => self.cave(x, y),
             Terrain::Slab => self.slab(x, y),
             Terrain::Rock | Terrain::CaveWall => self.rock(x, y),
             Terrain::Floor => self.floor(x, y),
             Terrain::Wall => self.wall(x, y),
-            Terrain::Water => self.water(x, y, 0),
+            Terrain::Water => self.sea(x, y, 0),
             Terrain::House | Terrain::Void => self.region.grass[1],
         }
+    }
+
+    /// On a cold coast the sand is shingle and the sea is grey. Everywhere else colours stay as they are.
+    fn chill(&self, colour: u32, towards: u32, strength: f32) -> u32 {
+        if self.map.biome == Biome::Strand {
+            mix(colour, towards, strength)
+        } else {
+            colour
+        }
+    }
+
+    fn sea(&self, x: i32, y: i32, phase: i32) -> u32 {
+        self.chill(self.water(x, y, phase), 0x3f5f74, 0.45)
     }
 
     /// Water with a foam line at the shore and small waves that move with `phase`.
@@ -288,6 +301,7 @@ impl<'a> Ground<'a> {
             (_, Biome::Foundry) => (0x7a6458, 0x8f5a42),
             (_, Biome::Fell) => (0x8f94a0, 0x6f7288),
             (_, Biome::Snow) => (0xb4c6dc, 0x7f98ba),
+            (_, Biome::Strand) => (0x8d939c, 0x646c7c),
             _ => (0xa58f86, 0x7f6a6a),
         };
         if self.tile(tx, ty + 1) != k && ty + 1 < self.map.h() {

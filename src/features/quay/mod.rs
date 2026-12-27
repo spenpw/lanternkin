@@ -3,8 +3,8 @@
 //! What happens, in order: the seller on the market is beaten (`TANSY`) and leaves a bottle behind. The harbour master
 //! wants to see it, and hands over a key (`KEY`), which sends away whoever guards the lighthouse. Quart Marrable waits near the
 //! top (`QUART`), and then the Warden (`WARDEN`), and with that the light is back (`QUAY_LIT`).
-mod art;
-mod people;
+pub(super) mod art;
+pub(super) mod people;
 
 use super::Feature;
 use crate::data::{look, Prize, BRIGHT, HONEY, LANTERN};
@@ -406,6 +406,13 @@ fn the_light_comes_back(g: &mut Game) {
 
 impl Game {
     fn meet_harbour_master(&mut self) {
+        if self.flags[QUAY_LIT] && self.flags[F_END] {
+            return self.say(
+                "Crake: Signed, stamped and ready to sail. Captain Fairlead takes the Second Candle across whenever there's somebody \
+                to take. She's at the end of the far pier, and her mate's in front of her, waving at everyone.\n\
+                I'll see that the light stays on. That's my end of it.",
+            );
+        }
         if self.flags[QUAY_LIT] {
             return self.say(
                 "Crake: Every ship in the harbour wants to know who lit it. I tell them it was the wind. I thought you'd like to \
@@ -463,7 +470,10 @@ mod tests {
         for map in [QUAY, HQUAY, PLAYHOUSE, SHIPYARD, LODGING, QUAYLIGHT, MARKETROW] {
             let mut g = Game::new(1, None);
             (g.map, g.x, g.y) = (map, 0, 0);
-            g.flags[KEY] = true;
+            // With the ship at the pier as well.
+            for flag in [KEY, QUAY_LIT, F_END] {
+                g.flags[flag] = true;
+            }
             let from = if map == QUAY {
                 (14, 27)
             } else {

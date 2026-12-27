@@ -1,6 +1,6 @@
 # The second land
 
-A plan. Its first step is built, the rest is not. All names are working names.
+A plan. Its first two steps are built, the rest is not. All names are working names.
 
 Decided on 27 December 2026: the player's team comes along, everything there is more advanced, and the land is larger than the
 first one.
@@ -12,7 +12,7 @@ first one.
 | Outdoor ground | about 24,000 tiles | at least 36,000 |
 | Towns | 7 | 10, two of them cities like Lanternquay |
 | Beacons and Wardens | 3, and Lanternquay's | 8 |
-| New kin | 266 in all | at least 80 more |
+| New kin | 266 in all before the crossing | at least 80 more |
 | Level cap | 50 | 80 |
 
 ## Solmark
@@ -57,7 +57,11 @@ Each step is a pull request of its own, and each can be played when it lands.
 
 1. **Room to grow.** Done. Level cap 80, moves for the higher levels, all battles checked for fairness again. At home nobody
    goes past level 50 before the player does: `HOME_TOP` in `src/story/teams.rs`.
-2. **The crossing.** The ship, a third page on the island map, the landing and the first town, the first new kin.
+2. **The crossing.** Done, in `src/features/solmark`. The Second Candle sails from the far pier in Lanternquay, a night the
+   first time and in a moment after that. The third page of the map screen, and the cold coast: the town of Dimhaven, the Shiver
+   and Lockmouth, about 5,000 tiles out of doors, with 13 new kin. Its Warden comes with step 3. So does its light: whatever
+   sets `COAST_LIT` lights every lamp on the coast, and the lock-keeper's gate and the lock above it (`G` and `H` in Lockmouth)
+   have to open for it.
 3. **The river country and the jungle.** Wardens one to three.
 4. **The great desert.** Its four maps, the buried city, Wardens four and five.
 5. **The canyon and the mountains.** Wardens six and seven.

@@ -93,7 +93,7 @@ impl Game {
     fn draw_light(&mut self, hero: (i32, i32), (left, top): (i32, i32)) {
         let (m, t) = (self.this_map(), self.ticks as i32);
         let lit = self.flags[m.lit_by];
-        if !lit {
+        if self.hushed() {
             let gloomy = matches!(m.biome, Biome::Marsh | Biome::Tower);
             self.canvas.fade(0x5a6490, if gloomy { 0.42 } else { 0.30 });
         }

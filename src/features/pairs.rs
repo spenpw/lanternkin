@@ -189,7 +189,7 @@ impl Game {
         two && self.party.iter().filter(|kin| kin.alive()).count() < 2
     }
 
-    fn ask_for_two(&mut self, keeper: usize) {
+    pub(crate) fn ask_for_two(&mut self, keeper: usize) {
         let name = crate::story::keeper(keeper).map_or("", |who| who.name);
         self.say(&format!(
             "{name}: There are two of us! Come back with two kin who are up to it, and we'll have a go."
@@ -197,7 +197,7 @@ impl Game {
     }
 
     /// Talking to the one of a pair who doesn't keep watch.
-    fn meet_pair(&mut self, flag: usize) {
+    pub(crate) fn meet_pair(&mut self, flag: usize) {
         if self.flags[flag] {
             let Some(who) = crate::story::keeper(flag) else { return };
             self.say(&format!("{}: {}", who.name, who.after));

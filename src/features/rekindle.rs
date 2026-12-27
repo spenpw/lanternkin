@@ -156,8 +156,10 @@ impl Game {
         let kinds: Vec<Ty> = own.iter().flat_map(|t| SPECIES[t.0 as usize].types()).collect();
         let mut pool: Vec<usize> = MAPS
             .iter()
-            .filter(|m| (m.lvls.0 as i32) <= top)
-            .flat_map(|m| m.wild.iter().map(|w| w.0 as usize))
+            .enumerate()
+            // Friends are made at home.
+            .filter(|(map, m)| (m.lvls.0 as i32) <= top && !in_solmark(*map))
+            .flat_map(|(_, m)| m.wild.iter().map(|w| w.0 as usize))
             // Nobody up here has a kin of the deep.
             .filter(|&s| s < N_COMMON && SPECIES[s].types().iter().any(|t| kinds.contains(t)))
             .collect();

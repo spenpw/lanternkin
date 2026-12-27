@@ -411,8 +411,13 @@ impl Game {
 
     /// The music is held back until this place's light is back.
     fn veil(&mut self) {
-        let on = !self.flags[self.this_map().lit_by];
+        let on = self.hushed();
         self.synth.veil(on);
+    }
+
+    /// The Hush lies over this place, until its light is back. It never crossed the sea: Solmark is only dark.
+    pub(crate) fn hushed(&self) -> bool {
+        !self.flags[self.this_map().lit_by] && !in_solmark(self.map)
     }
 
     /// Something won in a pastime.
