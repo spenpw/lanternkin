@@ -699,6 +699,22 @@ What happens on Solmark's cold coast. The plan for the rest of that land is in S
    ready. That it doesn't work is for later, and nobody here lets it slip.
 5. The river is shut. The lock opens at lamplighting, when the harbour lamp goes up, and there hasn't been a lamplighting for
    eleven years. Perpetua Sluys, who keeps the lock, is sorry about it.
+6. **The coast's light.** The bill lists three hundred street lamps and a lighthouse. It doesn't list the Pilot, the small flame
+   that they were all lit from, because nobody asked, and Gaffer Tine kept quiet about it. The town could light up again tonight
+   and keep the money too. It won't: Reeve Haddow promises to pay all of it back, a year for a year, and nobody cheers. Tine is
+   made Warden, and has to be beaten first, to see whether the flame can stand a wind. Then every lamp on the coast is lit, and
+   the lock opens.
+7. **Little Raftering** used to be a lot of boats tied to one post under the River Light. When the light was sold they cast off,
+   and became a town that travels. Most of them are glad that they sold it, and they have a point. A few lost something by it.
+8. The Douters have come up the lock as well. Aboard their barge, the **Good Evening**, there's a log. Eleven years of lights went
+   up the river and none came back. Every year somebody asked whether the great lamp was ready, and was told: very nearly. There
+   is also a list of what is still wanted: all street lamps, all lighthouses, "and one small green night light, with a chipped
+   handle. Any price. DO NOT PUT IT OUT." Whose it was, and why, is for later. Nobody here knows.
+9. The log says too that the River Light was paid for and never collected. **Hester Locke**, Warden of the river, has had it in a
+   crate for eleven years, and has told no one. She isn't sorry that she sold it. Once beaten, she asks the whole town, as she
+   ought to have done, and a child finds the answer: it goes on the town's own mast, and travels with them. She sends the money
+   back.
+10. North of the Water Stair the jungle has grown across the road. A crew is cutting through from the other end.
 
 ---
 

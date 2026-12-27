@@ -50,7 +50,7 @@ fn all_kin(g: &Game) -> impl Iterator<Item = &Kin> {
 
 /// Favours that were there before the crossing. Those across the sea come on top, and nobody who is proud of having done
 /// them all has to do more.
-const FAVOURS_AT_HOME: usize = 10;
+pub(crate) const FAVOURS_AT_HOME: usize = 10;
 
 static FEATS: &[Feat] = &[
     Feat {

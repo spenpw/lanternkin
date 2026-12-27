@@ -4,11 +4,22 @@ use super::{choose, Turn};
 use crate::data::*;
 use crate::engine::gfx::*;
 use crate::engine::pad::Pad;
+use crate::features::feats::FAVOURS_AT_HOME;
+use crate::flags::solmark::LANDED;
 use crate::game::Game;
 
 /// The favours asked so far. Their state is 0 unasked, 1 under way, 2 done.
 fn asked(g: &Game) -> Vec<usize> {
     (0..QUESTS.len()).filter(|&favour| g.quests[favour].0 > 0).collect()
+}
+
+/// How many there are to be asked. Those across the sea count once somebody has been there.
+fn to_be_asked(g: &Game) -> usize {
+    if g.flags[LANDED] {
+        QUESTS.len()
+    } else {
+        FAVOURS_AT_HOME
+    }
 }
 
 pub(super) fn keys(g: &mut Game, cursor: &mut usize, pad: &Pad, turn: &mut Turn) {
@@ -20,7 +31,7 @@ pub(super) fn draw(g: &Game, c: &mut Canvas, cursor: usize) {
     let asked = asked(g);
     blank(c, "Favours");
     let count = (0..QUESTS.len()).filter(|&favour| done(favour)).count();
-    c.text_right(308, 8, &format!("Done {count}/{}", QUESTS.len()), CREAM);
+    c.text_right(308, 8, &format!("Done {count}/{}", to_be_asked(g)), CREAM);
     c.panel(8, 24, 304, 120);
     c.panel(8, 148, 304, 86);
     if asked.is_empty() {
