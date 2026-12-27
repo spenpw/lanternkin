@@ -1,0 +1,63 @@
+# The second land
+
+A plan, not yet built. All names are working names.
+
+Decided on 27 December 2026: the player's team comes along, everything there is more advanced, and the land is larger than the
+first one.
+
+## Size
+
+| | So far, isles included | The second land |
+|---|---|---|
+| Outdoor ground | about 24,000 tiles | at least 36,000 |
+| Towns | 7 | 10, two of them cities like Lanternquay |
+| Beacons and Wardens | 3, and Lanternquay's | 8 |
+| New kin | 266 in all | at least 80 more |
+| Level cap | 50 | 80 |
+
+## Solmark
+
+It used to be the brightest country in the world. Now every lamp is out, and the Hush had nothing to do with it: the light was
+bought. Quart Marrable said that somebody across the water pays in advance. This is who.
+
+**The Nightwright** is building one lamp so great that no other will ever be needed. Town after town has sold its light for the
+promise of it. Some are glad they did. The lamp doesn't work, and only the Nightwright knows.
+
+## The country
+
+1. **The landing.** A cold coast, a harbour town that has forgotten what a lighthouse is for.
+2. **The river country.** Reeds, locks and houseboats. A town that floats, and moves.
+3. **The jungle.** Rope bridges, giant flowers, a town up in the trees.
+4. **The great desert.** The heart of it, four maps across: dunes, a buried city, an oasis town, a caravan that is somewhere else
+   every day. Hot by day and cold by night, with different kin in each.
+5. **The canyon.** A town built into both walls, and a railway between them.
+6. **The high mountains.** Snow, a monastery, caves of ice, a pass that opens late.
+7. **The glass sea.** Where the desert was once so bright that it melted.
+8. **The capital.** The biggest city in the game, dark from end to end, with the great lamp in the middle.
+
+## More advanced
+
+- Wild kin from about level 40 and Wardens from about 45 up to 75. Levels follow the player's team, as they do for latecomers now.
+- Full teams of six. Every Warden has a rule of their own, as the windows of the Shuttered Hall do.
+- Two-on-two battles are part of the story, not only an extra.
+- New moves for the higher levels, a third form for some kin that stop at two, and new field skills: to dig and to climb.
+- Puzzle halls before every Warden, longer than those at home.
+- A second Long Watch at the end.
+
+## Rules
+
+- The Second Candle sails once Tarnholm's story is over and Lanternquay is lit, and sails back whenever the player likes.
+- Nobody is ever stranded there: a hearth, flying and the ship home all work from the first town on.
+- Kin already owned stay useful. Nothing over there replaces the team that made the journey.
+- Old saves keep working.
+
+## Order of work
+
+Each step is a pull request of its own, and each can be played when it lands.
+
+1. **Room to grow.** Level cap 80, moves for the higher levels, all battles checked for fairness again.
+2. **The crossing.** The ship, a third page on the island map, the landing and the first town, the first new kin.
+3. **The river country and the jungle.** Wardens one to three.
+4. **The great desert.** Its four maps, the buried city, Wardens four and five.
+5. **The canyon and the mountains.** Wardens six and seven.
+6. **The glass sea and the capital.** The last Warden, the Nightwright, the ending, the second Long Watch.
