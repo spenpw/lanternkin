@@ -86,7 +86,7 @@ pub(super) const DOUTER_GLOAM: Keeper = who(
         "We used to get letters, you know. \"Well done\", in that lovely dark ink. It's only ever numbers now.",
     ],
     (1900, 88),
-    &[(290, 48), (282, 48), (196, 48), (287, 49), (234, 49)],
+    &[(290, 47), (282, 47), (196, 47), (287, 48), (234, 49)],
 );
 
 // ---------------------------------------------------------------- the Water Stair
@@ -100,7 +100,7 @@ pub(super) const LOCK_HAND_WEIR: Keeper = who(
         Well. I can't.",
     ],
     (2000, 88),
-    &[(240, 47), (286, 48), (242, 46), (283, 47), (282, 48)],
+    &[(240, 46), (286, 47), (242, 46), (283, 47), (282, 48)],
 );
 pub(super) const BARGE_BOY_TADGE: Keeper = who(
     "Barge-boy Tadge",
