@@ -95,16 +95,57 @@ fn from_roster(id: usize, row: &Row, from: u8) -> Species {
     }
 }
 
-/// Every (level, move) of a kin, with those of whatever it grew from.
+/// Every (level, move) of a kin, with those of whatever it grew from. What it learns past level 50 is its own.
 pub fn learnset(kind: usize) -> Vec<(u8, u8)> {
+    let mut lessons = lessons_so_far(kind);
+    lessons.extend(late_lessons(kind));
+    lessons
+}
+
+/// The same up to level 50.
+fn lessons_so_far(kind: usize) -> Vec<(u8, u8)> {
     let grows_into_it = |young: &Species| {
         young.evo.is_some_and(|(_, into)| into as usize == kind)
             || young.alt.iter().any(|(_, into)| *into as usize == kind)
     };
-    let mut lessons = SPECIES.iter().position(grows_into_it).map_or(vec![], learnset);
+    let mut lessons = SPECIES.iter().position(grows_into_it).map_or(vec![], lessons_so_far);
     lessons.extend_from_slice(&SPECIES[kind].learn);
     lessons.sort_by_key(|(level, _)| *level);
     lessons
+}
+
+/// What every kin learns past level 50, by its own types only, whatever it was before: something mighty of its second
+/// type, if it has one, and then all three of its first. The earliest comes after 50, so that a team which finished
+/// Tarnholm's story still meets its foes there as they always were.
+fn late_lessons(kind: usize) -> Vec<(u8, u8)> {
+    let species = &SPECIES[kind];
+    let late = (kind % 3) as u8;
+    let [reliable, mighty, greatest] = mastery(species.ty);
+    let second = species.ty2.map(|ty| (51 + late, mastery(ty)[1]));
+    second
+        .into_iter()
+        .chain([(56 + late, reliable), (64 + late, mighty), (74 + late, greatest)])
+        .collect()
+}
+
+/// Whether this is one of the moves that no kin learns before level 51.
+pub fn is_late_move(id: u8) -> bool {
+    mastery(MOVES[id as usize].ty).contains(&id)
+}
+
+/// The three moves of each type that are only learned past level 50, in the order they come.
+fn mastery(ty: Ty) -> [u8; 3] {
+    match ty {
+        Plain => [105, 106, 107],
+        Moss => [108, 109, 110],
+        Ember => [111, 112, 113],
+        Tide => [114, 115, 116],
+        Gale => [117, 118, 119],
+        Stone => [120, 121, 122],
+        Spark => [123, 124, 125],
+        Gloom => [126, 127, 128],
+        Glow => [129, 130, 131],
+    }
 }
 
 /// Heartstone changes: (from, stone, into).

@@ -10,7 +10,7 @@ use crate::engine::gfx::*;
 use crate::features::Feature;
 use crate::game::{Event, Game};
 use crate::kin::Kin;
-use crate::story::grown;
+use crate::story::{grown, HOME_TOP};
 use crate::world::maps::{self, Entity::*, *};
 use crate::world::patches::Patch;
 
@@ -221,11 +221,24 @@ impl Hall {
     }
 }
 
-/// The same kin as it steps up to a window: at the Hall's level, rested, and with the moves that go with that.
+/// Whether it uses anything that would be too much for the windows.
+fn overgrown(kin: &Kin) -> bool {
+    kin.moves.iter().any(|id| is_late_move(*id))
+}
+
+/// The same kin as it steps up to a window: at the Hall's level, rested, and with the moves that go with that. In the
+/// place of a move from past level 50 comes one that it used before.
 fn copy(kin: &Kin) -> Kin {
     let mut copy = kin.clone();
     if kin.level < LEVEL {
         copy.moves = Kin::new(kin.kind, LEVEL).moves;
+    } else if overgrown(kin) {
+        copy.moves.retain(|id| !is_late_move(*id));
+        for id in Kin::new(kin.kind, HOME_TOP).moves {
+            if copy.moves.len() < kin.moves.len() && !copy.moves.contains(&id) {
+                copy.moves.push(id);
+            }
+        }
     }
     (copy.level, copy.xp, copy.status) = (LEVEL, 0, Status::Fine);
     copy.hp = copy.max_hp();
@@ -275,17 +288,22 @@ impl Game {
 
     /// Whom the player sends: the first ones that may, out of the party and then the lodge.
     pub(crate) fn window_team(&self, window: usize) -> Vec<Kin> {
+        if WINDOWS[window].who == Who::Lent {
+            return self.drawn(window, WINDOWS[window].size, false);
+        }
+        self.may_go_in(window).map(copy).collect()
+    }
+
+    /// Those of the player's own who would step up to a window that lends nobody.
+    fn may_go_in(&self, window: usize) -> impl Iterator<Item = &Kin> {
         let rules = &WINDOWS[window];
         let colour = self.colour();
-        let may = |kin: &&Kin| match rules.who {
+        let may = move |kin: &&Kin| match rules.who {
             Who::Small => small(kin.kind),
             Who::Colour => kin.species().types().contains(&colour),
             _ => true,
         };
-        if rules.who == Who::Lent {
-            return self.drawn(window, rules.size, false);
-        }
-        self.party.iter().chain(&self.lodge).filter(may).take(rules.size).map(copy).collect()
+        self.party.iter().chain(&self.lodge).filter(may).take(rules.size)
     }
 
     pub(crate) fn window_is_for_pairs(&self, window: usize) -> bool {
@@ -348,6 +366,11 @@ impl Game {
                 _ => names.concat(),
             };
             self.say(&format!("You'd send {names}. Whoever comes first in your party goes first."));
+            if self.may_go_in(window).any(overgrown) {
+                self.say(
+                    "Whatever they learned past level 50 won't fit through the window. They'll use an older move.",
+                );
+            }
         }
         let theirs = self.drawn(window, team.len(), true);
         self.events
@@ -523,10 +546,14 @@ mod tests {
     #[test]
     fn they_are_hard_but_fair() {
         let party = [(1, 40), (17, 20), (39, 30), (11, 20), (67, 40), (91, 40), (0, 9), (2, 9), (6, 9), (3, 20)];
+        // Nobody gets more out of the Hall for having grown far past it.
+        let champions = party.map(|(kind, _)| (kind, 80));
         let mut off = vec![];
-        for (window, rules) in WINDOWS.iter().enumerate() {
+        for (party, (window, rules)) in
+            [party, champions].iter().flat_map(|p| WINDOWS.iter().enumerate().map(move |w| (p, w)))
+        {
             let (mut won, mut of) = (0, 0);
-            let mut g = here(&party);
+            let mut g = here(party);
             for round in 0..240 {
                 g.village.pass(600);
                 let mine = g.window_team(window);

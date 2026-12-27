@@ -1,7 +1,7 @@
 //! Rekindled rivals: a keeper you have beaten rests a few days, then relights their lantern and would like another go.
 //! Nobody steps out in front of you for it. A rematch changes nothing but coins, glow and when the next one is.
 //! A day here is a market day in the village, so time passes by doing things and never by waiting or loading.
-use crate::battle::{Foe, Kin, MAX_LEVEL};
+use crate::battle::{Foe, Kin};
 use crate::data::*;
 use crate::engine::gfx::*;
 use crate::features::village::Village;
@@ -9,6 +9,7 @@ use crate::features::{hooks, Feature};
 pub use crate::flags::rekindle::*;
 use crate::game::Figure;
 use crate::game::{Event, Game};
+use crate::story::{ceiling, second_best, HOME_TOP};
 use crate::world::maps::*;
 
 pub static FEATURE: Feature = Feature {
@@ -100,7 +101,8 @@ fn warden(k: usize) -> bool {
 }
 
 /// How far a rematch may grow at each step of the story: level, team size and skill, by beacons lit plus the ending.
-const TOP: [i32; 5] = [12, 18, 24, 42, MAX_LEVEL as i32];
+/// After that the level goes on rising with a player past `HOME_TOP`.
+const TOP: [u8; 5] = [12, 18, 24, 42, HOME_TOP];
 const TEAM: [usize; 5] = [2, 3, 4, 4, 5];
 const SKILL: [u32; 5] = [30, 45, 58, 68, 78];
 
@@ -144,11 +146,10 @@ impl Game {
         let (own, tier) = (KEEPERS[k].team, Village::tier(&self.flags) as usize);
         let was = own.iter().map(|t| t.1).max().unwrap_or(5) as i32;
         // Matched to your second strongest anywhere, so leaving the strong ones at the lodge gains nothing.
-        let mut mine: Vec<i32> = self.party.iter().chain(&self.lodge).map(|k| k.level as i32).collect();
-        mine.sort_by_key(|l| -l);
-        let you = mine.get(1).or(mine.first()).copied().unwrap_or(5);
-        let least = (was + 2).min(MAX_LEVEL as i32);
-        let top = (you + self.embers.wins(k).min(2)).clamp(least, TOP[tier].max(least));
+        let you = second_best(self.party.iter().chain(&self.lodge).map(|k| k.level)).unwrap_or(5);
+        let most = if TOP[tier] == HOME_TOP { ceiling(you) } else { TOP[tier] } as i32;
+        let least = was + 2;
+        let top = (you as i32 + self.embers.wins(k).min(2)).clamp(least, most.max(least));
         let mut team: Vec<(usize, i32)> = own.iter().map(|t| (t.0 as usize, top - (was - t.1 as i32).min(3))).collect();
         // Newcomers share a type with somebody already on the team and live wild where kin are no stronger than this.
         let size = TEAM[tier].min(self.party.len()).max(own.len());
@@ -174,7 +175,7 @@ impl Game {
         }
         team.into_iter()
             .map(|(kind, l)| {
-                let l = (l + self.difficulty as i32 * 2 - 2).clamp(2, MAX_LEVEL as i32);
+                let l = (l + self.difficulty as i32 * 2 - 2).clamp(2, ceiling(you) as i32);
                 let mut k = Kin::new(grown(kind, l) as _, l as u8);
                 if self.difficulty == 2 {
                     k.gift = [11; 4];

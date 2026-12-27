@@ -26,12 +26,13 @@
 //! reads as "a and b have happened, c has not". `Entity::Mist(when, text)` is fog that lifts. It all follows the flags at
 //! once.
 //!
-//! **A keeper.** Add a `Duel` with its flag, and `Entity::Keeper(flag, facing)` on a map. That's a whole keeper: they spot
-//! you, fight, pay, and stay beaten. The number is the flag; `data::keeper(flag)` finds anyone, old or new. Options:
-//! `friendly` (a loss costs nothing and nobody goes home), `late` (levels rise for a player who arrives late), `team`
-//! (when it depends on the player), `sky`, `sight: 0` (never starts it), `tune`, and `then`, which queues a scene after
-//! the win. `gates` makes a keeper wait for something. `lines` gives anyone already standing on a map new things to
-//! say. `target` is the win rate that `cargo test balance_report -- --nocapture` holds you to.
+//! **A keeper.** Add a `Duel` with its flag, and `Entity::Keeper(flag, facing)` on a map. That's a whole keeper: they
+//! spot you, fight, pay, and stay beaten. The number is the flag; `data::keeper(flag)` finds anyone, old or new.
+//! Options: `friendly` (a loss costs nothing and nobody goes home), `late` (levels rise for a player who arrives
+//! late), `again` (they rise only for one past level 50), `team` (when it depends on the player), `sky`, `sight: 0`
+//! (never starts it), `tune`, and `then`, which queues a scene after the win. `gates` makes a keeper wait for
+//! something. `lines` gives anyone already standing on a map new things to say. `target` is the win rate that
+//! `cargo test balance_report -- --nocapture` holds you to.
 //!
 //! **A scene.** `Entity::Actor(look, facing, f)` runs `f(g, spot)` when spoken to; `Entity::Thing(&thing)` is the same for
 //! objects. Queue what happens: `g.say("...")`, or `g.events.push_back(...)` with `Event::Ask`, `Give`, `Pay`, `Join`, `Wait`,
@@ -106,6 +107,8 @@ pub struct Duel {
     pub friendly: Option<&'static str>,
     /// Raises levels for players who come here late.
     pub late: bool,
+    /// Fought again and again, so that levels rise for players past level 50, but for nobody else. `late` does that too.
+    pub again: bool,
     /// The weather for this battle, whatever hangs over the place.
     pub sky: Option<Weather>,
     /// How many tiles away they notice the player. With 0 they wait to be spoken to.
@@ -126,6 +129,7 @@ impl Duel {
             team: None,
             friendly: None,
             late: false,
+            again: false,
             sky: None,
             sight: 4,
             pair: Pair::No,

@@ -1,6 +1,6 @@
 # The second land
 
-A plan, not yet built. All names are working names.
+A plan. Its first step is built, the rest is not. All names are working names.
 
 Decided on 27 December 2026: the player's team comes along, everything there is more advanced, and the land is larger than the
 first one.
@@ -55,7 +55,8 @@ promise of it. Some are glad they did. The lamp doesn't work, and only the Night
 
 Each step is a pull request of its own, and each can be played when it lands.
 
-1. **Room to grow.** Level cap 80, moves for the higher levels, all battles checked for fairness again.
+1. **Room to grow.** Done. Level cap 80, moves for the higher levels, all battles checked for fairness again. At home nobody
+   goes past level 50 before the player does: `HOME_TOP` in `src/story/teams.rs`.
 2. **The crossing.** The ship, a third page on the island map, the landing and the first town, the first new kin.
 3. **The river country and the jungle.** Wardens one to three.
 4. **The great desert.** Its four maps, the buried city, Wardens four and five.
