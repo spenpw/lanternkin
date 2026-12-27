@@ -134,8 +134,9 @@ impl Battle {
             .enumerate()
             .position(|(i, kin)| i >= from && kin.alive() && taken != Some(i));
         let Some(next) = next else { return self.leave(place) };
-        if let (FOE | FOE_TOO, Foe::Keeper(_)) = (place, self.foe) {
-            let (who, calls) = (self.rival(), if self.pair { "send in" } else { "calls on" });
+        if let (FOE | FOE_TOO, Foe::Keeper(_) | Foe::Window(_)) = (place, self.foe) {
+            let several = self.pair && matches!(self.foe, Foe::Keeper(_));
+            let (who, calls) = (self.rival(), if several { "send in" } else { "calls on" });
             self.say(format!("{who} {calls} {}!", self.theirs[next].name()));
         }
         self.enter(place, next);

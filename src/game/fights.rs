@@ -64,10 +64,17 @@ impl Game {
         let sky = self.battle_sky(foe);
         let pair = foe.flag().and_then(story::duel).map_or(Pair::No, |duel| duel.pair);
         let ally = if let Pair::With(who) = pair { Some(who(self)) } else { None };
-        let mine = std::mem::take(&mut self.party);
-        let mut battle = match pair {
-            Pair::No => Battle::under(sky, foe, mine, theirs),
-            Pair::Two | Pair::With(_) => Battle::pair(sky, foe, mine, theirs, ally),
+        let mut mine = std::mem::take(&mut self.party);
+        let mut two = !matches!(pair, Pair::No);
+        if let Foe::Window(window) = foe {
+            self.party = mine;
+            mine = self.window_team(window);
+            two = self.window_is_for_pairs(window);
+            self.resting = Some(std::mem::take(&mut self.party));
+        }
+        let mut battle = match two {
+            false => Battle::under(sky, foe, mine, theirs),
+            true => Battle::pair(sky, foe, mine, theirs, ally),
         };
         battle.edge = self.difficulty as i32 * 15 - 15;
         hooks::ready(self, &mut battle);
@@ -96,6 +103,13 @@ impl Game {
     }
 
     pub(super) fn end_fight(&mut self, mut battle: Battle) {
+        if let (Some(party), Foe::Window(window)) = (self.resting.take(), battle.foe) {
+            self.party = party;
+            hooks::time(self, 30);
+            self.synth.play(self.this_map().tune);
+            self.window_done(window, battle.over == Some(Outcome::Won));
+            return self.autosave();
+        }
         // An ally goes home with their own kin.
         battle.mine.truncate(battle.own().len());
         self.spoils(&battle.downed);
@@ -170,7 +184,7 @@ impl Game {
         }
     }
 
-    fn befriend(&mut self, mut kin: Kin) {
+    pub(crate) fn befriend(&mut self, mut kin: Kin) {
         let name = kin.name();
         if !std::mem::replace(&mut self.friend[kin.kind as usize], true) {
             self.say(&format!("{name}'s page was added to your journal!"));

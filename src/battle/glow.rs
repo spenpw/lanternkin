@@ -13,6 +13,9 @@ const WILD_LEAST: i32 = 70;
 impl Battle {
     /// Shares out what the foe that just fell at this place is worth, and tells about it.
     pub(super) fn award(&mut self, place: usize) {
+        if self.for_show {
+            return;
+        }
         let fallen = self.kin(place).kind;
         self.downed.push(fallen);
         let shares = self.shares(self.sides[place].at);

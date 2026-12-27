@@ -120,7 +120,7 @@ impl Battle {
         if holds_on {
             self.say(format!("{foe_label} holds on by its Last Wick!"));
         }
-        let match_up = self.kin(foe).species().takes(mv.ty);
+        let match_up = self.match_up(self.kin(foe), mv.ty);
         if match_up > 1.0 {
             self.say("It burns bright! Strong match-up.");
         }

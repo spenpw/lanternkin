@@ -56,6 +56,7 @@ impl Battle {
             Foe::Keeper(who) => keeper(who).map_or(50, |k| k.skill),
             Foe::Boss => 85,
             Foe::Rare(_) => 70,
+            Foe::Window(_) => 45,
             Foe::Trial(round) => (45 + round * 3).min(95),
         };
         (skill as i32 + if self.foe.wild() { 0 } else { self.edge }).clamp(5, 98) as u32
@@ -74,10 +75,10 @@ impl Battle {
         if self.pair || skill < 60 || self.foe_swaps >= 2 || self.foe.wild() {
             return None;
         }
-        let you = self.kin(PLAYER).species();
+        let you = self.kin(PLAYER);
         let match_up = |kin: &Kin| {
-            let gives = kin.species().types().iter().map(|t| you.takes(*t)).fold(0.0, f32::max);
-            let takes = you.types().iter().map(|t| kin.species().takes(*t)).fold(0.0, f32::max);
+            let gives = kin.species().types().iter().map(|t| self.match_up(you, *t)).fold(0.0, f32::max);
+            let takes = you.species().types().iter().map(|t| self.match_up(kin, *t)).fold(0.0, f32::max);
             gives - takes
         };
         let now = match_up(self.kin(FOE));

@@ -371,7 +371,7 @@ impl Arena {
 
     pub fn tune(&self) -> Tune {
         match self.battle.foe {
-            Foe::Wild | Foe::Trial(_) => Tune::Battle,
+            Foe::Wild | Foe::Trial(_) | Foe::Window(_) => Tune::Battle,
             Foe::Rare(_) | Foe::Boss => Tune::Hush,
             Foe::Keeper(who) => crate::story::tune(who),
         }

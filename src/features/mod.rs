@@ -33,6 +33,7 @@ pub mod flame;
 pub mod friendship;
 pub mod garden;
 pub mod gather;
+pub mod hall;
 pub mod hearth;
 pub(crate) mod hooks;
 pub mod leaf;
@@ -90,6 +91,7 @@ static FEATURES: &[&Feature] = &[
     &nursery::FEATURE,
     &hearth::FEATURE,
     &garden::FEATURE,
+    &hall::FEATURE,
     &pairs::FEATURE,
     &feats::PAGE,
     #[cfg(test)]

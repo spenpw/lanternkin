@@ -28,6 +28,8 @@ pub enum Foe {
     Rare(usize),
     /// A round of the endless trial.
     Trial(u32),
+    /// Behind one of the windows of the Shuttered Hall.
+    Window(usize),
 }
 
 impl Foe {
@@ -152,6 +154,10 @@ pub struct Battle {
     pub reveal: bool,
     /// How well lanterns work, in per cent. With 0 they don't: this one can't be befriended.
     pub warmth: i32,
+    /// Strong types are weak, and weak ones strong.
+    pub turned: bool,
+    /// Nobody learns anything from it.
+    pub for_show: bool,
 }
 
 const MAX_FOCUS: i32 = 6;
@@ -223,6 +229,8 @@ impl Battle {
             ration: None,
             reveal: false,
             warmth: 100,
+            turned: false,
+            for_show: false,
         }
     }
 
@@ -233,6 +241,10 @@ impl Battle {
             self.say("Something glitters...");
         }
         self.say(match foe {
+            Foe::Window(_) if self.sides[FOE_TOO].out => {
+                format!("The shutter flies open! There stand {name} and {}!", self.kin(FOE_TOO).name())
+            }
+            Foe::Window(_) => format!("The shutter flies open! There stands {name}!"),
             Foe::Keeper(_) if self.sides[FOE_TOO].out => {
                 format!("{} call on {name} and {}!", self.rival(), self.kin(FOE_TOO).name())
             }
@@ -363,6 +375,7 @@ impl Battle {
     fn rival(&self) -> String {
         match self.foe {
             Foe::Keeper(who) => keeper(who).map_or("Someone", |keeper| keeper.name).into(),
+            Foe::Window(_) => "The Hall".into(),
             _ => "The trial".into(),
         }
     }
