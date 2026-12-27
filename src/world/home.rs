@@ -16,7 +16,7 @@ const HEARTH: &[&str] = &[
     "||||||1|||||||",
 ];
 
-pub(super) static DRAWN: &[Map] = &[
+pub static DRAWN: &[Map] = &[
     Map {
         name: "Wickhollow",
         biome: Biome::Meadow,

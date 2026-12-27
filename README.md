@@ -24,7 +24,7 @@ Saves live in `~/.local/share/lanternkin` (Linux), `%APPDATA%\Lanternkin` (Windo
 | Where | What |
 |---|---|
 | `src/game/` | the game loop: walking, talking, events, saving, drawing a frame |
-| `core/` | what every edition of the game shares: battle rules, kin, and the tables of species, moves, items, keepers and favours |
+| `core/` | what every edition of the game shares: battle rules, kin, and the tables of species, moves, items, keepers and favours. Lite's story and save are here too |
 | `src/battle/` | the battle screen |
 | `src/menus/` | the main menu and its pages |
 | `src/features/` | everything that plugs into the game: pastimes, puzzles, field skills, lessons, the bicycle, Candlewood and so on |

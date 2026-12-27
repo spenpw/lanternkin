@@ -10,7 +10,7 @@ const BUBBLE: Rgb = 0xc8f0ff;
 pub(super) fn floor(g: &Game, c: &mut Canvas, t: i32) {
     if g.map == SOUND {
         for (x, y) in "OU".chars().filter_map(|mark| g.this_map().find(mark)) {
-            let swell = (t / 40 % 2) as i32;
+            let swell = t / 40 % 2;
             let (x, y) = (x * T + 8, y * T + 8);
             c.ellipse(x, y, 17 + swell, 11, 0x1c3f78, 0.45);
             c.ellipse(x, y, 13, 8 + swell, 0x142c5c, 0.6);
@@ -142,7 +142,7 @@ pub(super) fn air(g: &Game, c: &mut Canvas) {
     c.panel(6, H - 24, 10 * 9 + 12, 18);
     for i in 0..BREATH / 5 {
         let (x, y) = ((13 + i * 9) * RES, (H - 18) * RES);
-        let low = full <= 3 && g.ticks / 12 % 2 == 0;
+        let low = full <= 3 && (g.ticks / 12).is_multiple_of(2);
         let colour = if i >= full {
             0x3a3a5c
         } else if low {

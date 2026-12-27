@@ -6,14 +6,7 @@ pub use crate::flags::{item_flag, world::*, N_FLAGS};
 use crate::game::Game;
 use std::sync::LazyLock;
 
-pub const UP: u8 = 0;
-pub const DOWN: u8 = 1;
-pub const LEFT: u8 = 2;
-pub const RIGHT: u8 = 3;
-
-pub fn delta(d: u8) -> (i32, i32) {
-    [(0, -1), (0, 1), (-1, 0), (1, 0)][d as usize & 3]
-}
+pub use lanternkin_core::walk::{delta, solid, wild_tile, DOWN, LEFT, RIGHT, UP};
 
 /// What somebody says, by what has happened: flags and words. The last flag that is up counts.
 pub type Lines = &'static [(usize, &'static str)];
@@ -289,14 +282,6 @@ impl Map {
     pub fn find(&self, c: char) -> Option<(i32, i32)> {
         self.rows.iter().enumerate().find_map(|(y, r)| r.find(c).map(|x| (x as i32, y as i32)))
     }
-}
-
-pub fn solid(c: char) -> bool {
-    !".,:\"_rxosu=nDVq".contains(c)
-}
-
-pub fn wild_tile(c: char) -> bool {
-    "\"un".contains(c)
 }
 
 #[cfg(test)]
