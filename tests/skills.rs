@@ -377,6 +377,7 @@ fn lessons() -> Vec<usize> {
     [F_START, F_BEACON, F_BEACON + 1, F_BEACON + 2, F_END]
         .into_iter()
         .chain((0..N_SKILLS).map(|k| F_SKILL + k))
+        .chain([flags::deeps::DIVE, flags::deeps::CALM])
         .collect()
 }
 
