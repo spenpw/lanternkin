@@ -32,8 +32,8 @@ pub const N_BATTLE: usize = 6;
 
 #[rustfmt::skip]
 pub const ITEMS: &[Item] = &[
-    it("Dewdrop", 60, "Restores 25 HP to one kin."),
-    it("Honeyglow", 180, "Restores 70 HP to one kin."),
+    it("Dewdrop", 60, "Restores 25 HP, and more past level 50."),
+    it("Honeyglow", 180, "Restores 70 HP, and more past level 50."),
     it("Clear Balm", 80, "Cures scorch, chill, snooze and daze."),
     it("Emberseed", 300, "Rekindles a guttered kin with half its HP."),
     it("Paper Lantern", 80, "Offer it to a wild kin to befriend it. Works best on tired kin."),

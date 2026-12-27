@@ -228,7 +228,9 @@ fn old_saves_get_their_rivals_back_a_few_at_a_time() {
 #[test]
 fn teams_match_the_story_and_the_player() {
     for (tier, top) in [(1, 18), (2, 24), (3, 42), (4, 50)] {
-        for lvl in [5u8, 15, 25, 35, 50] {
+        for lvl in [5u8, 15, 25, 35, 50, 65, 80] {
+            // Once the story is over they keep up with whoever goes on past 50.
+            let top = if tier == 4 { top.max(lvl as i32) } else { top };
             for k in 0..KEEPERS.len() {
                 let mut g = Game::new(5, None);
                 g.party = vec![Kin::new(3, lvl); 5];
@@ -280,7 +282,7 @@ fn teams_match_the_story_and_the_player() {
 fn rematches_are_a_fair_fight() {
     let mut r = Rng(77);
     let mut out = vec![];
-    for (tier, lvl) in [(1usize, 15u8), (2, 21), (3, 32), (4, 46)] {
+    for (tier, lvl) in [(1usize, 15u8), (2, 21), (3, 32), (4, 46), (4, 60), (4, 70), (4, 80)] {
         let (mut won, mut n) = (0, 0);
         for k in 0..KEEPERS.len() {
             if KEEPERS[k].team.iter().map(|t| t.1).max().unwrap() + 2 > lvl {
@@ -330,8 +332,8 @@ fn rematches_are_a_fair_fight() {
                 won += (b.over == Some(Outcome::Won)) as i32;
             }
         }
-        out.push((tier, won * 100 / n));
+        out.push((lvl, won * 100 / n));
     }
-    eprintln!("rematches won by tier: {out:?}");
+    eprintln!("rematches won by level: {out:?}");
     assert!(out.iter().all(|o| (50..=97).contains(&o.1)), "{out:?}");
 }

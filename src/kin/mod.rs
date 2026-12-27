@@ -6,7 +6,7 @@ use crate::data::*;
 use crate::engine::rng::Rng;
 use crate::features::friendship;
 
-pub const MAX_LEVEL: u8 = 50;
+pub const MAX_LEVEL: u8 = 80;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Kin {
@@ -166,9 +166,11 @@ impl Kin {
     }
 
     pub fn apply(&mut self, item: usize) {
+        // What mends a good part of a kin of level 50 should do so for a larger one as well.
+        let larger = (self.level as i32 - 50).max(0);
         match item {
-            DEW => self.hp = (self.hp + 25).min(self.max_hp()),
-            HONEY => self.hp = (self.hp + 70).min(self.max_hp()),
+            DEW => self.hp = (self.hp + 25 + larger / 2).min(self.max_hp()),
+            HONEY => self.hp = (self.hp + 70 + larger).min(self.max_hp()),
             BALM => self.status = Status::Fine,
             EMBERSEED => self.hp = self.max_hp() / 2,
             _ => {}

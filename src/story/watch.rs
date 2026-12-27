@@ -89,6 +89,7 @@ const fn who(
 const DUELS: &[Duel] = &[
     Duel {
         sight: 0,
+        again: true,
         sky: Some(Weather::Rain),
         tune: Some(Tune::Warden),
         ..Duel::new(
@@ -113,6 +114,7 @@ const DUELS: &[Duel] = &[
     },
     Duel {
         sight: 0,
+        again: true,
         sky: Some(Weather::Fog),
         tune: Some(Tune::Warden),
         ..Duel::new(
@@ -136,6 +138,7 @@ const DUELS: &[Duel] = &[
     },
     Duel {
         sight: 0,
+        again: true,
         sky: Some(Weather::Sun),
         tune: Some(Tune::Warden),
         ..Duel::new(
@@ -161,6 +164,7 @@ const DUELS: &[Duel] = &[
     },
     Duel {
         sight: 0,
+        again: true,
         sky: Some(Weather::Gale),
         tune: Some(Tune::Warden),
         ..Duel::new(
@@ -186,6 +190,7 @@ const DUELS: &[Duel] = &[
     },
     Duel {
         sight: 0,
+        again: true,
         sky: Some(Weather::Clear),
         tune: Some(Tune::Hush),
         team: Some(nana_team),
@@ -1717,6 +1722,7 @@ mod tests {
         let r = &mut Rng(77);
         let mut g = Game::new(1, None);
         g.story.first = Some(first);
+        g.party = vec![Kin::new(first, level); 6];
         let teams: Vec<(Foe, Weather, Vec<(u16, u8)>)> =
             DUELS.iter().map(|d| (Foe::Keeper(d.flag), d.sky.unwrap(), d.line_up(&g))).collect();
         let mut past = [0u32; 5];
@@ -1730,7 +1736,7 @@ mod tests {
                     };
                     let mut k = Kin::new(grown(kind, level), level);
                     if trained {
-                        k.train = [20, 20, level.saturating_sub(40).min(20), 0];
+                        k.train = [20, 20, level.saturating_sub(40).min(20), level.saturating_sub(60)];
                         k.charm = [WHETSTONE, OAK_BUTTON, WARM_STONE, LAST_WICK, PRISM, FOCUS_KNOT][i];
                         k.hp = k.max_hp();
                     }
@@ -1781,7 +1787,7 @@ mod tests {
 
     #[test]
     fn the_whole_watch_is_a_fair_night() {
-        for (level, trained) in [(48, false), (46, true), (48, true), (50, true)] {
+        for (level, trained) in [(48, false), (46, true), (48, true), (50, true), (60, true), (70, true), (80, true)] {
             for first in [0, 2, 4] {
                 let p = climbs(level, trained, first);
                 eprintln!(
@@ -1790,6 +1796,10 @@ mod tests {
                 );
                 if (level, trained) == (48, true) {
                     assert!((35..=55).contains(&p[4]), "first kin {first}: {}% see the sun, not 35 to 55", p[4]);
+                }
+                // Neither a walk nor hopeless for those who come back from further on.
+                if level > 50 {
+                    assert!((25..=85).contains(&p[4]), "level {level}, first kin {first}: {}% see the sun", p[4]);
                 }
             }
         }

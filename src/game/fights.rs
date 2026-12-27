@@ -5,8 +5,8 @@ use crate::data::{keeper, mat_of, Goal, Weather, MATS, N_COMMON, QUESTS, SPECIES
 use crate::engine::audio::Tune;
 use crate::features::hooks;
 use crate::game::{Event, Game, Mode, N_CHARMS};
-use crate::kin::{Kin, MAX_LEVEL};
-use crate::story::{self, Duel, Pair};
+use crate::kin::Kin;
+use crate::story::{self, ceiling, second_best, Duel, Pair};
 use crate::world::maps::{Biome, F_BEACON, F_END};
 
 /// Most kin that travel together.
@@ -23,10 +23,11 @@ fn friendly(foe: Foe) -> Option<&'static Duel> {
 impl Game {
     /// A rival's team, nudged by the difficulty setting.
     pub(crate) fn rivals(&self, team: &[(u16, u8)]) -> Vec<Kin> {
+        let top = ceiling(second_best(self.party.iter().map(|kin| kin.level)).unwrap_or(0)) as i32;
         team.iter()
             .map(|&(kind, level)| {
                 let nudge = if level < 6 { 0 } else { self.difficulty as i32 * 2 - 2 };
-                let mut kin = Kin::new(kind, (level as i32 + nudge).clamp(2, MAX_LEVEL as i32) as u8);
+                let mut kin = Kin::new(kind, (level as i32 + nudge).clamp(2, top) as u8);
                 if self.difficulty == 2 {
                     kin.gift = [11; 4];
                     kin.hp = kin.max_hp();
@@ -38,8 +39,8 @@ impl Game {
 
     /// Each round of the trial brings more kin, stronger ones, and in the end the grown forms.
     pub(super) fn trial_team(&mut self, round: u32) -> Vec<Kin> {
-        let best = self.party.iter().map(|kin| kin.level).max().unwrap_or(5) as i32;
-        let level = (best - 4 + round as i32 / 2).clamp(5, MAX_LEVEL as i32) as u8;
+        let best = self.party.iter().map(|kin| kin.level).max().unwrap_or(5);
+        let level = (best as i32 - 4 + round as i32 / 2).clamp(5, ceiling(best) as i32) as u8;
         let suits = |kind: usize| {
             let species = &SPECIES[kind];
             let young = species.evo.is_none_or(|(at, _)| at > level);
@@ -275,5 +276,87 @@ impl Game {
             format!("Round {round} is yours. The next lamp is lit. Go on?"),
             vec![Event::Fight(Foe::Trial(round + 1), team)],
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::battle::Action;
+    use crate::data::{HONEY, MOVES};
+
+    fn with(party: &[(u16, u8)]) -> Game {
+        let mut g = Game::new(3, None);
+        g.party = party.iter().map(|&(kind, level)| Kin::new(kind, level)).collect();
+        g
+    }
+
+    /// What a rival written at these levels brings, on each difficulty.
+    fn levels(party: &[(u16, u8)], written: u8) -> [u8; 3] {
+        let mut g = with(party);
+        [0, 1, 2].map(|difficulty| {
+            g.difficulty = difficulty;
+            g.rivals(&[(25, written)])[0].level
+        })
+    }
+
+    #[test]
+    fn nobody_at_home_goes_past_fifty_before_the_player_does() {
+        for party in [[(3, 12), (1, 12)], [(3, 50), (1, 50)], [(3, 80), (1, 50)]] {
+            assert_eq!(levels(&party, 50), [48, 50, 50]);
+            assert_eq!(levels(&party, 40), [38, 40, 42]);
+        }
+        assert_eq!(levels(&[(3, 80), (1, 70)], 68), [66, 68, 70]);
+        assert_eq!(levels(&[(3, 80), (1, 80)], 80), [78, 80, 80]);
+        let mut top = |level: u8| with(&[(3, level)]).trial_team(90)[0].level;
+        assert_eq!([10, 40, 50, 51, 70, 80].map(&mut top), [50, 50, 50, 51, 70, 80]);
+    }
+
+    /// How many rounds of the trial a simple player lasts, on average.
+    fn lasts(level: u8) -> f32 {
+        const TRIES: u64 = 60;
+        let mut rounds = 0;
+        for n in 0..TRIES {
+            let mut g = with(&[50, 59, 65, 68, 71, 56].map(|kind| (story::grown(kind, level), level)));
+            g.rng = crate::engine::rng::Rng(n * 97 + 5);
+            let (mut dice, mut honey) = (crate::engine::rng::Rng(n * 31 + 7), 10);
+            for round in 1.. {
+                let mut battle = Battle::new(Foe::Trial(round), g.party.clone(), g.trial_team(round));
+                while battle.over.is_none() {
+                    if battle.need_swap {
+                        battle.send_in(battle.mine.iter().position(|kin| kin.alive()).unwrap());
+                        continue;
+                    }
+                    let me = battle.kin(0);
+                    let best = (0..me.moves.len())
+                        .filter(|&slot| battle.affordable(0, slot))
+                        .max_by_key(|&slot| battle.estimate(0, &MOVES[me.moves[slot] as usize]) as i32);
+                    let action = if me.hp * 3 < me.max_hp() && honey > 0 {
+                        honey -= 1;
+                        Action::Item(HONEY, battle.sides[0].at)
+                    } else {
+                        best.map_or(Action::Brace, Action::Move)
+                    };
+                    battle.turn(action, &mut dice);
+                    battle.steps.clear();
+                }
+                g.party = battle.mine.clone();
+                if battle.over != Some(Outcome::Won) {
+                    break;
+                }
+                rounds += 1;
+                g.won_round(round);
+                let lead = g.party.iter().position(|kin| kin.alive()).unwrap();
+                g.party.swap(0, lead);
+            }
+        }
+        rounds as f32 / TRIES as f32
+    }
+
+    #[test]
+    fn the_trial_is_as_long_at_eighty_as_at_fifty() {
+        let rounds = [50, 60, 70, 80].map(lasts);
+        eprintln!("rounds of the trial at level 50, 60, 70 and 80: {rounds:?}");
+        assert!(rounds[1..].iter().all(|now| (0.7..1.4).contains(&(now / rounds[0]))), "{rounds:?}");
     }
 }

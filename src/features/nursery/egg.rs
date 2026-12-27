@@ -1,5 +1,5 @@
 //! Who gets on with whom, and what a baby takes from its parents.
-use crate::data::{learnset, MOVES, N_COMMON, SPECIES, TEMPERS};
+use crate::data::{is_late_move, learnset, MOVES, N_COMMON, SPECIES, TEMPERS};
 use crate::engine::rng::Rng;
 use crate::kin::Kin;
 
@@ -7,7 +7,7 @@ use crate::kin::Kin;
 pub(super) const COMES: i32 = 400;
 const HATCHES: i32 = 500;
 const LEVEL: u8 = 5;
-/// The strongest move a baby can pick up by the fire.
+/// The strongest move a baby can pick up by the fire. Those that a kin learns past level 50 are too much for it anyway.
 const STRONGEST: i32 = 70;
 /// There is only one of each of these, and there will never be a small one.
 const LEGENDS: [u16; 6] = [24, 25, 48, 49, 250, 253];
@@ -52,7 +52,8 @@ impl Egg {
         let shown: Vec<u8> = a.moves.iter().chain(&b.moves).copied().collect();
         let new: Vec<u8> = shown
             .into_iter()
-            .filter(|id| !grown.contains(id) && (1..=STRONGEST).contains(&MOVES[*id as usize].power))
+            .filter(|id| !grown.contains(id) && !is_late_move(*id))
+            .filter(|id| (1..=STRONGEST).contains(&MOVES[*id as usize].power))
             .collect();
         let gild = rng.below(if a.gild || b.gild { 40 } else { 200 }) == 0;
         Egg {

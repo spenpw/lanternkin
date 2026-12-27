@@ -70,6 +70,12 @@ const SWEEPING: &[&str] = &[
     "Prism Flash",
     "Dawnburst",
     "Noonday",
+    "Whole Herd",
+    "Second Sunset",
+    "Seventh Wave",
+    "Roof Lifter",
+    "Longest Night",
+    "Hundred Lanterns",
 ];
 
 /// Songs, fresh air and encouragement.
@@ -195,4 +201,32 @@ pub const MOVES: &[Move] = &[
     m("Trickle Charge", Spark, 0, 3, 100, Effect::Mend(45), "Tops itself up to mend wounds."),
     m("Kettle Steam", Tide, 52, 2, 95, Effect::Inflict(Status::Scorch, 40), "Whistling steam that often scorches."),
     m("Bedrock", Stone, 0, 3, 100, Effect::Mend(45), "Sits very still to mend wounds."),
+    // Only learned past level 50, by the kin that species.rs says: one to rely on, one mighty, one that takes all Focus.
+    m("Old Habit", Plain, 66, 2, 100, Effect::None, "Done it a thousand times. Still works."), // 105
+    m("Long Way Home", Plain, 100, 4, 92, Effect::Raise(1, 1), "Every mile of it at once. Raises own Guard."),
+    m("Whole Herd", Plain, 132, 6, 88, Effect::None, "This time it really is many."),
+    m("Nettle Kiss", Moss, 62, 2, 100, Effect::Lower(0, 1), "Fond, but regrettable. Lowers Attack."),
+    m("Hedge Maze", Moss, 98, 4, 92, Effect::Lower(2, 1), "The way out is through. Lowers Speed."),
+    m("Thousand Rings", Moss, 124, 6, 88, Effect::Drain, "Every year of the oak. Heals by half."), // 110
+    m("Poker Jab", Ember, 65, 2, 100, Effect::Inflict(Status::Scorch, 20), "Straight from the grate. May scorch."),
+    m("Chimney Fire", Ember, 106, 4, 90, Effect::None, "Nobody swept it. Everybody is sorry."),
+    m("Second Sunset", Ember, 130, 6, 88, Effect::Inflict(Status::Scorch, 40), "One a day was plenty. Often scorches."),
+    m("Cold Shoulder", Tide, 62, 2, 100, Effect::Inflict(Status::Chill, 30), "A wet one, too. May chill."),
+    m("Spring Tide", Tide, 98, 4, 92, Effect::Raise(2, 1), "The moon leans in. Raises own Speed."), // 115
+    m("Seventh Wave", Tide, 134, 6, 88, Effect::None, "The other six were good manners."),
+    m("Crosswind", Gale, 68, 2, 95, Effect::None, "Comes from where you weren't looking."),
+    m("Loose Shutters", Gale, 98, 4, 92, Effect::Inflict(Status::Daze, 25), "Bang, bang, all night long. May daze."),
+    m("Roof Lifter", Gale, 138, 6, 85, Effect::None, "Somewhere, a chimney waves goodbye."),
+    m("Doorstop", Stone, 64, 2, 100, Effect::Lower(2, 1), "Nobody gets past it. Lowers Speed."), // 120
+    m("Arch Fall", Stone, 98, 4, 92, Effect::Lower(1, 1), "Someone took the middle one. Lowers Guard."),
+    m("Mountain's Reply", Stone, 140, 6, 84, Effect::None, "You shouted at it. It has thought it over."),
+    m("Loose Wire", Spark, 62, 2, 100, Effect::Inflict(Status::Daze, 25), "Don't touch it. Oh. May daze."),
+    m("Twice Struck", Spark, 108, 4, 88, Effect::None, "Lightning does, as it turns out."),
+    m("Grand Circuit", Spark, 130, 6, 90, Effect::Raise(2, 1), "Round the world and back. Raises own Speed."), // 125
+    m("Cellar Door", Gloom, 61, 2, 100, Effect::Lower(1, 1), "It was shut a moment ago. Lowers Guard."),
+    m("Borrowed Dream", Gloom, 92, 4, 92, Effect::Drain, "You won't get it back. Heals by half."),
+    m("Longest Night", Gloom, 130, 6, 90, Effect::Lower(0, 1), "It is in no hurry. Lowers Attack."),
+    m("Window Light", Glow, 66, 2, 100, Effect::None, "Somebody left it on for you."),
+    m("Golden Hour", Glow, 94, 4, 92, Effect::Raise(0, 1), "Everyone looks their best. Raises Attack."), // 130
+    m("Hundred Lanterns", Glow, 134, 6, 88, Effect::None, "All of them lit, and all of them yours."),
 ];

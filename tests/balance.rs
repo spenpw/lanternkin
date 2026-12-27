@@ -62,6 +62,11 @@ fn play_pair(g: &Game, d: &story::Duel, theirs: &[(u16, u8)], teams: &[Vec<(u16,
     (((wins * 100 + ROUNDS / 2) / ROUNDS) as u32, turns as f32 / ROUNDS as f32)
 }
 
+/// Parties of well-grown kin, the strongest of this level.
+fn peers(top: u8, n: usize) -> Vec<Vec<(u16, u8)>> {
+    (0..8).map(|p| (0..n).map(|j| grown(top - (j as u8).div_ceil(2), p + j * 3)).collect()).collect()
+}
+
 /// A well-grown kin of this level.
 fn grown(lvl: u8, pick: usize) -> (u16, u8) {
     (story::grown([50, 59, 65, 68, 71, 56, 62, 98][pick % 8], lvl), lvl)
@@ -120,9 +125,6 @@ fn balance_report() {
         &[(1, 25), (17, 25), (11, 24), (3, 24)],
     ];
     let top = |t: &[(u16, u8)]| t.iter().map(|k| k.1).max().unwrap();
-    let peers = |top: u8, n: usize| -> Vec<Vec<(u16, u8)>> {
-        (0..8).map(|p| (0..n).map(|j| grown(top - (j as u8).div_ceil(2), p + j * 3)).collect()).collect()
-    };
     let place = |k: usize| MAPS.iter().position(|m| m.all().any(|e| matches!(e, Entity::Keeper(f, _) if *f == k)));
     let sky = |k: usize| place(k).map_or(Weather::Clear, story::sky);
     let mut off = vec![];
@@ -221,4 +223,30 @@ fn balance_report() {
         }
     }
     assert!(off.is_empty(), "outside the fair range: {off:#?}");
+}
+
+/// Whoever rises with the player past level 50 is as fair a match for kin of their own level there as before. That holds
+/// for how long it takes, too. The levels tried are ones where neither side is only half-way to its next late move.
+#[test]
+fn an_even_match_at_fifty_is_one_at_eighty() {
+    let mut off = vec![];
+    for d in story::duels().filter(|d| d.late || d.again || matches!(d.pair, story::Pair::With(_))) {
+        let rate = |level: u8| {
+            let mut g = Game::new(1, None);
+            g.story.first = Some(0);
+            g.party = vec![Kin::new(0, level); 2];
+            let team = d.line_up(&g);
+            let teams = peers(team.iter().map(|kin| kin.1).max().unwrap(), team.len().clamp(4, 6));
+            match d.pair {
+                story::Pair::No => play(Foe::Keeper(d.flag), d.sky.unwrap_or(Weather::Clear), &team, &teams, HONEY),
+                _ => play_pair(&g, d, &team, &teams, HONEY),
+            }
+        };
+        let (at_home, beyond) = (rate(50), [65, 72, 80].map(rate));
+        eprintln!("{:>3} {:<18} at 50 {at_home:?}, at 65, 72 and 80 {beyond:?}", d.flag, d.who.name);
+        if beyond.iter().any(|now| now.0 < d.target.0 || now.0 > at_home.0 + 20 || now.1 > at_home.1 * 1.3) {
+            off.push(d.who.name);
+        }
+    }
+    assert!(off.is_empty(), "easier, harder or longer past level 50: {off:?}");
 }

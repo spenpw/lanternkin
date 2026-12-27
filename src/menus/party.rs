@@ -129,7 +129,7 @@ pub(super) fn draw_teach(g: &Game, c: &mut Canvas, kin: usize, cursor: usize) {
     }
     if let Some(&m) = known.get(cursor) {
         for (i, line) in wrap(MOVES[m as usize].desc, 144).iter().take(2).enumerate() {
-            c.text(160, 190 + i as i32 * 13, line, DIM);
+            c.text(160, 193 + i as i32 * 13, line, DIM);
         }
     }
 }
