@@ -141,6 +141,7 @@ friends stay friends. Someone who loads an old save finds this:
 
 **No walkovers.** For Corrie and the Bushel, levels are the written level or your second-strongest kin minus two, whichever
 is higher, up to 46, in the right grown form. Someone arriving on time notices nothing. Final numbers belong to the test bot.
+Past level 50 their levels go on rising with the player's, and so do those of the Long Watch, the rematches and the trial.
 
 **Meetings that close.** Corrie 1 closes when the Moss Light is lit, 2 with the Kiln Light and 3 with the Salt Light. A closed
 meeting is marked as done when the save loads. Corrie 4 to 7 and every Bushel scene stay open for good.
@@ -516,8 +517,8 @@ Beaten keepers aren't fought again, so old saves see no change. Una (79), Nerith
 So it asks for training, and it's the hardest thing in the game, but losing costs nothing. If it's too much in real play, cut Dorcas and Avis to three
 kin first.
 
-**The difficulty setting** applies to all of it. On Fierce, levels rise by two but stop at 50, so the top fights get smarter rather
-than bigger.
+**The difficulty setting** applies to all of it. On Fierce, levels rise by two but stop at 50, or at the
+player's second-strongest kin if that is higher, so the top fights get smarter rather than bigger.
 
 ---
 
