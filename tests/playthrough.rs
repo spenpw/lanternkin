@@ -2,7 +2,14 @@
 mod common;
 
 use common::{moved, resume, BUTTONS};
-use lanternkin::{battle::*, data::*, features::skills::*, game::*, story, world::maps::*};
+use lanternkin::{
+    battle::*,
+    data::*,
+    features::skills::*,
+    game::*,
+    story::{self, DELUXE},
+    world::maps::*,
+};
 use std::collections::{HashMap, VecDeque};
 
 struct Bot {
@@ -1002,7 +1009,7 @@ fn lanterns_befriend_and_types_are_consistent() {
     for _ in 0..300 {
         let mut foe = Kin::new(6, 4);
         foe.hp = 2;
-        let mut b = Battle::new(Foe::Wild, vec![Kin::new(0, 6)], vec![foe]);
+        let mut b = Battle::new(&DELUXE, Foe::Wild, vec![Kin::new(0, 6)], vec![foe]);
         b.turn(Action::Item(LANTERN, 0), &mut r);
         hits += (b.over == Some(Outcome::Caught)) as u32;
     }
@@ -1131,7 +1138,7 @@ fn new_saves_round_trip() {
 }
 
 fn duel(sky: Weather, a: Kin, b: Kin) -> Battle {
-    Battle::under(sky, Foe::Wild, vec![a], vec![b])
+    Battle::under(&DELUXE, sky, Foe::Wild, vec![a], vec![b])
 }
 
 #[test]
@@ -1180,7 +1187,13 @@ fn random_battles_always_end() {
         };
         let (a, b) = (team(1 + n % 4), team(1 + n % 3));
         let sky = [Weather::Clear, Weather::Sun, Weather::Rain, Weather::Gale, Weather::Fog][n as usize % 5];
-        let mut b = Battle::under(sky, [Foe::Wild, Foe::Trial(9), Foe::Keeper(8), Foe::Rare(94)][n as usize % 4], a, b);
+        let mut b = Battle::under(
+            &DELUXE,
+            sky,
+            [Foe::Wild, Foe::Trial(9), Foe::Keeper(8), Foe::Rare(94)][n as usize % 4],
+            a,
+            b,
+        );
         let mut turns = 0;
         while b.over.is_none() {
             turns += 1;

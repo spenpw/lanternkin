@@ -2,7 +2,7 @@
 mod common;
 
 use common::{resume, shown, tap};
-use lanternkin::{battle::*, data::*, engine::gfx::text_w, game::*, world::maps::*};
+use lanternkin::{battle::*, data::*, engine::gfx::text_w, game::*, story::DELUXE, world::maps::*};
 
 const TYPES: [Ty; 9] = [Ty::Plain, Ty::Moss, Ty::Ember, Ty::Tide, Ty::Gale, Ty::Stone, Ty::Spark, Ty::Gloom, Ty::Glow];
 
@@ -60,7 +60,7 @@ fn a_kin_grows_from_fifty_to_eighty_and_no_further() {
         let mut foe = Kin::new(67, kin.level);
         foe.hp = 1;
         kin.heal_full();
-        let mut battle = Battle::new(Foe::Keeper(0), vec![kin.clone()], vec![foe]);
+        let mut battle = Battle::new(&DELUXE, Foe::Keeper(0), vec![kin.clone()], vec![foe]);
         while battle.over.is_none() {
             battle.turn(Action::Move(0), &mut dice);
         }
@@ -72,7 +72,7 @@ fn a_kin_grows_from_fifty_to_eighty_and_no_further() {
     assert!((60..200).contains(&battles), "{battles} battles");
     assert!(at[51..80].iter().all(|n| (1..=6).contains(n)), "{at:?}");
     // There is nothing left to gain, and enough points to train it fully.
-    let mut battle = Battle::new(Foe::Wild, vec![kin.clone()], vec![Kin::new(6, 5)]);
+    let mut battle = Battle::new(&DELUXE, Foe::Wild, vec![kin.clone()], vec![Kin::new(6, 5)]);
     while battle.over.is_none() {
         battle.turn(Action::Move(0), &mut dice);
     }

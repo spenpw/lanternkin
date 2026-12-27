@@ -5,8 +5,16 @@
 //!
 //!     GOLDEN=record cargo test --test golden
 use lanternkin::{
-    battle::*, data::*, features::candlewood, features::puzzle, features::skills, features::village, game::*, kin,
-    story, world::maps::*,
+    battle::*,
+    data::*,
+    features::candlewood,
+    features::puzzle,
+    features::skills,
+    features::village,
+    game::*,
+    kin,
+    story::{self, keeper},
+    world::maps::*,
 };
 
 use std::fmt::Write;

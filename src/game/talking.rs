@@ -1,10 +1,10 @@
 //! A was pressed: who or what is there, and what do they say?
 use crate::battle::Foe;
-use crate::data::{a, keeper, QUESTS, SPECIES};
+use crate::data::{a, QUESTS, SPECIES};
 use crate::features::{hooks, puzzle};
 use crate::game::{Event, Game};
 use crate::kin::Kin;
-use crate::story;
+use crate::story::{self, keeper};
 use crate::world::maps::{delta, item_flag, Entity, Lines, F_BEACON, F_START};
 
 /// The kin that waits at the top of the tower.

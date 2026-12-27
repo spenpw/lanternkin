@@ -1,0 +1,9 @@
+[package]
+name = "lanternkin-core"
+version = "0.1.0"
+edition = "2021"
+description = "The rules and tables of Lanternkin that every edition shares"
+publish = false
+
+[lints]
+workspace = true

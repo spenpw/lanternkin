@@ -3,7 +3,7 @@ use super::*;
 
 impl Battle {
     /// One of ATTACK, GUARD and SPEED as it stands: with what was raised or lowered, the charm, the trait and the sky.
-    pub(crate) fn stat(&self, side: usize, stat: usize) -> f32 {
+    pub fn stat(&self, side: usize, stat: usize) -> f32 {
         let kin = self.kin(side);
         let stage = self.sides[side].stage[stat] as f32;
         let staged = if stage >= 0.0 { 1.0 + stage * 0.35 } else { 1.0 / (1.0 - stage * 0.35) };

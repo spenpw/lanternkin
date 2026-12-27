@@ -1,10 +1,10 @@
 //! What to do next: one line in the menu for anyone who has been away, or never quite caught where the road goes.
 //! It follows from the flags alone. A new chapter adds its own line to `next_step`, and the tests read every one of
 //! them.
-use crate::data::{keeper, KEEPERS};
+use crate::data::KEEPERS;
 use crate::features::skills::{F_GAP, ROADS, SKILLS};
 use crate::game::Game;
-use crate::story::{self, bushel};
+use crate::story::{self, bushel, keeper};
 use crate::world::maps::*;
 
 /// Farwick has its lamp back, and the Bushel's story is over.

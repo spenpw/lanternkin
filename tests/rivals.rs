@@ -1,5 +1,5 @@
 //! Beaten keepers who relight their lanterns.
-use lanternkin::{battle::*, data::*, features::village::DAY, game::*, world::maps::*};
+use lanternkin::{battle::*, data::*, features::village::DAY, game::*, story::DELUXE, world::maps::*};
 
 fn load(g: &Game) -> Game {
     let s = Game::new(6, Some(&format!("{}\ncorrie 1\n", g.to_save()))).to_save();
@@ -306,7 +306,7 @@ fn rematches_are_a_fair_fight() {
                         Kin::new(sp as _, lvl - j as u8 / 2)
                     })
                     .collect();
-                let mut b = Battle::new(Foe::Keeper(k), g.party.clone(), g.rematch_team(k));
+                let mut b = Battle::new(&DELUXE, Foe::Keeper(k), g.party.clone(), g.rematch_team(k));
                 b.edge = 20;
                 let mut heals = 2;
                 while b.over.is_none() {

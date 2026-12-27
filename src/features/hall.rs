@@ -452,6 +452,7 @@ mod tests {
     use super::*;
     use crate::battle::{Action, Outcome};
     use crate::game::{Mode, Pad};
+    use crate::story::DELUXE;
 
     fn here(party: &[(u16, u8)]) -> Game {
         let mut g = Game::new(4, None);
@@ -562,8 +563,8 @@ mod tests {
                 }
                 let theirs = g.drawn(window, mine.len(), true);
                 let mut battle = match rules.pair {
-                    true => Battle::pair(Weather::Clear, Foe::Window(window), mine, theirs, None),
-                    false => Battle::new(Foe::Window(window), mine, theirs),
+                    true => Battle::pair(&DELUXE, Weather::Clear, Foe::Window(window), mine, theirs, None),
+                    false => Battle::new(&DELUXE, Foe::Window(window), mine, theirs),
                 };
                 g.set_rules(window, &mut battle);
                 let mut rng = Rng(round * 31 + 5);

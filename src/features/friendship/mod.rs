@@ -46,7 +46,7 @@ pub static FEATURE: Feature = Feature {
 };
 
 /// Warmth of a kin that has just joined, and the most there is.
-pub const NEW: u8 = 20;
+pub use crate::kin::NEW_BOND as NEW;
 pub const MOST: u8 = 250;
 /// Hearts on a kin's page, each worth this much warmth.
 pub const HEARTS: u8 = 5;

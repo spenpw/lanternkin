@@ -1,7 +1,13 @@
 //! How often a sensible player beats each keeper, in the weather of the place. Every keeper of the new story is
 //! included as soon as a chunk adds one: see `Duel::target`.
 //! `cargo test balance_report -- --nocapture` prints the table.
-use lanternkin::{battle::*, data::*, game::Game, story, world::maps::*};
+use lanternkin::{
+    battle::*,
+    data::*,
+    game::Game,
+    story::{self, DELUXE},
+    world::maps::*,
+};
 
 /// Fair win rates in per cent, low and high. Anyone not listed is an ordinary keeper: 75 to 100.
 const FAIR: &[(usize, u32, u32)] = &[
@@ -28,7 +34,7 @@ fn play_pair(g: &Game, d: &story::Duel, theirs: &[(u16, u8)], teams: &[Vec<(u16,
     for round in 0..ROUNDS {
         let ally = if let story::Pair::With(who) = d.pair { Some(who(g)) } else { None };
         let mine = make(&teams[round % teams.len()]);
-        let mut b = Battle::pair(Weather::Clear, Foe::Keeper(d.flag), mine, make(theirs), ally);
+        let mut b = Battle::pair(&DELUXE, Weather::Clear, Foe::Keeper(d.flag), mine, make(theirs), ally);
         let mut heals = 2;
         while b.over.is_none() {
             turns += 1;
@@ -80,7 +86,7 @@ fn play(foe: Foe, sky: Weather, theirs: &[(u16, u8)], teams: &[Vec<(u16, u8)>], 
     let make = |t: &[(u16, u8)]| t.iter().map(|t| Kin::new(t.0, t.1)).collect::<Vec<_>>();
     let (mut wins, mut turns) = (0, 0);
     for round in 0..ROUNDS {
-        let mut b = Battle::under(sky, foe, make(&teams[round % teams.len()]), make(theirs));
+        let mut b = Battle::under(&DELUXE, sky, foe, make(&teams[round % teams.len()]), make(theirs));
         let mut heals = 2;
         while b.over.is_none() {
             turns += 1;

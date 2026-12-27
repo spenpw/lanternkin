@@ -3,7 +3,7 @@ Each layout is retried until every keeper, treasure and exit can be reached on f
 import random, re, math, os, subprocess
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 rd = lambda p: open(os.path.join(ROOT, p)).read()
-NAMES = re.findall(r'^    s\("([^"]+)"', rd('src/data/species.rs'), re.M) + re.findall(r'^    r\("([^"]+)"', rd('src/data/roster.rs'), re.M)
+NAMES = re.findall(r'^    s\("([^"]+)"', rd('core/src/data/species.rs'), re.M) + re.findall(r'^    r\("([^"]+)"', rd('core/src/data/roster.rs'), re.M)
 ID = {n: i for i, n in enumerate(NAMES)}
 assert len(NAMES) == 258  # the last two are legends, and never go on a map's wild list
 U, D, L, R = 'UP', 'DOWN', 'LEFT', 'RIGHT'

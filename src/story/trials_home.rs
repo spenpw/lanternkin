@@ -1912,6 +1912,7 @@ mod tests {
     use super::*;
     use crate::battle::{Kin, Outcome};
     use crate::common::{press, resume};
+    use crate::story::DELUXE;
     use std::collections::{HashMap, HashSet, VecDeque};
 
     // ------------------------------------------------------------ the rules alone
@@ -2347,7 +2348,7 @@ mod tests {
         tap(&mut g, 0);
         assert!(crate::features::hooks::quiet(&g));
         assert_eq!((FEATURE.spare)(&g), 1);
-        let wild = || Battle::under(Weather::Rain, Foe::Wild, vec![Kin::new(3, 20)], vec![Kin::new(6, 20)]);
+        let wild = || Battle::under(&DELUXE, Weather::Rain, Foe::Wild, vec![Kin::new(3, 20)], vec![Kin::new(6, 20)]);
         let (mut b, before) = (wild(), wild().warmth);
         ready(&mut g, &mut b);
         assert!(b.reveal && b.warmth == before * 115 / 100 && b.sky == Weather::Rain);

@@ -2250,6 +2250,7 @@ mod tests {
     use super::*;
     use crate::common::resume;
     use crate::game::Pad;
+    use crate::story::DELUXE;
     use std::collections::VecDeque;
 
     const DOORS: [(usize, At, u8); 4] =
@@ -2750,7 +2751,13 @@ mod tests {
         k.train = [20; 4]; // so that nothing ends too soon
         k.hp = k.max_hp();
         (
-            Battle::under(Weather::Clear, Foe::Rare(f), mine.iter().map(|m| Kin::new(*m, 50)).collect(), vec![k]),
+            Battle::under(
+                &DELUXE,
+                Weather::Clear,
+                Foe::Rare(f),
+                mine.iter().map(|m| Kin::new(*m, 50)).collect(),
+                vec![k],
+            ),
             Rng(4),
         )
     }

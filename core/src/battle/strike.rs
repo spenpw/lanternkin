@@ -36,7 +36,7 @@ impl Battle {
             }
             let dealt = if mv.power > 0 { self.strike(side, foe, mv, harm, rng) } else { 0 };
             self.bring_about(side, foe, mv, dealt, rng);
-            if std::mem::take(&mut first) {
+            if core::mem::take(&mut first) {
                 for whom in self.helped(side, mv) {
                     self.do_good(whom, mv);
                 }
@@ -245,7 +245,7 @@ impl Battle {
     }
 
     /// Try to give `side` a status. `bounce` stops two Mirror Hides trading it forever.
-    pub(crate) fn afflict(&mut self, side: usize, status: Status, bounce: bool) -> bool {
+    pub fn afflict(&mut self, side: usize, status: Status, bounce: bool) -> bool {
         self.afflict_by(side, status, bounce.then_some(1 - side % 2))
     }
 

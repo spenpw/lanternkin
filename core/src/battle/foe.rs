@@ -53,7 +53,7 @@ impl Battle {
     fn foe_skill(&self) -> u32 {
         let skill = match self.foe {
             Foe::Wild => 10,
-            Foe::Keeper(who) => keeper(who).map_or(50, |k| k.skill),
+            Foe::Keeper(who) => (self.edition.keeper)(who).map_or(50, |k| k.skill),
             Foe::Boss => 85,
             Foe::Rare(_) => 70,
             Foe::Window(_) => 45,

@@ -1816,6 +1816,7 @@ mod tests {
     use crate::battle::{Kin, Rng};
     use crate::common::{mark, moved, press, resume, run, BUTTONS};
     use crate::game::Pad;
+    use crate::story::DELUXE;
     use std::collections::{HashMap, HashSet, VecDeque};
 
     /// Has crumbled, shone and pruned before.
@@ -2367,7 +2368,7 @@ mod tests {
                     Kin::new(super::super::grown([50, 59, 65, 68, 71, 56, 62, 98][(round + i * 3) % 8], l), l)
                 })
                 .collect();
-            let mut b = Battle::new(Foe::Rare(LIT), mine, vec![Kin::new(WICKERLORN, 44)]);
+            let mut b = Battle::new(&DELUXE, Foe::Rare(LIT), mine, vec![Kin::new(WICKERLORN, 44)]);
             while b.over.is_none() && b.turns < 200 {
                 if b.need_swap {
                     let i = b.mine.iter().position(|k| k.alive()).unwrap();
@@ -2416,7 +2417,7 @@ mod tests {
             "{brace:?} {mixed:?} {fight:?} {weak:?}"
         );
         // Mending counts, a lantern does no harm but never catches it, and neither does the dark last.
-        let mut b = Battle::new(Foe::Rare(LIT), vec![Kin::new(5, 50)], vec![Kin::new(WICKERLORN, 44)]);
+        let mut b = Battle::new(&DELUXE, Foe::Rare(LIT), vec![Kin::new(5, 50)], vec![Kin::new(WICKERLORN, 44)]);
         b.mine[0].moves = vec![94, 0];
         let r = &mut Rng(3);
         b.turn(Action::Move(0), r);

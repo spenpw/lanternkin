@@ -1544,7 +1544,6 @@ mod tests {
     use super::*;
     use crate::battle::Kin;
     use crate::common::{resume, BUTTONS};
-    use crate::data::keeper;
     use crate::game::Pad;
     use std::collections::{HashMap, HashSet, VecDeque};
 
@@ -2094,7 +2093,7 @@ mod tests {
             assert!(!read(&mut g));
         }
         for t in TRIALS {
-            assert!(keeper(t.1).unwrap().name.starts_with("Warden"));
+            assert!(crate::story::keeper(t.1).unwrap().name.starts_with("Warden"));
         }
     }
 

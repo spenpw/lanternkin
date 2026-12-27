@@ -11,23 +11,36 @@ main.rs, platform/   web/          the shells
         |
     features/  story/              what the game is made of, asked through hooks
         |
-  battle/  world/  kin/  data/     rules, places, creatures, tables
+  battle/  world/  kin/            battles on screen, places, creatures
         |
-      engine/                      pictures, sound, chance, buttons
+      engine/                      pictures, sound, buttons
+        |
+      core/                        rules, kin, tables, chance: a crate of its own
 ```
 
 Each row leans on the ones below it. That is a habit, not something the compiler checks: a table may name a function
-that takes a `Game`, for one.
+that takes a `Game`, for one. Only `core/` is held to it: it is a crate that can't see the others.
+
+## Editions
+
+The game comes in more than one edition, and they share their rules. `core/` has what all of them need, and uses nothing of
+the standard library but `alloc`, so that very small machines can run it too. An `Edition` (`core/src/edition.rs`) says what
+is in a game: how far kin grow, who its keepers are and which battles have rules of their own. `LITE` is the first story
+only. `story::DELUXE` is everything, and is what this crate plays. Every `Battle` is given its edition.
+
+Put rules in the core, and content in an edition.
 
 ## Modules
 
 | Folder | What is in it |
 |---|---|
-| `engine/` | `gfx/` (canvas, font, colours, and the painter that turns shapes into pixel art), `audio` (the synth), `score` (tunes), `rng`, `pad` |
-| `data/` | Tables only: types, moves, species, roster, items, favours, keepers, looks |
-| `kin/` | One creature that belongs to somebody. `art` paints and caches them; `kit/` has the body plans and parts |
+| `engine/` | `gfx/` (canvas, font, colours, and the painter that turns shapes into pixel art), `audio` (the synth), `score` (tunes), `pad`; `rng` comes from the core |
+| `core/src/data/` | Tables only: types, moves, species, roster, items, favours, keepers, looks |
+| `core/src/kin.rs` | One creature that belongs to somebody |
+| `kin/` | `art` paints and caches creatures; `kit/` has the body plans and parts |
 | `world/` | `maps` says what a map is, `home` and `isles` draw them, `patches` changes them from outside. `tiles/`, `houses` and `trees` paint them, `worldmap/` is the map screen |
-| `battle/` | Rules without drawing. `turn` runs a turn and lists `Step`s; `strike`, `power`, `foe`, `lantern` and `glow` are its parts. `arena/` plays the steps back on screen and takes commands |
+| `core/src/battle/` | Rules without drawing. `turn` runs a turn and lists `Step`s; `strike`, `power`, `foe`, `pair`, `lantern` and `glow` are its parts. A `Trick` is what only one battle does |
+| `battle/` | `arena/` plays the steps back on screen and takes commands |
 | `game/` | `mod` has the state and `tick`. `walking`, `talking`, `events`, `fights`, `travel`, `saving` and `title` are what can go on, `drawing`, `scene` and `figures` how it looks |
 | `menus/` | One page per file. `mod` opens and closes them, `parts` is shared |
 | `features/` | One feature per file or folder. `mod` has the `Feature` table and the list, `hooks` asks each in turn |

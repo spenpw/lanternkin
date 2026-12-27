@@ -2,5 +2,5 @@
 pub mod audio;
 pub mod gfx;
 pub mod pad;
-pub mod rng;
 pub(crate) mod score;
+pub use lanternkin_core::rng;

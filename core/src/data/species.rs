@@ -1,7 +1,7 @@
 //! Every species: the first fifty by hand, the rest worked out from their row in roster.rs.
 use super::roster::{Role, Row, ROSTER};
 use super::*;
-use std::sync::LazyLock;
+use crate::lazy::Lazy;
 use Trait::*;
 use Ty::*;
 
@@ -47,7 +47,7 @@ impl Species {
 }
 
 /// Every kin: the hand-drawn fifty, then the roster built from the creature kit.
-pub static SPECIES: LazyLock<Vec<Species>> = LazyLock::new(|| {
+pub static SPECIES: Lazy<Vec<Species>> = Lazy::new(|| {
     let mut all: Vec<Species> = HAND.iter().zip(MAKEUP).map(|(hand, makeup)| by_hand(hand, makeup)).collect();
     let mut from = 0; // level at which the row above blazes up into this one
     for row in ROSTER {
@@ -86,7 +86,7 @@ fn from_roster(id: usize, row: &Row, from: u8) -> Species {
         ty: row.ty,
         ty2: row.ty2,
         traits: [first, second],
-        base: std::array::from_fn(|stat| (total / 4.0 * share[stat]) as i32 + scatter(stat)),
+        base: core::array::from_fn(|stat| (total / 4.0 * share[stat]) as i32 + scatter(stat)),
         evo: (row.up > 0).then_some((row.up, (id + 1) as u16)),
         alt: vec![],
         learn: study(id, row.ty, other_type, from),

@@ -1,3 +1,6 @@
+[workspace]
+members = ["core"]
+
 [package]
 name = "lanternkin"
 version = "0.1.0"
@@ -5,6 +8,9 @@ edition = "2021"
 description = "An original creature-befriending RPG for desktop and handhelds"
 repository = "https://github.com/spenpw/lanternkin"
 readme = "README.md"
+
+[dependencies]
+lanternkin-core = { path = "core" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 libloading = "0.8"
@@ -50,7 +56,10 @@ assets = [
     ["README.md", "usr/share/doc/lanternkin/", "644"],
 ]
 
-[lints.clippy]
+[lints]
+workspace = true
+
+[workspace.lints.clippy]
 approx_constant = "allow" # 3.14 in old drawing code: exact pi would move pixels
 too_many_arguments = "allow" # drawing helpers take a place, a size and colours
 type_complexity = "allow" # tables of tuples are easiest to read where they are written

@@ -1712,6 +1712,7 @@ mod tests {
     use crate::battle::{Action, Kin, Rng};
     use crate::common::{mark, moved, press, resume, run, BUTTONS};
     use crate::game::Pad;
+    use crate::story::DELUXE;
     use std::collections::{HashMap, VecDeque};
 
     // ------------------------------------------------------------ how hard it is
@@ -1750,7 +1751,7 @@ mod tests {
                 let theirs = team.iter().map(|t| Kin::new(t.0, t.1)).collect();
                 let lead = mine.iter().position(|k| k.alive()).unwrap();
                 mine.swap(0, lead);
-                let mut b = Battle::under(*sky, *foe, std::mem::take(&mut mine), theirs);
+                let mut b = Battle::under(&DELUXE, *sky, *foe, std::mem::take(&mut mine), theirs);
                 while b.over.is_none() {
                     if b.need_swap {
                         let i = b.mine.iter().position(|k| k.alive()).unwrap();

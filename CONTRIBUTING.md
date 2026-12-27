@@ -5,20 +5,20 @@ lives where. You need Rust from [rustup.rs](https://rustup.rs), and SDL2 to play
 
 ```sh
 cargo run --release                  # play
-cargo test --lib                     # the quick tests, about half a minute
+cargo test --workspace --lib         # the quick tests, about half a minute
 .tools/ptest.sh                      # every test, side by side
-cargo fmt && cargo clippy --all-targets   # both should have nothing left to say
+cargo fmt --all && cargo clippy --workspace --all-targets   # both should have nothing left to say
 ```
 
 Everything here is original: please don't bring in names, creatures, maps or text from other games.
 
 ## Four small changes
 
-Each builds on the one before. The tests check most mistakes and say what is wrong, so run `cargo test --lib` often.
+Each builds on the one before. The tests check most mistakes and say what is wrong, so run `cargo test --workspace --lib` often.
 
 ### A kin
 
-Kin are rows at the end of `ROSTER` in `src/data/roster.rs`. A kin's number is its place in the whole list, so add yours
+Kin are rows at the end of `ROSTER` in `core/src/data/roster.rs`. A kin's number is its place in the whole list, so add yours
 last: old saves count on the numbers.
 
 ```rust
@@ -172,7 +172,7 @@ are only ever added.
 ## How changes go in
 
 - Every feature or fix gets its own branch and a pull request into `main`. Nothing is pushed straight to `main`.
-- Before opening one: `cargo fmt`, `cargo clippy --all-targets` and `.tools/ptest.sh` for the game, and
+- Before opening one: `cargo fmt --all`, `cargo clippy --workspace --all-targets` and `.tools/ptest.sh` for the game, and
   `./build-web.sh shots/staging && .tools/webcheck.sh` if the browser version changed.
 - Say in the pull request what changes for the player, and take finished items off `BACKLOG.md` in the same branch.
 - GitHub tests and builds every branch. Merging into `main` publishes to GitHub Pages.
