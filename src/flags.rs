@@ -7,7 +7,7 @@
 
 /// Room in the save for flags and for nooks.
 pub const N_FLAGS: usize = 320;
-pub const N_NOOKS: usize = 128;
+pub const N_NOOKS: usize = 192;
 
 /// `NAME = 5;` names one number, and `NAME = 5, 3 of them;` the first of three.
 macro_rules! registry {
@@ -136,7 +136,7 @@ registry! { FLAGS, N_FLAGS:
         LANDED = 282;
         /// The bill of sale at the top of the lighthouse has been read.
         BILL = 283;
-        /// The coast has its light back. Nothing sets this yet: it waits for the Warden of this coast.
+        /// The coast has its light back, and a Warden to look after it.
         COAST_LIT = 284;
         /// Whoever battles there, beaten.
         MERRIN = 285;
@@ -147,6 +147,32 @@ registry! { FLAGS, N_FLAGS:
         SNUFF = 290;
         DAMP = 291;
         PAIR = 292;
+        /// The rooms of the Lamplighters' Walk, solved.
+        WALK = 293, 5 of them;
+        /// Gaffer Tine, beaten, and so the coast's Warden.
+        TINE = 298;
+    }
+    river {
+        /// Which landing the floating town is moored at: neither for the first, and `HIGH` counts before `MID`.
+        MID = 299;
+        HIGH = 300;
+        /// The river has its light back, on the mast of the town.
+        RIVER_LIT = 301;
+        /// The rooms of the Sluice House, solved.
+        SLUICE = 302, 4 of them;
+        /// The Warden of the river, and whoever else battles there, beaten.
+        LOCKE = 306;
+        FENNIMORE = 307;
+        ISKRA = 308;
+        OXBOWS = 309;
+        GLOAM = 310;
+        WEIR = 311;
+        TADGE = 312;
+        DREGS = 313;
+        DIMMERS = 314;
+        ORLA = 315;
+        /// The Good Evening's log has been read.
+        LOG = 316;
     }
     legends_a {
         AURORYX = 92;
@@ -350,6 +376,22 @@ pub mod nooks {
             SHELF = 122;
             BEACH = 123;
             BANK = 124;
+        }
+        river {
+            REEDS = 125;
+            HEDGE = 126;
+            HEDGE_BOX = 127;
+            HOLM = 128;
+            BOAT = 129;
+            ROCK = 130;
+            ROCK_BOX = 131;
+            CHIMNEY = 132;
+            MILLPOND = 133;
+            HOPPER = 134;
+            TERRACE = 135;
+            BASIN = 136;
+            HOLD = 137;
+            CELLAR = 138;
         }
     }
 

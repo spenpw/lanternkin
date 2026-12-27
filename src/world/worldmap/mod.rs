@@ -4,6 +4,7 @@
 //! Rooms (`Biome::Indoor`) need nothing: they belong to whatever their door opens onto.
 mod paint;
 use crate::engine::gfx::*;
+use crate::features::solmark::raft::Mooring;
 use crate::features::wardrobe::Outfit;
 use crate::flags::quay;
 use crate::game::Pad;
@@ -62,6 +63,9 @@ pub const PLACES: &[Place] = &[
     at(SOLMARK, DIMHAVEN, 104, 138, 20),
     at(SOLMARK, SHIVER, 160, 126, 25),
     at(SOLMARK, LOCKMOUTH, 168, 88, 20),
+    at(SOLMARK, SEDGEWAYS, 150, 58, 26),
+    at(SOLMARK, RAFTERING, 184, 60, 13),
+    at(SOLMARK, WATERSTAIR, 206, 38, 20),
 ];
 
 /// Maps that are not rooms but still share the spot of the place around them, as (map, place's map): a cellar, a
@@ -98,6 +102,9 @@ const INSIDE: &[(usize, usize)] = &[
     (CANDLE, QUAY),
     (CUPBOARD, DIMHAVEN),
     (LARDER, SHIVER),
+    (LAMPWALK, DIMHAVEN),
+    (MILL, SEDGEWAYS),
+    (SLUICES, WATERSTAIR),
 ];
 
 /// Hills and headlands with nothing to visit on them: (page, x, y, r).
@@ -376,6 +383,10 @@ impl View {
         let m = PLACES[p].map;
         let lamp = |n: usize| ["Moss", "Kiln", "Salt"][n];
         let on = self.lit(p);
+        if m == RAFTERING {
+            let lamps = if on { "Its lamp is lit." } else { "Its lamps are dark." };
+            return format!("Lies at {}. {lamps}", Mooring::now(&self.flags).place());
+        }
         if PLACES[p].page == SOLMARK {
             return if on { "The lamps are lit again." } else { "Every lamp here is dark." }.into();
         }

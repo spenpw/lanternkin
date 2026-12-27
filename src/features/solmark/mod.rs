@@ -8,8 +8,15 @@
 //! screen (`worldmap::PLACES`).
 mod art;
 mod coast;
+mod light;
 mod people;
 mod places;
+mod puzzles;
+pub mod raft;
+mod river;
+mod river_art;
+mod river_people;
+mod sluices;
 mod voyage;
 
 use crate::game::Game;
@@ -18,6 +25,10 @@ use crate::story::{second_best, HOME_TOP};
 use crate::world::maps::*;
 
 pub use coast::FEATURE as COAST;
+pub use light::FEATURE as LIGHT;
+pub use raft::FEATURE as RAFT;
+pub use river::FEATURE as RIVER;
+pub use sluices::FEATURE as SLUICE_HOUSE;
 pub(crate) use voyage::moored;
 pub use voyage::FEATURE as VOYAGE;
 

@@ -3,8 +3,8 @@
 //! What there is to find out: the Hush never came here. Every lamp in Dimhaven was sold, eleven years ago, to very polite
 //! people with brass snuffers who call themselves the Douters. Two of them are upstairs in the old lighthouse, and behind
 //! them hangs the bill of sale (`BILL`), made out to somebody called the Nightwright. The lock on the river only opens
-//! at lamplighting, so nobody goes on upriver until the coast has its light back (`COAST_LIT`, which nothing sets yet).
-use super::{art, people::*, places::*, voyage::READY};
+//! at lamplighting, so nobody goes on upriver until the coast has its light back (`COAST_LIT`). `light.rs` tells how it gets it.
+use super::{art, light, people::*, places::*, voyage::READY};
 use crate::data::{look, Prize, BALM, BRIGHT, FOCUS_KNOT, HONEY, LANTERN, RILLHEART, WHETSTONE};
 use crate::engine::audio::{Sfx, Tune};
 use crate::features::skills::{Thing::*, CRUMBLE, PRUNE};
@@ -34,12 +34,16 @@ pub static FEATURE: Feature = Feature {
     wild: super::wild,
     beckons: |g, x, y| match g.this_map().raw(x, y) {
         'R' => g.map == DIMHOMES && !g.flags[BILL],
+        '6' => g.map == DIMHOMES && g.flags[BILL] && !g.flags[light::ALL_OPEN],
         'O' => g.map == CUPBOARD && g.flags[PAIR] && !g.flags[BILL],
         _ => false,
     },
     stand: art::landmarks,
     ..Feature::PLAIN
 };
+
+/// Until the lamps burn again.
+const UNLIT: When = When::before(&[COAST_LIT]);
 
 const fn keeper(flag: usize, who: crate::data::Keeper, target: (u32, u32)) -> Duel {
     Duel { late: true, ..Duel::new(flag, who, target) }
@@ -69,7 +73,7 @@ const TOWN: Map = Map {
         "TT.T.RRRRR.,.::..:::::::::::::::,.::.RRRRR..TT",
         "TT...RRRRR...::..:::::::P:::::::..::.RRRRR..TT",
         "TT...WwWwW...:::::::::::::::::::::::.WwWwW..TT",
-        "TTTT.WW5WW...::..::A::::::::::::.O::.WW6WW..TT",
+        "TTTT.WW5WW...::..::A:::::z::::::.O::.WW6WW..TT",
         "TT.....:..,..::,.::::::::::::B::..::...:....TT",
         "TT.T...:.....::..::::::::::i::::..::...:....TT",
         "TT...,.:...L.::..L......:......L..::...:..L.TT",
@@ -81,7 +85,7 @@ const TOWN: Map = Map {
         "~~~~~~===================================~~~*~",
         "~~*~~~~~~~===~~~~~~~~~~~===~~~~~~~~~===~~~~~~~",
         "~~~~~~~~~~=F=~~~~~~~~~~~===~~~~*~~~~=H=~~~~*~~",
-        "~~~~~~~~~~===~~~*~~~~~~~===~~~~~~~~~===~~~~~~~",
+        "~~~~~~~~~~==Q~~~*~~~~~~~===~~~~~~~~~===~~~~~~~",
         "~~~~~~~~~~~~~~~~~~~~~~~~===~~~~~~~~~~~~~~~~~~~",
         "~~~~~~~~~~~~~~~~~~~~~~~~M==~~~~~~~~~~~~~~~~~~~",
         "~~~~*~~~~~~~~~~~~~~~~~~~===~~~~~~~~~~~~~~~~~~~",
@@ -117,6 +121,8 @@ const TOWN: Map = Map {
         ('N', '.', Npc(look::MINER, DOWN, KNOCKER_UP)),
         ('O', '.', Npc(CHILD_LOOK, LEFT, CHILD)),
         ('F', '=', Npc(look::SAILOR, DOWN, ANGLER)),
+        ('Q', '=', Asker(10, look::ROSE, UP)),
+        ('z', ':', If(When::after(&[COAST_LIT]), ':', &Npc(look::ELDER, UP, WARDEN_AT_WORK))),
         ('H', '=', Npc(look::SAILOR, UP, HARBOUR_HAND)),
         ('J', ':', Npc(look::KEEPER, DOWN, NEIGHBOUR)),
         ('K', 's', Npc(look::MOSS, DOWN, FISH_DRIER)),
@@ -193,7 +199,7 @@ const LOCK_MAP: Map = Map {
     wild: &[(271, 14), (275, 10), (266, 10), (277, 6), (41, 4), (72, 4)],
     lvls: (42, 46),
     rows: &[
-        "TTTTTTTTTTTTTTTTTT~~~~~TT::TTTTTTTTTTTTTTT",
+        "TTTTTTTTTTTTTTTTTT~~~~~TT22TTTTTTTTTTTTTTT",
         "TTTTTTTTTTTTTTTTTT~~~~~TT::TTTTTTTTTTTTTTT",
         "TT.T...T..T.......~~~~~TT::...T..T.TTTTTTT",
         "TTT.T..T.....TTTT.~~~~~TT::...T.T.TT..TTTT",
@@ -226,8 +232,9 @@ const LOCK_MAP: Map = Map {
     ],
     entities: &[
         ('1', ':', Warp(SHIVER, '2', DOWN)),
-        ('G', ':', Thing(&TOWPATH_GATE)),
-        ('H', '~', Thing(&LOCK_GATE)),
+        ('2', ':', Warp(SEDGEWAYS, '1', UP)),
+        ('G', ':', If(UNLIT, ':', &Thing(&TOWPATH_GATE))),
+        ('H', '~', If(UNLIT, '~', &Thing(&LOCK_GATE))),
         ('K', '.', Npc(LOCK_KEEPER_LOOK, LEFT, LOCK_KEEPER)),
         ('N', '~', Thing(&NARROWBOAT)),
         ('S', '.', Sign(
@@ -235,13 +242,16 @@ const LOCK_MAP: Map = Map {
         )),
         ('A', '.', Keeper(GANT, LEFT)),
         ('B', '.', Keeper(CLOVE, RIGHT)),
-        ('C', '.', Npc(look::ROSE, LEFT, TRAVELLER)),
+        ('C', '.', If(UNLIT, '.', &Npc(look::ROSE, LEFT, TRAVELLER))),
         ('c', '.', Nook(nooks::BANK, Find(&[Prize::Item(LANTERN, 6)]))),
         ('h', '.', Nook(nooks::HEDGE, Snag(PRUNE))),
         ('v', '.', Nook(nooks::HEDGE_BOX, Find(&[Prize::Charm(4), Prize::Item(BRIGHT, 3)]))),
     ],
     ..COAST
 };
+
+/// Tine and the Reeve go down to the Pilot once the way to it is open.
+const AT_HOME: When = When::before(&[light::ALL_OPEN]);
 
 const HEARTH_MAP: Map = Map {
     name: "Dimhaven Hearth",
@@ -276,8 +286,8 @@ const HOMES_MAP: Map = Map {
         "||||||||||||||||||||||||||||||||||||||||||||",
         "|kkkk__kkk||p_hh__bb_||kk_hh__bb||bb_hh__kk|",
         "|_________||______bb_||______bb_||bb_______|",
-        "|__R______||_6_______||_8_______||______0__|",
-        "|_tttt____||__tt_____||___tt__9_||__tt_____|",
+        "|__Rr_____||_6_______||_8_______||______0__|",
+        "|_tttt____||__tt____H||___tt__9_||__tt_____|",
         "|_tttt__5_||__tt__7__||___tt____||__tt__q__|",
         "|p________||p_______p||_________||p________|",
         "|||||1||||||||||2||||||||||3||||||||||4|||||",
@@ -287,9 +297,11 @@ const HOMES_MAP: Map = Map {
         ('2', 'x', Warp(DIMHAVEN, '4', DOWN)),
         ('3', 'x', Warp(DIMHAVEN, '5', DOWN)),
         ('4', 'x', Warp(DIMHAVEN, '6', DOWN)),
-        ('R', '_', Actor(REEVE, DOWN, |g, _| g.meet_reeve())),
+        ('R', '_', If(AT_HOME, '_', &Actor(REEVE, DOWN, |g, _| g.meet_reeve()))),
+        ('r', '_', If(When::after(&[COAST_LIT]), '_', &Npc(REEVE, DOWN, REEVE_AFTER))),
         ('5', '_', Npc(look::INDIGO, LEFT, CLERK)),
-        ('6', '_', Npc(look::ELDER, DOWN, LAMPLIGHTER)),
+        ('6', '_', If(AT_HOME, '_', &Actor(look::ELDER, DOWN, |g, _| g.meet_tine()))),
+        ('H', '_', If(When::after(&[BILL]), '_', &Warp(LAMPWALK, '0', UP))),
         ('7', '_', Npc(look::ROSE, LEFT, LAMPLIGHTERS_WIFE)),
         ('8', '_', Npc(look::KEEPER, DOWN, CANDLE_MAKER)),
         ('9', '_', Npc(CHILD_LOOK, LEFT, CANDLE_MAKERS_BOY)),
@@ -401,14 +413,20 @@ static BARE_POST: maps::Thing = maps::Thing {
     solid: true,
     draw: art::bare_post,
     act: |g, _| {
-        g.say("A lamp post without a lamp. There's a neat brass plate where the lantern used to be: SOLD, WITH THANKS.")
+        g.say(if g.flags[COAST_LIT] {
+            "A street lamp, burning. The brass plate still says SOLD, WITH THANKS, but somebody has scratched a word in front of it: UN."
+        } else {
+            "A lamp post without a lamp. There's a neat brass plate where the lantern used to be: SOLD, WITH THANKS."
+        })
     },
 };
 static PLINTH: maps::Thing = maps::Thing {
     solid: true,
     draw: art::plinth,
     act: |g, _| {
-        g.say(if g.flags[BILL] {
+        g.say(if g.flags[COAST_LIT] {
+            "THE GREAT LANTERN OF DIMHAVEN, LIT EVERY EVENING FOR THREE HUNDRED YEARS. Underneath, new: AND NOT FOR ELEVEN. AND THEN AGAIN."
+        } else if g.flags[BILL] {
             "THE GREAT LANTERN OF DIMHAVEN. Under that, in chalk, somebody has started a list of everyone who would like it back. It \
             goes all the way round."
         } else {
@@ -462,10 +480,12 @@ static LAMP_CRATES: maps::Thing = maps::Thing {
     solid: true,
     draw: art::lamp_crates,
     act: |g, _| {
-        g.say(
+        g.say(if g.flags[COAST_LIT] {
+            "Empty crates, and a great deal of straw. Somebody has crossed out TO THE NIGHTWRIGHT and written: GONE HOME."
+        } else {
             "Street lanterns, dozens of them, wrapped in straw. They're all cold. Every crate has the same label, in the same neat \
-            writing: PAID FOR. TO THE NIGHTWRIGHT, BY RIVER.",
-        )
+            writing: PAID FOR. TO THE NIGHTWRIGHT, BY RIVER."
+        })
     },
 };
 static BILL_OF_SALE: maps::Thing = maps::Thing { solid: true, draw: art::bill_of_sale, act: |g, _| g.read_the_bill() };
@@ -473,6 +493,11 @@ static EMPTY_BRACKET: maps::Thing = maps::Thing {
     solid: true,
     draw: art::empty_bracket,
     act: |g, _| {
+        if g.flags[COAST_LIT] {
+            return g.say(
+                "The Coast Light, burning in its iron arms, and turning. The cobweb has been carefully moved to the window, with its owner.",
+            );
+        }
         g.say(
             "Iron arms, as wide as you are tall, holding nothing at all. A great lamp stood here. You can still see where people wore the \
             floor away, walking round it.",

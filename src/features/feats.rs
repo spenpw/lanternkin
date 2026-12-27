@@ -3,7 +3,6 @@
 //!
 //! To add one, put it at the end of `FEATS`: a save remembers them by number.
 use super::{candlewood, friendship, Feature};
-use crate::data::QUESTS;
 use crate::engine::audio::Sfx;
 use crate::engine::gfx::*;
 use crate::engine::pad::Pad;
@@ -48,6 +47,10 @@ struct Feat {
 fn all_kin(g: &Game) -> impl Iterator<Item = &Kin> {
     g.party.iter().chain(&g.lodge)
 }
+
+/// Favours that were there before the crossing. Those across the sea come on top, and nobody who is proud of having done
+/// them all has to do more.
+const FAVOURS_AT_HOME: usize = 10;
 
 static FEATS: &[Feat] = &[
     Feat {
@@ -109,8 +112,8 @@ static FEATS: &[Feat] = &[
     Feat {
         name: "A Helping Hand",
         about: "Do every favour that people ask of you.",
-        done: |g| g.quests.iter().filter(|favour| favour.0 == 2).count(),
-        of: QUESTS.len(),
+        done: |g| g.quests[..FAVOURS_AT_HOME].iter().filter(|favour| favour.0 == 2).count(),
+        of: FAVOURS_AT_HOME,
         coins: 600,
     },
     Feat {
