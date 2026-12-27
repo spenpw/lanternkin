@@ -96,7 +96,7 @@ fn reach(g: &mut Game, skills: &[usize], wary: bool) -> HashSet<Spot> {
         let afloat = g.wet(m, x, y);
         let wade = afloat
             || (skills.contains(&SWIM)
-                && (g.flags[map.lit_by] || {
+                && (g.flags[map.lit_by] || in_solmark(m) || {
                     let was = (g.map, g.x, g.y);
                     (g.map, g.x, g.y) = (m, x, y);
                     let cut = g.cut_off();
@@ -131,6 +131,14 @@ fn up_the_watch(m: usize) -> bool {
     matches!(m, LONGWATCH | LAMPROOM)
 }
 
+/// The ship has sailed, and lies on the far side.
+const CROSSING: [usize; 5] = [
+    F_END,
+    flags::quay::QUAY_LIT,
+    flags::solmark::CAST_OFF,
+    flags::solmark::LANDED,
+    flags::solmark::ACROSS,
+];
 const NIGHT: std::ops::RangeInclusive<usize> = 242..=246;
 fn with(flags: &[usize]) -> Game {
     let mut g = Game::new(1, None);
@@ -527,7 +535,7 @@ fn every_nook_can_be_reached_opened_and_kept() {
     }
 
     // Farwick is lit, and a climb of the Long Watch is under way.
-    for f in NIGHT.chain([232]) {
+    for f in NIGHT.chain([232]).chain(CROSSING) {
         g.flags[f] = true;
     }
     let far = reach(&mut g, &ALL, false);
@@ -743,7 +751,7 @@ fn flying_only_goes_where_you_have_been() {
         })
         .unwrap();
     for (m, _) in VILLAGES {
-        assert!(fly(field, &ABLE, &all, m, true), "{}", MAPS[m].name);
+        assert_eq!(fly(field, &ABLE, &all, m, true), !overseas(field.0, m), "{}", MAPS[m].name);
         assert!(!fly(field, &ABLE, &all, m, false));
     }
     assert!(!fly(field, &[DUFFER], &all, MOSS, true), "nobody to carry you");
@@ -777,7 +785,12 @@ fn flying_only_goes_where_you_have_been() {
         if up_the_watch(m) {
             flags.extend(NIGHT);
         }
-        assert_eq!(fly(p, &ABLE, &flags, MOSS, true), !roofed, "taking off from {}", map.name);
+        // Not over the sea either, and not from the middle of the rigging.
+        let free = !roofed && !overseas(m, MOSS) && m != CANDLE;
+        assert_eq!(fly(p, &ABLE, &flags, MOSS, true), free, "taking off from {}", map.name);
+        if in_solmark(m) {
+            assert_eq!(fly(p, &ABLE, &flags, DIMHAVEN, true), !roofed && m != DIMHAVEN, "home from {}", map.name);
+        }
     }
 
     // A worn-out flyer stays put.
@@ -948,6 +961,7 @@ fn mashing_about_stays_on_solid_ground() {
     for (i, w) in WATERS.iter().enumerate() {
         let mut flags = lessons();
         flags.extend(0..KEEPERS.len());
+        flags.extend(CROSSING);
         let mut g = with(&flags);
         let far = reach(&mut g, &ALL, false);
         let mut p: Vec<Spot> = far.into_iter().filter(|p| p.0 == w.0 && swimmable(p.0, p.1, p.2)).collect();

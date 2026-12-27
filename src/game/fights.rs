@@ -93,7 +93,7 @@ impl Game {
         }
         let open_air = matches!(
             self.this_map().biome,
-            Biome::Meadow | Biome::Shore | Biome::Forest | Biome::Orchard | Biome::Night | Biome::Star
+            Biome::Meadow | Biome::Shore | Biome::Strand | Biome::Forest | Biome::Orchard | Biome::Night | Biome::Star
         );
         match story::sky(self.map) {
             Weather::Clear if open_air && self.flags[F_BEACON] && self.rng.pct(15) => {

@@ -1,10 +1,11 @@
-//! The map screen: a painted chart of Tarnholm and the outer isles.
+//! The map screen: a painted chart of Tarnholm, the outer isles, and Solmark across the sea.
 //!
 //! To add a map to it, add one line to `PLACES`. Land, scenery, roads and the text all follow from the map itself.
 //! Rooms (`Biome::Indoor`) need nothing: they belong to whatever their door opens onto.
 mod paint;
 use crate::engine::gfx::*;
 use crate::features::wardrobe::Outfit;
+use crate::flags::quay;
 use crate::game::Pad;
 use crate::game::WAYS;
 use crate::world::houses::region;
@@ -22,6 +23,9 @@ pub struct Place {
     pub y: i32,
     pub r: i32,
 }
+
+/// The page with the second land on it. It has its own sea, its own weather, and no Hush.
+const SOLMARK: usize = 2;
 
 const fn at(page: usize, map: usize, x: i32, y: i32, r: i32) -> Place {
     Place { map, page, x, y, r }
@@ -55,6 +59,9 @@ pub const PLACES: &[Place] = &[
     at(1, STAR, 138, 36, 15),
     at(1, FLATS, 226, 124, 26),
     at(1, FOUNDRY, 278, 92, 21),
+    at(SOLMARK, DIMHAVEN, 104, 138, 20),
+    at(SOLMARK, SHIVER, 160, 126, 25),
+    at(SOLMARK, LOCKMOUTH, 168, 88, 20),
 ];
 
 /// Maps that are not rooms but still share the spot of the place around them, as (map, place's map): a cellar, a
@@ -88,6 +95,9 @@ const INSIDE: &[(usize, usize)] = &[
     (FIRSTSTAR, STAR),
     (LONGWATCH, TALLOW),
     (LAMPROOM, TALLOW),
+    (CANDLE, QUAY),
+    (CUPBOARD, DIMHAVEN),
+    (LARDER, SHIVER),
 ];
 
 /// Hills and headlands with nothing to visit on them: (page, x, y, r).
@@ -103,6 +113,16 @@ const LAND: &[(usize, i32, i32, i32)] = &[
     (0, 66, 140, 16),
     (1, 90, 118, 12),
     (1, 246, 116, 14),
+    (SOLMARK, 132, 116, 24),
+    (SOLMARK, 78, 112, 22),
+    (SOLMARK, 206, 116, 26),
+    (SOLMARK, 246, 98, 28),
+    (SOLMARK, 124, 80, 32),
+    (SOLMARK, 78, 72, 26),
+    (SOLMARK, 212, 66, 34),
+    (SOLMARK, 256, 56, 24),
+    (SOLMARK, 164, 46, 32),
+    (SOLMARK, 112, 42, 24),
 ];
 
 /// Height of the chart in logical pixels; the text panel covers the rest.
@@ -249,7 +269,13 @@ impl View {
 
     /// On the chart at all: known, or at the end of a road from somewhere known.
     pub fn visible(&self, p: usize) -> bool {
-        self.known(p) || next_to(p).any(|n| self.known(n))
+        self.known(p) || next_to(p).any(|n| self.known(n) && self.within_reach(n, p))
+    }
+
+    /// Nobody thinks of drawing a whole new land before there's a ship that goes there.
+    fn within_reach(&self, from: usize, to: usize) -> bool {
+        let crossing = (PLACES[from].page == SOLMARK) != (PLACES[to].page == SOLMARK);
+        !crossing || self.flags[F_END] && self.flags[quay::QUAY_LIT]
     }
 
     fn lit(&self, p: usize) -> bool {
@@ -329,11 +355,12 @@ impl View {
         let row = |s: String, c: Rgb| (s, c, String::new());
         let from = next_to(p).find(|&n| self.known(n)).map_or("nowhere", |n| self.name(n));
         let sea = next_to(p).any(|n| self.known(n) && PLACES[n].page != PLACES[p].page);
+        let ship = if PLACES[p].page == SOLMARK { "Second Candle" } else { "ferry" };
         [
             row("Unexplored".into(), DIM),
             row(
                 if sea {
-                    format!("The ferry from {from} sails this way.")
+                    format!("The {ship} from {from} sails this way.")
                 } else {
                     format!("There is a way here from {from}.")
                 },
@@ -349,6 +376,9 @@ impl View {
         let m = PLACES[p].map;
         let lamp = |n: usize| ["Moss", "Kiln", "Salt"][n];
         let on = self.lit(p);
+        if PLACES[p].page == SOLMARK {
+            return if on { "The lamps are lit again." } else { "Every lamp here is dark." }.into();
+        }
         match (beacon(p), light(p)) {
             (Some(n), _) => {
                 if self.flags[F_BEACON + n] {
@@ -460,7 +490,7 @@ impl View {
 pub struct Chart {
     pub cur: usize,
     turn: Option<(i32, usize)>,
-    page: [Option<(u64, Sprite)>; 2],
+    page: [Option<(u64, Sprite)>; 3],
     face: Option<(Outfit, Sprite)>,
     was: (i32, i32),
     slide: i32,
@@ -520,6 +550,7 @@ impl Chart {
         }
         let title = match page {
             0 => "Tarnholm",
+            SOLMARK if v.known(place_of(DIMHAVEN)) => "Solmark",
             _ if v.known(place_of(LOW)) => "The outer isles",
             _ => "Out at sea",
         };
@@ -569,7 +600,7 @@ impl Chart {
 
     /// The Hush drifts wherever no light has reached.
     fn drift(&self, c: &mut Canvas, v: &View, page: usize, t: i32) {
-        for (p, q) in on_page(page) {
+        for (p, q) in on_page(page).filter(|_| page != SOLMARK) {
             if v.lit(p) || !v.visible(p) {
                 continue;
             }
@@ -582,7 +613,6 @@ impl Chart {
                 glow(c, x, y, 40, 11, 0xa9a2cc, 92);
             }
         }
-        // The Hush drifts wherever no light has reached.
     }
 
     /// What waits at each place: a relit lantern, a favour, a gathering, or only a question mark.
@@ -623,11 +653,14 @@ impl Chart {
                 continue;
             }
             let s = match page {
+                0 if PLACES[b].page == SOLMARK && v.known(b) => "Solmark",
                 0 if v.known(b) => "Outer isles",
                 0 => "Out to sea",
                 _ => "Tarnholm",
             };
-            let (x, y) = (PLACES[a].x - text_w(s) - 16, DEEP - 15);
+            // Beside the way out, but two of them leave this page close together.
+            let gap = if PLACES[b].page == SOLMARK { 6 } else { 16 };
+            let (x, y) = (PLACES[a].x - text_w(s) - gap, DEEP - 15);
             c.text(x + 10, y, s, CREAM);
             let y = y * RES + 6 + (t / 20 % 2) * 2;
             for i in 0..8 {
@@ -731,7 +764,7 @@ mod tests {
 
     const HOW: &str =
         "src/world/worldmap/mod.rs draws the map screen. Add a line to PLACES there, such as `at(0, NEW_MAP, x, \
-        y, 20),` (page 0 is Tarnholm, 1 the outer isles; keep 30 from its neighbours, on the side its exit points \
+        y, 20),` (page 0 is Tarnholm, 1 the outer isles, SOLMARK the land across the sea; keep 30 from its neighbours, on the side its exit points \
         to), or, if it is a cellar or hideout that shares a place's spot, add `(NEW_MAP, PLACE_MAP)` to INSIDE.";
 
     #[test]
@@ -757,7 +790,7 @@ mod tests {
         for (i, a) in PLACES.iter().enumerate() {
             let n = MAPS[a.map].name;
             assert!(
-                (24..=296).contains(&a.x) && (34..=142).contains(&a.y) && a.page < 2,
+                (24..=296).contains(&a.x) && (34..=142).contains(&a.y) && a.page <= SOLMARK,
                 "{n} is too near the edge of the chart. {HOW}"
             );
             for b in &PLACES[i + 1..] {

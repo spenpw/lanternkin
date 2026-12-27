@@ -1,0 +1,39 @@
+//! Solmark, the second land: where its maps are, and what is different over there.
+//!
+//! Nobody walks to Solmark. A ship goes (`voyage`), and everything here follows from that: whoever is over there comes
+//! home the same way, no kin can fly that far, and what lives there lives nowhere else. The first piece of it is its cold
+//! coast (`coast`). docs/SECOND_LAND.md has the plan for the rest.
+//!
+//! To add a region: give it a file like `coast.rs`, count its maps in `maps::in_solmark`, and put them on the third page of the map
+//! screen (`worldmap::PLACES`).
+mod art;
+mod coast;
+mod people;
+mod places;
+mod voyage;
+
+use crate::game::Game;
+use crate::kin::Kin;
+use crate::story::{second_best, HOME_TOP};
+use crate::world::maps::*;
+
+pub use coast::FEATURE as COAST;
+pub(crate) use voyage::moored;
+pub use voyage::FEATURE as VOYAGE;
+
+/// How many levels the wild kin of Solmark have gained on what their map says: one for each that the player's
+/// second-strongest kin is past the end of Tarnholm's story. At home nothing ever changes.
+pub(crate) fn further_on(g: &Game) -> u8 {
+    if !in_solmark(g.map) {
+        return 0;
+    }
+    second_best(g.party.iter().map(|kin| kin.level)).unwrap_or(HOME_TOP).saturating_sub(HOME_TOP)
+}
+
+/// Whoever steps out of the grass over here keeps up with the player.
+fn wild(g: &mut Game, kin: Kin) -> Kin {
+    match further_on(g) {
+        0 => kin,
+        more => Kin::wild(kin.kind, kin.level + more, &mut g.rng),
+    }
+}

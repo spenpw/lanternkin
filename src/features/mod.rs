@@ -48,6 +48,7 @@ pub mod puzzle;
 pub mod quay;
 pub mod rekindle;
 pub mod skills;
+pub mod solmark;
 pub mod sound;
 pub mod stage;
 pub mod treasure;
@@ -101,6 +102,8 @@ static FEATURES: &[&Feature] = &[
     &sound::FEATURE,
     &deeps::FEATURE,
     &quay::FEATURE,
+    &solmark::VOYAGE,
+    &solmark::COAST,
     &pairs::FEATURE,
     &hearths::FEATURE,
     &feats::PAGE,

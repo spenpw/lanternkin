@@ -125,6 +125,29 @@ registry! { FLAGS, N_FLAGS:
         WARDEN = 277;
         QUAY_LIT = 278;
     }
+    solmark {
+        /// The Second Candle has sailed for the first time.
+        CAST_OFF = 279;
+        /// She lies at Dimhaven's pier just now, and so whoever she brought is in Solmark.
+        ACROSS = 280;
+        /// She is out at sea. Only on the first voyage: later ones take no time.
+        AT_SEA = 281;
+        /// The player has set foot on Solmark.
+        LANDED = 282;
+        /// The bill of sale at the top of the lighthouse has been read.
+        BILL = 283;
+        /// The coast has its light back. Nothing sets this yet: it waits for the Warden of this coast.
+        COAST_LIT = 284;
+        /// Whoever battles there, beaten.
+        MERRIN = 285;
+        ULF = 286;
+        GANT = 287;
+        CLOVE = 288;
+        MARROW = 289;
+        SNUFF = 290;
+        DAMP = 291;
+        PAIR = 292;
+    }
     legends_a {
         AURORYX = 92;
         FATHOMAW = 93;
@@ -311,6 +334,22 @@ pub mod nooks {
             LODGING = 108;
             LENS = 109;
             ROW = 110;
+        }
+        solmark {
+            SHIP = 111;
+            PLINTH = 112;
+            YARD = 113;
+            FLOE = 114;
+            WRECK = 115;
+            CLIFF_ROCK = 116;
+            CLIFF_BOX = 117;
+            HEDGE = 118;
+            HEDGE_BOX = 119;
+            ISLET = 120;
+            LARDER = 121;
+            SHELF = 122;
+            BEACH = 123;
+            BANK = 124;
         }
     }
 

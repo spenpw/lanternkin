@@ -38,7 +38,8 @@ else was left in the dark that day, and what they did about it.
 8. Difficulty
 9. Sample dialogue
 10. Build plan
-11. Questions for the owner
+11. Across the sea
+12. Questions for the owner
 
 ---
 
@@ -682,7 +683,26 @@ Peck.) They were also checked from memory against other games, which isn't proof
 
 ---
 
-## 11. Questions for the owner
+## 11. Across the sea
+
+What happens on Solmark's cold coast. The plan for the rest of that land is in SECOND_LAND.md, and the flags are in `src/flags.rs`.
+
+1. The Second Candle is finished once Tarnholm's story is over and Lanternquay is lit. Tolly Splice, her mate, waits on the pier.
+   Captain Isaura Fairlead takes her across in a night, with a sailmaker, a map maker and an old sailor in a barrel.
+2. She ties up at **Dimhaven**, where every lamp post is bare. Nobody there has heard of the Hush. Eleven years ago, in a bad
+   winter, the town sold its light, lamp by lamp, for good coin paid every year. Only the hearth was left out: it is chiefly warm.
+3. Those who came to put the lamps out are the **Douters**, all in grey, with brass snuffers and lovely manners. They never steal. They
+   make an offer, and wait for a bad winter. Marrow watches crates of lanterns in the Cold Larder. Snuff, Damp, and then Pinch and
+   Smother together, keep people away from the top of the lighthouse, which the town uses as a cupboard.
+4. Up there hangs the bill of sale, signed by Reeve Constance Haddow and by **the Nightwright**, whom nobody has seen. From then on
+   the whole town has something else to say. One great lamp is being built up the river, for everybody. It is very nearly
+   ready. That it doesn't work is for later, and nobody here lets it slip.
+5. The river is shut. The lock opens at lamplighting, when the harbour lamp goes up, and there hasn't been a lamplighting for
+   eleven years. Perpetua Sluys, who keeps the lock, is sorry about it.
+
+---
+
+## 12. Questions for the owner
 
 **Answered 24 December 2026: yes to all five recommendations.** Build it as written below.
 

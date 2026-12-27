@@ -1,6 +1,6 @@
 //! How skills meet the rest of the game: teaching, asking a kin for help, swimming and flying.
 use super::*;
-use crate::features::hooks;
+use crate::features::{hooks, solmark};
 use crate::flags::nooks;
 
 pub enum Act {
@@ -34,9 +34,11 @@ impl Game {
         able.find(|&i| self.party[i].alive()).ok_or(first)
     }
 
-    /// Water to swim in, at this point in the story.
+    /// Water to swim in, at this point in the story. Nobody swims through a boat.
     pub fn wet(&self, map: usize, x: i32, y: i32) -> bool {
-        self.tile(map, x, y) == '~' && WATERS.iter().any(|w| w.0 == map)
+        self.tile(map, x, y) == '~'
+            && WATERS.iter().any(|w| w.0 == map)
+            && !matches!(self.here(map, x, y), Some(Entity::Thing(thing)) if thing.solid)
     }
 
     pub fn afloat(&self) -> bool {
@@ -310,7 +312,7 @@ impl Game {
     fn shore(&mut self, x: i32, y: i32) -> bool {
         let wade = || vec![Event::Skill(Act::Wade(x, y))];
         let gap = self.gap(x, y);
-        let calm = gap || self.flags[self.this_map().lit_by];
+        let calm = gap || !self.hushed();
         if let Ok(i) = self.helper(SWIM).and_then(|i| if self.knows(SWIM) && calm { Ok(i) } else { Err(None) }) {
             self.events.push_back(Event::Ask(
                 format!(
@@ -480,7 +482,7 @@ impl Game {
         }
         let kind = self.rng.weighted(kin);
         let (lo, hi) = self.this_map().lvls;
-        let l = lo + self.rng.below((hi - lo + 1) as u32) as u8;
+        let l = lo + self.rng.below((hi - lo + 1) as u32) as u8 + solmark::further_on(self);
         self.synth.sfx(Sfx::Alert);
         let k = Kin::wild(kind as _, l, &mut self.rng);
         self.fade_to(Go::Fight(Foe::Wild, vec![k]));
@@ -489,7 +491,13 @@ impl Game {
     // ------------------------------------------------------------ flying
     /// What the map screen offers for the place under its cursor.
     pub(crate) fn fly_hint(&self, to: usize) -> Option<&'static str> {
-        if !VILLAGES.iter().any(|v| v.0 == to) || !self.been[to] || !self.knows(FLY) || to == self.map {
+        if !VILLAGES.iter().any(|v| v.0 == to)
+            || !self.been[to]
+            || !self.knows(FLY)
+            || to == self.map
+            || overseas(self.map, to)
+            || self.map == CANDLE
+        {
             return None;
         }
         Some("A: fly here")
@@ -508,6 +516,10 @@ impl Game {
             "You're already here."
         } else if !self.been[to] {
             "You can't fly somewhere you've never been. You'd never find the door."
+        } else if self.map == CANDLE {
+            "There's far too much rigging to take off from here. Go ashore first."
+        } else if overseas(self.map, to) {
+            "That's right across the sea, and there's nowhere to rest your wings. The Second Candle goes, though. Ask her mate at the pier."
         } else if landing(to).is_none() {
             "There's nowhere good to land out there. Pick a village."
         } else if !open_sky(self.map) {

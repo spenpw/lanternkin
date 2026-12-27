@@ -51,7 +51,7 @@ pub fn of(g: &Game, kin: &Kin) -> Mood {
 fn likes(biome: Biome) -> &'static [Ty] {
     match biome {
         Biome::Meadow | Biome::Forest | Biome::Orchard => &[Ty::Moss, Ty::Plain],
-        Biome::Shore | Biome::Marsh | Biome::Deep => &[Ty::Tide],
+        Biome::Shore | Biome::Strand | Biome::Marsh | Biome::Deep => &[Ty::Tide],
         Biome::Cave => &[Ty::Stone, Ty::Gloom],
         Biome::Ash | Biome::Foundry => &[Ty::Ember],
         Biome::Fell => &[Ty::Gale, Ty::Stone],
@@ -64,7 +64,7 @@ fn likes(biome: Biome) -> &'static [Ty] {
 
 fn dislikes(biome: Biome) -> &'static [Ty] {
     match biome {
-        Biome::Shore | Biome::Marsh | Biome::Deep => &[Ty::Ember],
+        Biome::Shore | Biome::Strand | Biome::Marsh | Biome::Deep => &[Ty::Ember],
         Biome::Ash | Biome::Foundry => &[Ty::Tide, Ty::Moss],
         Biome::Snow => &[Ty::Moss, Ty::Ember],
         Biome::Cave => &[Ty::Gale],

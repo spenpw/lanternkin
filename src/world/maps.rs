@@ -123,6 +123,8 @@ pub enum Biome {
     Star,
     /// The bottom of the sea.
     Deep,
+    /// The cold coast of Solmark: shingle, pale grass and a grey sea.
+    Strand,
 }
 
 #[derive(Clone, Copy)]
@@ -213,8 +215,31 @@ pub const SHIPYARD: usize = 67;
 pub const LODGING: usize = 68;
 pub const QUAYLIGHT: usize = 69;
 pub const MARKETROW: usize = 70;
+
+// Solmark, the second land, and the ship that goes there. They are in src/features/solmark.
+pub const CANDLE: usize = 71;
+pub const BELOWDECK: usize = 72;
+pub const DIMHAVEN: usize = 73;
+pub const SHIVER: usize = 74;
+pub const LOCKMOUTH: usize = 75;
+pub const HDIM: usize = 76;
+pub const DIMHOMES: usize = 77;
+pub const CUPBOARD: usize = 78;
+pub const LARDER: usize = 79;
+
+/// Whether a map lies in Solmark, across the sea. The ship belongs to neither land.
+pub fn in_solmark(map: usize) -> bool {
+    (DIMHAVEN..=LARDER).contains(&map)
+}
+
+/// Whether the sea lies between two maps. It is too far for any wings.
+pub fn overseas(from: usize, to: usize) -> bool {
+    let aboard = |map| matches!(map, CANDLE | BELOWDECK);
+    !aboard(from) && !aboard(to) && in_solmark(from) != in_solmark(to)
+}
+
 /// How many there are. A new map takes this number, and this goes up by one.
-pub const N_MAPS: usize = 71;
+pub const N_MAPS: usize = 80;
 
 /// Every map, with the story's own people and doors already added: see `story::Patch`.
 pub static MAPS: LazyLock<Vec<Map>> = LazyLock::new(|| super::patches::settle_maps(super::home::DRAWN));
@@ -381,16 +406,29 @@ fn doors_open_and_fog_holds() {
 #[cfg(test)]
 #[test]
 fn every_kin_is_obtainable() {
-    use crate::data::{FIRST_OF_THE_DEEP, N_COMMON, SPECIES};
+    use crate::data::{FIRST_OF_SOLMARK, FIRST_OF_THE_DEEP, N_COMMON, SPECIES};
+    use crate::features::{deeps, skills};
+    // Only over there, on land or in the water.
+    let across = |map: usize, kind: usize| kind >= FIRST_OF_SOLMARK && in_solmark(map);
     let mut got = vec![false; SPECIES.len()];
     for i in [0, 2, 4, 25] {
         got[i] = true;
     }
     for (i, m) in MAPS.iter().enumerate() {
         for w in m.wild {
-            let deep = w.0 as usize >= FIRST_OF_THE_DEEP && crate::features::deeps::under(i);
-            assert!((w.0 as usize) < N_COMMON || deep, "{} runs wild on {}", SPECIES[w.0 as usize].name, m.name);
+            let kind = w.0 as usize;
+            let deep = (FIRST_OF_THE_DEEP..FIRST_OF_SOLMARK).contains(&kind) && deeps::under(i);
+            assert!(
+                kind < N_COMMON || deep || across(i, kind),
+                "{} runs wild on {}",
+                SPECIES[w.0 as usize].name,
+                m.name
+            );
             got[w.0 as usize] = true;
+        }
+        for kind in (N_COMMON..SPECIES.len()).filter(|&kind| skills::lives_in_water(i, kind)) {
+            assert!(across(i, kind), "{} swims off {}", SPECIES[kind].name, m.name);
+            got[kind] = true;
         }
         for e in m.all() {
             if let Guardian(kind, ..) = e {

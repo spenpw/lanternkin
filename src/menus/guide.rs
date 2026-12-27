@@ -3,6 +3,7 @@
 //! them.
 use crate::data::KEEPERS;
 use crate::features::skills::{F_GAP, ROADS, SKILLS};
+use crate::flags::{quay::QUAY_LIT, solmark::*};
 use crate::game::Game;
 use crate::story::{self, bushel, keeper};
 use crate::world::maps::*;
@@ -24,6 +25,18 @@ const BEACONS: [(usize, &str, &str); 3] = [
 
 /// The Wardens of the isles, for when the story has gone out to sea.
 const ISLES: [(usize, &str); 3] = [(20, "Rimeholm"), (24, "Thunder Flats"), (26, "Ashfall Crater")];
+
+/// What there is to do across the sea, for whoever is there just now.
+fn in_solmark_now(g: &Game) -> Option<&'static str> {
+    if !g.flags[ACROSS] {
+        return None;
+    }
+    Some(match (g.flags[LANDED], g.flags[BILL]) {
+        (false, _) => "Go ashore, and see what kind of land this is.",
+        (_, false) => "Find out where Dimhaven's lamps went. The Reeve ought to know.",
+        _ => "The river is shut for now. See the coast, or sail home.",
+    })
+}
 
 /// The first name of a keeper, without their trade.
 fn short(number: usize) -> &'static str {
@@ -68,11 +81,17 @@ pub fn next_step(g: &Game) -> String {
     if !done(F_END) {
         return "Climb the old Tallow Light, at the end of the causeway.".into();
     }
+    if let Some(step) = in_solmark_now(g) {
+        return step.into();
+    }
     match ISLES.iter().find(|(warden, _)| !done(*warden)) {
         Some((warden, isle)) => format!("Take the ferry from Saltspire. {} waits at {isle}.", KEEPERS[*warden].name),
         None if !done(FARWICK_LIT) => bushel::lead(g).into(),
         None if !done(WATCH_WON) => "Climb the Tallow Light again, by the new stairs, and keep the Long Watch.".into(),
         None if !done(REPLY) => "Take Nana's letter to Ada, under the lamp in Farwick.".into(),
+        None if done(QUAY_LIT) && !done(CAST_OFF) => {
+            "The Second Candle is ready to sail, at the far pier in Lanternquay.".into()
+        }
         None => "Fill your journal, and see what the isles still hide.".into(),
     }
 }
@@ -123,6 +142,10 @@ mod tests {
             look(&g);
         }
         for f in [FARWICK_LIT, WATCH_WON, REPLY] {
+            g.flags[f] = true;
+            look(&g);
+        }
+        for f in [QUAY_LIT, ACROSS, LANDED, BILL] {
             g.flags[f] = true;
             look(&g);
         }

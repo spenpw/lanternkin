@@ -397,6 +397,23 @@ pub(crate) fn song(tune: Tune) -> Option<(Song, &'static Band)> {
             },
             &HIGHLAND,
         ),
+        // The cold coast: a slow waltz for one flute and a long shore, in a mode that never quite says it is sad.
+        Tune::Strand => (
+            Song {
+                bpm: 96,
+                looped: true,
+                lead: "o4 e4 b6 a2 | g4 f#4 e4 | a6 b2 > c#4 < | b12 | > d4 < b6 g2 | a4 f#4 d4 | g6 f#2 e4 | \
+                    e8 r4 | > e6 d2 < b4 | > d4 c#4 < a4 | b6 g2 b4 | > d8 < b4 | > e4 < b6 a2 | g4 a4 f#4 | \
+                    e6 f#2 g4 | e8 r4",
+                harm: "o3 l2 r4 g b g b | r4 b > e < b > e < | r4 a > c# < a > c# < | r4 g b g b | r4 b > d < b > d < | \
+                    r4 f# a f# a | r4 g b g b | r4 g b g b | r4 g b g b | r4 a > c# < a > c# < | \
+                    r4 b > d < b > d < | r4 b > d < b > d < | r4 g b g b | r4 f# a f# a | r4 g b g b | r4 g b g b",
+                bass: "o2 e8 b4 | e8 g4 | a8 e4 | e8 b4 | g8 d4 | d8 a4 | e8 b4 | e8 b4 | e8 g4 | a8 e4 | g8 d4 | \
+                    g8 b4 | e8 b4 | d8 a4 | e8 b4 | e8 b4",
+                drum: "k4 h4 h4",
+            },
+            &MOON,
+        ),
         _ => return None,
     })
 }
@@ -412,7 +429,7 @@ mod tests {
     /// Tune, sixteenths in a bar, sixteenths in a beat (a list, as some beats are uneven), home note, scale, and the
     /// notes borrowed from outside it on purpose.
     type Row = (Tune, usize, &'static [usize], i32, &'static [i32], &'static [i32]);
-    const NEW: [Row; 18] = [
+    const NEW: [Row; 19] = [
         (Tune::Mossmere, 12, &[4, 4, 4], 5, MAJOR, &[]),
         (Tune::Kilnrow, 12, &[3, 3, 3, 3], 7, &[0, 2, 4, 5, 7, 9, 10], &[11]),
         (Tune::Saltspire, 16, &[6, 2, 4, 4], 10, MAJOR, &[]),
@@ -431,6 +448,7 @@ mod tests {
         (Tune::Star, 16, &[4, 4, 4, 4], 4, &[0, 2, 4, 6, 7, 9, 11], &[]),
         (Tune::Sound, 12, &[6, 6], 7, MAJOR, &[]),
         (Tune::Quay, 16, &[4, 4, 4, 4], 2, MAJOR, &[]),
+        (Tune::Strand, 12, &[4, 4, 4], 4, &[0, 2, 3, 5, 7, 9, 10], &[]),
     ];
     fn midi(f: f32) -> i32 {
         (69.0 + 12.0 * (f / 440.0).log2()).round() as i32

@@ -10,24 +10,42 @@ const DOOR: (i32, i32) = (47, 8);
 const LAMP: i32 = 78;
 /// The lantern stalls, by their letters on the map.
 const STALLS: [char; 3] = ['m', 'y', 'i'];
-/// Where the big ship lies, by the middle of her keel.
+/// Where the big ship lies, by the middle of her keel: on the slip, and then at the end of the pier with a plank out.
 const SHIP: (i32, i32) = (44, 35);
+const AT_THE_PIER: (i32, i32) = (43, 35);
 
 pub(super) fn landmarks(g: &Game, figures: &mut Vec<Figure>) {
     if g.map == QUAY {
         figures.push(Figure::own(DOOR.0, DOOR.1, |g, t| {
-            let lit = g.flags[QUAY_LIT];
-            lighthouse(&mut g.canvas, lit, t);
+            let lamp = if g.flags[QUAY_LIT] { Lamp::Lit } else { Lamp::Low };
+            lighthouse(&mut g.canvas, &Tower { bands: 0x3f8f98, wall: 0xe8e4dc, lamp }, t);
         }));
-        figures.push(Figure::own(SHIP.0, SHIP.1, |g, t| ship(&mut g.canvas, t)));
+        let sails = g.flags[QUAY_LIT] && g.flags[F_END];
+        let at = if sails { AT_THE_PIER } else { SHIP };
+        figures.push(Figure::own(at.0, at.1, move |g, t| ship(&mut g.canvas, sails, t)));
     }
     if g.map == PLAYHOUSE {
         figures.push(Figure::own(3, 0, |g, _| curtain(&mut g.canvas)));
     }
 }
 
-/// A tower of whitewashed stone with two teal bands. The canvas starts at the door's tile.
-fn lighthouse(c: &mut Canvas, lit: bool, t: i32) {
+#[derive(Clone, Copy, PartialEq)]
+pub(in crate::features) enum Lamp {
+    Lit,
+    Low,
+    /// Nothing behind the glass at all.
+    Gone,
+}
+
+pub(in crate::features) struct Tower {
+    pub bands: Rgb,
+    pub wall: Rgb,
+    pub lamp: Lamp,
+}
+
+/// A tower of whitewashed stone with two painted bands. The canvas starts at the door's tile.
+pub(in crate::features) fn lighthouse(c: &mut Canvas, tower: &Tower, t: i32) {
+    let lit = tower.lamp == Lamp::Lit;
     let (middle, foot) = (P / 2, P);
     let shades = [(-10, 3), (-3, 2), (5, 1), (10, 0)];
     c.ellipse(8, 14, 44, 7, INK, 0.3);
@@ -37,7 +55,7 @@ fn lighthouse(c: &mut Canvas, lit: bool, t: i32) {
         // It swells at the foot and narrows all the way up.
         let half = 44 - row * 17 / tall + (26 - row).max(0) * (26 - row).max(0) / 40;
         let band = (46..68).contains(&row) || (92..112).contains(&row);
-        let base = if band { 0x3f8f98 } else { 0xe8e4dc };
+        let base = if band { tower.bands } else { tower.wall };
         let seam = row % 10 == 0;
         c.fine(middle - half - 2, y, half * 2 + 4, 1, INK);
         c.fine(middle - half, y, half * 2, 1, ramp(base, if seam { 1 } else { 2 }));
@@ -77,17 +95,19 @@ fn lighthouse(c: &mut Canvas, lit: bool, t: i32) {
     c.fine(middle - 20, deck - 46, 40, 44, INK);
     let glass = if lit { 0xfff0b0 } else { 0x4a5a80 };
     c.fine(middle - 18, deck - 44, 36, 42, glass);
-    let flame = if lit { 14 } else { 4 };
-    c.ellipse(middle / RES, (deck - 24) / RES, flame / 2 + (t / 9 % 2), flame / 2 + 1, 0xffc14d, 1.0);
-    c.ellipse(middle / RES, (deck - 24) / RES, flame / 4 + 1, flame / 4 + 1, 0xffffff, 1.0);
+    if tower.lamp != Lamp::Gone {
+        let flame = if lit { 14 } else { 4 };
+        c.ellipse(middle / RES, (deck - 24) / RES, flame / 2 + (t / 9 % 2), flame / 2 + 1, 0xffc14d, 1.0);
+        c.ellipse(middle / RES, (deck - 24) / RES, flame / 4 + 1, flame / 4 + 1, 0xffffff, 1.0);
+    }
     for x in [-18, -6, 6, 17] {
         c.fine(middle + x, deck - 44, 2, 42, INK);
     }
     for row in 0..24 {
         let half = 26 - row * row / 24;
         c.fine(middle - half - 2, deck - 46 - row, half * 2 + 4, 1, INK);
-        c.fine(middle - half, deck - 46 - row, half * 2, 1, ramp(0x3f8f98, 1));
-        c.fine(middle - half, deck - 46 - row, half, 1, ramp(0x3f8f98, if row % 6 == 0 { 3 } else { 2 }));
+        c.fine(middle - half, deck - 46 - row, half * 2, 1, ramp(tower.bands, 1));
+        c.fine(middle - half, deck - 46 - row, half, 1, ramp(tower.bands, if row % 6 == 0 { 3 } else { 2 }));
     }
     c.fine(middle - 2, deck - 80, 4, 12, INK);
     c.ellipse(middle / RES, (deck - 82) / RES, 2, 2, 0xffd36b, 1.0);
@@ -155,8 +175,8 @@ pub(super) fn glow(g: &Game, c: &mut Canvas, t: i32) {
     }
 }
 
-/// The Second Candle, still without her sails. The canvas starts at the tile under the middle of her keel.
-fn ship(c: &mut Canvas, t: i32) {
+/// The Second Candle, with her sails still tied up or ready to go. The canvas starts at the tile under the middle of her keel.
+pub(in crate::features) fn ship(c: &mut Canvas, sails: bool, t: i32) {
     let bob = ((t as f32 * 0.03).sin() * 1.6).round() as i32;
     c.ellipse(8, 16, 58, 9, 0x24507f, 0.55);
     let deck = -14 + bob;
@@ -165,6 +185,12 @@ fn ship(c: &mut Canvas, t: i32) {
         c.fine(x - 3, deck - tall, 8, tall + 8, INK);
         c.fine(x - 1, deck - tall + 2, 4, tall + 6, 0x9a6a48);
         for (up, wide) in [(tall * 3 / 4, 24), (tall * 2 / 5, 34)] {
+            if sails {
+                // The plank comes aboard beside the last mast, so its sails are kept narrow.
+                let wide = if x > 50 { 20 } else { wide };
+                canvas(c, (x + 1, deck - up), wide, tall / 3 - 6, t);
+                continue;
+            }
             c.fine(x - wide, deck - up - 2, wide * 2, 5, INK);
             c.fine(x - wide + 1, deck - up - 1, wide * 2 - 2, 3, 0x7a5038);
             // A furled sail, tied up under the yard.
@@ -212,6 +238,27 @@ fn ship(c: &mut Canvas, t: i32) {
     for (x, y) in [(-108, -26), (124, -18)] {
         c.rounded(x, deck + y, 9, 12, 3, INK);
         c.fine(x + 2, deck + y + 2, 5, 8, 0xffc14d);
+    }
+}
+
+/// One sail under its yard, full of wind, with a small candle on it if there's room.
+pub(in crate::features) fn canvas(c: &mut Canvas, (x, y): (i32, i32), wide: i32, long: i32, t: i32) {
+    for row in 0..long {
+        // It bellies out in the middle and is cut in a curve along its foot.
+        let belly = (row * (long - row) * 5) / (long * long / 4).max(1);
+        let half = wide - 3 + belly + ((t / 16 + row / 9) % 2);
+        c.fine(x - half - 1, y + row, half * 2 + 2, 1, INK);
+        c.fine(x - half, y + row, half * 2, 1, if row % 12 == 11 { 0xd8ccb8 } else { 0xf4ecdc });
+        c.fine(x + half - half / 3, y + row, half / 3, 1, 0xd8ccb8);
+    }
+    c.fine(x - wide, y + long, wide * 2, 2, INK);
+    c.fine(x - wide - 3, y - 3, wide * 2 + 6, 5, INK);
+    c.fine(x - wide - 2, y - 2, wide * 2 + 4, 3, 0x7a5038);
+    if wide > 30 {
+        let y = y + long / 2;
+        c.fine(x - 4, y - 2, 8, 14, 0x3f8f98);
+        c.ellipse(x / RES, (y - 7) / RES, 3, 4, 0xe89a3a, 1.0);
+        c.ellipse(x / RES, (y - 6) / RES, 1, 2, 0xfff0a0, 1.0);
     }
 }
 

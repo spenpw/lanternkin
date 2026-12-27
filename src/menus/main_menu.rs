@@ -5,7 +5,7 @@ use crate::engine::audio::Sfx;
 use crate::engine::gfx::*;
 use crate::engine::pad::Pad;
 use crate::features::hooks;
-use crate::features::lessons;
+use crate::features::{lessons, solmark};
 use crate::game::Game;
 use crate::world::maps::F_BEACON;
 
@@ -18,7 +18,7 @@ const ENTRIES: [(&str, fn(&mut Game, &mut Turn)); 10] = [
     ("Favours", |_, turn| turn.open = Some(Menu::Favours(0))),
     ("Journal", |_, turn| turn.open = Some(Menu::Journal(0))),
     ("Map", |g, turn| {
-        g.chart.open(g.map);
+        g.chart.open(solmark::moored(g));
         turn.open = Some(Menu::Map);
     }),
     ("Save", |g, turn| {

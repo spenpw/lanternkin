@@ -145,6 +145,7 @@ pub(super) fn backdrop(biome: Biome) -> Vec<u32> {
         Biome::Cave => (0x2a2444, 0x4a3f66, 0x3a3258, 0x7f7492),
         Biome::Deep => (0x10305a, 0x2f7aa0, 0x1f4a70, 0xb0ac90),
         Biome::Shore => (0x7fc4ea, 0xffe8c8, 0x5aa0d0, 0xf0d8a0),
+        Biome::Strand => (0x8fa8bc, 0xe4e8e4, 0x5f7f94, 0xb0b8b0),
         Biome::Marsh => (0x4a5080, 0x8f94b8, 0x5f6690, 0x6a8a78),
         Biome::Forest => (0x7fb8b0, 0xd8f0c0, 0x3f7a5a, 0x5f9a60),
         Biome::Fell => (0x9ab8e0, 0xf8e8e0, 0x8f94a8, 0x98a070),
@@ -192,7 +193,7 @@ fn ridges(c: &mut Canvas, far: u32, low: u32, biome: Biome, roofed: bool) {
         c.fine(x, h1, 1, 3, mix(far, low, 0.6));
 
         let j = (x + (x / 26) * 7) % 26;
-        let bump = if biome == Biome::Shore {
+        let bump = if matches!(biome, Biome::Shore | Biome::Strand) {
             0
         } else if roofed {
             (13 - (j - 13).abs()) * (1 + (x / 26 * 5) % 3) / 2
