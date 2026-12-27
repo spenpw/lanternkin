@@ -106,9 +106,7 @@ fn sea_rock(sprite: &mut Sprite, spot: &Spot) {
                     mix(base, INK, 0.6)
                 } else if row < 3 || i == left + 1 {
                     ramp(base, 3)
-                } else if i > ridge + 2 {
-                    ramp(base, 1)
-                } else if (i + row) % 7 == 0 && row > 5 {
+                } else if i > ridge + 2 || (i + row) % 7 == 0 && row > 5 {
                     ramp(base, 1)
                 } else {
                     base

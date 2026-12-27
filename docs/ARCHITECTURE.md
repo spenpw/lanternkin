@@ -30,17 +30,24 @@ only. `story::DELUXE` is everything, and is what this crate plays. Every `Battle
 
 Put rules in the core, and content in an edition.
 
+Lite doesn't run the code in `game/`. `core/src/tale.rs` tells its story from small files, which
+`examples/lite_files/story.rs` makes out of the full game's own maps and words, so the two never have to be written twice.
+`core/src/save.rs` is its save, which has to go on opening. Lite is finished: `tests/lite.rs` plays it to the end with each
+starter, and fails if something meant for the full game changes it. New people, doors and paths go in as patches, which Lite
+never sees.
+
 ## Modules
 
 | Folder | What is in it |
 |---|---|
-| `engine/` | `gfx/` (canvas, font, colours, and the painter that turns shapes into pixel art), `audio` (the synth), `score` (tunes), `pad`; `rng` comes from the core |
+| `engine/` | `gfx/` (canvas, font, colours, and the painter that turns shapes into pixel art), `audio` (the synth), `score` (tunes); `pad` and `rng` come from the core |
 | `core/src/data/` | Tables only: types, moves, species, roster, items, favours, keepers, looks |
 | `core/src/kin.rs` | One creature that belongs to somebody |
 | `kin/` | `art` paints and caches creatures; `kit/` has the body plans and parts |
 | `world/` | `maps` says what a map is, `home` and `isles` draw them, `patches` changes them from outside. `tiles/`, `houses` and `trees` paint them, `worldmap/` is the map screen |
 | `core/src/battle/` | Rules without drawing. `turn` runs a turn and lists `Step`s; `strike`, `power`, `foe`, `pair`, `lantern` and `glow` are its parts. A `Trick` is what only one battle does |
 | `battle/` | `arena/` plays the steps back on screen and takes commands |
+| `core/src/` | `tale` (Lite's story), `save` (Lite's save), `reader` (its files), `walk` (directions, solid ground and a walker), `pad`, `rng` |
 | `game/` | `mod` has the state and `tick`. `walking`, `talking`, `events`, `fights`, `travel`, `saving` and `title` are what can go on, `drawing`, `scene` and `figures` how it looks |
 | `menus/` | One page per file. `mod` opens and closes them, `parts` is shared |
 | `features/` | One feature per file or folder. `mod` has the `Feature` table and the list, `hooks` asks each in turn |

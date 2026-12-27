@@ -96,6 +96,21 @@ impl Kin {
         self
     }
 
+    /// Whoever steps out of the grass, given how common each kind is there and how strong they get.
+    pub fn met(wild: &[(u16, u32)], (least, most): (u8, u8), rng: &mut Rng) -> Self {
+        let kind = rng.weighted(wild);
+        let level = least + rng.below((most - least + 1) as u32) as u8;
+        Kin::wild(kind, level, rng)
+    }
+
+    /// Turns into a later form, keeping all it knows.
+    pub fn blaze(&mut self, form: u16) {
+        let (max_hp, knew) = (self.max_hp(), self.known());
+        self.kind = form;
+        self.keep(&knew);
+        self.hp += self.max_hp() - max_hp;
+    }
+
     pub fn talent(&self) -> Trait {
         self.species().traits[self.knack as usize & 1]
     }

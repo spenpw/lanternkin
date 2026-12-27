@@ -34,10 +34,8 @@ impl Game {
 
     fn change_form(&mut self, kin: usize, form: u16) {
         let kin = &mut self.party[kin];
-        let (old, max_hp, knew) = (kin.name(), kin.max_hp(), kin.known());
-        kin.kind = form;
-        kin.keep(&knew);
-        kin.hp += kin.max_hp() - max_hp;
+        let old = kin.name();
+        kin.blaze(form);
         self.toast = (0, format!("{old} blazed up into {}!", kin.species().name));
         (self.seen[form as usize], self.friend[form as usize]) = (true, true);
         self.synth.sfx(Sfx::Catch);

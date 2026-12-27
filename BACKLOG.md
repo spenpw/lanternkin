@@ -18,3 +18,9 @@ the Hush and kin. The names here are working names.
 30. **More towns.** There are seven now, with Lanternquay the biggest. The next ones belong to the second land, below.
 31. **A second land.** The Second Candle, being built in Lanternquay, sails to a country larger than Tarnholm and its isles
     together. The player's team comes along, and everything there is more advanced. The plan is in docs/SECOND_LAND.md.
+
+Agreed on 25 December 2026:
+
+32. **Lanternkin Lite.** The first story as a small game of its own, sharing its rules with the full one. The calculator edition works
+    on a real TI-84 Plus CE, on the branch `ti84-ce`; its program still has to move onto today's code. After that: Lite on desktop, and
+    two apt packages, Lanternkin and Lanternkin Lite.
