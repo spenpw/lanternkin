@@ -30,7 +30,7 @@ use crate::engine::audio::{Sfx, Tune};
 use crate::engine::gfx::*;
 use crate::features::skills::{Thing::*, CRUMBLE, PRUNE};
 use crate::flags::{legends_a::*, nooks::legends_a as nooks};
-use crate::game::{Event, Game, Pad};
+use crate::game::{Event, Figure, Game, Pad};
 use crate::kin;
 use crate::world::maps::*;
 use crate::world::tiles::{cloud, P as TILE};
@@ -584,6 +584,11 @@ pub static FEATURE: Feature = Feature {
     floor: |g, c, t| {
         ground(g, c, t);
         stand(g, c, t, false);
+    },
+    stand: |g, figures| match g.map {
+        RIME => figures.push(way_in((7, 20), true)),
+        CIDER => figures.push(way_in((26, 4), false)),
+        _ => {}
     },
     paint: |g, c, t| {
         stand(g, c, t, true);
@@ -2039,60 +2044,57 @@ fn ground(g: &Game, c: &mut Canvas, t: i32) {
     }
 }
 
+/// The arch there, standing among everything else on the map, so that the player walks in front of it.
+pub(super) fn way_in((x, y): At, ice: bool) -> Figure {
+    Figure::own(x, y, move |g, _| arch(&mut g.canvas, ice))
+}
+
 /// The way into a lair through trees: an arch of ice, or of two trunks grown together, dark inside.
-pub(super) fn arch(c: &mut Canvas, p: At, ice: bool) {
+fn arch(c: &mut Canvas, ice: bool) {
     let (edge, body, lit, dark) = if ice {
         (0x3a5f94, 0x8fc4ea, 0xeafaff, 0x1c2c58)
     } else {
         (0x3a2620, 0x7a5236, 0xb8875a, 0x1f2a24)
     };
-    tile(c, p, |c| {
-        for y in -30..32 {
-            for x in -9..41 {
-                // Straight sides, and a round top.
-                let (dx, dy) = ((x - 16) as f32, (y + 6).min(0) as f32);
-                let d = dx.hypot(dy) + (cloud(x * 5, y * 3 + 90, 11) - 0.5) * 3.0;
-                if d > 24.0 {
-                    continue;
-                }
-                let col = if d > 22.0 || (14.0..15.5).contains(&d) {
-                    edge
-                } else if d < 14.0 {
-                    mix(dark, INK, (y + 30) as f32 / 90.0)
-                } else if dx + dy * 0.6 < -12.0 && d > 18.0 {
-                    lit
-                } else {
-                    body
-                };
-                c.fine(x, y, 1, 1, col);
+    for y in -30..32 {
+        for x in -9..41 {
+            // Straight sides, and a round top.
+            let (dx, dy) = ((x - 16) as f32, (y + 6).min(0) as f32);
+            let d = dx.hypot(dy) + (cloud(x * 5, y * 3 + 90, 11) - 0.5) * 3.0;
+            if d > 24.0 {
+                continue;
+            }
+            let col = if d > 22.0 || (14.0..15.5).contains(&d) {
+                edge
+            } else if d < 14.0 {
+                mix(dark, INK, (y + 30) as f32 / 90.0)
+            } else if dx + dy * 0.6 < -12.0 && d > 18.0 {
+                lit
+            } else {
+                body
+            };
+            c.fine(x, y, 1, 1, col);
+        }
+    }
+    if ice {
+        for (x, h) in [(8, 7), (13, 4), (17, 9), (22, 5)] {
+            for k in 0..h {
+                c.fine(x + k / 4, -17 + k, 3 - k * 2 / h, 1, 0xdff4ff);
             }
         }
-        if ice {
-            for (x, h) in [(8, 7), (13, 4), (17, 9), (22, 5)] {
-                for k in 0..h {
-                    c.fine(x + k / 4, -17 + k, 3 - k * 2 / h, 1, 0xdff4ff);
-                }
-            }
-        } else {
-            for (x, y) in [(-6, -14), (2, -27), (13, -30), (25, -26), (34, -12)] {
-                c.ellipse(x / 2, y / 2, 5, 3, 0x2f6a3a, 1.0);
-                c.ellipse(x / 2, y / 2 - 1, 4, 2, 0x6fb85a, 1.0);
-            }
+    } else {
+        for (x, y) in [(-6, -14), (2, -27), (13, -30), (25, -26), (34, -12)] {
+            c.ellipse(x / 2, y / 2, 5, 3, 0x2f6a3a, 1.0);
+            c.ellipse(x / 2, y / 2 - 1, 4, 2, 0x6fb85a, 1.0);
         }
-        // A light on the lintel, so that it reads as a door and not a hollow.
-        c.ellipse(8, -10, 4, 4, 0xffd27a, 0.35);
-        c.fine(14, -23, 5, 5, 0xffe9a0);
-    });
+    }
+    // A light on the lintel, so that it reads as a door and not a hollow.
+    c.ellipse(8, -10, 4, 4, 0xffd27a, 0.35);
+    c.fine(14, -23, 5, 5, 0xffe9a0);
 }
 
 /// Everything that stands up: what is behind the player first, then, over the player, what is in front.
 fn stand(g: &Game, c: &mut Canvas, t: i32, front: bool) {
-    // The trees around would hide these, so they're drawn last, unless the player stands right in front.
-    match g.map {
-        RIME if front => arch(c, (7, 20), true),
-        CIDER if front != (hero(g).1 > 4 * TILE && hero(g).0 >= 25 * TILE) => arch(c, (26, 4), false),
-        _ => {}
-    }
     let Some(l) = lair(g.map) else { return };
     let (s, me) = (&g.story.legends_a, hero(g));
     let here = |y: i32| (y > me.1) == front;

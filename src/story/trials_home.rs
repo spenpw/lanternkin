@@ -17,7 +17,7 @@ use crate::features::puzzle;
 use crate::features::puzzle::Ray;
 use crate::features::skills::{Thing::*, CRUMBLE, SHINE};
 use crate::flags::{nooks::trials_home as nooks, trials_home::*, watch::CLIMB};
-use crate::game::{Event, Game, Pad};
+use crate::game::{Event, Figure, Game, Pad};
 use crate::kin;
 use crate::world::maps::*;
 use crate::world::tiles::{cloud, hash, put, P};
@@ -615,6 +615,8 @@ pub static FEATURE: Feature = Feature {
     poke,
     floor,
     paint,
+    beckons,
+    stand: front_doors,
     blocks: |g, x, y| gate_shut(g, (x, y)),
     ready,
     quiet: |g| g.flags[WHISTLE] && g.story.trials_home.whistle,
@@ -1499,43 +1501,33 @@ fn draw_loft(g: &Game, c: &mut Canvas, t: i32) {
     }
 }
 
-fn paint(g: &Game, c: &mut Canvas, t: i32) {
-    // Something for you: a mark over a Warden with a keepsake to give.
-    for (i, w) in WARDENS[..3].iter().enumerate() {
-        if g.map != [MOSS, KILN, SALT][i] || !g.flags[*w] || g.flags[F_KEEPSAKE + i] || !g.idle() {
-            continue;
-        }
-        let Some(p) = g.this_map().find('4') else { continue };
-        if g.lesson(p.0, p.1).is_some() {
-            continue;
-        }
-        at_tile(c, p, |c| {
-            let y = -25 - (t / 16) % 2;
-            c.rounded(2, y * 2 - 2, 28, 28, 9, INK);
-            for i in 0..6 {
-                c.fine(10 + i, y * 2 + 25 + i, 12 - i * 2, 2, INK);
-            }
-            c.rounded(4, y * 2, 24, 24, 8, 0xffd86a);
-            for i in 0..4 {
-                c.fine(12 + i, y * 2 + 23 + i, 8 - i * 2, 2, 0xffd86a);
-            }
-            c.text_flat(8, y + 2, "!", 0x7a2f3a);
-        });
-    }
+/// A Warden with a keepsake to give, and no lesson to give first.
+fn beckons(g: &Game, x: i32, y: i32) -> bool {
+    let warden = [MOSS, KILN, SALT].iter().position(|map| *map == g.map);
+    warden.is_some_and(|i| {
+        g.this_map().raw(x, y) == '4' && g.flags[WARDENS[i]] && !g.flags[F_KEEPSAKE + i] && g.lesson(x, y).is_none()
+    })
+}
+
+/// Two front doors at the edge of town. They stand among the trees, and the player walks in front of them.
+fn front_doors(g: &Game, figures: &mut Vec<Figure>) {
     match g.map {
-        // Two front doors at the edge of town, where the trees would hide them.
-        MOSS => at_tile(c, (0, 7), |c| {
-            arch(c, 0x7a9a4a, |c| {
-                c.blit(&art().bloom, 2, -13, false);
-            })
-        }),
-        SALT => at_tile(c, (25, 8), |c| {
-            arch(c, 0xb08050, |c| {
+        MOSS => figures.push(Figure::own(0, 7, |g, _| {
+            arch(&mut g.canvas, 0x7a9a4a, |c| c.blit(&art().bloom, 2, -13, false));
+        })),
+        SALT => figures.push(Figure::own(25, 8, |g, _| {
+            arch(&mut g.canvas, 0xb08050, |c| {
                 c.ellipse(8, -8, 5, 4, INK, 1.0);
                 c.ellipse(8, -8, 4, 3, 0xe4c890, 1.0);
                 c.ellipse(8, -8, 2, 1, 0x7a5034, 1.0);
-            })
-        }),
+            });
+        })),
+        _ => {}
+    }
+}
+
+fn paint(g: &Game, c: &mut Canvas, t: i32) {
+    match g.map {
         FROGWALK => {
             // Water about the ankles, and the note that is still in the air.
             let k = if g.stride > 0 { g.stride } else { 48 };

@@ -35,6 +35,9 @@ const LASTS: i32 = 3;
 /// How many wild kin met there are of the gathered kind, in a hundred, and one in how many of those is gilded.
 const SHARE: u32 = 60;
 const GILDED: u32 = 40;
+/// One tile of grass in this many has somebody in it who looks out: how often, and for how long, in frames.
+const ONE_IN: u32 = 24;
+const PEEP: (i32, i32) = (900, 220);
 
 /// The latest gathering: which one it was, where, and who came. There is nothing to see once its days are over.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -174,10 +177,10 @@ impl Game {
                     continue;
                 }
                 let n = hash(tx * 7 + 3, ty * 5 + self.gathering.round);
-                if n.is_multiple_of(9) && (tx - me.0).abs().max((ty - me.1).abs()) > 2 {
-                    // Up and down behind the blades, each in its own time.
-                    let k = (t + (n >> 4) as i32 % 300) % 300;
-                    let up = (k.min(150 - k) * 2 / 3).clamp(0, 15);
+                if n.is_multiple_of(ONE_IN) && (tx - me.0).abs().max((ty - me.1).abs()) > 2 {
+                    // Now and then one looks out over the blades for a while, and settles down again.
+                    let k = (t + (n >> 4) as i32 % PEEP.0) % PEEP.0;
+                    let up = (k.min(PEEP.1 - k) / 4).clamp(0, 14);
                     if up > 0 {
                         c.org = (tx * P - cx, ty * P - cy);
                         let s = kin::art::finish(kind, 22, false);

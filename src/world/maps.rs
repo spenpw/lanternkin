@@ -257,15 +257,21 @@ impl Map {
         entities.iter().map(|e| e.2.core())
     }
 
-    /// Every spot where the player leaves this map walking left or right.
+    /// Every spot where the player leaves this map walking left or right, or past a tree right in front of the way out.
     pub fn side_exits(&self) -> Vec<(i32, i32)> {
-        let leaves =
-            |mark: char| self.entities.iter().any(|e| e.0 == mark && matches!(e.2.core(), Warp(_, _, LEFT | RIGHT)));
-        let spots = |(y, row): (usize, &&'static str)| {
-            let (y, row) = (y as i32, *row);
-            row.char_indices().filter(|&(_, c)| leaves(c)).map(move |(x, _)| (x as i32, y)).collect::<Vec<_>>()
-        };
-        self.rows.iter().enumerate().flat_map(spots).collect()
+        let mut exits = vec![];
+        for (mark, _, ent) in self.entities {
+            let Warp(_, _, dir) = ent.core() else { continue };
+            for (y, row) in self.rows.iter().enumerate() {
+                for (x, _) in row.match_indices(*mark) {
+                    let (x, y) = (x as i32, y as i32);
+                    if matches!(*dir, LEFT | RIGHT) || self.tile(x, y + 1) == 'T' {
+                        exits.push((x, y));
+                    }
+                }
+            }
+        }
+        exits
     }
 
     pub fn find(&self, c: char) -> Option<(i32, i32)> {

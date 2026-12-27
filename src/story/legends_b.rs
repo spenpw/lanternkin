@@ -6,7 +6,7 @@
 //! tricks. Each puzzle has rules without any drawing (`Rods`, `Vents`, `Clock`, `Thread`), so that the tests can search
 //! them. Stillwick has no lair: it is one of the lamp posts in Wickhollow (`POSTS`), and hides there until the Long
 //! Watch is won.
-use super::legends_a::{arch, step, waits, wheel, within, At, Clue, Legend, HOME, STONE};
+use super::legends_a::{step, waits, way_in, wheel, within, At, Clue, Legend, HOME, STONE};
 use super::trials_isles::{bolt, hero, line, place, tile};
 use super::{Feature, Patch, Trick};
 use crate::battle::{Action, Battle, Foe, Kin, Outcome, Rng, Step};
@@ -595,6 +595,11 @@ pub static FEATURE: Feature = Feature {
     floor: |g, c, t| {
         ground(g, c, t);
         stand(g, c, t, false);
+    },
+    stand: |g, figures| match g.map {
+        FLATS => figures.push(way_in((25, 20), false)),
+        STAR => figures.push(way_in((5, 8), false)),
+        _ => {}
     },
     paint: |g, c, t| {
         stand(g, c, t, true);
@@ -2047,9 +2052,6 @@ fn stand(g: &Game, c: &mut Canvas, t: i32, front: bool) {
     let (s, me) = (&g.story.legends_b, hero(g));
     let here = |y: i32| (y > me.1) == front;
     match g.map {
-        // The trees around would hide these, so they're drawn last, unless the player stands right in front.
-        FLATS if front != (me.1 > 20 * TILE && me.0 >= 24 * TILE) => arch(c, (25, 20), false),
-        STAR if front != ((me.0 - 5 * TILE).abs() < TILE && me.1 < 10 * TILE) => arch(c, (5, 8), false),
         BREATHROCK => {
             let beat = s.rods.beat();
             let since = s.rods.clock % BREATH;

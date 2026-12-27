@@ -212,7 +212,7 @@ impl Game {
         } else {
             "Stay by the fire until nightfall?"
         };
-        self.events.push_back(Event::Ask(question.into(), vec![Event::Do(Game::doze)]));
+        self.events.push_back(Event::Offer(question.into(), vec![Event::Do(Game::doze)]));
     }
 
     /// Until morning if it is late, and until nightfall if it isn't.
