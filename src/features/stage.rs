@@ -47,11 +47,12 @@ const STAGES: [(usize, usize, (i32, i32)); 4] = [
 impl Game {
     /// Where the stage stands on this map, if it is up.
     fn stage(&self) -> Option<(i32, i32)> {
-        let late = matches!(self.part_of_day(), Part::Dusk | Part::Night);
+        let (day, part) = self.since_arriving();
+        let late = matches!(part, Part::Dusk | Part::Night);
         if !late || !self.flags[F_START] {
             return None;
         }
-        let turn = &STAGES[self.village.day() as usize % STAGES.len()];
+        let turn = &STAGES[day as usize % STAGES.len()];
         let (map, _, spot) = if self.flags[turn.1] { turn } else { &STAGES[0] };
         (*map == self.map).then_some(*spot)
     }
@@ -141,6 +142,18 @@ mod tests {
                 assert!(!g.blocked(map, x, y), "{} has no room at {x},{y}", MAPS[map].name);
             }
         }
+    }
+
+    /// Dusk falls while the player is in the village: the stage is there the next time they come.
+    #[test]
+    fn it_never_goes_up_before_the_players_eyes() {
+        let mut g = at(3, 0, SALT);
+        crate::features::hooks::arrive(&mut g);
+        let evening = (0..DAY).find(|&steps| at(3, steps, SALT).stage().is_some()).expect("every evening");
+        g.village.pass(evening);
+        assert!(g.stage().is_none(), "out of thin air");
+        crate::features::hooks::arrive(&mut g);
+        assert!(g.stage().is_some());
     }
 
     #[test]

@@ -24,6 +24,7 @@ pub static FEATURE: Feature = Feature {
         }
     },
     forget: |g| g.evening = Evening::default(),
+    arrive: Game::look_about,
     tick: |g| {
         g.watch_the_sky();
         g.find_lights();
@@ -114,6 +115,9 @@ pub struct Evening {
     sat: i32,
     /// What the player last saw of the sky. Not saved.
     seen: Option<Part>,
+    /// The day and the part of it when the player came to this map: who has set up here is settled then, so that
+    /// nobody appears out of thin air beside them. Not saved.
+    came: Option<(usize, i32, Part)>,
     /// The lights on the map with this number, once its beacon's state was this. Not saved.
     lights: (usize, bool, Vec<Light>),
 }
@@ -147,6 +151,19 @@ impl Game {
             DUSK..NIGHTFALL => Part::Dusk,
             NIGHTFALL..DAWN => Part::Night,
             _ => Part::Dawn,
+        }
+    }
+
+    /// The player has come to this map just now, or has loaded a game here.
+    fn look_about(&mut self) {
+        self.evening.came = Some((self.map, self.village.day(), self.part_of_day()));
+    }
+
+    /// The day and the part of it to go by for whoever sets up in the villages now and then.
+    pub(crate) fn since_arriving(&self) -> (i32, Part) {
+        match self.evening.came {
+            Some((map, day, part)) if map == self.map => (day, part),
+            _ => (self.village.day(), self.part_of_day()),
         }
     }
 
