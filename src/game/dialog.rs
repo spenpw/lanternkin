@@ -26,6 +26,12 @@ impl Dialog {
         self.page + 1 == self.pages.len()
     }
 
+    /// A question is waiting for its answer.
+    #[cfg(test)]
+    pub(crate) fn asks(&self) -> bool {
+        self.yes.is_some() && self.on_last_page() && self.typed >= self.letters()
+    }
+
     fn draw(&self, c: &mut Canvas, ticks: u64) {
         c.panel(2, 180, W - 4, 58);
         let mut left = self.typed;

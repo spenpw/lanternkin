@@ -46,6 +46,7 @@ use crate::features::garden::Garden;
 use crate::features::gather;
 use crate::features::hall::Hall;
 use crate::features::hearth::Cottage;
+use crate::features::hearths::Hearths;
 use crate::features::leaf;
 use crate::features::lessons;
 use crate::features::letters::Letters;
@@ -147,6 +148,7 @@ pub struct Game {
     /// The party, while others battle for it in the Shuttered Hall. Never saved: there is no saving in a battle.
     pub(crate) resting: Option<Vec<Kin>>,
     pub(crate) tandem: Tandem,
+    pub(crate) hearths: Hearths,
     pub(crate) festival: Calendar,
     pub(crate) feats: Feats,
     /// The last hearth: map, x, y.
@@ -256,6 +258,7 @@ impl Game {
             hall: Default::default(),
             resting: None,
             tandem: Default::default(),
+            hearths: Default::default(),
             festival: Default::default(),
             feats: Default::default(),
             home: (LODGE, 7, 7),

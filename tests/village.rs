@@ -216,6 +216,8 @@ fn pastimes_pay_less_than_battling() {
                     0
                 } else {
                     match a.screen() {
+                        // After a fall: on to who is next.
+                        (6, _) => Pad::B,
                         (1, 0) => Pad::A,
                         (1, _) => Pad::LEFT,
                         (2, c) => {

@@ -41,6 +41,8 @@ fn fight(a: &lanternkin::battle::arena::Arena, lanterns: i32) -> u16 {
         && a.battle.mine.len() < 4
         && a.battle.kin(1).hp * 2 <= a.battle.kin(1).max_hp();
     match a.screen() {
+        // After a fall: on to who is next.
+        (6, _) => Pad::B,
         (0, _) => Pad::A,
         (1, c) => steer(c, if befriend { 2 } else { 0 }, 3),
         (4, c) if befriend => {

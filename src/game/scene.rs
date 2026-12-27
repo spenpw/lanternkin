@@ -137,7 +137,7 @@ impl Game {
     fn draw_signs(&mut self) {
         let undisturbed = self.dialog.is_none() && self.menu.is_empty();
         if self.banner > 0 && undisturbed {
-            let name = self.this_map().name;
+            let name = self.place_name(self.map);
             let y = -26 + (self.banner.min(130 - self.banner) * 3).min(32);
             self.canvas.panel(6, y, text_w(name) + 28, 22);
             self.canvas.text(20, y + 6, name, CREAM);

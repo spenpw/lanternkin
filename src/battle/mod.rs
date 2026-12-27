@@ -124,6 +124,8 @@ pub struct Battle {
     /// For each foe, which of my kin have faced it. They earn full glow when it is beaten.
     pub fought: Vec<Vec<bool>>,
     flee_tries: u32,
+    /// Tried to flee since the last kin guttered out, and couldn't.
+    stumbled: bool,
     pub sky: Weather,
     sky_left: i32,
     /// Weather native to the place, which returns when called weather passes.
@@ -212,6 +214,7 @@ impl Battle {
             edge: 0,
             mine,
             flee_tries: 0,
+            stumbled: false,
             sky,
             sky_left: 0,
             home_sky: sky,

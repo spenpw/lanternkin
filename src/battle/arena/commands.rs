@@ -64,6 +64,11 @@ impl Arena {
                     self.cursor -= 2;
                 }
             }
+            Ui::Fallen => {
+                if right || left || down || up {
+                    self.cursor ^= 1;
+                }
+            }
             Ui::Aim(_) => {
                 if right || left || down || up {
                     self.cursor ^= 1;
@@ -95,6 +100,8 @@ impl Arena {
             Ui::Aim(slot) => self.open(Ui::Fight, slot),
             Ui::Fight | Ui::Bag | Ui::Swap(false) => self.open(Ui::Command, self.last_command),
             Ui::Target(item) => self.open(Ui::Bag, item),
+            Ui::Fallen => self.open(Ui::Swap(true), 0),
+            Ui::Swap(true) if self.battle.may_run() => self.open(Ui::Fallen, 0),
             _ => return,
         }
         synth.sfx(Sfx::Back);
@@ -132,6 +139,14 @@ impl Arena {
                     self.open(Ui::Aim(slot), aim / 2);
                 } else {
                     self.commit(Action::Move(slot), None, rng);
+                }
+            }
+            Ui::Fallen => {
+                if self.cursor == 0 {
+                    self.open(Ui::Swap(true), 0);
+                } else {
+                    self.battle.run_for_it(rng);
+                    self.play_back();
                 }
             }
             Ui::Aim(slot) => self.commit(Action::Move(slot), None, rng),

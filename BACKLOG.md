@@ -12,7 +12,6 @@ Next up is at the top.
 Agreed on 24 December 2026. Every one of these must belong to Tarnholm: lanterns, light,
 the Hush and kin. The names here are working names.
 
-17. **Kin looking for a new hearth.** Villagers swap a kin of yours for one that is hard to find, each with a reason of its own.
 26. **Lantern slides (photo mode).** Pose with the team and keep the picture as a slide.
 27. **Pass the lantern (New Game+).** Start again with the journal and one favourite kin, against tougher teams.
 28. **Letters between lanterns.** Swap codes with friends to trade kin, or to battle a friend's team played by the game. No server.

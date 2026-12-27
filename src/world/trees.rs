@@ -1,9 +1,37 @@
 //! Trees, as sprites of their own.
 use super::tiles::{blob, hash, put, rect};
-use crate::engine::gfx::{mix, ramp, Sprite, INK};
+use crate::engine::gfx::{mix, ramp, Sprite, INK, RES};
 
 const SIZE: (i32, i32) = (80, 92);
 const BARK: [u32; 8] = [0x7a5040, 0x8a6048, 0x6a4a40, 0xa8805a, 0x5a4a50, 0x7a5040, 0x5f5260, 0x6a5f88];
+
+/// How tall a bush is, in units.
+pub const BUSH: i32 = 24;
+
+/// The top of a tree, sitting on the ground: 40 units wide, rounded off below, and outlined there like the rest of it.
+pub fn bush(kind: usize) -> Sprite {
+    let whole = tree(kind);
+    let (w, h) = (whole.w, BUSH * RES);
+    let inside = |x: i32, y: i32| {
+        let sunk = (y - (h - 18)).max(0) as f32 / 18.0;
+        let half = w as f32 / 2.0 * (1.0 - sunk * sunk * 0.45);
+        (0..w).contains(&x)
+            && (0..h).contains(&y)
+            && (x as f32 + 0.5 - w as f32 / 2.0).abs() < half
+            && whole.px[(y * w + x) as usize] != 0
+    };
+    let pixel = |i: i32| {
+        let (x, y) = (i % w, i / w);
+        if !inside(x, y) {
+            0
+        } else if y > h - 20 && !(inside(x - 2, y) && inside(x + 2, y) && inside(x, y + 2)) {
+            0xff000000 | INK
+        } else {
+            whole.px[(y * w + x) as usize]
+        }
+    };
+    Sprite { w, h, px: (0..w * h).map(pixel).collect() }
+}
 
 /// A tree 40 units wide and 46 tall. Kinds: 0 oak, 1 lime, 2 pine, 3 palm, 4 bare, 5 fruit, 6 snowy pine, 7 moon tree.
 pub fn tree(kind: usize) -> Sprite {

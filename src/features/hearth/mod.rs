@@ -102,7 +102,7 @@ const PRICE: i32 = 1500;
 const MOST: i32 = 24;
 
 const COTTAGE_MAP: Map = Map {
-    name: "Your Own Hearth",
+    name: "Wendle's Spare Cottage",
     biome: Biome::Indoor,
     tune: Tune::Town,
     roof: 0,
@@ -145,6 +145,15 @@ pub struct Cottage {
 }
 
 impl Game {
+    /// What a map is called just now: the cottage takes another name once it is the player's.
+    pub(crate) fn place_name(&self, map: usize) -> &'static str {
+        if map == MYHOUSE && self.cottage.bought {
+            "Your Own Hearth"
+        } else {
+            MAPS[map].name
+        }
+    }
+
     /// The tile the player faces.
     fn ahead(&self) -> (i32, i32) {
         let (dx, dy) = delta(self.dir);
@@ -312,7 +321,10 @@ mod tests {
 
     #[test]
     fn a_cottage_is_bought_once_and_furnished() {
-        let mut g = at_home();
+        let mut g = Game::new(5, None);
+        assert!(!g.place_name(MYHOUSE).contains("Your"), "it is Wendle's until it is paid for");
+        g = at_home();
+        assert_eq!(g.place_name(MYHOUSE), "Your Own Hearth");
         g.buy_cottage();
         assert_eq!((g.coins, g.stored()), (100, vec![RUG, TABLE, STOOL]));
         assert!(g.put(TABLE, (3, 4)) && !g.put(TABLE, (5, 4)), "there is only one table");

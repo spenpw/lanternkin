@@ -1868,6 +1868,8 @@ mod tests {
                 .filter(|&m| a.battle.affordable(0, m))
                 .max_by_key(|&m| a.battle.estimate(0, &MOVES[me.moves[m] as usize]) as i32);
             g.tick(match a.screen() {
+                // After a fall: on to who is next.
+                (6, _) => Pad::B,
                 (0, _) => Pad::A,
                 (1, c) => {
                     if best.is_some() {
@@ -1925,6 +1927,8 @@ mod tests {
                 continue;
             }
             match a.screen() {
+                // After a fall: on to who is next.
+                (6, _) => g.tick(Pad::B),
                 (1, _) => break,
                 _ => g.tick(Pad::A),
             };
