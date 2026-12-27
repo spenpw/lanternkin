@@ -208,8 +208,9 @@ pub const WARMHOUSE: usize = 57;
 pub const MYHOUSE: usize = 58;
 pub const GARDEN: usize = 59;
 pub const SHUTTERS: usize = 60;
+pub const SOUND: usize = 61;
 /// How many there are. A new map takes this number, and this goes up by one.
-pub const N_MAPS: usize = 61;
+pub const N_MAPS: usize = 62;
 
 /// Every map, with the story's own people and doors already added: see `story::Patch`.
 pub static MAPS: LazyLock<Vec<Map>> = LazyLock::new(|| super::patches::settle_maps(super::home::DRAWN));
@@ -296,7 +297,7 @@ mod tests {
             for (y, r) in m.rows.iter().enumerate() {
                 assert_eq!(r.len(), m.w() as usize, "{} row {y}", m.name);
                 for c in r.chars() {
-                    let known = m.entities.iter().any(|e| e.0 == c) || "TRWwDLf~#%^=|kphbtc.,:\"_rxosunVq".contains(c);
+                    let known = m.entities.iter().any(|e| e.0 == c) || "TRWwDLf~*#%^=|kphbtc.,:\"_rxosunVq".contains(c);
                     assert!(known, "{} row {y}: unknown tile {c}", m.name);
                 }
             }

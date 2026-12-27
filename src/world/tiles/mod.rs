@@ -61,7 +61,7 @@ fn kind(c: char) -> Terrain {
     match c {
         ':' => Terrain::Path,
         's' | 'n' => Terrain::Sand,
-        '~' => Terrain::Water,
+        '~' | '*' => Terrain::Water,
         '=' => Terrain::Dock,
         '#' | 'V' => Terrain::Rock,
         'o' | 'u' | '^' => Terrain::Cave,

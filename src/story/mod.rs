@@ -281,7 +281,7 @@ mod tests {
         let mut flags: Vec<usize> = duels().map(|d| d.flag).collect();
         for d in duels() {
             assert!(
-                (184..=255).contains(&d.flag),
+                (184..crate::flags::N_FLAGS).contains(&d.flag),
                 "{} needs a flag from the story's own range, not {}",
                 d.who.name,
                 d.flag

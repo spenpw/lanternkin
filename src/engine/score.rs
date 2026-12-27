@@ -361,6 +361,22 @@ pub(crate) fn song(tune: Tune) -> Option<(Song, &'static Band)> {
             },
             &SKY,
         ),
+        // A long swell in G, 6/8, with somebody humming on top of it.
+        Tune::Sound => (
+            Song {
+                bpm: 92,
+                looped: true,
+                lead: "o4 g6 b4 > d2 | e6 d6 | < b4 > c2 d6 < | a12 | g6 b4 > d2 | g6 e4 d2 | d4 < b2 a6 | g8 r4 | \
+                    > e6 g4 e2 | d6 < b6 | > c4 d2 e6 | d12 < | > e4 f#2 g6 | g4 d2 < b6 | a4 b2 a6 | g12",
+                harm: "o3 l2 r b > d g d < b | r g > c e c < g | r b > d g d < b | r a > d f# d < a | r b > d g d < b | \
+                    r b > e g e < b | r a > d f# d < a | r b > d g d < b | r g > c e c < g | r b > d g d < b | \
+                    r g > c e c < g | r a > d f# d < a | r b > e g e < b | r b > d g d < b | r a > d f# d < a | \
+                    r b > d g d < b",
+                bass: "o2 l6 g d | c g | g d | d a | g d | e b | d a | g d | c g | g d | c g | d a | e b | g d | d a | g d",
+                drum: "k6 h4 h2",
+            },
+            &MOON,
+        ),
         _ => return None,
     })
 }
@@ -376,7 +392,7 @@ mod tests {
     /// Tune, sixteenths in a bar, sixteenths in a beat (a list, as some beats are uneven), home note, scale, and the
     /// notes borrowed from outside it on purpose.
     type Row = (Tune, usize, &'static [usize], i32, &'static [i32], &'static [i32]);
-    const NEW: [Row; 16] = [
+    const NEW: [Row; 17] = [
         (Tune::Mossmere, 12, &[4, 4, 4], 5, MAJOR, &[]),
         (Tune::Kilnrow, 12, &[3, 3, 3, 3], 7, &[0, 2, 4, 5, 7, 9, 10], &[11]),
         (Tune::Saltspire, 16, &[6, 2, 4, 4], 10, MAJOR, &[]),
@@ -393,6 +409,7 @@ mod tests {
         (Tune::Foundry, 16, &[4, 4, 4, 4], 5, MINOR, &[11]),
         (Tune::Night, 20, &[12, 8], 3, MAJOR, &[8]),
         (Tune::Star, 16, &[4, 4, 4, 4], 4, &[0, 2, 4, 6, 7, 9, 11], &[]),
+        (Tune::Sound, 12, &[6, 6], 7, MAJOR, &[]),
     ];
     fn midi(f: f32) -> i32 {
         (69.0 + 12.0 * (f / 440.0).log2()).round() as i32
