@@ -7,7 +7,7 @@ use crate::world::tiles::{hash, P, T};
 /// The tile of the lighthouse door.
 const DOOR: (i32, i32) = (47, 8);
 /// How far above the bottom of that tile the lamp burns.
-const LAMP: i32 = 78;
+pub(in crate::features) const LAMP: i32 = 78;
 /// The lantern stalls, by their letters on the map.
 const STALLS: [char; 3] = ['m', 'y', 'i'];
 /// Where the big ship lies, by the middle of her keel: on the slip, and then at the end of the pier with a plank out.
@@ -138,10 +138,14 @@ fn shade(base: Rgb, level: u8) -> Rgb {
 
 /// The light over the city, going round.
 pub(super) fn beam(g: &Game, c: &mut Canvas, t: i32) {
-    if g.map != QUAY || !g.flags[QUAY_LIT] {
-        return;
+    if g.map == QUAY && g.flags[QUAY_LIT] {
+        beam_over(c, DOOR, t);
     }
-    let (x, y) = (DOOR.0 * T + 8, (DOOR.1 + 1) * T - LAMP);
+}
+
+/// Goes round from the top of the lighthouse with this doorstep.
+pub(in crate::features) fn beam_over(c: &mut Canvas, door: (i32, i32), t: i32) {
+    let (x, y) = (door.0 * T + 8, (door.1 + 1) * T - LAMP);
     let turn = t as f32 * 0.012;
     for side in [0.0, std::f32::consts::PI] {
         let (dx, dy) = ((turn + side).cos(), (turn + side).sin() * 0.45);

@@ -117,4 +117,35 @@ pub const QUESTS: &[Quest] = &[
         prize: Prize::Charm(LAST_WICK),
         coins: 800,
     },
+    // Favours in Solmark. The feat for doing everybody's favours only counts the ones at home, above.
+    Quest {
+        name: "Sleepy Heads",
+        place: "Dimhaven",
+        ask: "My brother says there's a fish down there in a nightcap. I say he's been on that pier too long. Befriend a \
+            Nightcapelin, would you, and settle it?",
+        goal: Goal::Befriend(278),
+        done: "It's *yawning*! He was right. I'll have to be nice to him for a week. Have this, I dredged it up with the pots.",
+        prize: Prize::Charm(LOCKET),
+        coins: 900,
+    },
+    Quest {
+        name: "No Name Given",
+        place: "The Sedgeways",
+        ask: "I'm writing down every bird on this river. There's a tall one in a grey cloak, and when I ask its name it looks at \
+            the horizon. Befriend a Heronymous and see if it'll tell you.",
+        goal: Goal::Befriend(285),
+        done: "It told you NOTHING? Marvellous. I'll put it down as \"anonymous\". It nodded at that. Take this, for your trouble.",
+        prize: Prize::Charm(PRISM),
+        coins: 1200,
+    },
+    Quest {
+        name: "Shipshape",
+        place: "Little Raftering",
+        ask: "Every spring the town gets a new coat of shell-lime, or the worms have it. I'm 8 Shells short. Tide and Gale kin \
+            leave them behind.",
+        goal: Goal::Bring(2, 8),
+        done: "That's the whole north side done! Sixty-one boats, and not one worm. Here, everybody chipped in.",
+        prize: Prize::Item(BRIGHT, 10),
+        coins: 1500,
+    },
 ];

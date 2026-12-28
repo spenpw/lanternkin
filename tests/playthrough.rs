@@ -809,6 +809,7 @@ fn kin_numbers_beyond_a_byte_change_no_old_save() {
                     "seen",
                     "friend",
                     "been",
+                    "quests",
                     "first",
                     "lessons",
                     "taught",
@@ -829,10 +830,10 @@ fn kin_numbers_beyond_a_byte_change_no_old_save() {
             .collect::<Vec<_>>()
     };
     assert_eq!(same(&s), same(old));
-    for k in ["flags", "seen", "friend", "been"] {
+    for k in ["flags", "seen", "friend", "been", "quests"] {
         let row = |s: &str| s.lines().find(|l| l.starts_with(k)).unwrap().to_string();
         assert!(
-            row(&s).starts_with(&row(old)) && !row(&s)[row(old).len()..].contains('1'),
+            row(&s).starts_with(&row(old)) && row(&s)[row(old).len()..].chars().all(|c| c == '0' || c == ' '),
             "{k}: only noughts are added"
         );
     }
@@ -1383,7 +1384,8 @@ fn everything_beyond_the_story_can_be_reached() {
     for i in 0..50 {
         assert!(g.flags[item_flag(i)], "treasure {i} was never taken");
     }
-    assert!(g.quests.iter().all(|q| q.0 > 0), "{:?}", g.quests);
+    // The ten at home. The favours across the sea are asked for in tests/river.rs.
+    assert!(g.quests[..10].iter().all(|q| q.0 > 0), "{:?}", g.quests);
     assert!(g.quests.iter().filter(|q| q.0 == 2).count() >= 5, "{:?}", g.quests);
     // And the trial: four rounds or more with this party.
     let s = moved(&b.g.to_save(), TALLOW, 7, 10, 0);

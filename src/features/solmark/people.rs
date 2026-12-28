@@ -1,7 +1,11 @@
 //! Who sails with the Second Candle, who lives on the cold coast, what they say, and who wants a battle.
 use crate::data::{look, Keeper, Look};
-use crate::flags::solmark::{BILL, LANDED};
-use crate::world::maps::{Lines, F_ALWAYS};
+use crate::flags::{
+    river::RIVER_LIT,
+    solmark::{BILL, COAST_LIT, LANDED},
+};
+use crate::story::Line;
+use crate::world::maps::{Lines, When, CUPBOARD, F_ALWAYS, LARDER, LOCKMOUTH, SHIVER};
 
 pub(super) const CAPTAIN: Look = look::wear(look::LONG, [0xe8e4f0, 0x2f3f78, 0x8a5a40, 0x2a2f48]);
 pub(super) const MATE: Look = look::wear(look::SHORT, [0xd87a3a, 0x3f8f98, 0xf0c49c, 0x2f3f66]);
@@ -13,7 +17,7 @@ pub(super) const KITTEN_KEEPER: Look = look::wear(look::LONG, [0x7a4a30, 0x8a7ab
 /// Grey from top to toe, with brass buttons.
 pub(super) const DOUTER: Look = look::wear(look::HOOD, [0x6a6a78, 0x4a4a5a, 0xe0c0a8, 0x2a2a38]);
 
-const fn who(
+pub(super) const fn who(
     name: &'static str,
     look: Look,
     [intro, beaten, after]: [&'static str; 3],
@@ -117,6 +121,41 @@ pub(super) const PINCH_AND_SMOTHER: Keeper = who(
     &[(85, 46), (274, 46), (73, 47), (270, 46), (275, 47), (268, 48)],
 );
 
+/// The coast's Warden, once he has said yes. His kin have waited under the same lamp posts as he has.
+pub(super) const WARDEN_TINE: Keeper = who(
+    "Gaffer Tine",
+    look::ELDER,
+    [
+        "Me? No, no. I only ever held the ladder. A Warden is somebody who'd have said no.\n\
+        ...I'll tell you what I did, though. Every dusk for eleven years I took my pole and walked the round, and I stopped at every post. \
+        In case.\n\
+        That flame hasn't been out in a wind since it was cut down to one. I'd want to know that it can stand it, and that I can. So blow \
+        on it. As hard as you like. I'll be lighting them as fast as you put them out.",
+        "Still burning! Did you see? You blew and you blew, and it's still burning.",
+        "I'd say yes, if they asked again. I'd say no, too. That's the job, isn't it? Being somebody who can say either.",
+    ],
+    (4200, 90),
+    &[(270, 47), (133, 47), (278, 47), (274, 48), (15, 48), (268, 49)],
+);
+
+/// Whoever has already battled has something new to say about the lamps, and so have the signs.
+pub(super) const ONCE_LIT: &[Line] = &[
+    lit(SHIVER, 'A', "They've all gone back in, right up the beach. I'll have to pick them by day, like everybody else. Oh, well. I can see my feet."),
+    lit(SHIVER, 'C', "You can see the whole beach by it! There's far more left on it than I thought. I'm going to need another hat."),
+    lit(LOCKMOUTH, 'A', "The river's open, and I'm off. Tomorrow. The onions have grown roots. I believe the barge has, too."),
+    lit(LOCKMOUTH, 'B', "It's louder, with a light on. Everyone's up. I can hear people *laughing*. I suppose one can thatch to it."),
+    lit(LOCKMOUTH, 'S', "THE FIRST LOCK\nOpens at lamplighting. Shuts at lamplighting.\nOPEN. Mind the river, it's been waiting."),
+    lit(LARDER, 'A', "I had four hundred and twelve, and now I have none. It balances. I'm told that's good. I've never had so little to count."),
+    lit(CUPBOARD, 'A', "They put it back, and it hurts my eyes, and I stayed to look. Don't write that down."),
+    lit(CUPBOARD, 'B', "I'm the only one who can see the snuffer now. I mean that it has a shadow. I had no idea it was so *small*."),
+    lit(CUPBOARD, 'P', "Good evening. It is, isn't it? We've had our letter answered. It only said: \"Let them.\" The Nightwright has never let anybody."),
+    lit(CUPBOARD, 'S', "THE TALL CUPBOARD\nPickles, one flight down. The top is for LOOKING OUT. Kindly don't lean on the light."),
+];
+
+const fn lit(map: usize, mark: char, text: &'static str) -> Line {
+    Line { map, mark, when: When::after(&[COAST_LIT]), text }
+}
+
 // ---------------------------------------------------------------- on board
 pub(super) const MATE_AT_SEA: Lines = &[(
     F_ALWAYS,
@@ -171,6 +210,7 @@ pub(super) const SEASICK: Lines = &[
 pub(super) const SWEEPER: Lines = &[
     (F_ALWAYS, "Mind where you step, it's dark. It's always dark. You don't notice until somebody comes along with one of *those*."),
     (BILL, "I swept the square today and thought: it's filthy! Eleven years, and I'd never seen it. Come back tomorrow and stand just there."),
+    (COAST_LIT, "I stood in the square last night with all the lamps on, and I could see everything I'd missed. There's a broom in the gutter. It's mine. I lost it nine years ago."),
 ];
 pub(super) const STALLKEEPER: Lines = &[
     (F_ALWAYS, "Turnips! Or possibly swedes. You'll have to take them home and find out."),
@@ -178,10 +218,15 @@ pub(super) const STALLKEEPER: Lines = &[
         BILL,
         "They were turnips! I held one up to your lantern. I've been calling them swedes since spring.",
     ),
+    (
+        COAST_LIT,
+        "Turnips, swedes, AND a cabbage I'd been selling as a hat. I've apologised to him. He says he'll keep it.",
+    ),
 ];
 pub(super) const GARDENER: Lines = &[
     (F_ALWAYS, "Mushrooms, mostly. I had roses once. They don't care for it. They grow towards the sea now, as if somebody were out there."),
     (BILL, "The roses are leaning this way. This way! Don't move. You're very good for them."),
+    (COAST_LIT, "They've stopped leaning. They don't know which lamp to choose. I've never seen a rose look so pleased and so confused."),
 ];
 pub(super) const POST_COUNTER: Lines = &[
     (
@@ -189,6 +234,7 @@ pub(super) const POST_COUNTER: Lines = &[
         "Three hundred lamp posts, and we still paint them every year. Nobody's ever asked what for. My mother says they're to lean on.",
     ),
     (BILL, "They had LAMPS on them? All of them? ...I've leaned on every one, and I never looked up."),
+    (COAST_LIT, "Three hundred, all lit! I counted. Then I went round again, in case, and then once more, because it was nice."),
 ];
 pub(super) const KNOCKER_UP: Lines = &[
     (
@@ -197,18 +243,22 @@ pub(super) const KNOCKER_UP: Lines = &[
         have to guess.",
     ),
     (BILL, "I'll tell you a secret. The pole used to have a hook on the end, for lighting lamps. I just never had the heart to get a new pole."),
+    (COAST_LIT, "The hook's back on the pole. I light them at dusk with Gaffer Tine and tap at the windows at dawn. I haven't slept for two days, and I don't mind at all."),
 ];
 pub(super) const CHILD: Lines = &[
     (F_ALWAYS, "Can I hold it? Is it alive? Does it bite? What does it eat? Does it know it's glowing?"),
     (BILL, "When I grow up I'm going to have one of those, and I'm not going to sell it to ANYBODY."),
+    (COAST_LIT, "We've got THREE HUNDRED. And I still like yours best. Don't tell the lamps."),
 ];
 pub(super) const ANGLER: Lines = &[
     (F_ALWAYS, "There's a fish down there in a nightcap. I've stopped telling people."),
     (BILL, "I held a lantern over the side, and a hundred of them came up, all yawning. So that's what they were waiting for."),
+    (COAST_LIT, "Now that there's a light on the pier, they all come up at once and look at me. I daren't put the line in. They've got their *nightcaps* on."),
 ];
 pub(super) const HARBOUR_HAND: Lines = &[
     (F_ALWAYS, "You came in at night? Without hitting anything? Nobody's done that since before I was born. We just listen for the crunch."),
     (BILL, "So the Tall Cupboard was for the *ships*. I've kept my boots in there."),
+    (COAST_LIT, "Three boats in last night, and not one crunch. I didn't know what to do with my face."),
 ];
 pub(super) const NEIGHBOUR: Lines = &[
     (
@@ -217,10 +267,12 @@ pub(super) const NEIGHBOUR: Lines = &[
         my bed, and it was a fair price. I've never slept well since.",
     ),
     (BILL, "I found the coin they gave me. I never spent it, you know. It's a funny thing. It's always cold."),
+    (COAST_LIT, "I've a candle by my bed again, a new one. And the Reeve came round for my cold coin, to put it with the first payment. I was glad to see it go. We'll all be short, this winter. I slept, though."),
 ];
 pub(super) const FISH_DRIER: Lines = &[
     (F_ALWAYS, "It all goes in the Cold Larder, over in the Shiver. It's a good larder. Somebody's been keeping crates in it, and they're not ours."),
     (BILL, "Lamps? In with the cod? All this time I've been saying good morning to our own lamps!"),
+    (COAST_LIT, "We carried them home from the larder, all four hundred and twelve, singing. Then somebody asked who was going to pay for it. So then we carried them home a bit more quietly."),
 ];
 pub(super) const KIN_WATCHER: Lines = &[
     (
@@ -229,6 +281,7 @@ pub(super) const KIN_WATCHER: Lines = &[
         my chips.",
     ),
     (BILL, "Something small and shy followed you up from the pier. It stopped at the edge of your light and sat down. I haven't seen that since I was a girl."),
+    (COAST_LIT, "They're back under the lamps, every evening, all of them in a row. The gull's there too. He says he was here first."),
 ];
 
 // ---------------------------------------------------------------- Dimhaven, indoors
@@ -239,14 +292,19 @@ pub(super) const HEARTH_GUEST: Lines = &[
         it's for the soup.",
     ),
     (BILL, "The small print! I ought to read the small print more. Do you know, I read the small print by the fire."),
+    (COAST_LIT, "We've read the small print on what we owe them. It takes eleven years to pay back eleven years. I could have told them that without the print."),
 ];
-pub(super) const HEARTH_COOK: Lines = &[(
-    F_ALWAYS,
-    "It's fish soup. It was fish soup yesterday. I can see you don't believe me, but wait until tomorrow.",
-)];
+pub(super) const HEARTH_COOK: Lines = &[
+    (
+        F_ALWAYS,
+        "It's fish soup. It was fish soup yesterday. I can see you don't believe me, but wait until tomorrow.",
+    ),
+    (COAST_LIT, "It's fish soup, and now you can see that it's fish soup. I've had complaints."),
+];
 pub(super) const FIRE_WATCHER: Lines = &[
     (F_ALWAYS, "Somebody always sits up with it. We're down to one light in this town, and I'm not having it go out on my night."),
     (BILL, "You've another one, on your belt. That makes two. I might even get some sleep."),
+    (COAST_LIT, "Somebody else can sit up tonight. I'm going to go to bed, with the shutters open, and look at the ceiling. I hear it's got a crack in it."),
 ];
 pub(super) const STORYTELLER: Lines = &[
     (
@@ -255,10 +313,12 @@ pub(super) const STORYTELLER: Lines = &[
         we were bored of it. Then the children ask what \"bright\" means, and I have to stop.",
     ),
     (BILL, "I've got to the part about the Nightwright. Nobody knows what comes next. It's a terrible place to stop."),
+    (COAST_LIT, "I didn't have to explain \"bright\" last night. I only pointed at the window. Then I had to explain \"debt\", and that took a good deal longer."),
 ];
 pub(super) const CLERK: Lines = &[
     (F_ALWAYS, "Income: one payment, yearly, on the first. Expenses: fish. It's a very short book."),
     (BILL, "I've done the sum again. What we were paid, against what we'd pay to have it back. I had to turn the book sideways."),
+    (COAST_LIT, "The first payment came back. By return of post, every coin of it, with a note in very dark ink: \"Keep it. It won't be needed much longer.\" The Reeve's sent it off again. I don't like that note. I've put it in the drawer, and I don't like the drawer now, either."),
 ];
 pub(super) const LAMPLIGHTER: Lines = &[
     (
@@ -272,9 +332,29 @@ pub(super) const LAMPLIGHTER: Lines = &[
         but it remembers which street it was for.",
     ),
 ];
+pub(super) const WARDEN_AT_WORK: Lines = &[(
+    F_ALWAYS,
+    "Gaffer Tine: Warden, they call me. I said I'd hold the ladder until they found somebody proper, and they said that's what the last one \
+    ought to have said.\n\
+    There's a list on my kitchen wall now, with everyone's name and a night of the week. If I'm ever offered a lot of money, there are three \
+    hundred people who'd have to say yes. I made sure of that.",
+)];
+pub(super) const REEVE_AFTER: Lines = &[
+    (
+        F_ALWAYS,
+        "Reeve Haddow: Ten payments still to make. I've sold my good table, and I find I can write perfectly well on my knee.\n\
+        They didn't cheat us, you know. That's what I can't get past. They asked, and I said yes, because it was easier to be cold together \
+        in the dark than to look at the boats. You'll meet people up that river who said yes too. Be kind. They'll have had a winter.",
+    ),
+    (
+        RIVER_LIT,
+        "Reeve Haddow: The river as well? And Hester Locke signed for that. I knew her when we were girls. She never could throw anything away.",
+    ),
+];
 pub(super) const LAMPLIGHTERS_WIFE: Lines = &[
     (F_ALWAYS, "He still goes out at dusk with the ladder. He says he's checking the posts. I leave the door open, so that he can find it."),
     (BILL, "He's down in the cellar, oiling something. He's whistling. I'd forgotten that he whistles."),
+    (COAST_LIT, "He came in at midnight and said \"All lit.\" He used to say that every night, for forty-one years. I'd quite forgotten that I used to say \"Good\"."),
 ];
 pub(super) const CANDLE_MAKER: Lines = &[
     (F_ALWAYS, "I'm a candle maker. I know. I've gone into soap."),
@@ -282,12 +362,19 @@ pub(super) const CANDLE_MAKER: Lines = &[
         BILL,
         "I found the old moulds! They're all full of soap. It'll take me a week. Then we'll see who's in the book.",
     ),
+    (
+        COAST_LIT,
+        "Real candles! The first batch smells of lavender, and it lathers a bit. I'm calling it a feature.",
+    ),
 ];
-pub(super) const CANDLE_MAKERS_BOY: Lines =
-    &[(F_ALWAYS, "Our soap's got a string in the middle. Dad says it's habit.")];
+pub(super) const CANDLE_MAKERS_BOY: Lines = &[
+    (F_ALWAYS, "Our soap's got a string in the middle. Dad says it's habit."),
+    (COAST_LIT, "I lit the string in the soap. It goes!"),
+];
 pub(super) const MOTHER: Lines = &[
     (F_ALWAYS, "This one's never seen a light, and he's a bit afraid of it. Could you stand there for a while, and not do anything?"),
     (BILL, "He asked me to leave the shutter open last night, in case you went by."),
+    (COAST_LIT, "He won't let me shut them now. He goes to sleep looking at the lamp outside. I always said that he was afraid of the light. He'd only never met it properly."),
 ];
 pub(super) const AFRAID_OF_THE_LIGHT: Lines = &[
     (
@@ -295,6 +382,7 @@ pub(super) const AFRAID_OF_THE_LIGHT: Lines = &[
         "It makes a black thing on the floor that does everything I do! ...Is that one mine? Can I keep it?",
     ),
     (BILL, "I've named my shadow Percy. He's only here when you are."),
+    (COAST_LIT, "I've got FOUR shadows in the square! One for each lamp. I've only got one Percy, though. The others are his cousins."),
 ];
 pub(super) const PICKLER: Lines = &[
     (
@@ -304,12 +392,14 @@ pub(super) const PICKLER: Lines = &[
         There are some people in grey upstairs. They've never bought one egg.",
     ),
     (BILL, "A LIGHTHOUSE? With my eggs in it? ...I'll have them out by Friday. Saturday. There are a lot of eggs."),
+    (COAST_LIT, "I moved nine hundred jars in one night. One of them's still up there, behind the lamp. If you see a green flash at sea, that's the gherkins."),
 ];
 
 // ---------------------------------------------------------------- the coast road
 pub(super) const PAINTER: Lines = &[
     (F_ALWAYS, "I paint the sea. I've nineteen greys. A man offered me money for the colours, once. I said no, and then I couldn't find them."),
     (BILL, "Hold still. There's something orange on that rock, just where you're standing. I haven't mixed an orange in years!"),
+    (COAST_LIT, "I've painted it lit. It took all nineteen greys, and then I found a yellow in my other coat. I think I must have hidden it from myself."),
 ];
 pub(super) const BUILDER: Lines = &[
     (
@@ -319,6 +409,10 @@ pub(super) const BUILDER: Lines = &[
     (
         BILL,
         "I put a shell on top, and it shone when you went past! I KNEW there ought to be something on top!",
+    ),
+    (
+        COAST_LIT,
+        "It's a LIGHTHOUSE. I'd been building a lighthouse! I'm doing the stairs next. They're quite small.",
     ),
 ];
 pub(super) const WATCHER: Lines = &[
@@ -332,6 +426,7 @@ pub(super) const WATCHER: Lines = &[
         "It's a lighthouse, and you've been inside it? And there are people there? Tell them that I see it. Tell them that I've waved every \
         night since it came back.",
     ),
+    (COAST_LIT, "I waved, and then ours went on, and theirs went round, and ours went round. I'm telling you, they waved back."),
 ];
 pub(super) const LOCK_KEEPER: Lines = &[
     (
@@ -346,6 +441,7 @@ pub(super) const LOCK_KEEPER: Lines = &[
         "So that's where it went. Up my own river, crate by crate, and I opened the gate for them. The last thing I ever opened it for.\n\
         You get that lamp lit, my love, and I'll have this gate open before you've finished the sentence. I've kept the wheel greased.",
     ),
+    (COAST_LIT, "I saw it! I had the wheel round before I knew that I'd stood up. There's your river, my love, and I opened it at lamplighting, like a decent person.\nThere was a grey barge waiting on the far side. It's called the Good Evening. It turned round in my lock and went back up the river, and they thanked me for my trouble. I can't stop thinking about it."),
 ];
 pub(super) const TRAVELLER: Lines = &[
     (F_ALWAYS, "I'm on my way home to the river country. I've been on my way for eleven years. I've got quite good at waiting."),

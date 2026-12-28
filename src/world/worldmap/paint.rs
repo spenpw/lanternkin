@@ -549,6 +549,7 @@ pub(super) fn scenery(biome: Biome, k: usize) -> Option<usize> {
         Biome::Foundry | Biome::Tower => [Some(ROCK), Some(ROCK), None, None],
         Biome::Star => [Some(CRYSTAL), Some(NIGHTTREE), None, None],
         Biome::Marsh => [Some(REED), Some(REED), None, Some(REED)],
+        Biome::River => [Some(REED), Some(TREE), Some(REED), None],
         Biome::Strand => [Some(PINE), Some(ROCK), Some(DEAD), Some(TUFT)],
         Biome::Shore => [Some(PALM), Some(TUFT), None, Some(PALM)],
         Biome::Meadow | Biome::Indoor => [Some(TREE), Some(TUFT), Some(PINE), Some(TREE)],
@@ -578,6 +579,7 @@ fn landmark(biome: Biome, lit: bool) -> &'static [(i32, i32, usize)] {
         Biome::Star => &[(0, 12, STAR_STONE)],
         Biome::Marsh => &[(-14, 4, REED), (13, 2, REED), (-9, 14, REED), (15, 13, REED), (0, 9, POST)],
         Biome::Shore => &[(-12, 6, PALM), (8, 13, BOAT)],
+        Biome::River => &[(-14, 4, REED), (12, 13, REED), (14, 3, TREE), (-1, 12, BOAT)],
         Biome::Strand => &[(-13, 5, ROCK), (13, 3, PINE), (2, 14, BOAT)],
         Biome::Meadow | Biome::Indoor => &[(0, 9, POST), (-15, 7, TREE), (16, 12, TUFT)],
     }

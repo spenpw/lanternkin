@@ -3,7 +3,14 @@
 mod common;
 
 use common::{moved, BUTTONS};
-use lanternkin::{battle::*, engine::gfx::has_glyph, features::puzzle::*, game::*, world::maps::*};
+use lanternkin::{
+    battle::*,
+    engine::gfx::has_glyph,
+    features::puzzle::*,
+    flags::{river, solmark},
+    game::*,
+    world::maps::*,
+};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 type At = (i32, i32);
@@ -296,7 +303,9 @@ fn rooms_are_well_made() {
     let n = flags.len();
     flags.sort();
     flags.dedup();
-    assert!(n == flags.len() && flags.iter().all(|f| (150..170).contains(f)), "{flags:?}");
+    // Tarnholm's ruins, and Solmark's halls, whose rooms stay solved.
+    let theirs = [150..170, solmark::WALK..solmark::WALK + 5, river::SLUICE..river::SLUICE + 4];
+    assert!(n == flags.len() && flags.iter().all(|f| theirs.iter().any(|range| range.contains(f))), "{flags:?}");
 }
 
 // ---------------------------------------------------------------- the real game
@@ -464,11 +473,11 @@ fn at(save: &str, map: usize, p: At) -> String {
     moved(save, map, p.0, p.1, 0)
 }
 
-/// Walks in from the cave, solves every room in turn, takes the treasure and walks out again.
+/// Walks in by a door, and solves every room in turn. `out` is the letter of the way out again.
 /// After every single move a save is loaded back, and must stand at the bell of an untouched room.
-fn play(door: usize, mark: char, map: usize) {
+fn solve_all(door: usize, mark: char, map: usize, out: char, flags: &[usize]) -> Bot {
     let (x, y) = MAPS[door].find(mark).unwrap();
-    let mut b = Bot::new(door, step((x, y), DOWN), &[]);
+    let mut b = Bot::new(door, step((x, y), DOWN), flags);
     b.g.party.iter_mut().for_each(|k| k.heal_full());
     b.walk(|p| p == (x, y));
     assert_eq!(b.g.map, map);
@@ -500,7 +509,7 @@ fn play(door: usize, mark: char, map: usize) {
                             b.act(*d);
                         }
                         if region(&b.g.puzzle, b.at()).contains(&entrance) {
-                            b.walk(|p| MAPS[map].raw(p.0, p.1) == '1');
+                            b.walk(|p| MAPS[map].raw(p.0, p.1) == out);
                             assert_eq!(b.g.map, door);
                             b.walk(|p| p == (x, y));
                         } else {
@@ -520,6 +529,19 @@ fn play(door: usize, mark: char, map: usize) {
         assert_eq!((c.at(), c.g.puzzle.st.done), (b.at(), b.g.puzzle.st.done), "solved stays solved");
         assert_eq!(region(&c.g.puzzle, c.at()), region(&b.g.puzzle, b.at()));
     }
+    b
+}
+
+/// Out again the way we came.
+fn leave(b: &mut Bot, door: usize, mark: char, map: usize, out: char) {
+    let (x, y) = MAPS[door].find(mark).unwrap();
+    b.walk(|p| MAPS[map].raw(p.0, p.1) == out);
+    assert_eq!((b.g.map, b.at()), (door, step((x, y), DOWN)));
+}
+
+/// One of Tarnholm's ruins: solves it, takes the treasure and walks out again.
+fn play(door: usize, mark: char, map: usize) {
+    let mut b = solve_all(door, mark, map, '1', &[]);
     let bag = b.g.bag.iter().sum::<i32>() + b.g.charms.iter().sum::<i32>();
     let chest = b.part(|p| matches!(p, Piece::Chest(..))).unwrap();
     b.touch(chest);
@@ -549,8 +571,7 @@ fn play(door: usize, mark: char, map: usize) {
         assert!(!b.g.blocked(map, p.0, p.1));
         b.walk(|q| q == p);
     }
-    b.walk(|p| MAPS[map].raw(p.0, p.1) == '1');
-    assert_eq!((b.g.map, b.at()), (door, step((x, y), DOWN)));
+    leave(&mut b, door, mark, map, '1');
 }
 
 #[test]
@@ -566,6 +587,23 @@ fn glasslight_gallery_by_button() {
 #[test]
 fn lampwrights_hall_by_button() {
     play(VAULT, '2', HALL)
+}
+
+/// Solmark's halls have a Warden at the end, not a chest.
+#[test]
+fn the_lamplighters_walk_by_button() {
+    let mut b = solve_all(DIMHOMES, 'H', LAMPWALK, '0', &[solmark::BILL]);
+    let warden = MAPS[LAMPWALK].find('T').unwrap();
+    b.walk(|p| step(p, UP) == warden);
+    leave(&mut b, DIMHOMES, 'H', LAMPWALK, '0');
+}
+
+#[test]
+fn the_sluice_house_by_button() {
+    let mut b = solve_all(WATERSTAIR, 'D', SLUICES, '0', &[river::BRISA]);
+    let warden = MAPS[SLUICES].find('H').unwrap();
+    b.walk(|p| step(p, UP) == warden);
+    leave(&mut b, WATERSTAIR, 'D', SLUICES, '0');
 }
 
 /// A restless player with a follower, pressing everything for a long time, never ends up inside a wall or a stone.

@@ -3,7 +3,7 @@
 //! them.
 use crate::data::KEEPERS;
 use crate::features::skills::{F_GAP, ROADS, SKILLS};
-use crate::flags::{quay::QUAY_LIT, solmark::*};
+use crate::flags::{quay::QUAY_LIT, river::*, solmark::*};
 use crate::game::Game;
 use crate::story::{self, bushel, keeper};
 use crate::world::maps::*;
@@ -31,10 +31,19 @@ fn in_solmark_now(g: &Game) -> Option<&'static str> {
     if !g.flags[ACROSS] {
         return None;
     }
-    Some(match (g.flags[LANDED], g.flags[BILL]) {
-        (false, _) => "Go ashore, and see what kind of land this is.",
-        (_, false) => "Find out where Dimhaven's lamps went. The Reeve ought to know.",
-        _ => "The river is shut for now. See the coast, or sail home.",
+    let done = |flag: usize| g.flags[flag];
+    Some(match () {
+        _ if !done(LANDED) => "Go ashore, and see what kind of land this is.",
+        _ if !done(BILL) => "Find out where Dimhaven's lamps went. The Reeve ought to know.",
+        _ if !done(COAST_LIT) && !g.been[LAMPWALK] => "Ask Gaffer Tine in Dimhaven what isn't on the bill.",
+        _ if !done(WALK + 4) => "Follow the Lamplighters' Walk, under Tine's house.",
+        _ if !done(COAST_LIT) => "Gaffer Tine waits at the end of the Walk. See if he'll be Warden.",
+        _ if !g.been[SEDGEWAYS] => "The river lock is open at last. Take the road north.",
+        _ if !g.been[RAFTERING] => "The river road is flooded. Look for the town that floats.",
+        _ if !g.been[WATERSTAIR] => "Ask Bess Quant to take the town up to the Water Stair.",
+        _ if !done(LOG) => "A grey barge lies at the Water Stair. Read its log.",
+        _ if !done(RIVER_LIT) => "Hester Locke is at the top of the Sluice House.",
+        _ => "The jungle has shut the road north. See the river, or sail home.",
     })
 }
 
@@ -146,6 +155,20 @@ mod tests {
             look(&g);
         }
         for f in [QUAY_LIT, ACROSS, LANDED, BILL] {
+            g.flags[f] = true;
+            look(&g);
+        }
+        g.been[LAMPWALK] = true;
+        look(&g);
+        for f in [WALK + 4, COAST_LIT] {
+            g.flags[f] = true;
+            look(&g);
+        }
+        for map in [SEDGEWAYS, RAFTERING, WATERSTAIR] {
+            g.been[map] = true;
+            look(&g);
+        }
+        for f in [LOG, RIVER_LIT] {
             g.flags[f] = true;
             look(&g);
         }

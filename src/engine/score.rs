@@ -414,6 +414,29 @@ pub(crate) fn song(tune: Tune) -> Option<(Song, &'static Band)> {
             },
             &MOON,
         ),
+        // The river country: somebody poling a boat along, in no hurry, with a tune that goes round and comes back.
+        Tune::Sedge => (
+            Song {
+                bpm: 100,
+                looped: true,
+                lead: "o4 e4 g2 a2 g4 e4 | c6 d2 e8 | f4 a2 > c2 < a4 f4 | d6 e2 d8 | e4 g2 a2 > c4 < g4 | \
+                    b6 a2 g8 | a4 g2 f2 d4 g4 | c12 r4 | > c4 < a2 b2 > c4 < a4 | g6 e2 b8 | \
+                    a4 > c2 < a2 f4 a4 | g6 e2 g8 | a4 f2 a2 > d4 c4 < | b6 g2 d8 | f4 a2 > c2 < b4 d4 | \
+                    c12 r4",
+                harm: "o3 r2 g2 > c2 e2 < g2 > c2 e2 c2 < | r2 a2 > c2 e2 < a2 > c2 e2 c2 < | r2 a2 > c2 f2 < a2 > c2 f2 c2 < | \
+                    r2 b2 > d2 g2 < b2 > d2 g2 d2 < | r2 g2 > c2 e2 < g2 > c2 e2 c2 < | r2 g2 b2 > e2 < g2 b2 > e2 < b2 | \
+                    r2 a2 > c2 f2 < b2 > d2 g2 d2 < | r2 g2 > c2 e2 < g2 > c2 e2 c2 < | r2 a2 > c2 e2 < a2 > c2 e2 c2 < | \
+                    r2 g2 b2 > e2 < g2 b2 > e2 < b2 | r2 a2 > c2 f2 < a2 > c2 f2 c2 < | r2 g2 > c2 e2 < g2 > c2 e2 c2 < | \
+                    r2 a2 > d2 f2 < a2 > d2 f2 d2 < | r2 b2 > d2 g2 < b2 > d2 g2 d2 < | r2 a2 > c2 f2 < b2 > d2 g2 d2 < | \
+                    r2 g2 > c2 e2 < g2 > c2 e2 c2 <",
+                bass: "o2 c6 g2 c4 g4 | a6 e2 a4 e4 | f6 c2 f4 c4 | g6 d2 g4 d4 | c6 g2 c4 g4 | \
+                    e6 b2 e4 b4 | f8 g8 | c6 g2 c4 g4 | a6 e2 a4 e4 | e6 b2 e4 b4 | \
+                    f6 c2 f4 c4 | c6 g2 c4 g4 | d6 a2 d4 a4 | g6 d2 g4 d4 | f8 g8 | \
+                    c6 g2 c4 g4",
+                drum: "k4 h4 k4 h4",
+            },
+            &WOOD,
+        ),
         _ => return None,
     })
 }
@@ -429,7 +452,7 @@ mod tests {
     /// Tune, sixteenths in a bar, sixteenths in a beat (a list, as some beats are uneven), home note, scale, and the
     /// notes borrowed from outside it on purpose.
     type Row = (Tune, usize, &'static [usize], i32, &'static [i32], &'static [i32]);
-    const NEW: [Row; 19] = [
+    const NEW: [Row; 20] = [
         (Tune::Mossmere, 12, &[4, 4, 4], 5, MAJOR, &[]),
         (Tune::Kilnrow, 12, &[3, 3, 3, 3], 7, &[0, 2, 4, 5, 7, 9, 10], &[11]),
         (Tune::Saltspire, 16, &[6, 2, 4, 4], 10, MAJOR, &[]),
@@ -449,6 +472,7 @@ mod tests {
         (Tune::Sound, 12, &[6, 6], 7, MAJOR, &[]),
         (Tune::Quay, 16, &[4, 4, 4, 4], 2, MAJOR, &[]),
         (Tune::Strand, 12, &[4, 4, 4], 4, &[0, 2, 3, 5, 7, 9, 10], &[]),
+        (Tune::Sedge, 16, &[4, 4, 4, 4], 0, MAJOR, &[]),
     ];
     fn midi(f: f32) -> i32 {
         (69.0 + 12.0 * (f / 440.0).log2()).round() as i32

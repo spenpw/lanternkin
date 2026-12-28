@@ -105,7 +105,7 @@ impl<'a> Ground<'a> {
         match self.at(x, y) {
             Terrain::Grass => self.grass(x, y),
             Terrain::Path => self.path(x, y),
-            Terrain::Sand => self.chill(self.sand(x, y), 0x8f9aa6, 0.62),
+            Terrain::Sand => self.beach(x, y),
             Terrain::Dock => self.dock(x, y),
             Terrain::Cave => self.cave(x, y),
             Terrain::Slab => self.slab(x, y),
@@ -117,17 +117,24 @@ impl<'a> Ground<'a> {
         }
     }
 
-    /// On a cold coast the sand is shingle and the sea is grey. Everywhere else colours stay as they are.
-    fn chill(&self, colour: u32, towards: u32, strength: f32) -> u32 {
-        if self.map.biome == Biome::Strand {
-            mix(colour, towards, strength)
-        } else {
-            colour
+    /// On a cold coast the sand is shingle, and up the river it's mud. Everywhere else it stays as it is.
+    fn beach(&self, x: i32, y: i32) -> u32 {
+        let sand = self.sand(x, y);
+        match self.map.biome {
+            Biome::Strand => mix(sand, 0x8f9aa6, 0.62),
+            Biome::River => mix(sand, 0x9a8a62, 0.55),
+            _ => sand,
         }
     }
 
+    /// The sea is grey off a cold coast, and a river is slow and green.
     fn sea(&self, x: i32, y: i32, phase: i32) -> u32 {
-        self.chill(self.water(x, y, phase), 0x3f5f74, 0.45)
+        let water = self.water(x, y, phase);
+        match self.map.biome {
+            Biome::Strand => mix(water, 0x3f5f74, 0.45),
+            Biome::River => mix(water, 0x4f7a5c, 0.38),
+            _ => water,
+        }
     }
 
     /// Water with a foam line at the shore and small waves that move with `phase`.

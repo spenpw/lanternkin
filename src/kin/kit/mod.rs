@@ -9,6 +9,7 @@ mod extras;
 mod faces;
 mod markings;
 mod plans;
+mod river;
 mod tails;
 
 use crate::engine::gfx::{mix, Rgb, Stuff, S, S::*};
@@ -111,8 +112,10 @@ impl Kit {
     /// Which way the face looks. Everything on the head is placed to suit.
     fn view(&self) -> View {
         let plan = self.plan.split(' ').next().unwrap_or("");
-        if matches!(plan, "drake" | "serp" | "fish" | "gemfish" | "whale" | "capelin")
-            || ["snoot", "beak", "hook", "bill", "long", "spear"].iter().any(|f| self.has(f))
+        if matches!(
+            plan,
+            "drake" | "serp" | "fish" | "gemfish" | "whale" | "capelin" | "incognito" | "pike" | "halcyon"
+        ) || ["snoot", "beak", "hook", "bill", "long", "spear"].iter().any(|f| self.has(f))
         {
             View::Side
         } else if matches!(
@@ -132,6 +135,7 @@ impl Kit {
                 | "limpet"
                 | "tenant"
                 | "floe"
+                | "willow"
         ) {
             View::Front
         } else {
@@ -338,9 +342,9 @@ pub fn body_stuff(row: &Row) -> Stuff {
         "golem" if row.ty == Ty::Moss => Stuff::Leaf,
         "golem" => Stuff::Rock,
         "bird" | "flyer" if !has("mouse") && !has("cat") && !has("bat") => Stuff::Feather,
-        "drake" | "serp" | "fish" | "capelin" => Stuff::Scale,
-        "gull" => Stuff::Feather,
-        "smidge" | "berg" | "hornet" => Stuff::Fur,
+        "drake" | "serp" | "fish" | "capelin" | "pike" => Stuff::Scale,
+        "gull" | "incognito" | "halcyon" => Stuff::Feather,
+        "smidge" | "berg" | "hornet" | "gnaw" | "envoy" | "rusher" => Stuff::Fur,
         "bulb" => Stuff::Leaf,
         "quad" | "stag" | "prowl" | "hulk" | "imp" | "brute" | "moth" | "flyer" => {
             if row.ty == Ty::Stone {
@@ -389,7 +393,8 @@ impl Spots {
     fn new(k: &Kit, at: At) -> Spots {
         let plan = k.plan.split(' ').next().unwrap_or("");
         // On these emblems keep clear of the face.
-        let faced = matches!(plan, "blob" | "bulb" | "crab" | "jelly" | "octo" | "wisp" | "limpet" | "tenant");
+        let faced =
+            matches!(plan, "blob" | "bulb" | "crab" | "jelly" | "octo" | "wisp" | "limpet" | "tenant" | "willow");
         let small = k.plan.starts_with("imp");
         let emblem = if faced {
             (at.hx + k.axis() * at.hr, at.hy + at.hr * 0.95)
@@ -447,6 +452,7 @@ fn feature(k: &mut Kit, at: &Spots, name: &str) -> bool {
         || markings::markings(k, at, name)
         || extras::extras(k, at, name)
         || coast::features(k, at, name)
+        || river::features(k, at, name)
 }
 
 /// Words whose shapes are made of what the body is made of. All others are smooth.
@@ -487,6 +493,8 @@ fn eyes(k: &mut Kit, spots: &Spots, recipe: &str, size: f32) {
         (View::Side, "drake" | "serp") => vec![(0.44, -0.26, 1.)],
         (View::Side, "whale") => vec![(0.2, -0.1, 1.1)],
         (View::Side, "fish" | "gemfish" | "capelin") => vec![(0.42, -0.1, 1.1)],
+        (View::Side, "pike") => vec![(0.2, -0.42, 1.)],
+        (View::Side, "incognito") => vec![(0.3, 0.04, 1.)],
         (View::Side, _) if has("snoot") || has("long") => vec![(0.36, -0.22, 1.)],
         (View::Side, _) => vec![(0.26, -0.16, 1.12)],
         (View::Turned, _) => vec![(ax - 0.45, -0.04, 1.), (ax + 0.41, -0.05, 0.84)],
@@ -580,7 +588,7 @@ fn mouth(k: &mut Kit, spots: &Spots, recipe: &str) {
         .iter()
         .any(|f| has(f));
     match recipe.split(' ').next().unwrap_or("") {
-        "drake" | "serp" | "frog" | "owl" | "whale" | "floe" | "limpet" => {}
+        "drake" | "serp" | "frog" | "owl" | "whale" | "floe" | "limpet" | "incognito" | "pike" | "halcyon" => {}
         "fish" | "gemfish" | "capelin" if !has("pig") => {
             k.p(EYES, U(x + 0.78 * r, y + 0.36 * r, r * 0.17));
         }

@@ -2,8 +2,8 @@
 //! has become a cupboard.
 use super::*;
 use crate::engine::gfx::*;
-use crate::features::quay::art::{canvas, lighthouse, ship, Lamp, Tower};
-use crate::flags::solmark::{AT_SEA, BILL};
+use crate::features::quay::art::{beam_over, canvas, lighthouse, ship, Lamp, Tower, LAMP};
+use crate::flags::solmark::{AT_SEA, BILL, COAST_LIT};
 use crate::game::Figure;
 use crate::world::tiles::{hash, P, T};
 
@@ -29,7 +29,11 @@ fn all(g: &Game, mark: char) -> Vec<(i32, i32)> {
 pub(super) fn landmarks(g: &Game, figures: &mut Vec<Figure>) {
     match g.map {
         DIMHAVEN => {
-            let tower = Tower { bands: 0x7a7484, wall: 0xb4b6c2, lamp: Lamp::Gone };
+            let tower = if g.flags[COAST_LIT] {
+                Tower { bands: 0x4a5a8c, wall: 0xdcdce4, lamp: Lamp::Lit }
+            } else {
+                Tower { bands: 0x7a7484, wall: 0xb4b6c2, lamp: Lamp::Gone }
+            };
             figures
                 .push(Figure::own(TALL_CUPBOARD.0, TALL_CUPBOARD.1, move |g, t| lighthouse(&mut g.canvas, &tower, t)));
             figures.push(Figure::own(BERTH.0, BERTH.1, |g, t| ship(&mut g.canvas, true, t)));
@@ -131,10 +135,24 @@ fn rigging(c: &mut Canvas, sailing: bool, t: i32) {
 
 /// Bright once the daylight goes: the bow lantern, the lamps on the masts, and the lit portholes.
 pub(super) fn lights(g: &Game, c: &mut Canvas, t: i32) {
+    let breath = ((t as f32 * 0.05).sin() * 2.0) as i32;
+    match g.map {
+        LAMPWALK => {
+            for (x, y) in all(g, '!') {
+                c.glow(x * T + 8, y * T - 2, 60 + breath, 0xffd080, 0.6);
+            }
+        }
+        CUPBOARD if g.flags[COAST_LIT] => {
+            for (x, y) in all(g, 'Q') {
+                c.glow(x * T + 8, y * T - 6, 110 + breath, 0xffe8a0, 0.6);
+            }
+        }
+        DIMHAVEN if g.flags[COAST_LIT] => beam_over(c, TALL_CUPBOARD, t),
+        _ => {}
+    }
     if g.shade().is_none() {
         return;
     }
-    let breath = ((t as f32 * 0.05).sin() * 2.0) as i32;
     match g.map {
         CANDLE => {
             for (x, y) in all(g, 'l') {
@@ -144,8 +162,17 @@ pub(super) fn lights(g: &Game, c: &mut Canvas, t: i32) {
                 c.glow(x * T + 8, y * T - 6, 34 + breath, 0xffd080, 0.35);
             }
         }
-        // The only lights on the coast are the ones that came by ship.
-        DIMHAVEN => c.glow(BERTH.0 * T + 8, BERTH.1 * T - 10, 60 + breath, 0xffe08a, 0.3),
+        DIMHAVEN => {
+            // For eleven years, the only lights on the coast were the ones that came by ship.
+            c.glow(BERTH.0 * T + 8, BERTH.1 * T - 10, 60 + breath, 0xffe08a, 0.3);
+            if !g.flags[COAST_LIT] {
+                return;
+            }
+            c.glow(TALL_CUPBOARD.0 * T + 8, (TALL_CUPBOARD.1 + 1) * T - LAMP, 90 + breath, 0xffa830, 0.9);
+            for (x, y) in all(g, 'L') {
+                c.glow(x * T + 8, y * T - 4, 52 + breath, 0xffa830, 1.0);
+            }
+        }
         _ => {}
     }
 }
@@ -238,8 +265,8 @@ pub(super) fn bunk(_: &Game, c: &mut Canvas, (tx, ty): (i32, i32), _: i32) {
 
 // ---------------------------------------------------------------- the coast
 
-/// The post, the arm, and a brass plate. No lamp.
-pub(super) fn bare_post(_: &Game, c: &mut Canvas, _: (i32, i32), _: i32) {
+/// The post, the arm, and a brass plate. No lamp, until the coast has its light back.
+pub(super) fn bare_post(g: &Game, c: &mut Canvas, _: (i32, i32), _: i32) {
     c.ellipse(8, 14, 5, 2, INK, 0.3);
     c.fine(13, -26, 6, 54, INK);
     c.fine(15, -25, 2, 52, 0x8a90a8);
@@ -254,6 +281,68 @@ pub(super) fn bare_post(_: &Game, c: &mut Canvas, _: (i32, i32), _: i32) {
     }
     c.fine(12, 2, 8, 6, INK);
     c.fine(13, 3, 6, 4, 0xe0b860);
+    if g.flags[COAST_LIT] {
+        for x in [6, 24] {
+            hung_lantern(c, x + 1, -20);
+        }
+    }
+}
+
+/// A small street lantern on a hook. Given: the middle of its top.
+pub(super) fn hung_lantern(c: &mut Canvas, x: i32, y: i32) {
+    c.fine(x - 1, y - 3, 2, 4, INK);
+    c.rounded(x - 7, y, 14, 18, 4, INK);
+    c.fine(x - 5, y + 4, 10, 11, 0xffd36b);
+    c.fine(x - 2, y + 6, 4, 8, 0xffffff);
+    c.fine(x - 6, y + 1, 12, 3, BRASS);
+    c.fine(x - 5, y + 15, 10, 2, BRASS);
+}
+
+/// The way down to the Lamplighters' Walk, once Tine has moved the rug.
+pub(super) fn hatch(g: &Game, c: &mut Canvas, _: i32) {
+    if g.map != DIMHOMES || !g.flags[BILL] {
+        return;
+    }
+    for (x, y) in all(g, 'H') {
+        let (x, y) = (x * P, y * P);
+        c.fine(x - 1, y - 1, 34, 34, INK);
+        c.fine(x + 1, y + 1, 30, 30, 0x1a1424);
+        for step in 0..4 {
+            c.fine(x + 3, y + 4 + step * 7, 26, 3, [0x3a2c38, 0x5a4240, 0x7a5a48, WOOD][step as usize]);
+        }
+        // The lid leans against the wall, with an iron ring.
+        c.fine(x - 1, y - 27, 34, 27, INK);
+        c.fine(x + 1, y - 25, 30, 23, WOOD);
+        for plank in 1..4 {
+            c.fine(x + 1 + plank * 8, y - 25, 1, 23, DARK_WOOD);
+        }
+        c.rounded(x + 11, y - 18, 10, 10, 5, INK);
+        c.rounded(x + 13, y - 16, 6, 6, 3, WOOD);
+    }
+}
+
+/// The small flame that every lamp on the coast was lit from, in its cracked glass, on a stone.
+pub(super) fn pilot(_: &Game, c: &mut Canvas, _: (i32, i32), t: i32) {
+    c.ellipse(8, 14, 10, 3, INK, 0.35);
+    c.rounded(-2, 10, 36, 20, 4, INK);
+    c.rounded(0, 12, 32, 16, 3, STONE);
+    c.fine(2, 12, 28, 2, 0xc8ccdc);
+    c.fine(9, 19, 14, 6, INK);
+    c.fine(10, 20, 12, 4, BRASS);
+    c.rounded(5, -20, 22, 32, 8, INK);
+    c.rounded(7, -18, 18, 28, 6, 0x4a5478);
+    c.rounded(8, -10, 16, 18, 6, 0x8a6a58);
+    let flicker = t / 8 % 3;
+    c.rounded(12, -6 - flicker, 8, 14 + flicker, 4, 0xffb040);
+    c.rounded(14, -1, 4, 8, 2, 0xffffff);
+    c.fine(9, -15, 2, 14, 0xd8e4f8);
+    for (i, x) in [21, 20, 22, 20].into_iter().enumerate() {
+        c.fine(x, -14 + i as i32 * 3, 1, 3, 0xe8f0ff);
+    }
+    c.fine(3, 8, 26, 4, INK);
+    c.fine(4, 9, 24, 2, BRASS);
+    c.fine(8, -23, 16, 4, INK);
+    c.fine(9, -22, 14, 2, BRASS);
 }
 
 /// What the great lantern of the town used to stand on, three tiles of steps and a flowerpot.
@@ -442,9 +531,10 @@ pub(super) fn jars(_: &Game, c: &mut Canvas, (tx, ty): (i32, i32), _: i32) {
 }
 
 /// Street lanterns that have gone cold, in straw.
-pub(super) fn lamp_crates(_: &Game, c: &mut Canvas, (tx, ty): (i32, i32), _: i32) {
+pub(super) fn lamp_crates(g: &Game, c: &mut Canvas, (tx, ty): (i32, i32), _: i32) {
     c.ellipse(8, 14, 10, 3, INK, 0.35);
-    for i in 0..2 {
+    let left = if g.flags[COAST_LIT] { 0 } else { 2 };
+    for i in 0..left {
         let x = 3 + i * 14 + (hash(tx, ty + i) % 3) as i32;
         c.rounded(x, -14, 12, 20, 4, INK);
         c.fine(x + 2, -10, 8, 13, 0x5a6884);
@@ -462,6 +552,28 @@ pub(super) fn lamp_crates(_: &Game, c: &mut Canvas, (tx, ty): (i32, i32), _: i32
     c.fine(10, 12, 13, 9, 0xf0e8d8);
     for line in 0..3 {
         c.fine(12, 14 + line * 2, 9, 1, 0x3a3448);
+    }
+}
+
+/// What the Douters have bought up the river: lanterns, night lights and paper lamps, all of them out, on a shelf.
+pub(super) fn bought_lights(_: &Game, c: &mut Canvas, (tx, ty): (i32, i32), _: i32) {
+    c.ellipse(8, 14, 9, 3, INK, 0.3);
+    c.fine(-1, -22, 34, 52, INK);
+    c.fine(1, -20, 30, 48, 0x4a4a5a);
+    for shelf in 0..2 {
+        let y = -18 + shelf * 24;
+        for i in 0..3 {
+            let (x, luck) = (2 + i * 10, hash(tx * 5 + i, ty * 3 + shelf));
+            let colour = [0x5a6884, 0x7a6a78, 0x6a7a70, 0x84705a][luck as usize % 4];
+            let tall = 10 + (luck / 7 % 3) as i32 * 3;
+            c.rounded(x, y + 18 - tall, 9, tall, 3, INK);
+            c.rounded(x + 1, y + 19 - tall, 7, tall - 2, 3, colour);
+            c.fine(x + 2, y + 21 - tall, 1, tall - 6, 0xa8b4cc);
+            // The price, on a string.
+            c.fine(x + 4, y + 13, 5, 4, 0xf0e8d8);
+        }
+        c.fine(0, y + 18, 32, 4, INK);
+        c.fine(1, y + 19, 30, 2, 0x8a8a9a);
     }
 }
 
@@ -483,8 +595,8 @@ pub(super) fn bill_of_sale(_: &Game, c: &mut Canvas, _: (i32, i32), _: i32) {
     c.fine(2, 11, 28, 2, BRASS);
 }
 
-/// Where the great lamp stood: its iron ring, and nothing in it.
-pub(super) fn empty_bracket(_: &Game, c: &mut Canvas, _: (i32, i32), _: i32) {
+/// Where the great lamp stood: its iron ring, with nothing in it but a cobweb, or with the Coast Light.
+pub(super) fn empty_bracket(g: &Game, c: &mut Canvas, _: (i32, i32), t: i32) {
     c.ellipse(8, 13, 20, 6, INK, 0.3);
     c.fine(-12, 16, 56, 14, INK);
     c.fine(-10, 18, 52, 10, 0x5a5e74);
@@ -500,6 +612,11 @@ pub(super) fn empty_bracket(_: &Game, c: &mut Canvas, _: (i32, i32), _: i32) {
             let (x, y) = at(far);
             c.fine(x, y, 3, 3, colour);
         }
+    }
+    if g.flags[COAST_LIT] {
+        c.ellipse(8, -6, 9 + t / 9 % 2, 9, 0xffc14d, 1.0);
+        c.ellipse(8, -6, 6, 6, 0xffe8a0, 1.0);
+        return c.ellipse(8, -6, 3, 3, 0xffffff, 1.0);
     }
     // A cobweb in it, with somebody at home.
     for i in 0..12 {

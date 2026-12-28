@@ -1,15 +1,23 @@
 //! Solmark, the second land: where its maps are, and what is different over there.
 //!
 //! Nobody walks to Solmark. A ship goes (`voyage`), and everything here follows from that: whoever is over there comes
-//! home the same way, no kin can fly that far, and what lives there lives nowhere else. The first piece of it is its cold
-//! coast (`coast`). docs/SECOND_LAND.md has the plan for the rest.
+//! home the same way, no kin can fly that far, and what lives there lives nowhere else. First comes its cold coast
+//! (`coast`), which is dark until its light is found (`light`). Then the river country: the land on either side (`river`), a
+//! town that moves (`raft`), and the hall of its Warden (`sluices`). docs/SECOND_LAND.md has the plan for the rest.
 //!
 //! To add a region: give it a file like `coast.rs`, count its maps in `maps::in_solmark`, and put them on the third page of the map
 //! screen (`worldmap::PLACES`).
 mod art;
 mod coast;
+mod light;
 mod people;
 mod places;
+mod puzzles;
+pub mod raft;
+mod river;
+mod river_art;
+mod river_people;
+mod sluices;
 mod voyage;
 
 use crate::game::Game;
@@ -18,6 +26,10 @@ use crate::story::{second_best, HOME_TOP};
 use crate::world::maps::*;
 
 pub use coast::FEATURE as COAST;
+pub use light::FEATURE as LIGHT;
+pub use raft::FEATURE as RAFT;
+pub use river::FEATURE as RIVER;
+pub use sluices::FEATURE as SLUICE_HOUSE;
 pub(crate) use voyage::moored;
 pub use voyage::FEATURE as VOYAGE;
 

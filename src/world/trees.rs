@@ -3,7 +3,7 @@ use super::tiles::{blob, hash, put, rect};
 use crate::engine::gfx::{mix, ramp, Sprite, INK, RES};
 
 const SIZE: (i32, i32) = (80, 92);
-const BARK: [u32; 8] = [0x7a5040, 0x8a6048, 0x6a4a40, 0xa8805a, 0x5a4a50, 0x7a5040, 0x5f5260, 0x6a5f88];
+const BARK: [u32; 9] = [0x7a5040, 0x8a6048, 0x6a4a40, 0xa8805a, 0x5a4a50, 0x7a5040, 0x5f5260, 0x6a5f88, 0x7a6a50];
 
 /// How tall a bush is, in units.
 pub const BUSH: i32 = 24;
@@ -33,7 +33,8 @@ pub fn bush(kind: usize) -> Sprite {
     Sprite { w, h, px: (0..w * h).map(pixel).collect() }
 }
 
-/// A tree 40 units wide and 46 tall. Kinds: 0 oak, 1 lime, 2 pine, 3 palm, 4 bare, 5 fruit, 6 snowy pine, 7 moon tree.
+/// A tree 40 units wide and 46 tall. Kinds: 0 oak, 1 lime, 2 pine, 3 palm, 4 bare, 5 fruit, 6 snowy pine, 7 moon tree,
+/// 8 willow.
 pub fn tree(kind: usize) -> Sprite {
     let (w, h) = SIZE;
     let mut sprite = Sprite { w, h, px: vec![0; (w * h) as usize] };
@@ -41,6 +42,7 @@ pub fn tree(kind: usize) -> Sprite {
         2 | 6 => pine(&mut sprite, kind),
         3 => palm(&mut sprite, BARK[kind]),
         4 => bare(&mut sprite, BARK[kind]),
+        8 => willow(&mut sprite, BARK[kind]),
         _ => leafy(&mut sprite, kind),
     }
     sprite
@@ -151,6 +153,69 @@ fn palm(sprite: &mut Sprite, bark: u32) {
     }
     for (x, y) in [(43, 32), (49, 33), (46, 36)] {
         blob(sprite, x, y, 3, 3, 0x8a5a40);
+    }
+}
+
+/// A low crown, and long strings of leaves that hang from it nearly to the ground.
+fn willow(sprite: &mut Sprite, bark: u32) {
+    limb(sprite, bark, (41, 89), (38, 58), (7.0, 5.4));
+    limb(sprite, bark, (38, 60), (26, 34), (4.0, 2.4));
+    limb(sprite, bark, (39, 60), (53, 32), (4.0, 2.4));
+    let (dark, lite) = (0x5a8248, 0xa4bc5c);
+    // Strings from the back to the front. Each starts on the dome of the crown and falls.
+    for row in 0..4 {
+        for i in 0..13 {
+            let luck = hash(i, row * 7 + 3) as i32 & 0xffff;
+            let across = (i - 6) as f32 / 6.4;
+            let reach = 34.0 - row as f32 * 5.0;
+            let x = 40.0 + across * reach;
+            let top = 14.0 + across * across * 20.0 + row as f32 * 7.0;
+            let long = 38.0 - row as f32 * 5.0 - across.abs() * 4.0 + (luck % 11) as f32;
+            for step in 0..long as i32 {
+                let t = step as f32 / long;
+                let y = top as i32 + step;
+                let lean = across * 5.0 * t;
+                let wide = (3.4 * (1.0 - t * t * 0.75)) as i32 + (step % 5 == 0) as i32;
+                for q in -wide - 1..=wide {
+                    let shade = across * 0.5 + t * 0.9 - row as f32 * 0.16 + q as f32 * 0.1;
+                    let c = if q == -wide - 1 || step + 1 == long as i32 {
+                        mix(dark, INK, 0.5)
+                    } else if shade < 0.05 {
+                        ramp(lite, 3)
+                    } else if shade < 0.42 {
+                        lite
+                    } else if shade < 0.8 {
+                        mix(dark, lite, 0.45)
+                    } else {
+                        dark
+                    };
+                    let vein = (step + q.abs() * 2 + luck) % 6 == 0;
+                    put(sprite, (x + lean) as i32 + q, y, if vein { ramp(c, 1) } else { c });
+                }
+            }
+        }
+    }
+    // The dome that they hang from.
+    for y in 4..34i32 {
+        for x in 8..72i32 {
+            let (u, v) = ((x - 40) as f32 / 30.0, (y - 27) as f32 / 21.0);
+            let leaf = hash((x + y / 2) / 4, y / 3);
+            let d = (u * u + v * v).sqrt() + (leaf % 7) as f32 * 0.03;
+            if d > 1.0 || v > 0.1 + (leaf % 4) as f32 * 0.07 {
+                continue;
+            }
+            let l = -u * 0.5 - v * 0.8 + ((leaf >> 4) % 5) as f32 * 0.1;
+            let c = if d > 0.93 {
+                mix(dark, INK, 0.5)
+            } else if l > 0.85 {
+                ramp(lite, 3)
+            } else if l > 0.3 {
+                lite
+            } else {
+                mix(dark, lite, 0.45)
+            };
+            put(sprite, x, y, c);
+        }
     }
 }
 

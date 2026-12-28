@@ -5,9 +5,9 @@ use crate::world::maps::Biome;
 use crate::world::trees;
 
 pub struct Props {
-    pub tree: [Sprite; 8],
+    pub tree: [Sprite; 9],
     /// Each of those as a bush, for where a tree would hide whoever walks past behind it.
-    pub bush: [Sprite; 8],
+    pub bush: [Sprite; 9],
     pub lamp: [Sprite; 2],
     pub sign: Sprite,
     pub item: Sprite,
