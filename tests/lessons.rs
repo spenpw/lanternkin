@@ -242,8 +242,9 @@ fn every_lesson_can_be_had_by_a_finished_save() {
                 tap(&mut g, Pad::A);
             }
             let coins = g.coins;
-            // Lessons follow the ordinary goods.
-            taps(&mut g, Pad::DOWN, N_BATTLE + on_sale(map, &[false; N]).position(|j| j == i).unwrap());
+            // Lessons follow the ordinary goods and the wicks.
+            let goods = N_BATTLE + lanternkin::features::wicks::on_sale(&g).count();
+            taps(&mut g, Pad::DOWN, goods + on_sale(map, &[false; N]).position(|j| j == i).unwrap());
             tap(&mut g, Pad::A);
             assert_eq!(g.coins, coins - price(i), "{what}");
             hush(&mut g);
