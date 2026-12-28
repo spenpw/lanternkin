@@ -54,6 +54,7 @@ pub mod stage;
 pub mod treasure;
 pub mod village;
 pub mod wardrobe;
+pub mod wicks;
 
 /// Every feature. The order counts where two of them answer the same hook:
 /// - lessons before rekindle: a keeper gives what they promised before asking for a rematch.
@@ -83,6 +84,7 @@ static FEATURES: &[&Feature] = &[
     &leaf::FEATURE,
     &flame::FEATURE,
     &wardrobe::FEATURE,
+    &wicks::FEATURE,
     &cooking::FEATURE,
     &treasure::FEATURE,
     &letters::FEATURE,
@@ -183,6 +185,8 @@ pub struct Feature {
     pub strolled: fn(&mut Game) -> bool,
     /// Wild kin keep to themselves.
     pub quiet: fn(&Game) -> bool,
+    /// This wild kin would rather stay where it is than meet the player.
+    pub shy: fn(&Game, &Kin) -> bool,
     /// A wild kin is about to step out of the grass. Somebody else may come instead.
     pub wild: fn(&mut Game, Kin) -> Kin,
 
@@ -273,6 +277,7 @@ impl Feature {
         step: |_| false,
         strolled: |_| false,
         quiet: |_| false,
+        shy: |_, _| false,
         wild: |_, kin| kin,
         poke: |_, _, _| false,
         touch: |_, _, _| false,

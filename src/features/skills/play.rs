@@ -483,8 +483,11 @@ impl Game {
         let kind = self.rng.weighted(kin);
         let (lo, hi) = self.this_map().lvls;
         let l = lo + self.rng.below((hi - lo + 1) as u32) as u8 + solmark::further_on(self);
-        self.synth.sfx(Sfx::Alert);
         let k = Kin::wild(kind as _, l, &mut self.rng);
+        if hooks::shy(self, &k) {
+            return;
+        }
+        self.synth.sfx(Sfx::Alert);
         self.fade_to(Go::Fight(Foe::Wild, vec![k]));
     }
 

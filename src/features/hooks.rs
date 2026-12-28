@@ -69,6 +69,7 @@ ask! {
     fixed(map: usize, x: i32, y: i32);
     bump(x: i32, y: i32);
     quiet();
+    shy(kin: &Kin);
     alone();
     beckons(x: i32, y: i32);
 }
