@@ -1264,11 +1264,11 @@ fn menus_change_kin_as_promised() {
         press(&mut g, b);
     }
     assert_eq!((g.bag[DEW], g.mats), (2, [7, 9, 8, 9]), "{}", g.debug());
-    // Heartstone from the bag.
+    // Heartstone from the bag, where they come after the wicks.
     for b in [Pad::B, Pad::B, Pad::START, Pad::DOWN, Pad::A] {
         press(&mut g, b);
     }
-    for _ in 0..COALHEART {
+    for _ in 0..COALHEART + lanternkin::features::wicks::N {
         press(&mut g, Pad::DOWN);
     }
     press(&mut g, Pad::A);

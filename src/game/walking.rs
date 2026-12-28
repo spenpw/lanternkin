@@ -137,6 +137,12 @@ impl Game {
         self.party.iter().any(|kin| kin.alive())
     }
 
+    /// The same, for tests.
+    #[cfg(test)]
+    pub(crate) fn debug_rustle(&mut self) {
+        self.rustle();
+    }
+
     /// Now and then somebody steps out of the grass.
     fn rustle(&mut self) {
         let m = self.this_map();
@@ -152,9 +158,12 @@ impl Game {
         let kind = self.rng.weighted(m.wild);
         let (least, most) = m.lvls;
         let level = least + self.rng.below((most - least + 1) as u32) as u8;
-        self.synth.sfx(Sfx::Alert);
         let kin = Kin::wild(kind, level, &mut self.rng);
         let kin = hooks::wild(self, kin);
+        if hooks::shy(self, &kin) {
+            return;
+        }
+        self.synth.sfx(Sfx::Alert);
         self.fade_to(Go::Fight(Foe::Wild, vec![kin]));
     }
 }

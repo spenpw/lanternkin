@@ -59,6 +59,7 @@ use crate::features::skills;
 use crate::features::treasure::Treasure;
 use crate::features::village::{Gain, Play, Village};
 use crate::features::wardrobe::Wardrobe;
+use crate::features::wicks::Wicks;
 use crate::platform::host::Host;
 use crate::story::{self, Show};
 use crate::world::maps::*;
@@ -150,6 +151,8 @@ pub struct Game {
     /// The party, while others battle for it in the Shuttered Hall. Never saved: there is no saving in a battle.
     pub(crate) resting: Option<Vec<Kin>>,
     pub(crate) tandem: Tandem,
+    /// Drowsy wicks: those in the bag, and the one in the lantern.
+    pub(crate) wicks: Wicks,
     pub(crate) hearths: Hearths,
     pub(crate) festival: Calendar,
     pub(crate) feats: Feats,
@@ -249,6 +252,7 @@ impl Game {
             cleared: vec![false; skills::N_NOOKS],
             wheels: Default::default(),
             wardrobe: Default::default(),
+            wicks: Default::default(),
             friends: Default::default(),
             cooking: Default::default(),
             treasure: Default::default(),
