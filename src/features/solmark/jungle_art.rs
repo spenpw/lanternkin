@@ -53,6 +53,30 @@ pub(super) fn lights(g: &Game, c: &mut Canvas, t: i32) {
 
 // ---------------------------------------------------------------- out of doors
 
+/// The lower left tile of the Swallowed House, which is six tiles wide.
+const SWALLOWED_WALL: (i32, i32) = (5, 8);
+
+/// Creepers all over the last house that stood alone. The door is left clear.
+pub(super) fn overgrown(g: &Game, figures: &mut Vec<Figure>) {
+    if g.map == TANGLE {
+        figures.push(Figure::own(SWALLOWED_WALL.0, SWALLOWED_WALL.1, |g, _| {
+            let c = &mut g.canvas;
+            for i in 0..30 {
+                let luck = (hash(i, 41) & 0xffff) as i32;
+                let (column, row) = (i % 10, i / 10);
+                let x = 4 + column * 20 + luck % 11;
+                let y = -112 + row * 34 + luck / 16 % 20;
+                leaf(c, (x, y), 26 + luck / 256 % 14, LEAVES[(luck / 64 % 3) as usize]);
+            }
+            // Down over the windows, on both sides of the door.
+            for (x, y) in [(6, 8), (24, 16), (40, -8), (8, -14), (122, 10), (142, -6), (160, 14), (180, 2), (186, -20)]
+            {
+                leaf(c, (x, y), 30, LEAVES[(x / 8 % 3) as usize]);
+            }
+        }));
+    }
+}
+
 /// A flower half as tall again as a person can reach, on a stalk like a drainpipe. Three kinds grow about.
 pub(super) fn flower(g: &Game, c: &mut Canvas, (tx, ty): (i32, i32), t: i32) {
     let luck = hash(tx, ty);
@@ -96,11 +120,14 @@ pub(super) fn dune(g: &Game, c: &mut Canvas, (tx, ty): (i32, i32), _: i32) {
         return;
     }
     let wide = 32 * (1..).take_while(|step| g.this_map().raw(tx + step, ty) == 'D').count() as i32 + 32;
+    for (x, y, across) in [(20, 38, 26), (70, 44, 34), (104, 36, 20), (54, 62, 16)] {
+        c.ellipse(x / RES, y / RES, across / RES, 5, SAND, 0.9);
+    }
     // Higher towards the right, and steep where the wind doesn't reach.
     let top = |x: i32| {
         let along = x as f32 / wide as f32;
         let hump = if along < 0.62 { along / 0.62 } else { 1.0 - (along - 0.62) / 0.38 };
-        26 - (hump.max(0.0).powf(0.7) * 62.0) as i32
+        26 - (hump.max(0.0).powf(0.7) * 88.0) as i32
     };
     for x in -6..wide + 6 {
         let y = top(x.clamp(0, wide));
@@ -217,7 +244,7 @@ fn great_tree(c: &mut Canvas, lit: bool, t: i32) {
     }
     // The crown, from the back to the front.
     for i in 0..34 {
-        let luck = hash(i, 77) as i32;
+        let luck = (hash(i, 77) & 0xffff) as i32;
         let row = i / 7;
         let x = -26 + (i % 7) * 25 + luck % 13 - row * 2;
         let y = -206 + row * 25 + luck / 16 % 13;

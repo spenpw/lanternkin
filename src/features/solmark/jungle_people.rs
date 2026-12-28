@@ -22,7 +22,7 @@ pub(super) const FERN_COUNTER: Keeper = who(
         "They grow while I'm counting. I've started to think that some of them do it on purpose.",
     ],
     (2100, 86),
-    &[(291, 48), (299, 48), (110, 49), (297, 49), (286, 50)],
+    &[(291, 48), (299, 48), (300, 49), (297, 49), (301, 50)],
 );
 pub(super) const ROPE_WALKER: Keeper = who(
     "Rope-walker Ollivant",
@@ -33,7 +33,7 @@ pub(super) const ROPE_WALKER: Keeper = who(
         "The trick is not to look down. The other trick is to live on the side that you started from.",
     ],
     (2100, 87),
-    &[(293, 48), (298, 48), (289, 49), (184, 49), (293, 50)],
+    &[(293, 48), (285, 48), (289, 49), (184, 49), (294, 50)],
 );
 pub(super) const HACK_AND_HEW: Keeper = who(
     "Path-cutters Hack and Hew",
@@ -45,7 +45,7 @@ pub(super) const HACK_AND_HEW: Keeper = who(
         "You have to be polite to it. Say \"excuse me\", and then cut. It grows back either way, but it's nicer about it.",
     ],
     (3400, 89),
-    &[(297, 49), (295, 49), (301, 50), (293, 50), (282, 49), (297, 51)],
+    &[(297, 49), (296, 49), (301, 50), (293, 50), (282, 49), (297, 51)],
 );
 pub(super) const SISTER: Lines = &[
     (
@@ -131,7 +131,7 @@ pub(super) const DOUTER_VESPER: Keeper = who(
         what makes it such a difficult job.",
     ],
     (2300, 89),
-    &[(296, 50), (196, 50), (298, 50), (282, 51), (189, 51)],
+    &[(295, 50), (196, 50), (298, 50), (282, 51), (189, 51)],
 );
 pub(super) const SAND_SWEEPER: Lines = &[
     (
@@ -340,7 +340,7 @@ pub(super) const HEM_AND_HAW: Keeper = who(
         nobody has to have noticed.",
     ],
     (4000, 92),
-    &[(296, 52), (298, 51), (295, 51), (196, 52), (300, 51), (285, 52)],
+    &[(296, 52), (298, 51), (282, 51), (196, 52), (300, 51), (285, 52)],
 );
 pub(super) const ROPE_CLERK: Lines = &[
     (
