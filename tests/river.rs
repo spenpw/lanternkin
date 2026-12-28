@@ -275,15 +275,22 @@ fn the_river_light_goes_up_the_mast() {
     }
 }
 
-/// The road on is shut for now, by land and by water, whatever has been done.
+/// The jungle's roots lie on the road until there's a light to cut by, by land and by water, whatever else has been done.
 #[test]
-fn the_jungle_stays_shut() {
-    let mut g = upriver(Top, &[LOG, DIMMERS, LOCKE, RIVER_LIT]);
+fn the_jungle_stays_shut_until_the_river_is_lit() {
+    let mut g = upriver(Top, &[LOG, DIMMERS]);
     g.cleared.fill(true);
-    let far = about(&g, town_square(), true);
     let (_, roots) = mark(WATERSTAIR, 'J');
-    let road = |p: &&(usize, i32, i32)| p.0 == WATERSTAIR && (41..46).contains(&p.1) && p.2 <= roots;
-    assert_eq!(far.iter().find(road), None);
+    let past = |far: &HashSet<(usize, i32, i32)>| {
+        far.iter().any(|p| p.0 == WATERSTAIR && (41..46).contains(&p.1) && p.2 <= roots)
+    };
+    let far = about(&g, town_square(), true);
+    assert!(!past(&far) && !maps_of(&far).contains(&TANGLE));
+    for flag in [LOCKE, RIVER_LIT] {
+        g.flags[flag] = true;
+    }
+    let far = about(&g, town_square(), false);
+    assert!(past(&far) && maps_of(&far).contains(&TANGLE));
 }
 
 // ---------------------------------------------------------------- favours

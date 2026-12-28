@@ -284,7 +284,7 @@ pub(super) fn roots(g: &Game, c: &mut Canvas, (tx, ty): (i32, i32), t: i32) {
 }
 
 /// Goes over like the handle of a basket. Given: where it starts, its foot, and how high it goes.
-fn root(c: &mut Canvas, from: i32, foot: i32, up: i32) {
+pub(super) fn root(c: &mut Canvas, from: i32, foot: i32, up: i32) {
     let arch = |step: i32| {
         let along = step as f32 / 60.0;
         (from + (along * 34.0) as i32, foot - ((along * std::f32::consts::PI).sin() * up as f32) as i32)
@@ -299,7 +299,7 @@ fn root(c: &mut Canvas, from: i32, foot: i32, up: i32) {
 }
 
 /// A great pointed leaf, leaning over. Given: its middle, and how long it is.
-fn leaf(c: &mut Canvas, (x, y): (i32, i32), long: i32, colour: Rgb) {
+pub(super) fn leaf(c: &mut Canvas, (x, y): (i32, i32), long: i32, colour: Rgb) {
     let half = |row: i32, grow: i32| {
         let along = row as f32 / long as f32;
         ((along * std::f32::consts::PI).sin() * long as f32 * 0.48) as i32 + grow

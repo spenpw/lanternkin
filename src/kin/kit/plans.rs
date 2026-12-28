@@ -49,7 +49,7 @@ pub(super) fn plan(k: &mut Kit, name: &str, size: f32) -> Option<At> {
         "grub" => grub(k),
         "wicker" => wicker(k),
         "post" => post(k),
-        _ => coast::plan(k, name).or_else(|| river::plan(k, name))?,
+        _ => coast::plan(k, name).or_else(|| river::plan(k, name)).or_else(|| jungle::plan(k, name))?,
     };
     // The young have big heads for their bodies; the grown look out from smaller ones.
     let a = {

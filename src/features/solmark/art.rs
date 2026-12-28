@@ -18,7 +18,7 @@ const FROST: Rgb = 0xe8f4fc;
 const TALL_CUPBOARD: (i32, i32) = (5, 8);
 const BERTH: (i32, i32) = (22, 37);
 
-fn all(g: &Game, mark: char) -> Vec<(i32, i32)> {
+pub(super) fn all(g: &Game, mark: char) -> Vec<(i32, i32)> {
     let m = g.this_map();
     (0..m.h())
         .flat_map(|y| (0..m.w()).map(move |x| (x, y)))

@@ -138,8 +138,8 @@ fn up_the_watch(m: usize) -> bool {
     matches!(m, LONGWATCH | LAMPROOM)
 }
 
-/// The ship has sailed, and lies on the far side. The coast has its light back, so the river is open.
-const CROSSING: [usize; 12] = [
+/// The ship has sailed, and lies on the far side. The coast and the river have their lights back, so all of it is open as far as the jungle goes.
+const CROSSING: [usize; 13] = [
     F_END,
     flags::quay::QUAY_LIT,
     flags::solmark::CAST_OFF,
@@ -152,6 +152,7 @@ const CROSSING: [usize; 12] = [
     flags::solmark::WALK + 3,
     flags::solmark::WALK + 4,
     flags::solmark::COAST_LIT,
+    flags::river::RIVER_LIT,
 ];
 const NIGHT: std::ops::RangeInclusive<usize> = 242..=246;
 fn with(flags: &[usize]) -> Game {

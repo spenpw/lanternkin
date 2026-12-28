@@ -127,6 +127,8 @@ pub enum Biome {
     Strand,
     /// Solmark's river country: water meadows, willows and reeds gone the colour of straw.
     River,
+    /// Solmark's jungle: red earth, leaves as big as sheets, and drops with the tops of trees at the bottom.
+    Jungle,
 }
 
 #[derive(Clone, Copy)]
@@ -237,10 +239,18 @@ pub const RAFTERING: usize = 85;
 pub const HRAFT: usize = 86;
 pub const RAFTHOMES: usize = 87;
 pub const SLUICES: usize = 88;
+pub const TANGLE: usize = 89;
+pub const SWALLOWED: usize = 90;
+pub const BLOOMS: usize = 91;
+pub const OVERLEAF: usize = 92;
+pub const HLEAF: usize = 93;
+pub const LEAFHOMES: usize = 94;
+pub const ROPEOFFICE: usize = 95;
+pub const ROPEWALK: usize = 96;
 
 /// Whether a map lies in Solmark, across the sea. The ship belongs to neither land.
 pub fn in_solmark(map: usize) -> bool {
-    (DIMHAVEN..=SLUICES).contains(&map)
+    (DIMHAVEN..=ROPEWALK).contains(&map)
 }
 
 /// Whether the sea lies between two maps. It is too far for any wings.
@@ -250,7 +260,7 @@ pub fn overseas(from: usize, to: usize) -> bool {
 }
 
 /// How many there are. A new map takes this number, and this goes up by one.
-pub const N_MAPS: usize = 89;
+pub const N_MAPS: usize = 97;
 
 /// Every map, with the story's own people and doors already added: see `story::Patch`.
 pub static MAPS: LazyLock<Vec<Map>> = LazyLock::new(|| super::patches::settle_maps(super::home::DRAWN));

@@ -6,7 +6,7 @@
 //! no two clash.
 
 /// Room in the save for flags and for nooks.
-pub const N_FLAGS: usize = 320;
+pub const N_FLAGS: usize = 512;
 pub const N_NOOKS: usize = 192;
 
 /// `NAME = 5;` names one number, and `NAME = 5, 3 of them;` the first of three.
@@ -173,6 +173,29 @@ registry! { FLAGS, N_FLAGS:
         BRISA = 315;
         /// The Good Evening's log has been read.
         LOG = 316;
+    }
+    jungle {
+        /// The jungle has its light back, at the top of the tree where all the bridges meet.
+        JUNGLE_LIT = 317;
+        /// The rooms of the Ropewalk, solved.
+        ROPES = 318, 4 of them;
+        /// The Warden of the jungle, and whoever else battles there, beaten.
+        HITCH = 322;
+        FERNANDA = 323;
+        OLLIVANT = 324;
+        SAWYERS = 325;
+        TACET = 326;
+        ORIEL = 327;
+        BASTIAN = 328;
+        VESPER = 329;
+        TALLIERS = 330;
+        TWINE = 331;
+        /// Both sides of the contract in the Rope Office have been read.
+        CONTRACT = 332;
+        /// Knots looked at: on the Long Sway in the Tangle, in Overleaf, and at the far end of the Blooms.
+        KNOTS = 333, 3 of them;
+        /// Rolled-up bridges that have been let down, for good: in the Tangle, and in the Blooms.
+        ROLLS = 336, 2 of them;
     }
     legends_a {
         AURORYX = 92;
@@ -392,6 +415,24 @@ pub mod nooks {
             BASIN = 136;
             HOLD = 137;
             CELLAR = 138;
+        }
+        jungle {
+            FERNS = 139;
+            CREEPER = 140;
+            CREEPER_BOX = 141;
+            ISLET = 142;
+            BOULDER = 143;
+            BOULDER_BOX = 144;
+            PANTRY = 145;
+            STAIRHEAD = 146;
+            BALCONY = 147;
+            PETAL = 148;
+            POOL = 149;
+            THICKET = 150;
+            THICKET_BOX = 151;
+            ROPE_LOFT = 152;
+            FERRULE = 153;
+            DOORSTEP = 154;
         }
     }
 

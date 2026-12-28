@@ -685,7 +685,7 @@ Peck.) They were also checked from memory against other games, which isn't proof
 
 ## 11. Across the sea
 
-What happens on Solmark's cold coast. The plan for the rest of that land is in SECOND_LAND.md, and the flags are in `src/flags.rs`.
+What happens in Solmark, as far as the jungle. The plan for the rest of that land is in SECOND_LAND.md, and the flags are in `src/flags.rs`.
 
 1. The Second Candle is finished once Tarnholm's story is over and Lanternquay is lit. Tolly Splice, her mate, waits on the pier.
    Captain Isaura Fairlead takes her across in a night, with a sailmaker, a map maker and an old sailor in a barrel.
@@ -714,7 +714,21 @@ What happens on Solmark's cold coast. The plan for the rest of that land is in S
    crate for eleven years, and has told no one. She isn't sorry that she sold it. Once beaten, she asks the whole town, as she
    ought to have done, and a child finds the answer: it goes on the town's own mast, and travels with them. She sends the money
    back.
-10. North of the Water Stair the jungle has grown across the road. A crew is cutting through from the other end.
+10. North of the Water Stair the jungle has grown across the road. A crew is cutting through from the other end, and they get there
+    once they have the River Light to see by.
+11. **Overleaf** is a town in the treetops. Every house up there used to stand alone, with a lamp of its own. The Douters gave one
+    bridge for each lamp, and the longest for the great light at the top. It was a good bargain: people have neighbours now,
+    and weddings, and a school. One woman liked her quiet evenings better, and says so.
+12. The contract hangs in the Rope Office, behind Douters **Hem and Haw**. At the foot it says "see overleaf", and nobody ever did. On
+    the back: the lights are the Douters' for as long as their rope holds, and all of their rope has a grey thread in it. Three great
+    knots show that there's no grey thread left. Every strand has been mended, by everybody, in eleven years.
+13. Next to the green night light, on the Douters' own list, somebody has answered "Thank you for looking", in the ink that
+    goes down into the paper. It's the only thanks on the page from that side. What it means is for later.
+14. **Rafe Hitch**, Warden of the jungle, did most of the mending, and never noticed that he had finished. He's afraid that with a lamp
+    in each house nobody will cross his bridges again. Once beaten, he thinks of one lamp instead of fifty-three. The flame for
+    it is on its way already: a child in Little Raftering has sent it up in her jam jar, and it's handed over one bridge after
+    another. It hangs where they all meet.
+15. At the end of the Blooms the desert has walked over the hill and sat down in the road. Somebody sweeps it back every morning.
 
 ---
 

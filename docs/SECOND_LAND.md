@@ -1,6 +1,6 @@
 # The second land
 
-A plan. Its first two steps and half of the third are built, the rest is not. All names are working names.
+A plan. Its first three steps are built, the rest is not. All names are working names.
 
 Decided on 27 December 2026: the player's team comes along, everything there is more advanced, and the land is larger than the
 first one.
@@ -22,6 +22,10 @@ bought. Quart Marrable said that somebody across the water pays in advance. This
 
 **The Nightwright** is building one lamp so great that no other will ever be needed. Town after town has sold its light for the
 promise of it. Some are glad they did. The lamp doesn't work, and only the Nightwright knows.
+
+Decided on 27 December 2026: **the small green night light stays in the story.** It is on the Douters' list of what is still wanted,
+"with a chipped handle. Any price. DO NOT PUT IT OUT." It is a thread that runs to the end, and hints that the Nightwright has a
+personal reason for buying the lights. Each region may add one small hint. Nobody says yet whose it was, or why it matters.
 
 ## The country
 
@@ -66,9 +70,11 @@ Each step is a pull request of its own, and each can be played when it lands.
      Sedgeways, the Drowned Mill and the Water Stair (`river.rs`), about 5,400 tiles out of doors with 12 new kin; Little
      Raftering, the town that floats and moves (`raft.rs`); and Hester Locke, Warden of the river, in the Sluice House
      (`sluices.rs`).
-   - **The jungle.** Not yet. Its roots have grown over the road at the top of the Water Stair (`J` and `j`), and people are
-     cutting through from the far side. Whoever builds it takes the roots away, and gives the path-cutter (`B`) something new
-     to say.
+   - **The jungle.** Done. `RIVER_LIT` takes the roots off the road at the top of the Water Stair. Beyond them are the Tangle, the
+     Swallowed House and the Blooms (`jungle.rs`), and Overleaf, the town up in the trees (`treetop.rs`): about 6,000 tiles out of
+     doors with 12 new kin. Rafe Hitch, Warden of the jungle, is in the Ropewalk (`ropewalk.rs`). A dune (`D`) lies across
+     the road at the top of the Blooms, and a sweeper (`E`) is working on it. Whoever builds the desert takes the dune away, and
+     gives the sweeper something new to say.
 4. **The great desert.** Its four maps, the buried city, Wardens four and five.
 5. **The canyon and the mountains.** Wardens six and seven.
 6. **The glass sea and the capital.** The last Warden, the Nightwright, the ending, the second Long Watch.
