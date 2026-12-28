@@ -15,9 +15,9 @@ the Hush and kin. The names here are working names.
 26. **Lantern slides (photo mode).** Pose with the team and keep the picture as a slide.
 27. **Pass the lantern (New Game+).** Start again with the journal and one favourite kin, against tougher teams.
 28. **Letters between lanterns.** Swap codes with friends to trade kin, or to battle a friend's team played by the game. No server.
-30. **More towns.** There are nine now, one of which floats, with Lanternquay the biggest. The next ones belong to the second land, below.
-31. **A second land.** Solmark, across the sea, larger than Tarnholm and its isles together. The ship, the cold coast and the river country are in.
-    Next is the jungle, with Warden three. The plan is in docs/SECOND_LAND.md.
+30. **More towns.** There are ten now, one afloat and one up in the trees, with Lanternquay the biggest. The next ones belong to the second land, below.
+31. **A second land.** Solmark, across the sea, larger than Tarnholm and its isles together. The ship, the cold coast, the river country and the jungle
+    are in. Next is the great desert, with Wardens four and five. The plan is in docs/SECOND_LAND.md.
 
 Agreed on 25 December 2026:
 
