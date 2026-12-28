@@ -7,6 +7,7 @@ mod crowns;
 mod ears;
 mod extras;
 mod faces;
+mod jungle;
 mod markings;
 mod plans;
 mod river;
@@ -114,7 +115,18 @@ impl Kit {
         let plan = self.plan.split(' ').next().unwrap_or("");
         if matches!(
             plan,
-            "drake" | "serp" | "fish" | "gemfish" | "whale" | "capelin" | "incognito" | "pike" | "halcyon"
+            "drake"
+                | "serp"
+                | "fish"
+                | "gemfish"
+                | "whale"
+                | "capelin"
+                | "incognito"
+                | "pike"
+                | "halcyon"
+                | "macaw"
+                | "caiman"
+                | "piano"
         ) || ["snoot", "beak", "hook", "bill", "long", "spear"].iter().any(|f| self.has(f))
         {
             View::Side
@@ -136,6 +148,7 @@ impl Kit {
                 | "tenant"
                 | "floe"
                 | "willow"
+                | "mantis"
         ) {
             View::Front
         } else {
@@ -342,9 +355,11 @@ pub fn body_stuff(row: &Row) -> Stuff {
         "golem" if row.ty == Ty::Moss => Stuff::Leaf,
         "golem" => Stuff::Rock,
         "bird" | "flyer" if !has("mouse") && !has("cat") && !has("bat") => Stuff::Feather,
-        "drake" | "serp" | "fish" | "capelin" | "pike" => Stuff::Scale,
-        "gull" | "incognito" | "halcyon" => Stuff::Feather,
-        "smidge" | "berg" | "hornet" | "gnaw" | "envoy" | "rusher" => Stuff::Fur,
+        "drake" | "serp" | "fish" | "capelin" | "pike" | "bracelet" | "condoler" | "caiman" | "piano" => Stuff::Scale,
+        "gull" | "incognito" | "halcyon" | "macaw" => Stuff::Feather,
+        "smidge" | "berg" | "hornet" | "gnaw" | "envoy" | "rusher" | "gibbon" | "howler" | "sloth" | "gardener" => {
+            Stuff::Fur
+        }
         "bulb" => Stuff::Leaf,
         "quad" | "stag" | "prowl" | "hulk" | "imp" | "brute" | "moth" | "flyer" => {
             if row.ty == Ty::Stone {
@@ -393,8 +408,10 @@ impl Spots {
     fn new(k: &Kit, at: At) -> Spots {
         let plan = k.plan.split(' ').next().unwrap_or("");
         // On these emblems keep clear of the face.
-        let faced =
-            matches!(plan, "blob" | "bulb" | "crab" | "jelly" | "octo" | "wisp" | "limpet" | "tenant" | "willow");
+        let faced = matches!(
+            plan,
+            "blob" | "bulb" | "crab" | "jelly" | "octo" | "wisp" | "limpet" | "tenant" | "willow" | "mantis"
+        );
         let small = k.plan.starts_with("imp");
         let emblem = if faced {
             (at.hx + k.axis() * at.hr, at.hy + at.hr * 0.95)
@@ -453,6 +470,7 @@ fn feature(k: &mut Kit, at: &Spots, name: &str) -> bool {
         || extras::extras(k, at, name)
         || coast::features(k, at, name)
         || river::features(k, at, name)
+        || jungle::features(k, at, name)
 }
 
 /// Words whose shapes are made of what the body is made of. All others are smooth.
@@ -495,6 +513,9 @@ fn eyes(k: &mut Kit, spots: &Spots, recipe: &str, size: f32) {
         (View::Side, "fish" | "gemfish" | "capelin") => vec![(0.42, -0.1, 1.1)],
         (View::Side, "pike") => vec![(0.2, -0.42, 1.)],
         (View::Side, "incognito") => vec![(0.3, 0.04, 1.)],
+        (View::Side, "caiman") => vec![(0.3, -0.3, 1.)],
+        (View::Side, "piano") => vec![(0.3, -0.3, 1.3)],
+        (View::Front, "mantis") => vec![(-0.66, -0.12, 1.), (0.66, -0.12, 1.)],
         (View::Side, _) if has("snoot") || has("long") => vec![(0.36, -0.22, 1.)],
         (View::Side, _) => vec![(0.26, -0.16, 1.12)],
         (View::Turned, _) => vec![(ax - 0.45, -0.04, 1.), (ax + 0.41, -0.05, 0.84)],
@@ -584,11 +605,13 @@ fn mouth(k: &mut Kit, spots: &Spots, recipe: &str) {
         || has("one")
         || [
             "muz", "snoot", "pig", "beak", "hook", "bill", "long", "spear", "trunk", "grin", "fang", "ivory", "maw",
+            "howl",
         ]
         .iter()
         .any(|f| has(f));
     match recipe.split(' ').next().unwrap_or("") {
-        "drake" | "serp" | "frog" | "owl" | "whale" | "floe" | "limpet" | "incognito" | "pike" | "halcyon" => {}
+        "drake" | "serp" | "frog" | "owl" | "whale" | "floe" | "limpet" | "incognito" | "pike" | "halcyon"
+        | "macaw" | "caiman" | "piano" => {}
         "fish" | "gemfish" | "capelin" if !has("pig") => {
             k.p(EYES, U(x + 0.78 * r, y + 0.36 * r, r * 0.17));
         }
