@@ -148,4 +148,34 @@ pub const QUESTS: &[Quest] = &[
         prize: Prize::Item(BRIGHT, 10),
         coins: 1500,
     },
+    Quest {
+        name: "Somebody to Hug",
+        place: "The Tangle",
+        ask: "My gran says there's a kin in here that hugs you, and won't let go until you feel better. I've had a very long week. \
+            Befriend an Embracelet, and let it have a look at me?",
+        goal: Goal::Befriend(291),
+        done: "Oh. Oh, that's... no, leave it. Five more minutes. You can take what you like out of my bag.",
+        prize: Prize::Charm(OAK_BUTTON),
+        coins: 1300,
+    },
+    Quest {
+        name: "Something to Throw",
+        place: "Overleaf",
+        ask: "There's a wedding on the south bridge on Saturday, and nothing to throw but the hats. 10 Petals would do it. Moss and Glow \
+            kin leave them behind.",
+        goal: Goal::Bring(0, 10),
+        done: "Ten! They'll be coming down on the Tangle for a week. People will think it's snowing. Have some cake, it's early cake.",
+        prize: Prize::Item(BRIGHT, 10),
+        coins: 1600,
+    },
+    Quest {
+        name: "The One That Looks Back",
+        place: "The Blooms",
+        ask: "I've painted every flower in this place. Then on Tuesday one of them was painting ME. It had a hat on. Befriend an Orchidden, \
+            and ask if I may see the picture?",
+        goal: Goal::Befriend(299),
+        done: "It's very good. It's done my nose just as it is. I shall have to be much more careful with other people's. Here, with my thanks.",
+        prize: Prize::Charm(VANE),
+        coins: 1500,
+    },
 ];

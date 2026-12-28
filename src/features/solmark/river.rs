@@ -2,7 +2,8 @@
 //!
 //! The road from the Sedgeways to the Water Stair lies under water, and has done since the locks above it stopped being
 //! worked. What goes back and forth instead is a town: see `raft.rs`. At the head of the Stair stands the Sluice House, with
-//! the river's Warden in it (`sluices.rs`), and behind that the jungle has grown over the road.
+//! the river's Warden in it (`sluices.rs`), and behind that the jungle has grown over the road. It is cut open once the river
+//! has its light back (`jungle.rs`).
 //!
 //! The Douters came up here as soon as the lock was open. Their barge, the Good Evening, lies at the Water Stair, and its
 //! log says where the lights went (`LOG`).
@@ -285,7 +286,7 @@ static STAIR_GATE: maps::Thing = maps::Thing {
         g.say("One of the lock gates of the Water Stair. A wooden step up the river, and it has been shut so long that there's a wren in it.")
     },
 };
-static ROOTS: maps::Thing = maps::Thing {
+pub(super) static ROOTS: maps::Thing = maps::Thing {
     solid: true,
     draw: river_art::roots,
     act: |g, _| {

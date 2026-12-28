@@ -1,7 +1,7 @@
 //! Who lives in the river country, what they say, and who wants a battle there.
 use super::people::{who, DOUTER};
 use crate::data::{look, Keeper, Look};
-use crate::flags::river::*;
+use crate::flags::{jungle::JUNGLE_LIT, river::*};
 use crate::story::Line;
 use crate::world::maps::{Lines, When, EVENING, F_ALWAYS, MILL, SEDGEWAYS, SLUICES, WATERSTAIR};
 
@@ -144,7 +144,7 @@ pub(super) const STUCK_BOATMAN: Lines = &[
         F_ALWAYS,
         "You see that road north? Neither do I. It was there in spring. Something put out a leaf, and the next day I couldn't find the milestone.",
     ),
-    (RIVER_LIT, "They say you can hear the saws from here now, if the wind's right. They'll be through one of these days. I'm bringing a bigger boat."),
+    (RIVER_LIT, "The road's back! They came out through the leaves at breakfast, all over sawdust, and asked me the way to the river. I was IN it. I shan't be needing the bigger boat."),
 ];
 pub(super) const PATH_CUTTER: Lines = &[
     (
@@ -156,8 +156,9 @@ pub(super) const PATH_CUTTER: Lines = &[
     ),
     (
         RIVER_LIT,
-        "My sister sent word down with a parrot! They saw a light go by, far off, low down, over the tops of the trees. They cut twice as much that day. \
-        It still won't be today. But I've stopped sitting down.",
+        "There! It's through! I was sitting just here, and a hand came out of the leaves and shook mine. My sister! They'd seen a light go by, far off, low down, \
+        over the tops of the trees, and they cut twice as much that day.\n\
+        Straight on, past the big root. Keep to the red road. She'll tell you the rest, she's never been able to help it.",
     ),
 ];
 
@@ -291,6 +292,11 @@ pub(super) const LAMP_CHILD: Lines = &[
         RIVER_LIT,
         "That was me who said it! \"Put it on us!\" Everyone clapped. I was only thinking that I'd be able to see it from bed. And I took the \
         lid off my jar.",
+    ),
+    (
+        JUNGLE_LIT,
+        "My jar's gone up into the JUNGLE! I lit it off the big one, and I held it over the side, and a man with leaves in his hat took it. It got all the \
+        way. I've started on another jar. You never know.",
     ),
 ];
 pub(super) const GLAD_OF_IT: Lines = &[

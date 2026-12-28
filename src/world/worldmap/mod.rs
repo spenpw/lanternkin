@@ -66,6 +66,9 @@ pub const PLACES: &[Place] = &[
     at(SOLMARK, SEDGEWAYS, 150, 58, 26),
     at(SOLMARK, RAFTERING, 184, 60, 13),
     at(SOLMARK, WATERSTAIR, 206, 38, 20),
+    at(SOLMARK, TANGLE, 240, 44, 22),
+    at(SOLMARK, OVERLEAF, 262, 70, 16),
+    at(SOLMARK, BLOOMS, 236, 98, 24),
 ];
 
 /// Maps that are not rooms but still share the spot of the place around them, as (map, place's map): a cellar, a
@@ -105,6 +108,8 @@ const INSIDE: &[(usize, usize)] = &[
     (LAMPWALK, DIMHAVEN),
     (MILL, SEDGEWAYS),
     (SLUICES, WATERSTAIR),
+    (SWALLOWED, TANGLE),
+    (ROPEWALK, BLOOMS),
 ];
 
 /// Hills and headlands with nothing to visit on them: (page, x, y, r).

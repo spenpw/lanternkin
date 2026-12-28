@@ -3,7 +3,7 @@
 //! them.
 use crate::data::KEEPERS;
 use crate::features::skills::{F_GAP, ROADS, SKILLS};
-use crate::flags::{quay::QUAY_LIT, river::*, solmark::*};
+use crate::flags::{jungle::*, quay::QUAY_LIT, river::*, solmark::*};
 use crate::game::Game;
 use crate::story::{self, bushel, keeper};
 use crate::world::maps::*;
@@ -43,7 +43,12 @@ fn in_solmark_now(g: &Game) -> Option<&'static str> {
         _ if !g.been[WATERSTAIR] => "Ask Bess Quant to take the town up to the Water Stair.",
         _ if !done(LOG) => "A grey barge lies at the Water Stair. Read its log.",
         _ if !done(RIVER_LIT) => "Hester Locke is at the top of the Sluice House.",
-        _ => "The jungle has shut the road north. See the river, or sail home.",
+        _ if !g.been[TANGLE] => "The jungle road is open, behind the Water Stair. Go north.",
+        _ if !g.been[OVERLEAF] => "Cross the Tangle by the Long Sway, and climb to Overleaf.",
+        _ if !done(CONTRACT) => "Overleaf's contract hangs in the Rope Office. Read both sides.",
+        _ if !(KNOTS..KNOTS + 3).all(done) => "Look for grey thread in the three great knots of the jungle.",
+        _ if !done(JUNGLE_LIT) => "Tell the Warden in the Ropewalk, in the Blooms, what you found.",
+        _ => "A dune sits on the desert road. See the jungle, or sail home.",
     })
 }
 
@@ -172,6 +177,16 @@ mod tests {
             g.flags[f] = true;
             look(&g);
         }
+        for map in [TANGLE, OVERLEAF] {
+            g.been[map] = true;
+            look(&g);
+        }
+        g.flags[CONTRACT] = true;
+        look(&g);
+        g.flags[KNOTS..KNOTS + 3].fill(true);
+        look(&g);
+        g.flags[JUNGLE_LIT] = true;
+        look(&g);
         assert!(said.len() > 20, "{said:#?}");
     }
 

@@ -133,12 +133,14 @@ pub const WATERS: &[(usize, &[(usize, u32)])] = &[
     (SEDGEWAYS, &[(290, 10), (279, 10), (286, 6), (150, 4)]),
     (MILL, &[(290, 12), (281, 6)]),
     (WATERSTAIR, &[(286, 12), (290, 8), (282, 2), (281, 3)]),
+    (TANGLE, &[(302, 10), (300, 8), (290, 6), (150, 4)]),
+    (BLOOMS, &[(300, 10), (302, 10), (286, 4)]),
     (RAFTERING, &[(286, 8), (279, 10), (150, 6)]),
     (SOUND, &[(142, 10), (143, 8), (149, 6), (150, 5), (154, 5), (145, 5), (152, 6), (17, 3)]),
 ];
 
 /// Where you land, and the only places flying goes: just outside the door of each village's hearth.
-pub const VILLAGES: [(usize, char); 8] = [
+pub const VILLAGES: [(usize, char); 9] = [
     (WICK, '2'),
     (MOSS, '2'),
     (KILN, '2'),
@@ -147,6 +149,7 @@ pub const VILLAGES: [(usize, char); 8] = [
     (QUAY, '2'),
     (DIMHAVEN, '2'),
     (RAFTERING, '2'),
+    (OVERLEAF, '3'),
 ];
 
 // ---------------------------------------------------------------- who can do what
