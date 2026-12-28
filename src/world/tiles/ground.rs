@@ -62,7 +62,8 @@ impl<'a> Ground<'a> {
                 let k = self.tile(tx, ty);
                 let soft = |q: Terrain| matches!(q, Terrain::Grass | Terrain::Sand) && q != k;
                 let near = [self.tile(tx, ty - 1), self.tile(tx, ty + 1), self.tile(tx - 1, ty), self.tile(tx + 1, ty)];
-                let rounds = matches!(k, Terrain::Path | Terrain::Sand | Terrain::Water);
+                let rounds = matches!(k, Terrain::Path | Terrain::Sand | Terrain::Water)
+                    || k == Terrain::Rock && self.map.biome == Biome::Jungle;
                 for iy in 0..P {
                     for ix in 0..P {
                         let mut q = k;
@@ -106,9 +107,11 @@ impl<'a> Ground<'a> {
             Terrain::Grass => self.grass(x, y),
             Terrain::Path => self.path(x, y),
             Terrain::Sand => self.beach(x, y),
+            Terrain::Dock if self.map.biome == Biome::Jungle => self.rope_bridge(x, y),
             Terrain::Dock => self.dock(x, y),
             Terrain::Cave => self.cave(x, y),
             Terrain::Slab => self.slab(x, y),
+            Terrain::Rock if self.map.biome == Biome::Jungle => self.drop(x, y),
             Terrain::Rock | Terrain::CaveWall => self.rock(x, y),
             Terrain::Floor => self.floor(x, y),
             Terrain::Wall => self.wall(x, y),
@@ -117,22 +120,24 @@ impl<'a> Ground<'a> {
         }
     }
 
-    /// On a cold coast the sand is shingle, and up the river it's mud. Everywhere else it stays as it is.
+    /// On a cold coast the sand is shingle, up the river it's mud, and in the jungle it's red clay. Everywhere else it stays as it is.
     fn beach(&self, x: i32, y: i32) -> u32 {
         let sand = self.sand(x, y);
         match self.map.biome {
             Biome::Strand => mix(sand, 0x8f9aa6, 0.62),
             Biome::River => mix(sand, 0x9a8a62, 0.55),
+            Biome::Jungle => mix(sand, 0xa8623c, 0.6),
             _ => sand,
         }
     }
 
-    /// The sea is grey off a cold coast, and a river is slow and green.
+    /// The sea is grey off a cold coast, a river is slow and green, and in the jungle all water is.
     fn sea(&self, x: i32, y: i32, phase: i32) -> u32 {
         let water = self.water(x, y, phase);
         match self.map.biome {
             Biome::Strand => mix(water, 0x3f5f74, 0.45),
             Biome::River => mix(water, 0x4f7a5c, 0.38),
+            Biome::Jungle => mix(water, 0x1f8a78, 0.5),
             _ => water,
         }
     }
@@ -232,6 +237,104 @@ impl<'a> Ground<'a> {
             0x6d4a35
         } else {
             [0xb0825a, 0xb88a62, 0xa97b54][(hash(b, 3) % 3) as usize]
+        }
+    }
+
+    /// The dock tiles in a row from this one, on both sides of it, this way and that. Four are as good as any number.
+    fn run_of_dock(&self, (tx, ty): (i32, i32), (dx, dy): (i32, i32)) -> i32 {
+        let along =
+            |way: i32| (1..4).take_while(|i| self.tile(tx + dx * i * way, ty + dy * i * way) == Terrain::Dock).count();
+        1 + along(1) as i32 + along(-1) as i32
+    }
+
+    /// Slats with rope along the open sides. They lie across whichever way the bridge goes, and a wide deck is laid like any other.
+    fn rope_bridge(&self, x: i32, y: i32) -> u32 {
+        let open = |r: i32| {
+            [(0, -r), (0, r), (-r, 0), (r, 0)].iter().any(|(dx, dy)| {
+                let near = self.at(x + dx, y + dy);
+                matches!(near, Terrain::Rock | Terrain::Water)
+            })
+        };
+        let tile = (x / P, y / P);
+        let (wide, tall) = (self.run_of_dock(tile, (1, 0)), self.run_of_dock(tile, (0, 1)));
+        let (along, across) = if tall <= 2 && wide > tall { (x, y) } else { (y, x) };
+        // Two strands of rope, twisted, with a dark line on either side of them.
+        if open(1) || open(5) && !open(4) {
+            return mix(0x5f4030, INK, 0.45);
+        }
+        if open(4) {
+            return if (x + y) % 6 < 2 { 0xb08a4c } else { 0xf0d490 };
+        }
+        let slat = along.div_euclid(8);
+        let wood = [0xc08a58, 0xb47e4e, 0xca9664][(hash(slat, 3) % 3) as usize];
+        match along.rem_euclid(8) {
+            0 => 0x4a3028,
+            1 => ramp(wood, 3),
+            7 => ramp(wood, 1),
+            _ if (across + slat * 5) % 32 == 6 => ramp(wood, 0),
+            _ => wood,
+        }
+    }
+
+    /// Where the ground stops. Right under a ledge there's a bank with roots in it, and then only the tops of trees, a long
+    /// way down and rather blue.
+    fn drop(&self, x: i32, y: i32) -> u32 {
+        let above = (1..=26).find(|up| self.at(x, y - up) != Terrain::Rock && y >= *up);
+        if let Some(depth) = above {
+            let over = self.at(x, y - depth);
+            if over == Terrain::Dock {
+                // Under a deck: its beam, posts, and shade below.
+                return match depth {
+                    1..=2 => 0x3a2630,
+                    3..=7 => 0x8a5c3c,
+                    8 => 0x3a2630,
+                    _ if depth < 20 && (x % 64 - 8).abs() < 4 => 0x5a3c34,
+                    _ => mix(self.treetops(x, y), 0x0a1c30, 0.42 - depth as f32 * 0.012),
+                };
+            }
+            let ragged = 15 + (hash(x / 5, y / P) % 7) as i32;
+            if depth <= 2 {
+                return mix(self.region.grass[0], INK, 0.45);
+            }
+            if depth < ragged {
+                let root = (x + (cloud(x, y, 9) * 6.0) as i32).rem_euclid(13) < 2;
+                let earth = if root { 0xc08a62 } else { 0x7a4438 };
+                return mix(earth, 0x241a38, depth as f32 / 34.0);
+            }
+            return mix(self.treetops(x, y), 0x0a1c30, 0.5 - depth as f32 * 0.013);
+        }
+        if self.edge(x, y, 2, Terrain::Rock) {
+            return 0x123040;
+        }
+        self.treetops(x, y)
+    }
+
+    /// Crowns seen from above, in a haze.
+    fn treetops(&self, x: i32, y: i32) -> u32 {
+        const APART: i32 = 26;
+        let mut best = (f32::MAX, 0.0, 0);
+        for j in -1..=1 {
+            for i in -1..=1 {
+                let (cx, cy) = (x.div_euclid(APART) + i, y.div_euclid(APART) + j);
+                let luck = hash(cx * 3 + 1, cy * 5 + 2);
+                let (mx, my) = (cx * APART + 6 + (luck % 14) as i32, cy * APART + 6 + (luck >> 6) as i32 % 14);
+                let (dx, dy) = ((x - mx) as f32, (y - my) as f32 * 1.15);
+                let far = (dx * dx + dy * dy).sqrt() + (hash(x / 3, y / 3) % 4) as f32;
+                if far < best.0 {
+                    best = (far, -dx - dy, luck);
+                }
+            }
+        }
+        let (far, light, luck) = best;
+        let crown = [0x24606a, 0x2a6a6e, 0x1f5862][(luck >> 12) as usize % 3];
+        if far > 15.5 {
+            0x123c50
+        } else if light > 9.0 {
+            mix(crown, 0x7ab8a0, 0.32)
+        } else if light < -8.0 {
+            mix(crown, 0x123c50, 0.45)
+        } else {
+            crown
         }
     }
 

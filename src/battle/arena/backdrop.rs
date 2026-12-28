@@ -147,6 +147,7 @@ pub(super) fn backdrop(biome: Biome) -> Vec<u32> {
         Biome::Shore => (0x7fc4ea, 0xffe8c8, 0x5aa0d0, 0xf0d8a0),
         Biome::Strand => (0x8fa8bc, 0xe4e8e4, 0x5f7f94, 0xb0b8b0),
         Biome::River => (0x9cc4d0, 0xf6ecc8, 0x7f9a68, 0x94aa68),
+        Biome::Jungle => (0x5fb0a0, 0xe8f0a8, 0x2a7458, 0x4a9a5c),
         Biome::Marsh => (0x4a5080, 0x8f94b8, 0x5f6690, 0x6a8a78),
         Biome::Forest => (0x7fb8b0, 0xd8f0c0, 0x3f7a5a, 0x5f9a60),
         Biome::Fell => (0x9ab8e0, 0xf8e8e0, 0x8f94a8, 0x98a070),
@@ -164,7 +165,7 @@ pub(super) fn backdrop(biome: Biome) -> Vec<u32> {
     sky(&mut c, top, low, !roofed);
     ridges(&mut c, far, low, biome, roofed);
     field(&mut c, ground);
-    scatter(&mut c, ground, matches!(biome, Biome::Meadow | Biome::Marsh | Biome::River));
+    scatter(&mut c, ground, matches!(biome, Biome::Meadow | Biome::Marsh | Biome::River | Biome::Jungle));
     c.px
 }
 

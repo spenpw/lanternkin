@@ -174,7 +174,7 @@ impl Game {
         !legend
             && matches!(
                 self.this_map().biome,
-                Meadow | Shore | Strand | River | Marsh | Forest | Fell | Snow | Ash | Flats | Orchard
+                Meadow | Shore | Strand | River | Jungle | Marsh | Forest | Fell | Snow | Ash | Flats | Orchard
             )
     }
 
