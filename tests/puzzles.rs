@@ -7,7 +7,7 @@ use lanternkin::{
     battle::*,
     engine::gfx::has_glyph,
     features::puzzle::*,
-    flags::{river, solmark},
+    flags::{jungle, river, solmark},
     game::*,
     world::maps::*,
 };
@@ -304,7 +304,12 @@ fn rooms_are_well_made() {
     flags.sort();
     flags.dedup();
     // Tarnholm's ruins, and Solmark's halls, whose rooms stay solved.
-    let theirs = [150..170, solmark::WALK..solmark::WALK + 5, river::SLUICE..river::SLUICE + 4];
+    let theirs = [
+        150..170,
+        solmark::WALK..solmark::WALK + 5,
+        river::SLUICE..river::SLUICE + 4,
+        jungle::ROPES..jungle::ROPES + 4,
+    ];
     assert!(n == flags.len() && flags.iter().all(|f| theirs.iter().any(|range| range.contains(f))), "{flags:?}");
 }
 
@@ -604,6 +609,14 @@ fn the_sluice_house_by_button() {
     let warden = MAPS[SLUICES].find('H').unwrap();
     b.walk(|p| step(p, UP) == warden);
     leave(&mut b, WATERSTAIR, 'D', SLUICES, '0');
+}
+
+#[test]
+fn the_ropewalk_by_button() {
+    let mut b = solve_all(BLOOMS, 'H', ROPEWALK, '0', &[jungle::TWINE]);
+    let warden = MAPS[ROPEWALK].find('H').unwrap();
+    b.walk(|p| step(p, UP) == warden);
+    leave(&mut b, BLOOMS, 'H', ROPEWALK, '0');
 }
 
 /// A restless player with a follower, pressing everything for a long time, never ends up inside a wall or a stone.

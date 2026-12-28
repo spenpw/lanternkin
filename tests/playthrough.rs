@@ -728,7 +728,7 @@ fn bad_saves_are_rejected() {
         "",
         "nope",
         "lanternkin 1\npos 99 1 1 1",
-        "lanternkin 1\nparty 300,5,0,9,0,1",
+        "lanternkin 1\nparty 9999,5,0,9,0,1",
         &nobody,
         "lanternkin 1\nparty 1",
     ] {
