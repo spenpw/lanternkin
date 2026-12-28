@@ -23,6 +23,10 @@ bought. Quart Marrable said that somebody across the water pays in advance. This
 **The Nightwright** is building one lamp so great that no other will ever be needed. Town after town has sold its light for the
 promise of it. Some are glad they did. The lamp doesn't work, and only the Nightwright knows.
 
+Decided on 27 December 2026: **the small green night light stays in the story.** It is on the Douters' list of what is still wanted,
+"with a chipped handle. Any price. DO NOT PUT IT OUT." It is a thread that runs to the end, and hints that the Nightwright has a
+personal reason for buying the lights. Each region may add one small hint. Nobody says yet whose it was, or why it matters.
+
 ## The country
 
 1. **The landing.** A cold coast, a harbour town that has forgotten what a lighthouse is for.
