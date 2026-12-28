@@ -52,6 +52,7 @@ static SNOW: Band = Band { parts: [BELL, SOFT, BASS], drums: 0.8, echo: (4, 0.25
 static CRYSTAL: Band = Band { parts: [BELL, HARM, BASS], drums: 0.8, echo: (3, 0.35) };
 static EMBER: Band = Band { parts: [HORN, HARM, BASS], drums: 1.0, echo: (0, 0.0) };
 static WORKS: Band = Band { parts: [STAB, HARM, BASS], drums: 0.9, echo: (0, 0.0) };
+static LEAVES: Band = Band { parts: [BELL, SOFT, BASS], drums: 0.8, echo: (6, 0.25) };
 static DEEP: Band = Band { parts: [FLUTE, SOFT, BASS], drums: 0.6, echo: (6, 0.42) };
 static MOON: Band = Band { parts: [FLUTE, SOFT, BASS], drums: 0.6, echo: (4, 0.25) };
 static LAMP: Band = Band { parts: [LEAD, HARM, BASS], drums: 0.0, echo: (4, 0.22) };
@@ -437,6 +438,26 @@ pub(crate) fn song(tune: Tune) -> Option<(Song, &'static Band)> {
             },
             &WOOD,
         ),
+        // The jungle: wooden bars, a bass that leans over the edge, and everybody a little early on the last beat.
+        Tune::Canopy => (
+            Song {
+                bpm: 112,
+                looped: true,
+                lead: "o4 a4 g2 a2 > c4 < f4 | a4 b-2 > c6 < a4 | b-4 > c2 d4 c2 < b-4 | > c6 < g6 e4 | \
+                    f4 e2 f2 a4 > d4 < | > d4 c2 < b-6 f4 | g4 a2 g2 e4 g4 | f12 r4 | > d4 d2 f4 d2 < b-4 | \
+                    > c4 < a2 > c4 < a2 f4 | g4 a2 b-2 > d4 < b-4 | > c4 < b-2 g6 e4 | f2 g2 a2 > c4 < a2 > c4 < | \
+                    > d4 c2 < a6 f4 | g4 a2 > c2 < g4 e4 | f12 r4",
+                harm: "o3 l2 r a > c < a > c f c < a | r a > c < a > c f c < a | r b- > d < b- > d f d < b- | \
+                    r g > c < g > c e c < g | r a > d < a > d f d < a | r b- > d < b- > d f d < b- | r g > c < g > c e c < g | \
+                    r a > c < a > c f c < a | r b- > d < b- > d f d < b- | r a > c < a > c f c < a | r b- > d < b- > d g d < b- | \
+                    r g > c < g > c e c < g | r a > c < a > c f c < a | r a > d < a > d f d < a | r g > c < g > c e c < g | \
+                    r a > c < a > c f c < a",
+                bass: "o2 f6 c6 f4 | f6 c6 f4 | b-6 f6 b-4 | c6 g6 c4 | d6 a6 d4 | b-6 f6 b-4 | c6 g6 c4 | f6 c6 f4 | \
+                    b-6 f6 b-4 | f6 c6 a4 | g6 d6 g4 | c6 g6 c4 | f6 c6 f4 | d6 a6 d4 | c6 g6 c4 | f6 c6 f4",
+                drum: "k4 h2 k4 h2 h4",
+            },
+            &LEAVES,
+        ),
         _ => return None,
     })
 }
@@ -452,7 +473,7 @@ mod tests {
     /// Tune, sixteenths in a bar, sixteenths in a beat (a list, as some beats are uneven), home note, scale, and the
     /// notes borrowed from outside it on purpose.
     type Row = (Tune, usize, &'static [usize], i32, &'static [i32], &'static [i32]);
-    const NEW: [Row; 20] = [
+    const NEW: [Row; 21] = [
         (Tune::Mossmere, 12, &[4, 4, 4], 5, MAJOR, &[]),
         (Tune::Kilnrow, 12, &[3, 3, 3, 3], 7, &[0, 2, 4, 5, 7, 9, 10], &[11]),
         (Tune::Saltspire, 16, &[6, 2, 4, 4], 10, MAJOR, &[]),
@@ -473,6 +494,7 @@ mod tests {
         (Tune::Quay, 16, &[4, 4, 4, 4], 2, MAJOR, &[]),
         (Tune::Strand, 12, &[4, 4, 4], 4, &[0, 2, 3, 5, 7, 9, 10], &[]),
         (Tune::Sedge, 16, &[4, 4, 4, 4], 0, MAJOR, &[]),
+        (Tune::Canopy, 16, &[6, 6, 4], 5, MAJOR, &[]),
     ];
     fn midi(f: f32) -> i32 {
         (69.0 + 12.0 * (f / 440.0).log2()).round() as i32
