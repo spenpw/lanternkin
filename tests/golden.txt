@@ -404,7 +404,7 @@ touch/80-The_Lamplighters'_Walk/tangled 8384 b25d860fcf2d3252 01f5e95414b1dfe6 9
 walk/80-The_Lamplighters'_Walk/start 580 e7dc17ac17020991 061d186989571af7 3b34dda045ac0513
 walk/80-The_Lamplighters'_Walk/finished 993 60b7fa8c45ecf437 ddbf96c080973dcc 91bc809531b3cd8c
 walk/80-The_Lamplighters'_Walk/tangled 993 fe60e286c6b4eddd b668301c31e68ed3 63fd3378ab227574
-touch/81-The_Sedgeways/finished 6361 a857f54f645cc48f a672fefc69a795b4 a708a384e7539d43
+touch/81-The_Sedgeways/finished 6361 e3491eb785b6fd60 a672fefc69a795b4 a708a384e7539d43
 touch/81-The_Sedgeways/tangled 5595 34e94c464ff0c3ea 960db4902d9a1cf6 1153286aa226d90d
 walk/81-The_Sedgeways/start 552 f829acc1b12fea1d 6cd2fb4b8ca3c865 e3000a3cefc814fe
 walk/81-The_Sedgeways/finished 973 504b81da024a4fc5 7d4112c0e26ee4e5 cf2f38fc9eef8f9b
@@ -424,11 +424,11 @@ touch/84-The_Good_Evening/tangled 1985 632d9013f72df552 454b3018a95967aa 5073312
 walk/84-The_Good_Evening/start 586 a8ebad8de59d5083 9b1df106fc517fe2 3b93616955e3a474
 walk/84-The_Good_Evening/finished 954 182fa190709cdfe4 842f216f8b08ed57 e2eb2266456ddd21
 walk/84-The_Good_Evening/tangled 954 a0e6545c36890f43 9748c9e4e2c97734 ea7a8e114844d2bd
-touch/85-Little_Raftering/finished 5678 d850db459cc1c10e a9738442acd2b003 e394a9311fa58643
-touch/85-Little_Raftering/tangled 5648 56728ea7649f0b6e db3b1d2636bf9488 628f61388625d0d6
-walk/85-Little_Raftering/start 573 41b274700c817b10 6cdb8455d715c9bb 2e30440bceaa2a71
-walk/85-Little_Raftering/finished 986 a1bbc1f791191ab2 03f99cb45cb7db17 7409794dbc1e2f93
-walk/85-Little_Raftering/tangled 986 1fd9946adf31fa03 d4183df14f3569aa 084f305f94296b0d
+touch/85-Little_Raftering/finished 5678 65dc352be5b14be3 72fd41c432f06ba5 0b41070708510d28
+touch/85-Little_Raftering/tangled 5648 f9f518a135b14133 db3b1d2636bf9488 3614b37aecc4aaf2
+walk/85-Little_Raftering/start 573 d1396d9a7e409284 6cdb8455d715c9bb 2e30440bceaa2a71
+walk/85-Little_Raftering/finished 986 8be6fa2aec44ef09 03f99cb45cb7db17 7409794dbc1e2f93
+walk/85-Little_Raftering/tangled 986 03077069d378547b d4183df14f3569aa 084f305f94296b0d
 touch/86-The_Floating_Hearth/finished 1430 77a58e3842ce58d9 e6355e59c0770d18 ce341daf7fa1168e
 touch/86-The_Floating_Hearth/tangled 1430 2e70bb47bb9284ae 47fa210d88c3c82c 451837a9c28ffbdc
 walk/86-The_Floating_Hearth/start 580 6b8a178b33d88139 55e09798dec93c53 2f5a45eba411e829
