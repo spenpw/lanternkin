@@ -38,6 +38,12 @@ impl Dialog {
         self.asks() && self.cursor == 0
     }
 
+    /// These words are on one of its pages, however the lines are broken.
+    #[cfg(test)]
+    pub(crate) fn says(&self, words: &str) -> bool {
+        self.pages.iter().any(|lines| lines.join(" ").contains(words))
+    }
+
     fn draw(&self, c: &mut Canvas, ticks: u64) {
         c.panel(2, 180, W - 4, 58);
         let mut left = self.typed;

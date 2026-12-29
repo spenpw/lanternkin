@@ -799,7 +799,15 @@ fn ended(g: &mut Game, battle: &Battle) -> bool {
     };
     let name = SPECIES[l.kin as usize].name;
     let Some(kept) = g.story.legends_a.lanterns.take() else {
-        g.story.legends_a.spent = battle.over == Some(Outcome::Caught);
+        let caught = battle.over == Some(Outcome::Caught);
+        // Stillwick has no seat, and leaves nothing behind.
+        if caught && (l.seat)(g).is_some() {
+            g.say(&format!(
+                "{name} leaves a little of its light behind, to mind the place.\n\
+                It's paler than {name} is, and it will be here if you ever come back for a friendly bout."
+            ));
+        }
+        g.story.legends_a.spent = caught;
         return false;
     };
     (g.bag[LANTERN], g.bag[BRIGHT]) = (kept[0], kept[1]);
@@ -2811,11 +2819,13 @@ pub(super) mod tests {
                 }
             }
             assert!(g.flags[l.flag] && g.friend[l.kin as usize], "{} never joined", SPECIES[l.kin as usize].name);
-            // A page for the name, and then the place is quiet.
+            // Word of the light it leaves, a page for the name, and then the place is quiet.
+            let mut told = false;
             for n in 0..2000 {
                 if g.idle() {
                     break;
                 }
+                told |= g.dialog.as_ref().is_some_and(|d| d.says("its light behind"));
                 g.tick(if n % 4 == 0 {
                     if n % 8 == 0 {
                         Pad::START
@@ -2827,6 +2837,7 @@ pub(super) mod tests {
                 });
             }
             assert!(g.idle(), "{}", g.debug());
+            assert!(told, "nothing was said of the light");
             assert!(g.party.iter().any(|k| k.kind == l.kin) && seat(&g).is_none());
             // Out by the door, and nobody stands where it used to.
             let h = resume(&g.to_save(), 9, 200);
