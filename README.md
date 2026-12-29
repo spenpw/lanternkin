@@ -15,6 +15,7 @@ Keys: arrows/WASD move, Z or Space = A, X or Shift = B (hold to run, tap for the
 Handheld: Select+Start quits.
 The game lists the controls itself: on the first start and under Options, or under Settings in a browser.
 
+In a browser, the speaker button (or **Settings**) turns the sound off and leaves the device's audio to other apps, so you can play your own music.
 The browser version's **Settings** export the save as a text file and import it again. The desktop and R36S versions use the same format (`lanternkin.sav`).
 If a save can't be loaded, the title screen says so and a new game never overwrites it: on desktop and R36S it is renamed to `lanternkin-old.sav` beside the save, and in a browser **Settings** can export it.
 Saves live in `~/.local/share/lanternkin` (Linux), `%APPDATA%\Lanternkin` (Windows), `~/Library/Application Support/Lanternkin` (macOS) or the game's own folder (R36S); `LANTERNKIN_HOME` overrides that.

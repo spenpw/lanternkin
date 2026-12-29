@@ -83,16 +83,30 @@ function readStick(touches) {
   return stick.dir;
 }
 
+// --- sound: off means none of the device's audio is held, so another app's music can play. Remembered on this device
+const SOUND = 'lanternkin.sound';
+let quiet = false;
+function setSound(on, save) {
+  quiet = !on;
+  $('#opts .sound').setAttribute('aria-pressed', on);
+  $('#sound').textContent = on ? 'Turn sound off' : 'Turn sound on';
+  if (save) try { localStorage.setItem(SOUND, on ? 'on' : 'off'); } catch {}
+  if (on) { if (save) wake(); return; } // a browser only starts sound at a press
+  if (actx) actx.close().catch(() => {});
+  actx = null; nextT = 0;
+  session('ambient');
+}
+
 // --- touch: every active finger is re-evaluated, so thumbs can slide between directions
 function readTouches(e) {
-  if (dlg.open || e.target.closest('.settings')) return; // ordinary buttons: let the browser click them
+  if (dlg.open || e.target.closest('#opts button, .settings')) return; // ordinary buttons: let the browser click them
   e.preventDefault();
   wake();
-  let m = joy ? readStick([...e.touches].filter(t => t.target.closest('#l') && !t.target.closest('.settings'))) : 0;
+  let m = joy ? readStick([...e.touches].filter(t => t.target.closest('#l') && !t.target.closest('#opts button'))) : 0;
   const pad = $('#pad').getBoundingClientRect();
   for (const t of e.touches) {
     const x = t.clientX, y = t.clientY;
-    if (t.target.closest('.settings')) continue;
+    if (t.target.closest('#opts button, .settings')) continue;
     if (t.target.closest('#l')) {
       if (joy) continue;
       const dx = x - (pad.left + pad.width / 2), dy = y - (pad.top + pad.height / 2);
@@ -128,7 +142,9 @@ addEventListener('keydown', e => { typed = true; if (!dlg.open && MAP[e.code]) {
 addEventListener('keyup', e => { if (MAP[e.code]) keys &= ~MAP[e.code]; });
 addEventListener('blur', () => { keys = touch = 0; stick = null; drawStick(0, 0); });
 $('#mode').addEventListener('click', () => setMode(!joy, true));
+for (const b of document.querySelectorAll('.sound')) b.addEventListener('click', () => setSound(quiet, true));
 { let m = ''; try { m = localStorage.getItem(MODE); } catch {} setMode(m === 'joystick', false); }
+{ let m = ''; try { m = localStorage.getItem(SOUND); } catch {} setSound(m !== 'off', false); }
 
 // --- settings and save files: the game pauses while this panel is open
 let incoming = '';
@@ -281,9 +297,14 @@ const view = (T, ptr, n) => new T(wasm.memory.buffer, ptr, n);
 const tell = s => { const b = new TextEncoder().encode(s); view(Uint8Array, wasm.text_buf(b.length), b.length).set(b); };
 
 // --- audio: queue short buffers a little ahead of the clock
+// On iOS, 'playback' silences other apps and ignores the mute switch. 'ambient' leaves them alone.
+function session(type) {
+  try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {}
+}
 function wake() {
+  if (quiet) return;
   if (!actx) {
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+    session('playback');
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
     actx = new C({ sampleRate: RATE });
@@ -338,8 +359,9 @@ document.addEventListener('visibilitychange', () => { if (actx) document.hidden 
     acc += Math.min(now - last, 100);
     last = now;
     let ran = false;
+    // With the sound off it's still made, and thrown away. Otherwise it would all pile up for when it's back on.
     // The small tolerance keeps 60 Hz screens at exactly one tick per frame.
-    while (acc >= STEP - 1) { wasm.tick(keys | touch | pads()); acc = Math.max(0, acc - STEP); ran = true; }
+    while (acc >= STEP - 1) { wasm.tick(keys | touch | pads()); if (quiet) wasm.audio(Math.round(RATE / 60)); acc = Math.max(0, acc - STEP); ran = true; }
     if (ran) {
       rawCtx.putImageData(new ImageData(view(Uint8ClampedArray, wasm.frame(), PW * PH * 4), PW, PH), 0, 0);
       ctx.imageSmoothingEnabled = false;

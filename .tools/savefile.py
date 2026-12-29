@@ -83,8 +83,11 @@ def run(touch,part,extra={}):
         tap("#close"); ok("closes",not js("return dlg.open"))
         a="lanternkin 1\npos 0 11 8 1\nhome 1 7 7\ncoins 1234\nbag 2 0 0 0 3 0\nflags "+"0"*80+"1"+"0"*15+"\nfriend 101\nparty 2,6,0,20,0,1.26\n"
         js("localStorage.setItem('lanternkin.save',"+json.dumps(a)+")"); rq("POST",S+"/refresh",{}); time.sleep(1.2)
-        tap(op); shot(1); before=set(os.listdir(dl)); tap("#export"); time.sleep(1)
-        new=[f for f in set(os.listdir(dl))-before]; ok("one file exported",len(new)==1,new)
+        tap(op); shot(1); before=set(os.listdir(dl)); tap("#export")
+        for _ in range(40):
+            time.sleep(.25)
+            if any(not f.endswith(".part") for f in set(os.listdir(dl))-before): break
+        time.sleep(.25); new=[f for f in set(os.listdir(dl))-before]; ok("one file exported",len(new)==1,new)
         ok("file equals save",open(os.path.join(dl,new[0])).read()==a); shot(2)
         for n,d in [("photo.txt",os.urandom(5000)),("empty.txt",b""),("cut.txt",a[:-9].encode()),("wall.txt",a.replace("pos 0 11 8","pos 0 0 0").encode())]:
             pick(n,d); ok("refuses "+n,"Nothing was changed" in note() and sv()==a)
