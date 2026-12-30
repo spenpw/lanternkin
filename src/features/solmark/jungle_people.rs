@@ -142,8 +142,9 @@ pub(super) const SAND_SWEEPER: Lines = &[
     ),
     (
         JUNGLE_LIT,
-        "It didn't come any nearer last night! I think that it saw the light, and was a bit shy. It's still sitting on the road, mind. Two \
-        steps back, and I can start on the big one. I'll shout when there's a gap.",
+        "It's gone! It got up in the night, once there was a light to see by, shook itself, and went home. There are footprints. I didn't \
+        think that they had feet.\n\
+        The road's open, all the way to the desert. You go on through. I'll do the edges. Nobody ever does the edges.",
     ),
 ];
 pub(super) const FLOWER_LISTENER: Lines = &[

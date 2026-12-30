@@ -47,6 +47,8 @@ enum Terrain {
     Water,
     Dock,
     Rock,
+    /// Sand heaped too high and too steep to climb.
+    Dune,
     Cave,
     Slab,
     CaveWall,
@@ -64,6 +66,7 @@ fn kind(c: char) -> Terrain {
         '~' | '*' => Terrain::Water,
         '=' => Terrain::Dock,
         '#' | 'V' => Terrain::Rock,
+        '&' => Terrain::Dune,
         'o' | 'u' | '^' => Terrain::Cave,
         'q' => Terrain::Slab,
         '%' => Terrain::CaveWall,

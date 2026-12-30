@@ -2,7 +2,7 @@
 //!
 //! The way in is the road behind the Water Stair, where roots lay until the river had its light back (`RIVER_LIT`). From
 //! there the red road leads round by the Long Sway and up to Overleaf (`treetop.rs`), and on through the Blooms to the
-//! Ropewalk, where the Warden is (`ropewalk.rs`). A dune lies across the end of it, for now.
+//! Ropewalk, where the Warden is (`ropewalk.rs`). A dune lies across the end of it until the jungle has its light (`desert.rs`).
 //!
 //! In both of the big places a drop cuts the short way off. The short bridges hang rolled up (`ROLLS`), and can only be let
 //! down from the far side. Once down they stay down, so nobody is ever shut in: the long way round is always open.
@@ -271,7 +271,7 @@ static SMALL_LAMP: maps::Thing = maps::Thing {
         )
     },
 };
-static DUNE: maps::Thing = maps::Thing {
+pub(super) static DUNE: maps::Thing = maps::Thing {
     solid: true,
     draw: jungle_art::dune,
     act: |g, _| {

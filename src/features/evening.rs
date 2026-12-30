@@ -9,7 +9,8 @@ use crate::game::{Event, Game};
 use crate::kin::Kin;
 use crate::world::houses;
 use crate::world::maps::{
-    Biome, Entity, ASH, CIDER, DOWNS, FELL, FERN, FIRSTSTAR, FLATS, FROSTLIGHT, MARSH, RIME, SHORE, WHISPER, WICK,
+    Biome, Entity, ASH, CIDER, DOWNS, FELL, FERN, FIRSTSTAR, FLATS, FROSTLIGHT, MARSH, NOONING, REDSTAIRS, RIME,
+    RIVERBED, SANDS, SHORE, WHISPER, WICK,
 };
 use crate::world::tiles::hash;
 
@@ -77,16 +78,20 @@ const SHARE: u32 = 45;
 
 /// Who comes out at night, and where. None of them is about in the same place by day.
 static NIGHT_KIN: &[(usize, &[u16])] = &[
-    (FERN, &[72, 23]),     // Shadowlynx and Hushling
-    (DOWNS, &[72, 197]),   // Shadowlynx and Beamling
-    (SHORE, &[195, 190]),  // Inkubus and Umbrellow
-    (MARSH, &[206, 232]),  // Moonmoth and Bellarose
-    (WHISPER, &[206, 95]), // Moonmoth and Fumelet
-    (FELL, &[196, 243]),   // Wraithorn and Cometkin
-    (RIME, &[236, 243]),   // Sleepwalkrus and Cometkin
-    (CIDER, &[234, 233]),  // Foxgloam and Nocturnip
-    (FLATS, &[229, 248]),  // Copperhood and Voidle
-    (ASH, &[96, 84]),      // Smokestray and Duskdrake
+    (FERN, &[72, 23]),        // Shadowlynx and Hushling
+    (DOWNS, &[72, 197]),      // Shadowlynx and Beamling
+    (SHORE, &[195, 190]),     // Inkubus and Umbrellow
+    (MARSH, &[206, 232]),     // Moonmoth and Bellarose
+    (WHISPER, &[206, 95]),    // Moonmoth and Fumelet
+    (FELL, &[196, 243]),      // Wraithorn and Cometkin
+    (RIME, &[236, 243]),      // Sleepwalkrus and Cometkin
+    (CIDER, &[234, 233]),     // Foxgloam and Nocturnip
+    (FLATS, &[229, 248]),     // Copperhood and Voidle
+    (ASH, &[96, 84]),         // Smokestray and Duskdrake
+    (SANDS, &[305, 313]),     // Fennecho and Carrionette
+    (RIVERBED, &[316, 313]),  // Chinchilly and Carrionette
+    (NOONING, &[305]),        // Fennecho
+    (REDSTAIRS, &[306, 316]), // Gramofennec and Chinchilly
 ];
 
 const GOSSIP: [&str; 4] = [
@@ -174,7 +179,19 @@ impl Game {
         !legend
             && matches!(
                 self.this_map().biome,
-                Meadow | Shore | Strand | River | Jungle | Marsh | Forest | Fell | Snow | Ash | Flats | Orchard
+                Meadow
+                    | Shore
+                    | Strand
+                    | River
+                    | Jungle
+                    | Desert
+                    | Marsh
+                    | Forest
+                    | Fell
+                    | Snow
+                    | Ash
+                    | Flats
+                    | Orchard
             )
     }
 
@@ -302,8 +319,8 @@ fn darkness(air: Rgb) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::data::{N_COMMON, SPECIES};
-    use crate::world::maps::{F_BEACON, F_START, LODGE, MAPS, MOSS};
+    use crate::data::{FIRST_OF_SOLMARK, N_COMMON, SPECIES};
+    use crate::world::maps::{in_solmark, F_BEACON, F_START, LODGE, MAPS, MOSS};
 
     fn at(map: usize, hour: i32) -> Game {
         let mut g = Game::new(5, None);
@@ -348,7 +365,9 @@ mod tests {
             let by_day = |kind: u16| MAPS[*map].wild.iter().any(|(k, _)| *k == kind);
             for &kind in *kinds {
                 let (kin, level) = (&SPECIES[kind as usize], MAPS[*map].lvls.1);
-                assert!((kind as usize) < N_COMMON && !by_day(kind), "{} on {}", kin.name, MAPS[*map].name);
+                // In Solmark they are of Solmark, as everything that is wild over there.
+                let ours = if in_solmark(*map) { FIRST_OF_SOLMARK..SPECIES.len() } else { 0..N_COMMON };
+                assert!(ours.contains(&(kind as usize)) && !by_day(kind), "{} on {}", kin.name, MAPS[*map].name);
                 assert!(kin.evo.is_none_or(|(at, _)| at > level), "{} is too old for its shape", kin.name);
             }
             for (hour, some) in [(100, false), (450, true)] {

@@ -56,6 +56,7 @@ use crate::features::pairs::Tandem;
 use crate::features::puzzle::Live;
 use crate::features::rekindle;
 use crate::features::skills;
+use crate::features::solmark::Desert;
 use crate::features::treasure::Treasure;
 use crate::features::village::{Gain, Play, Village};
 use crate::features::wardrobe::Wardrobe;
@@ -143,6 +144,7 @@ pub struct Game {
     pub treasure: Treasure,
     pub letters: Letters,
     pub(crate) evening: Evening,
+    pub(crate) desert: Desert,
     pub(crate) nursery: Nursery,
     pub(crate) cottage: Cottage,
     pub(crate) garden: Garden,
@@ -258,6 +260,7 @@ impl Game {
             treasure: Default::default(),
             letters: Default::default(),
             evening: Default::default(),
+            desert: Default::default(),
             nursery: Default::default(),
             cottage: Default::default(),
             garden: Default::default(),

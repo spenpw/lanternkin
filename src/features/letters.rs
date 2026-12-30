@@ -11,7 +11,7 @@ use crate::features::Page;
 use crate::flags::{bicycle, corrie, farwick, watch};
 use crate::game::Game;
 use crate::menus::choose;
-use crate::world::maps::{Biome, F_BEACON, F_KEEPER};
+use crate::world::maps::{F_BEACON, F_KEEPER};
 
 pub static FEATURE: Feature = Feature {
     pages: &[Page {
@@ -217,7 +217,7 @@ impl Game {
     /// Gulls don't come indoors, and they wait for a quiet moment.
     fn letter_news(&mut self) {
         let map = self.this_map();
-        let outside = !map.dark && !matches!(map.biome, Biome::Indoor | Biome::Cave | Biome::Deep | Biome::Tower);
+        let outside = !map.dark && !map.biome.roofed();
         if !self.letters.news || !outside || !self.idle() || self.toast.0 > 0 {
             return;
         }

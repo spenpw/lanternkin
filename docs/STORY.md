@@ -729,6 +729,29 @@ What happens in Solmark, as far as the jungle. The plan for the rest of that lan
     it is on its way already: a child in Little Raftering has sent it up in her jam jar, and it's handed over one bridge after
     another. It hangs where they all meet.
 15. At the end of the Blooms the desert has walked over the hill and sat down in the road. Somebody sweeps it back every morning.
+    Once Overleaf has its lamp the dune gets up in the night and goes home.
+16. **Hot days, cold nights.** Out here the clock matters. Black stone (the Griddle) can only be crossed after dark, old steps only
+    by day, some people keep to one half of the day, and some flowers open at night. Anybody may lie down under an awning until
+    the other half. It's the only law that they've got.
+17. **Nooning** sold its light for a well. It was a fair bargain, everybody there would do it again, and nobody asks for the well
+    back. **Ida Welling**, Warden of the pool, has never let the rope down to the end. She has been thirsty, so she counts every
+    cup, and she won't have a light, because a light fetches people, and people drink.
+18. **Evernoon** lies under the Dry Reach. Pictures on its walls tell of a city that lit so many lamps that it never got dark, and
+    of the people who left it in the end with a pillow under one arm, to look for some night. They left one lamp on, for whoever
+    comes back late. It has never gone out. Nobody down there can say more about it than that, and the game shouldn't either. Two
+    Douters, Lull and Drowse, were sent to put it out, and have been sitting by it since the spring.
+19. Behind that lamp hangs Nooning's own bucket, over the river that everybody thought was gone. Ida is told, is beaten, and lets
+    the rope go. It comes up with the late lamp's flame in it. The light is a guest in the town, and nobody has given anything back.
+20. **Mabel Tarry**, Warden of the sand, sold the Lead Lamp of her caravan for nineteen brass posts and a timetable. Since then nobody has been
+    lost, for as long as she is never late. It's a good bargain, and it costs her every evening that she has. Tarrant, the cook in
+    Nooning, has kept a supper warm for her for eleven years. The player carries his invitation to wherever the caravan is that
+    day. She is beaten, and she's late. The posts go, as agreed, and the caravan digs out the old lamps and lights them.
+21. The bargain is over, so she ought to have the Lead Lamp back. The Douters say, politely, that it can't be spared just now: it's
+    holding something up, and it's very nearly ready. That's all that is said.
+22. On the lost property shelf at the Red Stairs hangs the same list as on the barge, with the green night light on it. Next to
+    it, in the dark ink: "It doesn't give much light. That is not a fault." Nobody says why.
+23. The railway to the canyon has a station, a clock and a bench, and no rails. At the far end of the boarded tunnel somebody
+    waves a lamp.
 
 ---
 

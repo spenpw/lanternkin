@@ -8,7 +8,7 @@ use crate::engine::gfx::*;
 use crate::engine::rng::Rng;
 use crate::features::Page;
 use crate::game::{Event, Game};
-use crate::world::maps::{solid, Biome, FARWICK, FROGWALK, F_START, MAPS};
+use crate::world::maps::{solid, FARWICK, FROGWALK, F_START, MAPS};
 use crate::world::tiles::{hash, T};
 
 pub static FEATURE: Feature = Feature {
@@ -103,7 +103,7 @@ impl Treasure {
 /// which charges at the gate. Those are the maps from the Frogwalk on, except for Farwick.
 fn wide_open(m: usize) -> bool {
     let map = &MAPS[m];
-    (m < FROGWALK || m == FARWICK) && !map.dark && !matches!(map.biome, Biome::Indoor | Biome::Cave | Biome::Tower)
+    (m < FROGWALK || m == FARWICK) && !map.dark && !map.biome.roofed()
 }
 
 impl Game {
@@ -333,6 +333,7 @@ fn draw_tile(g: &Game, c: &mut Canvas, (map, mx, my): Spot, (x, y): (i32, i32)) 
     let ground = match letter {
         ':' | '=' => tint(0xb88850, 0.7),
         's' | 'n' => tint(0xf0dc9c, 0.6),
+        '&' => tint(0xc88858, 0.7),
         '~' | '*' => tint(0x5a98b8, 0.7),
         '#' | 'V' | '%' => tint(0x8a7a70, 0.7),
         'R' | 'W' | 'w' | 'D' => tint(0xb05848, 0.75),

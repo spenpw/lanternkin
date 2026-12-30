@@ -30,6 +30,7 @@ pub(super) fn detail(sprite: &mut Sprite, map: &Map, flags: &[bool], tx: i32, ty
     let letter = map.tile_in(tx, ty, flags);
     let spot = Spot { map, flags, tx, ty, x: tx * P, y: ty * P, letter, luck: hash(tx, ty), phase };
     match letter {
+        '.' | ',' if map.biome == Biome::Desert => stones(sprite, &spot),
         '.' if kind(letter) == Terrain::Grass => loose_tufts(sprite, &spot),
         ',' if matches!(map.biome, Biome::Ash | Biome::Foundry) => embers(sprite, &spot),
         ',' => flowers(sprite, &spot),
@@ -73,6 +74,26 @@ fn loose_tufts(sprite: &mut Sprite, spot: &Spot) {
                 );
             }
         }
+    }
+}
+
+/// On open sand a stone now and then, and where the map says so a few of them with a small dry flower between.
+fn stones(sprite: &mut Sprite, spot: &Spot) {
+    let (x, y, luck) = (spot.x, spot.y, spot.luck as i32 & 0xffff);
+    if spot.letter == '.' {
+        if luck % 9 == 0 {
+            blob(sprite, x + 6 + luck / 9 % 20, y + 8 + luck / 180 % 16, 2 + luck % 2, 2, 0xb8765c);
+        }
+        return;
+    }
+    for (i, (dx, dy)) in [(7, 11), (23, 9), (18, 24)].into_iter().enumerate() {
+        blob(sprite, x + dx, y + dy, 4 - i as i32 % 2, 3, [0xc87a5c, 0xb0685a, 0xd89a78][i]);
+    }
+    for (dx, tall) in [(-3, 5), (0, 8), (3, 6)] {
+        for up in 0..tall {
+            put(sprite, x + 13 + dx + dx.signum() * up / 3, y + 20 - up, 0x86a084);
+        }
+        rect(sprite, x + 12 + dx + dx.signum() * tall / 3, y + 19 - tall, 3, 2, 0xff9ab0);
     }
 }
 

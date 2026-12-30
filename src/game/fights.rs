@@ -98,6 +98,7 @@ impl Game {
                 | Biome::Strand
                 | Biome::River
                 | Biome::Jungle
+                | Biome::Desert
                 | Biome::Forest
                 | Biome::Orchard
                 | Biome::Night

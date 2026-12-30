@@ -3,8 +3,9 @@ use super::tiles::{blob, hash, put, rect};
 use crate::engine::gfx::{mix, ramp, Sprite, INK, RES};
 
 const SIZE: (i32, i32) = (80, 92);
-const BARK: [u32; 11] = [
+const BARK: [u32; 13] = [
     0x7a5040, 0x8a6048, 0x6a4a40, 0xa8805a, 0x5a4a50, 0x7a5040, 0x5f5260, 0x6a5f88, 0x7a6a50, 0xa08a78, 0x7a9a4a,
+    0x4f9a6c, 0x7a5a48,
 ];
 
 /// How tall a bush is, in units.
@@ -36,7 +37,7 @@ pub fn bush(kind: usize) -> Sprite {
 }
 
 /// A tree 40 units wide and 46 tall. Kinds: 0 oak, 1 lime, 2 pine, 3 palm, 4 bare, 5 fruit, 6 snowy pine, 7 moon tree,
-/// 8 willow, 9 kapok, 10 banana.
+/// 8 willow, 9 kapok, 10 banana, 11 cactus, 12 thorn tree.
 pub fn tree(kind: usize) -> Sprite {
     let (w, h) = SIZE;
     let mut sprite = Sprite { w, h, px: vec![0; (w * h) as usize] };
@@ -47,6 +48,8 @@ pub fn tree(kind: usize) -> Sprite {
         8 => willow(&mut sprite, BARK[kind]),
         9 => kapok(&mut sprite, BARK[kind]),
         10 => banana(&mut sprite, BARK[kind]),
+        11 => cactus(&mut sprite, BARK[kind]),
+        12 => thorn(&mut sprite, BARK[kind]),
         _ => leafy(&mut sprite, kind),
     }
     sprite
@@ -314,6 +317,74 @@ fn paddle(sprite: &mut Sprite, (x, y): (f32, f32), (angle, long, droop): (f32, f
                 put(sprite, px, py, shade);
             }
         }
+    }
+}
+
+/// A tall cactus with its arms up, and a flower on top of each.
+fn cactus(sprite: &mut Sprite, skin: u32) {
+    // The far arm, the trunk, and the near arm: elbow first, then up.
+    let arms = [((40, 62), (18, 58), (17, 32), 5.6), ((40, 70), (63, 66), (64, 44), 6.0)];
+    for (from, elbow, tip, r) in arms {
+        rib(sprite, skin, from, elbow, r);
+        rib(sprite, skin, elbow, tip, r);
+    }
+    rib(sprite, skin, (40, 88), (40, 16), 9.4);
+    for (x, y) in [(17, 27), (40, 7), (64, 38)] {
+        for (dx, dy) in [(-5, 0), (5, 0), (-3, -4), (3, -4), (0, -5)] {
+            blob(sprite, x + dx, y + dy + 1, 3, 2, 0xff7a98);
+        }
+        blob(sprite, x, y, 2, 2, 0xffe08a);
+    }
+}
+
+/// A thick green limb with rounded ends, folds down its length, and thorns.
+fn rib(sprite: &mut Sprite, skin: u32, (x0, y0): (i32, i32), (x1, y1): (i32, i32), r: f32) {
+    let n = (y0 - y1).abs().max((x1 - x0).abs()).max(1);
+    let reach = r as i32 + 2;
+    for ink in [true, false] {
+        let r = if ink { r + 1.5 } else { r };
+        for i in 0..=n {
+            let (cx, cy) = (x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n);
+            for dy in -reach..=reach {
+                for dx in -reach..=reach {
+                    if ((dx * dx + dy * dy) as f32) > r * r {
+                        continue;
+                    }
+                    let side = dx as f32 / r;
+                    let fold = (dx + 40) % 5 == 0;
+                    let shade = if ink {
+                        mix(skin, INK, 0.62)
+                    } else if fold {
+                        ramp(skin, 1)
+                    } else if side < -0.4 {
+                        ramp(skin, 3)
+                    } else if side > 0.45 {
+                        ramp(skin, 1)
+                    } else {
+                        skin
+                    };
+                    let thorn = !ink && fold && (cy + dy) % 7 == 0;
+                    put(sprite, cx + dx, cy + dy, if thorn { 0xf4ecc8 } else { shade });
+                }
+            }
+        }
+    }
+}
+
+/// Crooked, and as flat on top as a table: there's shade under it.
+fn thorn(sprite: &mut Sprite, bark: u32) {
+    limb(sprite, bark, (42, 89), (37, 66), (5.0, 3.8));
+    limb(sprite, bark, (37, 66), (43, 44), (3.8, 3.0));
+    limb(sprite, bark, (38, 64), (20, 42), (2.8, 1.8));
+    limb(sprite, bark, (42, 54), (62, 38), (2.6, 1.6));
+    limb(sprite, bark, (43, 46), (40, 32), (2.6, 1.6));
+    let shades = (0x6a8250, 0xa8b064);
+    for (i, clump) in
+        [(18, 39, 16, 6), (62, 36, 16, 6), (40, 38, 18, 6), (28, 31, 18, 7), (53, 29, 18, 7), (40, 25, 17, 6)]
+            .into_iter()
+            .enumerate()
+    {
+        leaves(sprite, i, clump, shades);
     }
 }
 

@@ -531,7 +531,9 @@ const PALM: usize = 22;
 const BOAT: usize = 23;
 const STAR_STONE: usize = 24;
 const GOLD: usize = 25;
-const HOUSE: usize = 26;
+const CACTUS: usize = 26;
+const DUNE: usize = 27;
+const HOUSE: usize = 28;
 
 /// Village roofs that have their own little houses. Any other colour borrows the first.
 const ROOFS: [u32; 6] = [0xc65a45, 0x4f9a68, 0xd98a3f, 0x4a7fc0, 0x4f8f9a, 0x5a6a80];
@@ -540,7 +542,7 @@ pub(super) fn scenery(biome: Biome, k: usize) -> Option<usize> {
     let set: [Option<usize>; 4] = match biome {
         Biome::Forest => [Some(TREE), Some(PINE), Some(PINE), Some(TREE)],
         Biome::Fell => [Some(PEAK), Some(ROCK), Some(PEAK), Some(PINE)],
-        Biome::Cave | Biome::Deep => [Some(PEAK), Some(ROCK), Some(PINE), None],
+        Biome::Cave | Biome::Buried | Biome::Deep => [Some(PEAK), Some(ROCK), Some(PINE), None],
         Biome::Snow => [Some(SNOWPINE), Some(SNOWPEAK), Some(SNOWPINE), None],
         Biome::Ash => [Some(DEAD), Some(ROCK), None, None],
         Biome::Flats => [Some(GOLD), Some(GOLD), Some(DEAD), None],
@@ -550,6 +552,7 @@ pub(super) fn scenery(biome: Biome, k: usize) -> Option<usize> {
         Biome::Star => [Some(CRYSTAL), Some(NIGHTTREE), None, None],
         Biome::Marsh => [Some(REED), Some(REED), None, Some(REED)],
         Biome::Jungle => [Some(PALM), Some(TREE), Some(TREE), Some(PALM)],
+        Biome::Desert => [Some(CACTUS), Some(DUNE), Some(CACTUS), Some(DUNE)],
         Biome::River => [Some(REED), Some(TREE), Some(REED), None],
         Biome::Strand => [Some(PINE), Some(ROCK), Some(DEAD), Some(TUFT)],
         Biome::Shore => [Some(PALM), Some(TUFT), None, Some(PALM)],
@@ -561,7 +564,7 @@ pub(super) fn scenery(biome: Biome, k: usize) -> Option<usize> {
 /// What marks a place without houses, as (x, y, picture) around its middle.
 fn landmark(biome: Biome, lit: bool) -> &'static [(i32, i32, usize)] {
     match biome {
-        Biome::Cave | Biome::Deep => &[(0, 12, MOUTH)],
+        Biome::Cave | Biome::Buried | Biome::Deep => &[(0, 12, MOUTH)],
         Biome::Tower => {
             if lit {
                 &[(0, 12, TOWER_ON)]
@@ -581,6 +584,7 @@ fn landmark(biome: Biome, lit: bool) -> &'static [(i32, i32, usize)] {
         Biome::Marsh => &[(-14, 4, REED), (13, 2, REED), (-9, 14, REED), (15, 13, REED), (0, 9, POST)],
         Biome::Shore => &[(-12, 6, PALM), (8, 13, BOAT)],
         Biome::Jungle => &[(0, 12, GROVE), (-14, 5, PALM), (15, 12, PALM), (13, 2, TREE)],
+        Biome::Desert => &[(0, 8, DUNE), (-15, 12, CACTUS), (15, 11, CACTUS)],
         Biome::River => &[(-14, 4, REED), (12, 13, REED), (14, 3, TREE), (-1, 12, BOAT)],
         Biome::Strand => &[(-13, 5, ROCK), (13, 3, PINE), (2, 14, BOAT)],
         Biome::Meadow | Biome::Indoor => &[(0, 9, POST), (-15, 7, TREE), (16, 12, TUFT)],
@@ -887,6 +891,27 @@ impl Art {
                     L(4., 14., 0.8, 2.4, 6., 0.6, 0),
                     L(8., 14., 0.9, 8., 3.5, 0.7, 0),
                     L(12., 14., 0.8, 13.6, 6., 0.6, 0),
+                ],
+            ),
+            draw(
+                18,
+                &[0x4f9a6c, 0xff7a98],
+                &[
+                    L(9., 16., 2.2, 9., 4., 2.2, 0),
+                    L(9., 11.5, 1.3, 4., 10.5, 1.3, 0),
+                    L(4., 10.5, 1.3, 4., 7., 1.3, 0),
+                    L(9., 13., 1.3, 14., 11.5, 1.3, 0),
+                    L(14., 11.5, 1.3, 14., 8.5, 1.3, 0),
+                    E(9., 2., 1.4, 1., 0., 1),
+                ],
+            ),
+            draw(
+                30,
+                &[0xe8b07c, 0xb87058, 0xffdca8],
+                &[
+                    P(&[(1., 25.), (8., 17.), (18., 8.), (22., 14.), (29., 25.)], 0),
+                    P(&[(18., 8.), (22., 14.), (29., 25.), (17., 25.), (20., 17.)], 1),
+                    M(10., 17., 4., 0.6, -38., 2),
                 ],
             ),
         ];

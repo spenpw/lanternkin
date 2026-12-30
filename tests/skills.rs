@@ -154,6 +154,13 @@ const CROSSING: [usize; 13] = [
     flags::solmark::COAST_LIT,
     flags::river::RIVER_LIT,
 ];
+/// The great desert is open, and so are the halls in it. Buckets carry people to the top of the Well House: tests/desert.rs
+/// rides every one of them.
+const DESERT: [usize; 8] = {
+    use flags::desert::*;
+    [flags::jungle::JUNGLE_LIT, CISTERN, WELLS, WELLS + 1, WELLS + 2, RAKED, RAKED + 1, RAKED + 2]
+};
+const TOP_OF_THE_WELL: Spot = (WELLHOUSE, 9, 6);
 const NIGHT: std::ops::RangeInclusive<usize> = 242..=246;
 fn with(flags: &[usize]) -> Game {
     let mut g = Game::new(1, None);
@@ -550,10 +557,11 @@ fn every_nook_can_be_reached_opened_and_kept() {
     }
 
     // Farwick is lit, and a climb of the Long Watch is under way.
-    for f in NIGHT.chain([232]).chain(CROSSING) {
+    for f in NIGHT.chain([232]).chain(CROSSING).chain(DESERT) {
         g.flags[f] = true;
     }
-    let far = reach(&mut g, &ALL, false);
+    let mut far = reach(&mut g, &ALL, false);
+    far.extend(common::voyage::about(&g, TOP_OF_THE_WELL, false));
     let mut ids = HashSet::new();
     let mut used = [0; N_SKILLS];
     for (m, map) in MAPS.iter().enumerate() {
@@ -776,7 +784,7 @@ fn flying_only_goes_where_you_have_been() {
         if !VILLAGES.iter().any(|v| v.0 == m) {
             assert!(!fly(field, &ABLE, &all, m, true) || m == field.0, "landed on {}", map.name);
         }
-        let roofed = matches!(map.biome, Biome::Indoor | Biome::Cave | Biome::Deep | Biome::Tower)
+        let roofed = matches!(map.biome, Biome::Indoor | Biome::Cave | Biome::Buried | Biome::Deep | Biome::Tower)
             || map.entities.iter().any(|e| matches!(e.2, Entity::Piece(_)));
         assert_eq!(open_sky(m), !roofed);
         let g = with(&all);
@@ -976,7 +984,7 @@ fn mashing_about_stays_on_solid_ground() {
     for (i, w) in WATERS.iter().enumerate() {
         let mut flags = lessons();
         flags.extend(0..KEEPERS.len());
-        flags.extend(CROSSING);
+        flags.extend(CROSSING.into_iter().chain(DESERT));
         let mut g = with(&flags);
         let far = reach(&mut g, &ALL, false);
         let mut p: Vec<Spot> = far.into_iter().filter(|p| p.0 == w.0 && swimmable(p.0, p.1, p.2)).collect();
