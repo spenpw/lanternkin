@@ -2,7 +2,7 @@
 //! morning, the doors and buckets and yards of its halls, two bargains, and old saves.
 mod common;
 
-use common::{boot, mark, moved, resume, run, tap, voyage::*, BUTTONS};
+use common::{boot, fight, mark, moved, resume, run, tap, voyage::*, BUTTONS};
 use lanternkin::{
     battle::Kin,
     data::*,
@@ -636,8 +636,10 @@ fn the_bucket_is_seen_last() {
     talk(&mut g, 'K');
     assert!(g.flags[CISTERN] && g.map == EVERNOON);
     // And the plain door is open, for a short way out.
-    let out = about(&g, (EVERNOON, g.x, g.y), false);
-    assert!(maps_of(&out).contains(&RIVERBED));
+    for time in [NOON, MIDNIGHT] {
+        let g = at_hour(&g, time, 1, (EVERNOON, g.x, g.y), UP);
+        assert!(maps_of(&about(&g, (EVERNOON, g.x, g.y), false)).contains(&RIVERBED), "no way out at {time}");
+    }
 }
 
 /// From the town's light to Mabel's supper, by talking to people, at every stop of the caravan.
@@ -791,4 +793,277 @@ fn a_save_from_before_the_desert_keeps_everything() {
     let g = resume(old, 5, 200);
     let far: HashSet<usize> = maps_of(&about(&g, (g.map, g.x, g.y), false));
     assert!(far.contains(&NOONING) && far.contains(&OVERLEAF), "{}", g.debug());
+}
+
+// ---------------------------------------------------------------- all of it, by button
+
+/// Plays with nothing but the buttons: finds its own way, talks, fights, and gets up again after a lost battle.
+struct Player(Game);
+
+impl Player {
+    /// Presses A until there's nothing left to say, or to fight.
+    fn carry_on(&mut self) {
+        let started = self.0.ticks;
+        while !self.0.idle() {
+            let button = match self.0.arena() {
+                Some(arena) => fight(arena, 0),
+                // Out of any list that somebody has opened, without buying it.
+                None if !self.0.debug().contains("menus 0") => Pad::B,
+                None => Pad::A,
+            };
+            tap(&mut self.0, button);
+            assert!(self.0.ticks < started + 400_000, "stuck: {}", self.0.debug());
+        }
+    }
+
+    /// The way over this map to the nearest of these tiles.
+    fn way(&self, goals: &[(i32, i32)]) -> Option<Vec<(i32, i32)>> {
+        let (g, start) = (&self.0, (self.0.x, self.0.y));
+        let (mut from, mut queue) = (HashMap::from([(start, start)]), VecDeque::from([start]));
+        while let Some(on) = queue.pop_front() {
+            if goals.contains(&on) {
+                let mut way = vec![on];
+                while from[way.last().unwrap()] != *way.last().unwrap() {
+                    way.push(from[way.last().unwrap()]);
+                }
+                way.pop();
+                way.reverse();
+                return Some(way);
+            }
+            for next in (0..4).map(delta).map(|d| (on.0 + d.0, on.1 + d.1)) {
+                // Doors that aren't wanted lead away.
+                let away = !goals.contains(&next) && matches!(g.here(g.map, next.0, next.1), Some(Entity::Warp(..)));
+                if !away && !g.blocked(g.map, next.0, next.1) && !from.contains_key(&next) {
+                    from.insert(next, on);
+                    queue.push_back(next);
+                }
+            }
+        }
+        None
+    }
+
+    /// Walks there, whoever turns up on the way. False if there's no way, or if it ended somewhere else.
+    fn walk(&mut self, goals: &[(i32, i32)]) -> bool {
+        let map = self.0.map;
+        for _ in 0..2000 {
+            self.carry_on();
+            if self.0.map != map {
+                return false;
+            }
+            let Some(way) = self.way(goals) else { return false };
+            let Some(next) = way.first() else { return true };
+            let here = (self.0.x, self.0.y);
+            let dir = (0..4).find(|d| (here.0 + delta(*d).0, here.1 + delta(*d).1) == *next).unwrap();
+            for _ in 0..60 {
+                run(&mut self.0, BUTTONS[dir as usize], 1);
+                if (self.0.x, self.0.y) != here || self.0.map != map || !self.0.idle() {
+                    break;
+                }
+            }
+            run(&mut self.0, 0, 16);
+        }
+        panic!("walking for ever: {}", self.0.debug());
+    }
+
+    fn tiles(&self, wanted: char) -> Vec<(i32, i32)> {
+        let m = &MAPS[self.0.map];
+        (0..m.h())
+            .flat_map(|y| (0..m.w()).map(move |x| (x, y)))
+            .filter(|(x, y)| m.raw(*x, *y) == wanted)
+            .collect()
+    }
+
+    /// Goes up to the nearest of these, turns to it and presses A.
+    fn face(&mut self, wanted: (i32, i32)) -> bool {
+        let beside: Vec<_> = (0..4).map(delta).map(|d| (wanted.0 - d.0, wanted.1 - d.1)).collect();
+        if !self.walk(&beside) {
+            return false;
+        }
+        let dir = (0..4).find(|d| (self.0.x + delta(*d).0, self.0.y + delta(*d).1) == wanted).unwrap();
+        run(&mut self.0, BUTTONS[dir as usize], 2);
+        run(&mut self.0, 0, 20);
+        assert_eq!(self.0.dir, dir, "{}", self.0.debug());
+        tap(&mut self.0, Pad::A);
+        true
+    }
+
+    /// From map to map. After a lost battle it starts again from wherever that left it.
+    fn travel(&mut self, to: usize) {
+        for _ in 0..60 {
+            self.carry_on();
+            if self.0.map == to {
+                return;
+            }
+            let door = next_door(self.0.map, to);
+            self.walk(&self.tiles(door));
+        }
+        panic!("never got to {}: {}", MAPS[to].name, self.0.debug());
+    }
+
+    /// Sleeps at the Long Nap, if more than half of everybody's health is gone.
+    fn mend(&mut self) {
+        let (hp, most) = self.0.party.iter().fold((0, 0), |(hp, most), kin| (hp + kin.hp, most + kin.max_hp()));
+        // The stone beds in Evernoon do as well, and the doors down there may be shut.
+        if hp * 2 < most && self.0.map != EVERNOON {
+            self.travel(HNOON);
+            self.face(mark(HNOON, '2'));
+            self.carry_on();
+        }
+    }
+
+    /// Talks to whoever has this letter until it has come of it what should, resting wherever a door is shut by the hour.
+    fn until(&mut self, map: usize, wanted: char, done: usize) {
+        let mut slept: HashMap<(i32, i32), i32> = HashMap::new();
+        for _ in 0..80 {
+            self.mend();
+            self.travel(map);
+            if self.0.flags[done] {
+                return;
+            }
+            let at = self.tiles(wanted)[0];
+            if self.face(at) {
+                self.carry_on();
+            } else if self.0.map == map {
+                self.rest(&mut slept);
+            }
+        }
+        panic!("nothing came of {wanted}: {}", self.0.debug());
+    }
+
+    fn rest(&mut self, slept: &mut HashMap<(i32, i32), i32>) {
+        let mut beds = self.tiles('B');
+        beds.sort_by_key(|bed| slept.get(bed).copied().unwrap_or(0));
+        let near = |bed: &(i32, i32)| {
+            self.way(&(0..4).map(delta).map(|d| (bed.0 - d.0, bed.1 - d.1)).collect::<Vec<_>>()).is_some()
+        };
+        let bed = beds.into_iter().find(near).unwrap_or_else(|| panic!("no bed in reach: {}", self.0.debug()));
+        *slept.entry(bed).or_default() += 1;
+        if self.face(bed) {
+            // The answer is no unless somebody says yes.
+            while !self.0.idle() {
+                tap(&mut self.0, Pad::UP);
+                tap(&mut self.0, Pad::A);
+            }
+        }
+    }
+
+    /// Rides the buckets up all three shafts, having thought about it first. False if a battle was lost on the way.
+    fn ride_to_the_top(&mut self) -> bool {
+        for (shaft, top) in [43, 27, 7].into_iter().enumerate() {
+            let there = |g: &Game| g.y == top || g.y == top + 1;
+            let known = |g: &Game| (g.x, g.y, buckets(g));
+            let mut seen = HashSet::from([known(&self.0)]);
+            let mut queue = VecDeque::from([(at(&self.0, (WELLHOUSE, self.0.x, self.0.y), UP), vec![])]);
+            let plan: Vec<(i32, i32)> = loop {
+                let (now, ridden) = queue.pop_front().expect("a way up");
+                if there(&now) {
+                    break ridden;
+                }
+                for spot in about(&now, (WELLHOUSE, now.x, now.y), false) {
+                    if spot.0 != WELLHOUSE || letter(WELLHOUSE, spot.1, spot.2 - 1) != 'k' {
+                        continue;
+                    }
+                    let mut after = at(&now, spot, UP);
+                    tap(&mut after, Pad::A);
+                    agree(&mut after);
+                    if (after.x, after.y) != (spot.1, spot.2) && seen.insert(known(&after)) {
+                        queue.push_back((after, [&ridden[..], &[(spot.1, spot.2 - 1)]].concat()));
+                    }
+                }
+            };
+            for landing in plan {
+                if !self.face(landing) {
+                    assert_ne!(self.0.map, WELLHOUSE, "{}", self.0.debug());
+                    return false;
+                }
+                self.carry_on();
+            }
+            assert!(self.0.flags[WELLS + shaft], "{}", self.0.debug());
+        }
+        true
+    }
+
+    /// Walks all three yards, everywhere once.
+    fn rake_the_yards(&mut self) {
+        for (yard, (door, _)) in YARDS.into_iter().enumerate() {
+            let sand: HashSet<_> = self.tiles('y').into_iter().filter(|p| p.1 < door && p.1 > YARDS[yard].1).collect();
+            assert!(self.walk(&[(6, door)]), "{}", self.0.debug());
+            let mut way = vec![(6, door - 1)];
+            assert!(whole_walk(&sand, &mut way));
+            for on in way {
+                step_to(&mut self.0, on);
+            }
+            assert!(self.0.flags[RAKED + yard]);
+        }
+    }
+}
+
+/// Which door leads on from one of these maps towards another: the first step of the shortest way.
+fn next_door(from: usize, to: usize) -> char {
+    let mut queue = VecDeque::from([(from, None)]);
+    let mut seen = HashSet::from([from]);
+    while let Some((map, first)) = queue.pop_front() {
+        if map == to {
+            return first.expect("somewhere else");
+        }
+        for (letter, _, entity) in MAPS[map].entities {
+            if let Entity::Warp(on, ..) = entity {
+                if seen.insert(*on) {
+                    queue.push_back((*on, first.or(Some(*letter))));
+                }
+            }
+        }
+    }
+    panic!("no road from {} to {}", MAPS[from].name, MAPS[to].name)
+}
+
+/// The whole story of the desert, from the end of the jungle to the lit road, with real presses and real battles.
+#[test]
+fn the_desert_can_be_played_from_end_to_end() {
+    let (x, y) = mark(SANDS, '1');
+    let mut g = beyond(&[]);
+    g.party = [50, 59, 65, 68, 71, 98].map(|kind| Kin::new(story::grown(kind, 80), 80)).to_vec();
+    let g = at(&g, (SANDS, x, y - 1), DOWN);
+    let mut player = Player(g);
+    // Out again, and in by the road.
+    player.travel(BLOOMS);
+    // The town's light, and what is at the bottom of its well.
+    player.travel(HNOON);
+    player.face(mark(HNOON, '2'));
+    player.carry_on();
+    assert_eq!(home(&player.0).0, HNOON);
+    player.until(EVERNOON, 'Q', LULLABY);
+    player.until(EVERNOON, 'K', CISTERN);
+    for _ in 0..20 {
+        if player.0.flags[WELL_LIT] {
+            break;
+        }
+        player.mend();
+        player.travel(WELLHOUSE);
+        if player.ride_to_the_top() {
+            player.face(mark(WELLHOUSE, 'H'));
+            player.carry_on();
+        }
+    }
+    assert!(player.0.flags[WELL_LIT], "{}", player.0.debug());
+    // Supper, with somebody who is somewhere else tomorrow.
+    player.until(HNOON, '4', INVITED);
+    for _ in 0..20 {
+        let stop = (0..4).find(|stop| player.0.flags[CAMPS + stop]).expect("it's always somewhere");
+        player.travel(OUTSIDE[stop]);
+        if player.0.flags[CAMPS + stop] && player.face(mark(OUTSIDE[stop], '{')) {
+            player.carry_on();
+        }
+        if player.0.flags[ASKED] {
+            break;
+        }
+    }
+    assert!(player.0.flags[ASKED], "{}", player.0.debug());
+    player.travel(HALFWAY);
+    player.rake_the_yards();
+    player.until(HALFWAY, 'H', SANDS_LIT);
+    // And home again, by the road, with the lamps on.
+    player.travel(BLOOMS);
+    let after = resume(&player.0.to_save(), 5, 200);
+    assert!(ALL_DONE.iter().all(|flag| after.flags[*flag]) && after.idle());
 }

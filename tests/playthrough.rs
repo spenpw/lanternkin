@@ -1,7 +1,7 @@
 //! A bot plays the real game through its buttons only: walking, talking, fighting, to the credits.
 mod common;
 
-use common::{moved, resume, BUTTONS};
+use common::{fight, moved, resume, BUTTONS};
 use lanternkin::{
     battle::*,
     data::*,
@@ -21,61 +21,6 @@ struct Bot {
     used: Vec<usize>,
     lent: usize,
     detour: u64,
-}
-
-/// Pick the next button for the battle screen: steer to the strongest affordable move. Like most people, the bot offers
-/// a lantern to a tired wild kin while there is room beside it.
-fn fight(a: &lanternkin::battle::arena::Arena, lanterns: i32) -> u16 {
-    let steer = |cur: usize, to: usize, cols: usize| {
-        if cur == to {
-            Pad::A
-        } else if cur / cols < to / cols && cur % cols > to % cols {
-            Pad::LEFT
-        } else if cur / cols < to / cols {
-            Pad::DOWN
-        } else if cur / cols > to / cols {
-            Pad::UP
-        } else if cur < to {
-            Pad::RIGHT
-        } else {
-            Pad::LEFT
-        }
-    };
-    let place = a.whose();
-    let k = a.battle.kin(place);
-    let befriend = a.battle.foe == Foe::Wild
-        && lanterns > 0
-        && a.battle.mine.len() < 4
-        && a.battle.kin(1).hp * 2 <= a.battle.kin(1).max_hp();
-    match a.screen() {
-        // After a fall: on to who is next.
-        (6, _) => Pad::B,
-        (0, _) => Pad::A,
-        (1, c) => steer(c, if befriend { 2 } else { 0 }, 3),
-        (4, c) if befriend => {
-            if c == LANTERN {
-                Pad::A
-            } else {
-                Pad::DOWN
-            }
-        }
-        (2, c) => {
-            let best = (0..k.moves.len())
-                .filter(|&i| a.battle.affordable(place, i))
-                .max_by_key(|&i| (a.battle.estimate(place, &MOVES[k.moves[i] as usize]) * 10.0) as i32);
-            steer(c, best.unwrap(), 2)
-        }
-        (3, c) => {
-            if a.battle.may_step_in(c) {
-                Pad::A
-            } else {
-                Pad::DOWN
-            }
-        }
-        // Whichever of a pair it points at will do.
-        (5, _) => Pad::A,
-        _ => Pad::B,
-    }
 }
 
 impl Bot {

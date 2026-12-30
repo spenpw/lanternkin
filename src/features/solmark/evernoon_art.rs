@@ -39,8 +39,8 @@ pub(super) fn lights(g: &Game, c: &mut Canvas, t: i32) {
 
 // ---------------------------------------------------------------- Evernoon
 
-pub(super) fn sun_door(g: &Game, c: &mut Canvas, _: (i32, i32), _: i32) {
-    stone_door(c, g.sun_up(), 0xf0b030, |c, x, y| {
+pub(super) fn sun_door(g: &Game, c: &mut Canvas, spot: (i32, i32), _: i32) {
+    stone_door(c, g.sun_door_open(spot), 0xf0b030, |c, x, y| {
         for i in 0..8 {
             let angle = i as f32 * std::f32::consts::TAU / 8.0;
             c.fine(x + (angle.cos() * 9.0) as i32 - 1, y + (angle.sin() * 9.0) as i32 - 1, 3, 3, 0xf0b030);

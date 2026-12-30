@@ -6,7 +6,7 @@
 //! night, there is a way to a bed and on to the way out. tests/desert.rs tries all of it.
 //!
 //! At the far end two Douters sit by the last lamp of the desert, and behind them hangs a bucket that belongs to Nooning.
-//! Looking at that (`CISTERN`) is what the first Warden needs, and it opens a door straight back to the way in.
+//! Looking at that (`CISTERN`) is what the first Warden needs, and it opens the way straight back to the entrance, by day and by night (`WAY_OUT`).
 //!
 //! What the pictures on the walls say is true, but nobody down here can explain it, and nobody should: see
 //! docs/SECOND_LAND.md.
@@ -96,11 +96,16 @@ const CITY_MAP: Map = Map {
 
 // ---------------------------------------------------------------- doors and beds
 
+/// The sun door between the last lamp and the way in. It stays open once the bucket has been seen.
+const WAY_OUT: (i32, i32) = (16, 15);
+
 pub(super) static SUN_DOOR: maps::Thing = maps::Thing {
     solid: false,
     draw: evernoon_art::sun_door,
-    act: |g, _| {
-        g.say(if g.sun_up() {
+    act: |g, spot| {
+        g.say(if g.sun_door_open(spot) && !g.sun_up() {
+            "A stone door with a sun on it. It has slid back into the wall, and stuck there. Nobody seems to mind."
+        } else if g.sun_up() {
             "A stone door with a sun on it, slid back into the wall. Daylight comes down a long thin slit and rests on the sill."
         } else {
             "A stone door with a sun on it, shut tight. Over it there's a long thin slit, right up to the sky. There's nothing in it but stars.\n\
@@ -142,7 +147,11 @@ static PILLAR: maps::Thing = maps::Thing {
 impl Game {
     fn door_shut(&self, x: i32, y: i32) -> bool {
         let wrong = |door| lies_here(self, x, y, door);
-        self.map == EVERNOON && if self.sun_up() { wrong(&MOON_DOOR) } else { wrong(&SUN_DOOR) }
+        self.map == EVERNOON && (self.sun_up() && wrong(&MOON_DOOR) || !self.sun_door_open((x, y)) && wrong(&SUN_DOOR))
+    }
+
+    pub(super) fn sun_door_open(&self, spot: (i32, i32)) -> bool {
+        self.sun_up() || self.flags[CISTERN] && spot == WAY_OUT
     }
 
     /// When the sun comes or goes, half of the doors move, and everybody hears them.
@@ -232,7 +241,8 @@ impl Game {
         );
         self.say(
             "Ida Welling ought to be told that. She's in the Well House, in Nooning.\n\
-            In the wall behind you something heavy slides, and stops. It's a door, with nothing on it at all. The way out is straight ahead.",
+            In the wall behind you something heavy slides, and stops. It's a door, with nothing on it at all. Further off, something else slides, and sticks. The way \
+            out is straight ahead, at any hour.",
         );
         let (map, x, y, dir) = (self.map, self.x, self.y, self.dir);
         self.events.push_back(Event::Go(map, x, y, dir));
