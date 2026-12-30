@@ -4,6 +4,7 @@
 mod backs;
 mod coast;
 mod crowns;
+mod desert;
 mod ears;
 mod extras;
 mod faces;
@@ -127,6 +128,7 @@ impl Kit {
                 | "macaw"
                 | "caiman"
                 | "piano"
+                | "sundial"
         ) || ["snoot", "beak", "hook", "bill", "long", "spear"].iter().any(|f| self.has(f))
         {
             View::Side
@@ -149,6 +151,8 @@ impl Kit {
                 | "floe"
                 | "willow"
                 | "mantis"
+                | "cactling"
+                | "saguaro"
         ) {
             View::Front
         } else {
@@ -356,7 +360,9 @@ pub fn body_stuff(row: &Row) -> Stuff {
         "golem" => Stuff::Rock,
         "bird" | "flyer" if !has("mouse") && !has("cat") && !has("bat") => Stuff::Feather,
         "drake" | "serp" | "fish" | "capelin" | "pike" | "bracelet" | "condoler" | "caiman" | "piano" => Stuff::Scale,
+        "sundial" => Stuff::Scale,
         "gull" | "incognito" | "halcyon" | "macaw" => Stuff::Feather,
+        "meek" | "surveyor" | "fennec" | "gramophone" | "camelcalf" | "castle" | "chinchilla" => Stuff::Fur,
         "smidge" | "berg" | "hornet" | "gnaw" | "envoy" | "rusher" | "gibbon" | "howler" | "sloth" | "gardener" => {
             Stuff::Fur
         }
@@ -410,7 +416,18 @@ impl Spots {
         // On these emblems keep clear of the face.
         let faced = matches!(
             plan,
-            "blob" | "bulb" | "crab" | "jelly" | "octo" | "wisp" | "limpet" | "tenant" | "willow" | "mantis"
+            "blob"
+                | "bulb"
+                | "crab"
+                | "jelly"
+                | "octo"
+                | "wisp"
+                | "limpet"
+                | "tenant"
+                | "willow"
+                | "mantis"
+                | "cactling"
+                | "saguaro"
         );
         let small = k.plan.starts_with("imp");
         let emblem = if faced {
@@ -471,6 +488,7 @@ fn feature(k: &mut Kit, at: &Spots, name: &str) -> bool {
         || coast::features(k, at, name)
         || river::features(k, at, name)
         || jungle::features(k, at, name)
+        || desert::features(k, at, name)
 }
 
 /// Words whose shapes are made of what the body is made of. All others are smooth.
@@ -515,6 +533,7 @@ fn eyes(k: &mut Kit, spots: &Spots, recipe: &str, size: f32) {
         (View::Side, "incognito") => vec![(0.3, 0.04, 1.)],
         (View::Side, "caiman") => vec![(0.3, -0.3, 1.)],
         (View::Side, "piano") => vec![(0.3, -0.3, 1.3)],
+        (View::Side, "sundial") => vec![(0.1, -0.26, 1.)],
         (View::Front, "mantis") => vec![(-0.66, -0.12, 1.), (0.66, -0.12, 1.)],
         (View::Side, _) if has("snoot") || has("long") => vec![(0.36, -0.22, 1.)],
         (View::Side, _) => vec![(0.26, -0.16, 1.12)],
@@ -605,13 +624,13 @@ fn mouth(k: &mut Kit, spots: &Spots, recipe: &str) {
         || has("one")
         || [
             "muz", "snoot", "pig", "beak", "hook", "bill", "long", "spear", "trunk", "grin", "fang", "ivory", "maw",
-            "howl",
+            "howl", "shades",
         ]
         .iter()
         .any(|f| has(f));
     match recipe.split(' ').next().unwrap_or("") {
         "drake" | "serp" | "frog" | "owl" | "whale" | "floe" | "limpet" | "incognito" | "pike" | "halcyon"
-        | "macaw" | "caiman" | "piano" => {}
+        | "macaw" | "caiman" | "piano" | "sundial" => {}
         "fish" | "gemfish" | "capelin" if !has("pig") => {
             k.p(EYES, U(x + 0.78 * r, y + 0.36 * r, r * 0.17));
         }
