@@ -484,8 +484,8 @@ touch/96-The_Ropewalk/tangled 9305 956fc0630bac233f 87ac1a4dacc8b065 1ff3e95b14d
 walk/96-The_Ropewalk/start 565 3161f1aa81367e6b a0d65fb30f4c51a5 93a8ed3263c81f65
 walk/96-The_Ropewalk/finished 953 a7289bfdfec5a612 476015ee67f0539e 76fd5ec9fad09ead
 walk/96-The_Ropewalk/tangled 953 645a59c736fe6905 476015ee67f0539e 46f3ac85f397f864
-touch/97-The_Long_Sands/finished 6173 1453b27fb9d6479e 03ba11a0c870d5c7 8425808dd7dd8521
-touch/97-The_Long_Sands/tangled 6233 ba4bfc31fe48bd9e 9d0ac09d88cb1bc7 3d5bf0ce334c809d
+touch/97-The_Long_Sands/finished 6173 1453b27fb9d6479e 03ba11a0c870d5c7 25e1418d6e572aab
+touch/97-The_Long_Sands/tangled 6233 ba4bfc31fe48bd9e 9d0ac09d88cb1bc7 8a5366a66252bed5
 walk/97-The_Long_Sands/start 579 f10c01dfdc76ce3a e2a489ea381649dc 7bd98ee99c04ad47
 walk/97-The_Long_Sands/finished 953 d11811fcde1cc45a d8aa2f51c9b2a3b8 94fa49393dd523d1
 walk/97-The_Long_Sands/tangled 953 6f0c4e23a1c7787b d8aa2f51c9b2a3b8 d28f716dd752f5e5
@@ -735,13 +735,13 @@ duel/330-Douters_Hem_and_Haw 2954 e0e0ee698f9c2b8d f934a71f7ade9570 fa672ebf4801
 duel/331-Apprentice_Twine 2762 04f4acc45dd3278b 6a6eec1f0bfd1f88 a4888ec5663d3200
 duel/322-Rafe_Hitch 3386 166713a031c59560 74d0ce528156d7d3 cfd615df8808cea2
 duel/356-Dune-namer_Dunstan 2078 9031bb02d29421bc 066e24c690bd973c a46a14f3824d24a2
-duel/357-Mirage-painter_Keturah 3152 7cc8a2a2c3307fd9 c28c1253308ebd67 f53d47af189242b9
+duel/357-Mirage-painter_Keturah 3152 7cc8a2a2c3307fd9 c28c1253308ebd67 0a138202562f5d28
 duel/358-Shell-seeker_Pell 3326 a3fed0c0bc956313 fb40bab926e0a07c 253c8fa7698d521f
 duel/359-Douter_Ebb 3164 835c5147ea3f0e37 6797fd30a5b2583c 7caf707384a3fd14
 duel/360-Digger_Phyllida 2348 20dcd304a70c6034 96a9883fb2209d78 753dc83755cd75fb
 duel/361-Douters_Lull_and_Drowse 2312 f85b5e4003bdfd61 c35bc9e7462613b0 65ed2f9bde1cfac8
 duel/362-Bucket-boy_Tam 3152 79a22ed0629546a9 03faebeaf982afdb a8416d3e55618210
-duel/354-Ida_Welling 1844 c1af5aed539d3187 f8e719fb6c5a8739 22ff0aeec1212f09
+duel/354-Ida_Welling 1844 c1af5aed539d3187 f8e719fb6c5a8739 2ff3ac1f4df0622e
 duel/363-Echo-tester_Colm 2618 8b877f3026313848 e356ef845ad8ef5d bb8295a73724846c
 duel/364-Platelayers_Bolt_and_Nutt 2834 aa5d2c52c4e3717b dfc4657c41abbba3 1370ebe92378004c
 duel/365-Douter_Murk 3350 f5f0934532336c92 56bb4d1fd4b1695e efa1eecedd03f89e

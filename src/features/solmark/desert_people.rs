@@ -35,7 +35,7 @@ pub(super) const MIRAGE_PAINTER: Keeper = who(
         "I've done eleven lakes, two palaces, and a man selling ices. I walked four miles to him. I don't like to talk about it.",
     ],
     (2300, 89),
-    &[(315, 52), (309, 52), (300, 52), (307, 52), (285, 53)],
+    &[(315, 52), (309, 52), (308, 52), (313, 52), (285, 53)],
 );
 pub(super) const WATER_SELLER: Lines = &[
     (

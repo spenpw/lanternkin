@@ -208,7 +208,7 @@ pub(super) const WARDEN_WELLING: Keeper = who(
         "I let it all the way down now, once a day. I don't need the water. I like to hear it land.",
     ],
     (6000, 89),
-    &[(302, 55), (310, 55), (309, 54), (290, 56), (315, 56), (308, 56)],
+    &[(302, 55), (310, 55), (307, 55), (290, 56), (315, 56), (308, 56)],
 );
 pub(super) const ROPE_LISTENER: Lines = &[
     (
