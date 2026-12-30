@@ -72,9 +72,14 @@ Each step is a pull request of its own, and each can be played when it lands.
      (`sluices.rs`).
    - **The jungle.** Done. `RIVER_LIT` takes the roots off the road at the top of the Water Stair. Beyond them are the Tangle, the
      Swallowed House and the Blooms (`jungle.rs`), and Overleaf, the town up in the trees (`treetop.rs`): about 6,000 tiles out of
-     doors with 12 new kin. Rafe Hitch, Warden of the jungle, is in the Ropewalk (`ropewalk.rs`). A dune (`D`) lies across
-     the road at the top of the Blooms, and a sweeper (`E`) is working on it. Whoever builds the desert takes the dune away, and
-     gives the sweeper something new to say.
-4. **The great desert.** Its four maps, the buried city, Wardens four and five.
+     doors with 12 new kin. Rafe Hitch, Warden of the jungle, is in the Ropewalk (`ropewalk.rs`). The dune (`D`)
+     on the road at the top of the Blooms goes home once there's a light in Overleaf.
+4. **The great desert.** Done. `JUNGLE_LIT` opens the road. The Long Sands and the Dry Reach (`desert.rs`), Nooning, the town
+   round the pool (`nooning.rs`), and the Red Stairs (`red_stairs.rs`) are about 10,900 tiles out of doors with 14 new kin. Under the
+   Reach lies Evernoon, a city whose doors go by the sun (`evernoon.rs`). Ida Welling, Warden of the pool, is in the Well House
+   (`wellhouse.rs`), and Mabel Tarry, Warden of the sand, in the Halfway House (`halfway.rs`). Day and night change what can be
+   crossed and who is about (`hours.rs`), and Tarry's Caravan is somewhere else every morning (`caravan.rs`). The road ends
+   at a station without a railway: two boards (`TUNNEL_BOARDS`, tile `z`) are across the tunnel at the top of the Red Stairs. Whoever builds the
+   canyon takes them away with a `Patch`, and gives the stationmaster (`c`) a train to shout about.
 5. **The canyon and the mountains.** Wardens six and seven.
 6. **The glass sea and the capital.** The last Warden, the Nightwright, the ending, the second Long Watch.
