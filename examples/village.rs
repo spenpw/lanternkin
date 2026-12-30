@@ -113,7 +113,10 @@ fn main() {
     shot(&g, "withy");
     tap(&mut g, Pad::A);
     // The picture of the pole is up by the last words.
-    while !g.idle() {
+    for _ in 0..900 {
+        if g.idle() {
+            break;
+        }
         shot(&g, "pole");
         tap(&mut g, Pad::A);
         run(&mut g, 0, 20);
@@ -157,9 +160,13 @@ fn main() {
     run(&mut g, 0, 20);
     shot(&g, "glass_card");
     let mut g = go(MOSS, 16, 6, UP, &lit);
-    while g.debug().starts_with("menus 0") {
+    for _ in 0..900 {
+        if !g.debug().starts_with("menus 0") {
+            break;
+        }
         tap(&mut g, Pad::A);
     }
+    assert!(!g.debug().starts_with("menus 0"), "the market cart isn't there");
     run(&mut g, 0, 5);
     shot(&g, "market");
 }
