@@ -8,7 +8,7 @@ use crate::engine::audio::Sfx;
 use crate::engine::gfx::*;
 use crate::features::village::WISHES;
 use crate::game::{Event, Figure, Game};
-use crate::world::maps::{Biome, DOWN, F_BEACON, F_START, KILN, MAPS, MOSS, SALT, WICK};
+use crate::world::maps::{DOWN, F_BEACON, F_START, KILN, MAPS, MOSS, SALT, WICK};
 use crate::world::tiles::hash;
 
 pub static FEATURE: Feature = Feature {
@@ -158,7 +158,7 @@ impl Game {
         if self.toast.0 > 0 || self.festival.heard == self.festival_round() {
             return;
         }
-        if matches!(self.this_map().biome, Biome::Indoor | Biome::Cave | Biome::Deep | Biome::Tower) {
+        if self.this_map().biome.roofed() {
             return;
         }
         self.festival.heard = self.festival_round();

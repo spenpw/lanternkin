@@ -178,4 +178,34 @@ pub const QUESTS: &[Quest] = &[
         prize: Prize::Charm(VANE),
         coins: 1500,
     },
+    Quest {
+        name: "One Post Too Many",
+        place: "The Long Sands",
+        ask: "There are nineteen posts on this road. I count them every day. This morning there were twenty, and when I turned round the last one had \
+            *ducked*. Befriend a Meekat, would you, and ask if it's been standing behind me?",
+        goal: Goal::Befriend(303),
+        done: "It was standing guard over ME? All this time? ...Nobody's ever stood guard over me. Here. I feel two inches taller.",
+        prize: Prize::Charm(SWIFT_BELL),
+        coins: 1700,
+    },
+    Quest {
+        name: "Round the Edge",
+        place: "Nooning",
+        ask: "I'm laying a picture all the way round the pool, in small stones, like the ones that the old people did. I'm 12 Shards short of a sky. Stone and \
+            Gloom kin leave them behind.",
+        goal: Goal::Bring(3, 12),
+        done: "Twelve! Then there's enough for a night with *stars* in it. I'm putting you in the corner, with your lantern. You'll be six stones high.",
+        prize: Prize::Item(BRIGHT, 12),
+        coins: 1800,
+    },
+    Quest {
+        name: "Refreshments",
+        place: "The Red Stairs",
+        ask: "I run the station buffet. There's cheese, there's cake, and by ten in the morning it's all one thing. They say there's a cold sort of mouse that only \
+            comes out after dark. Befriend a Chinchilly, and ask it to come and sit by the butter?",
+        goal: Goal::Befriend(316),
+        done: "Look at that! The butter's got *edges*! And it doesn't mind at all, it's gone to sleep in the salad. First passenger gets a free tea. That's you.",
+        prize: Prize::Charm(WARM_STONE),
+        coins: 1900,
+    },
 ];

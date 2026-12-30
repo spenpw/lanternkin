@@ -78,6 +78,7 @@ pub(super) fn cracked(biome: Biome) -> Sprite {
         Biome::Fell => 0xb0b6c4,
         Biome::Shore => 0xc4b49c,
         Biome::Strand => 0xa4acb8,
+        Biome::Desert => 0xcf8460,
         _ => 0xb8a49a,
     };
     let mut p = Painter::new(24 * RES, 24.0, &[base, mix(base, INK, 0.35), ramp(base, 3)]);

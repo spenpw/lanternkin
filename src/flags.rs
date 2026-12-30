@@ -197,6 +197,38 @@ registry! { FLAGS, N_FLAGS:
         /// Rolled-up bridges that have been let down, for good: in the Tangle, and in the Blooms.
         ROLLS = 336, 2 of them;
     }
+    desert {
+        /// The great desert has its light back, all but its town: the lamps stand along the road again.
+        SANDS_LIT = 338;
+        /// Nooning, the town by the pool, has a light.
+        WELL_LIT = 339;
+        /// The sun is off the sand, and whoever is out at night is out. Settled when nobody can see it: see `solmark::hours`.
+        BY_NIGHT = 340;
+        /// Where the caravan is camped: at exactly one of its four stops. Settled in the same way: see `solmark::caravan`.
+        CAMPS = 341, 4 of them;
+        /// The bottom of Nooning's well has been seen from below.
+        CISTERN = 345;
+        /// The cook in Nooning has handed over an invitation to supper, and Mabel Tarry has had it.
+        INVITED = 346;
+        ASKED = 347;
+        /// The rooms of the Well House, and the yards of the Halfway House, solved.
+        WELLS = 348, 3 of them;
+        RAKED = 351, 3 of them;
+        /// The two Wardens of the desert, and whoever else battles there, beaten.
+        IDA = 354;
+        TARRY = 355;
+        DUNSTAN = 356;
+        KETURAH = 357;
+        PELL = 358;
+        EBB = 359;
+        PHYLLIDA = 360;
+        LULLABY = 361;
+        TAM = 362;
+        COLM = 363;
+        PLATELAYERS = 364;
+        MURK = 365;
+        JUNO = 366;
+    }
     legends_a {
         AURORYX = 92;
         FATHOMAW = 93;
@@ -433,6 +465,25 @@ pub mod nooks {
             ROPE_LOFT = 152;
             FERRULE = 153;
             DOORSTEP = 154;
+        }
+        desert {
+            HOLLOW = 155;
+            /// Flowers that only open after dark.
+            SANDS_BUD = 156;
+            ROCKFALL = 157;
+            ROCKFALL_BOX = 158;
+            RIVERBED_BUD = 159;
+            THORNS = 160;
+            THORNS_BOX = 161;
+            LAST_POOL = 162;
+            NOONING_BUD = 163;
+            STAIRS_BUD = 164;
+            COLD_LEDGE = 165;
+            LOOKOUT = 166;
+            SPARE_ROOM = 167;
+            TREASURY = 168;
+            WELL_SHELF = 169;
+            LOST_PROPERTY = 170;
         }
     }
 

@@ -143,11 +143,13 @@ pub(super) fn backdrop(biome: Biome) -> Vec<u32> {
     let (top, low, far, ground) = match biome {
         Biome::Meadow | Biome::Indoor => (0x8fd0e8, 0xfdf0c8, 0x7fb894, 0x86c07a),
         Biome::Cave => (0x2a2444, 0x4a3f66, 0x3a3258, 0x7f7492),
+        Biome::Buried => (0x4a2f38, 0xc88a58, 0x8a5a48, 0xd0a070),
         Biome::Deep => (0x10305a, 0x2f7aa0, 0x1f4a70, 0xb0ac90),
         Biome::Shore => (0x7fc4ea, 0xffe8c8, 0x5aa0d0, 0xf0d8a0),
         Biome::Strand => (0x8fa8bc, 0xe4e8e4, 0x5f7f94, 0xb0b8b0),
         Biome::River => (0x9cc4d0, 0xf6ecc8, 0x7f9a68, 0x94aa68),
         Biome::Jungle => (0x5fb0a0, 0xe8f0a8, 0x2a7458, 0x4a9a5c),
+        Biome::Desert => (0x6ab8dc, 0xffe4c0, 0xc8694c, 0xe8b484),
         Biome::Marsh => (0x4a5080, 0x8f94b8, 0x5f6690, 0x6a8a78),
         Biome::Forest => (0x7fb8b0, 0xd8f0c0, 0x3f7a5a, 0x5f9a60),
         Biome::Fell => (0x9ab8e0, 0xf8e8e0, 0x8f94a8, 0x98a070),
@@ -160,7 +162,7 @@ pub(super) fn backdrop(biome: Biome) -> Vec<u32> {
         Biome::Star => (0x14103a, 0x7a5aa0, 0x342a60, 0x5a4c84),
         Biome::Tower => (0x1f1a3a, 0x4a4480, 0x2f2a55, 0x6a5a80),
     };
-    let roofed = matches!(biome, Biome::Cave | Biome::Deep | Biome::Tower);
+    let roofed = matches!(biome, Biome::Cave | Biome::Buried | Biome::Deep | Biome::Tower);
     let mut c = Canvas::new();
     sky(&mut c, top, low, !roofed);
     ridges(&mut c, far, low, biome, roofed);

@@ -258,6 +258,7 @@ fn why_not(map: usize) -> &'static str {
     match MAPS[map].biome {
         Biome::Deep => "It's a bicycle, not a submarine.",
         Biome::Cave => "Too deep and dark to ride down here.",
+        Biome::Buried => "It has stood for so long without anybody ringing a bell in it.",
         Biome::Tower => "Not on these stairs. They're old.",
         _ => "The bicycle waits outside. It drips.",
     }

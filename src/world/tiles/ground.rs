@@ -1,4 +1,6 @@
 //! The ground of a whole map as one picture: which terrain each pixel belongs to, then its colour.
+mod dunes;
+
 use super::{cloud, detail, hash, kind, Terrain, P};
 use crate::engine::gfx::{mix, ramp, Sprite, INK};
 use crate::world::houses::{self, region, Region};
@@ -63,7 +65,8 @@ impl<'a> Ground<'a> {
                 let soft = |q: Terrain| matches!(q, Terrain::Grass | Terrain::Sand) && q != k;
                 let near = [self.tile(tx, ty - 1), self.tile(tx, ty + 1), self.tile(tx - 1, ty), self.tile(tx + 1, ty)];
                 let rounds = matches!(k, Terrain::Path | Terrain::Sand | Terrain::Water)
-                    || k == Terrain::Rock && self.map.biome == Biome::Jungle;
+                    || matches!(k, Terrain::Rock | Terrain::Dune)
+                        && matches!(self.map.biome, Biome::Jungle | Biome::Desert);
                 for iy in 0..P {
                     for ix in 0..P {
                         let mut q = k;
@@ -104,14 +107,20 @@ impl<'a> Ground<'a> {
 
     fn colour(&self, x: i32, y: i32) -> u32 {
         match self.at(x, y) {
+            Terrain::Grass if self.map.biome == Biome::Desert => self.ripples(x, y),
             Terrain::Grass => self.grass(x, y),
             Terrain::Path => self.path(x, y),
+            Terrain::Sand if self.map.biome == Biome::Desert => self.cracked(x, y),
             Terrain::Sand => self.beach(x, y),
+            Terrain::Dune => self.dune(x, y),
             Terrain::Dock if self.map.biome == Biome::Jungle => self.rope_bridge(x, y),
+            Terrain::Dock if self.map.biome == Biome::Desert => self.cut_steps(x, y),
             Terrain::Dock => self.dock(x, y),
             Terrain::Cave => self.cave(x, y),
+            Terrain::Slab if self.map.biome == Biome::Buried => mix(self.slab(x, y), 0xe8b070, 0.62),
             Terrain::Slab => self.slab(x, y),
             Terrain::Rock if self.map.biome == Biome::Jungle => self.drop(x, y),
+            Terrain::Rock if self.map.biome == Biome::Desert => self.mesa(x, y),
             Terrain::Rock | Terrain::CaveWall => self.rock(x, y),
             Terrain::Floor => self.floor(x, y),
             Terrain::Wall => self.wall(x, y),
@@ -138,6 +147,7 @@ impl<'a> Ground<'a> {
             Biome::Strand => mix(water, 0x3f5f74, 0.45),
             Biome::River => mix(water, 0x4f7a5c, 0.38),
             Biome::Jungle => mix(water, 0x1f8a78, 0.5),
+            Biome::Desert => Self::oasis(water),
             _ => water,
         }
     }
@@ -406,6 +416,7 @@ impl<'a> Ground<'a> {
         let iy = y % P;
         let (top, side) = match (k, self.map.biome) {
             (_, Biome::Deep) => (0x3a5478, 0xa8687a),
+            (_, Biome::Buried) => (0x5a3838, 0xc08458),
             (Terrain::CaveWall, _) => (0x4a4260, 0x635878),
             (_, Biome::Ash) => (0x4f4048, 0x7a4a44),
             (_, Biome::Foundry) => (0x7a6458, 0x8f5a42),

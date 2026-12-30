@@ -135,12 +135,14 @@ pub const WATERS: &[(usize, &[(usize, u32)])] = &[
     (WATERSTAIR, &[(286, 12), (290, 8), (282, 2), (281, 3)]),
     (TANGLE, &[(302, 10), (300, 8), (290, 6), (150, 4)]),
     (BLOOMS, &[(300, 10), (302, 10), (286, 4)]),
+    (RIVERBED, &[(302, 8), (290, 8), (314, 6)]),
+    (NOONING, &[(290, 10), (302, 6)]),
     (RAFTERING, &[(286, 8), (279, 10), (150, 6)]),
     (SOUND, &[(142, 10), (143, 8), (149, 6), (150, 5), (154, 5), (145, 5), (152, 6), (17, 3)]),
 ];
 
 /// Where you land, and the only places flying goes: just outside the door of each village's hearth.
-pub const VILLAGES: [(usize, char); 9] = [
+pub const VILLAGES: [(usize, char); 10] = [
     (WICK, '2'),
     (MOSS, '2'),
     (KILN, '2'),
@@ -150,6 +152,7 @@ pub const VILLAGES: [(usize, char); 9] = [
     (DIMHAVEN, '2'),
     (RAFTERING, '2'),
     (OVERLEAF, '3'),
+    (NOONING, '4'),
 ];
 
 // ---------------------------------------------------------------- who can do what
@@ -212,6 +215,5 @@ pub fn landing(map: usize) -> Option<(i32, i32)> {
 
 /// Nobody takes off under a roof, underground, or from the middle of a puzzle.
 pub fn open_sky(map: usize) -> bool {
-    !matches!(MAPS[map].biome, Biome::Indoor | Biome::Cave | Biome::Deep | Biome::Tower)
-        && !MAPS[map].entities.iter().any(|e| matches!(e.2, Entity::Piece(_)))
+    !MAPS[map].biome.roofed() && !MAPS[map].entities.iter().any(|e| matches!(e.2, Entity::Piece(_)))
 }

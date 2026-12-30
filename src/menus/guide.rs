@@ -3,7 +3,8 @@
 //! them.
 use crate::data::KEEPERS;
 use crate::features::skills::{F_GAP, ROADS, SKILLS};
-use crate::flags::{jungle::*, quay::QUAY_LIT, river::*, solmark::*};
+use crate::features::solmark::caravan::caravan_today;
+use crate::flags::{desert::*, jungle::*, quay::QUAY_LIT, river::*, solmark::*};
 use crate::game::Game;
 use crate::story::{self, bushel, keeper};
 use crate::world::maps::*;
@@ -27,12 +28,12 @@ const BEACONS: [(usize, &str, &str); 3] = [
 const ISLES: [(usize, &str); 3] = [(20, "Rimeholm"), (24, "Thunder Flats"), (26, "Ashfall Crater")];
 
 /// What there is to do across the sea, for whoever is there just now.
-fn in_solmark_now(g: &Game) -> Option<&'static str> {
+fn in_solmark_now(g: &Game) -> Option<String> {
     if !g.flags[ACROSS] {
         return None;
     }
     let done = |flag: usize| g.flags[flag];
-    Some(match () {
+    let step = match () {
         _ if !done(LANDED) => "Go ashore, and see what kind of land this is.",
         _ if !done(BILL) => "Find out where Dimhaven's lamps went. The Reeve ought to know.",
         _ if !done(COAST_LIT) && !g.been[LAMPWALK] => "Ask Gaffer Tine in Dimhaven what isn't on the bill.",
@@ -48,7 +49,26 @@ fn in_solmark_now(g: &Game) -> Option<&'static str> {
         _ if !done(CONTRACT) => "Overleaf's contract hangs in the Rope Office. Read both sides.",
         _ if !(KNOTS..KNOTS + 3).all(done) => "Look for grey thread in the three great knots of the jungle.",
         _ if !done(JUNGLE_LIT) => "Tell the Warden in the Ropewalk, in the Blooms, what you found.",
-        _ => "A dune sits on the desert road. See the jungle, or sail home.",
+        _ => return in_the_great_desert(g),
+    };
+    Some(step.into())
+}
+
+/// The same in the great desert, from the road out of the jungle to the end of the line.
+fn in_the_great_desert(g: &Game) -> Option<String> {
+    let done = |flag: usize| g.flags[flag];
+    Some(match () {
+        _ if !g.been[SANDS] => "The dune has gone. Take the road out of the top of the Blooms.".into(),
+        _ if !g.been[NOONING] => "Follow the brass posts over the Long Sands, north to Nooning.".into(),
+        _ if !done(CISTERN) && !g.been[EVERNOON] => {
+            "Ida's well has a bottom. There's a roof in the bed of the Dry Reach.".into()
+        }
+        _ if !done(CISTERN) => "See what hangs behind the last lamp in Evernoon. Sleep opens doors.".into(),
+        _ if !done(WELL_LIT) => "Tell Ida Welling, in Nooning's Well House, where the river went.".into(),
+        _ if !done(INVITED) => "Tarrant the cook has something for you, at Nooning's hearth.".into(),
+        _ if !done(ASKED) => format!("Take the invitation to Mabel Tarry: {}.", caravan_today(g)),
+        _ if !done(SANDS_LIT) => "Mabel Tarry waits in the Halfway House, up the Red Stairs.".into(),
+        _ => "The train to the canyon isn't running yet. See the desert, or sail home.".into(),
     })
 }
 
@@ -96,7 +116,7 @@ pub fn next_step(g: &Game) -> String {
         return "Climb the old Tallow Light, at the end of the causeway.".into();
     }
     if let Some(step) = in_solmark_now(g) {
-        return step.into();
+        return step;
     }
     match ISLES.iter().find(|(warden, _)| !done(*warden)) {
         Some((warden, isle)) => format!("Take the ferry from Saltspire. {} waits at {isle}.", KEEPERS[*warden].name),
@@ -187,6 +207,23 @@ mod tests {
         look(&g);
         g.flags[JUNGLE_LIT] = true;
         look(&g);
+        for map in [SANDS, NOONING, EVERNOON] {
+            g.been[map] = true;
+            look(&g);
+        }
+        for f in [CISTERN, WELL_LIT, INVITED] {
+            g.flags[f] = true;
+            look(&g);
+        }
+        for stop in 1..4 {
+            g.flags[CAMPS + stop - 1] = false;
+            g.flags[CAMPS + stop] = true;
+            look(&g);
+        }
+        for f in [ASKED, SANDS_LIT] {
+            g.flags[f] = true;
+            look(&g);
+        }
         assert!(said.len() > 20, "{said:#?}");
     }
 

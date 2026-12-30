@@ -282,8 +282,8 @@ fn from_hand_to_hand(g: &mut Game) {
         g.say(
             "Rafe Hitch: Nobody gets it at home, and nobody has to go without. I'd never have thought of that. I'd have made fifty-three hooks.\n\
             I kept my word, you know. Every bridge, every year. I kept it so well that it came undone. ...I'll have to think about that one.\n\
-            You're for the desert next, I suppose. There's a dune sitting on the road. It'll move, they do. Until then, stay a bit. Look, they're putting \
-            chairs out.",
+            You're for the desert next, I suppose. There was a dune sitting on the road. It'll have gone home by now, they don't care for a \
+            light. But stay a bit first. Look, they're putting chairs out.",
         );
         g.autosave();
     }));

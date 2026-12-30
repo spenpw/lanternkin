@@ -129,6 +129,17 @@ pub enum Biome {
     River,
     /// Solmark's jungle: red earth, leaves as big as sheets, and drops with the tops of trees at the bottom.
     Jungle,
+    /// Under the great desert: a city of yellow stone.
+    Buried,
+    /// Solmark's great desert: rose-coloured sand, dunes, striped cliffs, and the bed of a river that has gone.
+    Desert,
+}
+
+impl Biome {
+    /// Whether there's a roof, a hill or a whole sea overhead. Nobody flies, rides or meets the weather there.
+    pub fn roofed(self) -> bool {
+        matches!(self, Biome::Indoor | Biome::Cave | Biome::Buried | Biome::Deep | Biome::Tower)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -247,10 +258,19 @@ pub const HLEAF: usize = 93;
 pub const LEAFHOMES: usize = 94;
 pub const ROPEOFFICE: usize = 95;
 pub const ROPEWALK: usize = 96;
+pub const SANDS: usize = 97;
+pub const RIVERBED: usize = 98;
+pub const EVERNOON: usize = 99;
+pub const NOONING: usize = 100;
+pub const HNOON: usize = 101;
+pub const NOONHOMES: usize = 102;
+pub const WELLHOUSE: usize = 103;
+pub const REDSTAIRS: usize = 104;
+pub const HALFWAY: usize = 105;
 
 /// Whether a map lies in Solmark, across the sea. The ship belongs to neither land.
 pub fn in_solmark(map: usize) -> bool {
-    (DIMHAVEN..=ROPEWALK).contains(&map)
+    (DIMHAVEN..=HALFWAY).contains(&map)
 }
 
 /// Whether the sea lies between two maps. It is too far for any wings.
@@ -260,7 +280,7 @@ pub fn overseas(from: usize, to: usize) -> bool {
 }
 
 /// How many there are. A new map takes this number, and this goes up by one.
-pub const N_MAPS: usize = 97;
+pub const N_MAPS: usize = 106;
 
 /// Every map, with the story's own people and doors already added: see `story::Patch`.
 pub static MAPS: LazyLock<Vec<Map>> = LazyLock::new(|| super::patches::settle_maps(super::home::DRAWN));
@@ -339,7 +359,8 @@ mod tests {
             for (y, r) in m.rows.iter().enumerate() {
                 assert_eq!(r.len(), m.w() as usize, "{} row {y}", m.name);
                 for c in r.chars() {
-                    let known = m.entities.iter().any(|e| e.0 == c) || "TRWwDLf~*#%^=|kphbtc.,:\"_rxosunVq".contains(c);
+                    let known =
+                        m.entities.iter().any(|e| e.0 == c) || "TRWwDLf~*#%^=|kphbtc.,:\"_rxosunVq&".contains(c);
                     assert!(known, "{} row {y}: unknown tile {c}", m.name);
                 }
             }
@@ -428,7 +449,7 @@ fn doors_open_and_fog_holds() {
 #[test]
 fn every_kin_is_obtainable() {
     use crate::data::{FIRST_OF_SOLMARK, FIRST_OF_THE_DEEP, N_COMMON, SPECIES};
-    use crate::features::{deeps, skills};
+    use crate::features::{deeps, evening, skills};
     // Only over there, on land or in the water.
     let across = |map: usize, kind: usize| kind >= FIRST_OF_SOLMARK && in_solmark(map);
     let mut got = vec![false; SPECIES.len()];
@@ -447,8 +468,9 @@ fn every_kin_is_obtainable() {
             );
             got[w.0 as usize] = true;
         }
-        for kind in (N_COMMON..SPECIES.len()).filter(|&kind| skills::lives_in_water(i, kind)) {
-            assert!(across(i, kind), "{} swims off {}", SPECIES[kind].name, m.name);
+        let elsewhere = |kind: usize| skills::lives_in_water(i, kind) || evening::comes_out(i, kind);
+        for kind in (N_COMMON..SPECIES.len()).filter(|&kind| elsewhere(kind)) {
+            assert!(across(i, kind), "{} is at home on {}", SPECIES[kind].name, m.name);
             got[kind] = true;
         }
         for e in m.all() {

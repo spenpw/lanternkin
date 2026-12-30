@@ -3,6 +3,7 @@ use crate::features;
 use crate::world::maps::*;
 
 /// A change to a map drawn elsewhere.
+#[derive(Clone, Copy)]
 pub enum Patch {
     /// Map, spots, marker, the tile underneath, and who or what it is.
     Add(usize, &'static [(i32, i32)], char, char, Entity),

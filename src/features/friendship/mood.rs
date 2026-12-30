@@ -52,9 +52,9 @@ fn likes(biome: Biome) -> &'static [Ty] {
     match biome {
         Biome::Meadow | Biome::Forest | Biome::Jungle | Biome::Orchard => &[Ty::Moss, Ty::Plain],
         Biome::Shore | Biome::Strand | Biome::River | Biome::Marsh | Biome::Deep => &[Ty::Tide],
-        Biome::Cave => &[Ty::Stone, Ty::Gloom],
+        Biome::Cave | Biome::Buried => &[Ty::Stone, Ty::Gloom],
         Biome::Ash | Biome::Foundry => &[Ty::Ember],
-        Biome::Fell => &[Ty::Gale, Ty::Stone],
+        Biome::Fell | Biome::Desert => &[Ty::Gale, Ty::Stone],
         Biome::Flats => &[Ty::Spark, Ty::Gale],
         Biome::Night => &[Ty::Gloom, Ty::Glow],
         Biome::Star | Biome::Tower => &[Ty::Glow],
@@ -67,7 +67,7 @@ fn dislikes(biome: Biome) -> &'static [Ty] {
         Biome::Shore | Biome::Strand | Biome::River | Biome::Marsh | Biome::Deep => &[Ty::Ember],
         Biome::Ash | Biome::Foundry => &[Ty::Tide, Ty::Moss],
         Biome::Snow => &[Ty::Moss, Ty::Ember],
-        Biome::Cave => &[Ty::Gale],
+        Biome::Cave | Biome::Buried => &[Ty::Gale],
         Biome::Flats => &[Ty::Tide],
         _ => &[],
     }
