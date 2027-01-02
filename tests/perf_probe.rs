@@ -119,16 +119,8 @@ fn walk_probe(name: &str, map: usize) {
             us(bucket[7] / c),
         )
     };
-    println!(
-        "{name:>10} walk  {}: {}",
-        us(walked / wn.max(1) as u128),
-        ph(&wph, wn),
-    );
-    println!(
-        "{name:>10} stand {}: {}",
-        us(stood / sn.max(1) as u128),
-        ph(&sph, sn),
-    );
+    println!("{name:>10} walk  {}: {}", us(walked / wn.max(1) as u128), ph(&wph, wn),);
+    println!("{name:>10} stand {}: {}", us(stood / sn.max(1) as u128), ph(&sph, sn),);
 }
 
 #[test]

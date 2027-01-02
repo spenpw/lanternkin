@@ -167,8 +167,7 @@ impl Screen {
             }
             // LANTERNKIN_RENDERER=software forces the CPU path, for comparing on a device
             // whose "accelerated" driver turns out to be slower than the fallback.
-            let force_software = std::env::var_os("LANTERNKIN_RENDERER")
-                .is_some_and(|v| v == "software" || v == "0");
+            let force_software = std::env::var_os("LANTERNKIN_RENDERER").is_some_and(|v| v == "software" || v == "0");
             let mut renderer = if force_software {
                 std::ptr::null_mut()
             } else {
