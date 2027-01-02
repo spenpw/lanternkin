@@ -201,6 +201,10 @@ pub struct Game {
     /// Everyone drawn so far: down, up and sideways, standing and with either foot forward.
     pub(crate) people: Vec<(Look, [[Sprite; 3]; 3])>,
     pub(crate) chart: worldmap::Chart,
+    /// Temporary: per-phase tick timings in ns, read by the stats log. 0 logic, 1 draw total,
+    /// then the parts of draw_world: 2 ground, 3 floor, 4 figures, 5 paint, 6 light, 7 rest.
+    pub stats: bool,
+    pub ph: [u128; 8],
 }
 
 pub(crate) const N_CHARMS: usize = CHARMS.len();
@@ -297,6 +301,8 @@ impl Game {
             props: Props::new(),
             people: vec![],
             chart: Default::default(),
+            stats: false,
+            ph: [0; 8],
         };
         g.flags[F_ALWAYS] = true;
         if let Some(s) = save {
@@ -358,6 +364,7 @@ impl Game {
     pub fn tick(&mut self, buttons: u16) {
         self.ticks += 1;
         self.pad.feed(buttons);
+        let t0 = std::time::Instant::now();
         if let Some((frame, go)) = self.fade.take() {
             if frame == 16 {
                 if let Some(go) = go {
@@ -368,7 +375,10 @@ impl Game {
                 self.fade = Some((frame + 1, go));
             }
             self.veil();
+            self.ph[0] += t0.elapsed().as_nanos();
+            let t1 = std::time::Instant::now();
             self.draw();
+            self.ph[1] += t1.elapsed().as_nanos();
             return;
         }
         let pad = self.pad.clone();
@@ -413,7 +423,10 @@ impl Game {
             }
         }
         self.veil();
+        self.ph[0] += t0.elapsed().as_nanos();
+        let t1 = std::time::Instant::now();
         self.draw();
+        self.ph[1] += t1.elapsed().as_nanos();
     }
 
     /// The music is held back until this place's light is back.

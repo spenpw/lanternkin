@@ -29,29 +29,41 @@ impl Game {
     }
 
     pub(super) fn draw_world(&mut self) {
+        let mut now = std::time::Instant::now();
         let (m, t) = (self.this_map(), self.ticks as i32);
         self.settle_ground();
         let hero = slide(self.from, (self.x, self.y), self.step_done());
         let (left, top) = self.camera(hero);
         self.canvas.clear(if m.biome.roofed() { 0x1a1430 } else { 0x3f7a55 });
         self.canvas.org = (-left, -top);
-        self.canvas.blit(&self.ground[(t / 32 % 2) as usize], 0, 0, false);
+        self.canvas.blit_solid(&self.ground[(t / 32 % 2) as usize], 0, 0);
+        self.ph[2] += now.elapsed().as_nanos();
+        now = std::time::Instant::now();
         self.lend(|g, c| hooks::floor(g, c, t));
+        self.ph[3] += now.elapsed().as_nanos();
         // A few tiles more than fit, for whatever is taller or wider than one.
         let columns = left / P - 2..=(left + PW) / P + 2;
         let rows = top / P - 2..=(top + PH) / P + 2;
         let on_screen = (hero.0 - left, hero.1 - top);
+        now = std::time::Instant::now();
         for figure in self.figures(columns, rows) {
             self.canvas.org = (figure.x - left, figure.y - top);
             let front = figure.depth > hero.1;
             self.draw_figure(figure, (on_screen.0 + 16, on_screen.1 + 6), front);
         }
+        self.ph[4] += now.elapsed().as_nanos();
+        now = std::time::Instant::now();
         self.canvas.org = (-left, -top);
         self.lend(|g, c| hooks::paint(g, c, t));
         self.canvas.org = (0, 0);
+        self.ph[5] += now.elapsed().as_nanos();
+        now = std::time::Instant::now();
         self.draw_light(on_screen, (left, top));
+        self.ph[6] += now.elapsed().as_nanos();
+        now = std::time::Instant::now();
         self.draw_moment((left, top));
         self.draw_signs();
+        self.ph[7] += now.elapsed().as_nanos();
     }
 
     /// The ground is painted once for each map, and again when something on it changes.

@@ -125,8 +125,24 @@ pub struct Screen {
     scale: usize,
     doubled: Vec<u32>,
     full: bool,
+    /// Whether the renderer is the accelerated one, or the software fallback.
+    hw: bool,
     /// The size of the screen in real pixels.
     pub size: (i32, i32),
+}
+
+impl Screen {
+    /// One line describing how the picture reaches the screen, for the stats log.
+    pub fn describe(&self) -> String {
+        format!(
+            "screen {}x{}{} scale {} renderer {}",
+            self.size.0,
+            self.size.1,
+            if self.full { " fullscreen" } else { "" },
+            self.scale,
+            if self.hw { "accelerated" } else { "software" }
+        )
+    }
 }
 
 // SAFETY for all of the calls below: plain SDL2 calls on the main thread, with valid pointers that outlive each call.
@@ -149,7 +165,16 @@ impl Screen {
             if full {
                 (sdl.cursor)(0);
             }
-            let mut renderer = (sdl.renderer)(window, -1, 0x2 | 0x4);
+            // LANTERNKIN_RENDERER=software forces the CPU path, for comparing on a device
+            // whose "accelerated" driver turns out to be slower than the fallback.
+            let force_software = std::env::var_os("LANTERNKIN_RENDERER")
+                .is_some_and(|v| v == "software" || v == "0");
+            let mut renderer = if force_software {
+                std::ptr::null_mut()
+            } else {
+                (sdl.renderer)(window, -1, 0x2 | 0x4)
+            };
+            let hw = !renderer.is_null();
             if renderer.is_null() {
                 renderer = (sdl.renderer)(window, -1, 0);
             }
@@ -165,7 +190,7 @@ impl Screen {
             if texture.is_null() {
                 return Err(sdl.failed("texture"));
             }
-            Ok(Screen { window, renderer, texture, scale, doubled, full, size })
+            Ok(Screen { window, renderer, texture, scale, doubled, full, hw, size })
         }
     }
 
@@ -230,14 +255,15 @@ impl Speaker {
         self.0 != 0
     }
 
-    /// Keeps about 70 ms of sound waiting to be played.
+    /// Keeps about 140 ms of sound waiting to be played, enough to carry the music through a
+    /// slow frame or a map change without a gap.
     pub fn feed(&self, sdl: &Sdl, synth: &mut Synth) {
         if !self.works() {
             return;
         }
         let mut samples = [0i16; 512];
         unsafe {
-            while (sdl.queued)(self.0) < RATE / 1000 * 2 * 70 {
+            while (sdl.queued)(self.0) < RATE / 1000 * 2 * 140 {
                 synth.fill(&mut samples);
                 if (sdl.queue)(self.0, samples.as_ptr().cast(), 1024) != 0 {
                     break;
