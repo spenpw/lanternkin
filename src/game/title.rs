@@ -49,6 +49,7 @@ impl Game {
         game.difficulty = self.difficulty;
         game.wheels.always = self.wheels.always;
         game.drawing = self.drawing;
+        game.stats = self.stats;
         game.pad = pad.clone();
         game.host = std::mem::take(&mut self.host);
         *self = game;

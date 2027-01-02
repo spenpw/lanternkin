@@ -132,6 +132,9 @@ impl Canvas {
     /// Light of this colour falls on whatever is drawn there, and fades out towards the edge. At a strength of 1, the
     /// middle comes out up to three times as bright.
     pub fn glow(&mut self, cx: i32, cy: i32, reach: i32, c: Rgb, strength: f32) {
+        if strength <= 0.0 {
+            return;
+        }
         let (cx, cy, reach) = (cx * RES + self.org.0, cy * RES + self.org.1, reach * RES);
         let gain = [16, 8, 0].map(|s| ((c >> s & 255) as f32 * 1.9 * strength) as i32);
         // This runs for many lights a frame on handhelds: one division for each light, and no branches within a row.
@@ -173,6 +176,19 @@ impl Canvas {
         self.blit_fx(sprite, x, y, flip, 0, 0.0, sprite.h)
     }
 
+    /// Blit a sprite whose every pixel is opaque, whole rows at a time. The ground is blitted
+    /// this way every frame, and on a handheld the row copies are several times quicker than
+    /// asking each pixel separately whether it has anything to say.
+    pub fn blit_solid(&mut self, sprite: &Sprite, x: i32, y: i32) {
+        let (x, y) = (x * RES + self.org.0, y * RES + self.org.1);
+        let (sx0, sx1) = ((-x).clamp(0, sprite.w), (PW - x).clamp(0, sprite.w));
+        for sy in (-y).max(0)..sprite.h.min(PH - y) {
+            let (from, to) = ((sy * sprite.w + sx0) as usize, (sy * sprite.w + sx1) as usize);
+            let out = ((y + sy) * PW + x + sx0) as usize;
+            self.px[out..out + to - from].copy_from_slice(&sprite.px[from..to]);
+        }
+    }
+
     /// Blit something tall that stands in front of whoever is at `who` (in real pixels on the screen), thinning it out
     /// around them so they can still be made out. The more of them it hides, the more it thins.
     pub fn blit_thin(&mut self, sprite: &Sprite, lx: i32, ly: i32, who: (i32, i32)) {
@@ -187,20 +203,31 @@ impl Canvas {
         if hidden == 0.0 {
             return self.blit(sprite, lx, ly, false);
         }
-        let r = 26.0f32;
+        // Outside 26 pixels of whoever is hidden behind, the thinning comes to nothing, so
+        // those pixels go down whole and only the few near them pay for a square root.
+        let (r, r2) = (26.0f32, 26 * 26);
         for sy in (-y).max(0)..sprite.h.min(PH - y) {
+            let dy = y + sy - who.1;
+            let dy2 = dy * dy;
+            let row = &sprite.px[(sy * sprite.w) as usize..((sy + 1) * sprite.w) as usize];
+            let base = ((y + sy) * PW) as usize;
             for sx in (-x).max(0)..sprite.w.min(PW - x) {
-                let p = sprite.px[(sy * sprite.w + sx) as usize];
+                let p = row[sx as usize];
                 if p == 0 {
                     continue;
                 }
-                let d = (((x + sx - who.0).pow(2) + (y + sy - who.1).pow(2)) as f32).sqrt() / r;
-                let out = ((y + sy) * PW + x + sx) as usize;
-                let k = alpha(((1.0 - d) * 2.5).clamp(0.0, 1.0) * hidden * 0.88);
-                self.px[out] = if k > 0 {
-                    lerp(p & 0xffffff, self.px[out] & 0xffffff, k) | 0xff000000
-                } else {
+                let dx = x + sx - who.0;
+                let out = base + (x + sx) as usize;
+                self.px[out] = if dx * dx + dy2 >= r2 {
                     p
+                } else {
+                    let d = ((dx * dx + dy2) as f32).sqrt() / r;
+                    let k = alpha(((1.0 - d) * 2.5).clamp(0.0, 1.0) * hidden * 0.88);
+                    if k > 0 {
+                        lerp(p & 0xffffff, self.px[out] & 0xffffff, k) | 0xff000000
+                    } else {
+                        p
+                    }
                 };
             }
         }
